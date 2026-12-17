@@ -272,7 +272,7 @@ Agent 每次完成计划项后必须同步更新：
 | `magic-cube` 魔方小达人 | logic | primary/junior/senior | 作为逻辑扩展课件，若纳入规划需补条目 |
 | `pyramid-cube` 金属金字塔魔方 | logic | primary/junior/senior | 魔方小达人姊妹篇：三阶 Pyraminx，金属材质，三档难度，一步提示与还原演示 |
 | `huarong-dao` 华容道 · 木关智局 | logic | primary/junior/senior | 作为空间规划与滑块算法扩展课件；含经典阵、十二步练习与求解演示 |
-| `function-grapher` 函数变形记 | math | junior/senior · `g8-g11` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量数学；`grades` 已补。第二轮一次/二次函数是专题加深，不替换它 |
+| `function-grapher` 函数变形记 | math | junior/senior · `g8-g11` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量数学；2026-12 已升级为全屏 Three.js 3D 函数观测台（一次/二次/正弦三族、幽灵对照轨、探针滚珠读坐标与坡度、观测记录本），已补齐 `facts.md` 与单测/E2E；反比例函数下线。第二轮一次/二次函数是专题加深，不替换它 |
 | `square-root-lab` 平方根建筑师 | math | junior/senior | 已纳入初高中实验规划；按实验合同复核 |
 | `pendulum-lab` 单摆实验室 | physics | junior/senior · `g8,g11` | 已归属 [`junior-physics.md`](./junior-physics.md) 试点第 1 课 + 第一轮存量；`grades` 已补。升级债：重复测量与拟合 |
 | `optics-lab` 光学实验室 | physics | junior/senior | 已纳入初高中实验规划与初中物理路径；补记录与归纳闭环 |

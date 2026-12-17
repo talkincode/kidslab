@@ -18,6 +18,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'ice-maker-lab',
   'density-detective-lab',
   'ph-lab',
+  'function-grapher',
 ]);
 
 async function storedValue(page, key) {
@@ -295,20 +296,24 @@ test.describe('fraction pizzeria', () => {
 
 test.describe('high-risk knowledge models', () => {
   test('function grapher explains degenerate parameters instead of misclassifying them', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kidslab.lang', 'zh'));
+    await page.addInitScript(() => {
+      localStorage.setItem('kidslab.lang', 'zh');
+      localStorage.removeItem('kidslab.function-grapher.params');
+      localStorage.removeItem('kidslab.function-grapher.family');
+    });
     await page.goto('/courseware/function-grapher/');
+    if (await page.locator('#panelHandle').getAttribute('aria-expanded') === 'false') await page.locator('#panelHandle').click();
 
-    await page.getByRole('tab', { name: '二次函数' }).click();
-    await page.locator('#sliders input').first().fill('0');
-    await expect(page.locator('#info')).toContainText('a = 0 时不再是二次函数');
+    await page.locator('#param-k').fill('0');
+    await expect(page.locator('#note')).toContainText('常函数');
 
-    await page.getByRole('tab', { name: '反比例' }).click();
-    await page.locator('#sliders input').first().fill('0');
-    await expect(page.locator('#info')).toContainText('k = 0 时不属于反比例函数');
+    await page.locator('[data-family="quadratic"]').click();
+    await page.locator('#param-a').fill('0');
+    await expect(page.locator('#note')).toContainText('a = 0 时不再是二次函数');
 
-    await page.getByRole('tab', { name: '正弦函数' }).click();
-    await page.locator('#sliders input').first().fill('0');
-    await expect(page.locator('#info')).toContainText('没有最小正周期');
+    await page.locator('[data-family="sine"]').click();
+    await page.locator('#param-A').fill('0');
+    await expect(page.locator('#note')).toContainText('没有最小正周期');
   });
 
   test('pendulum lab distinguishes the approximation from its simulated measurement', async ({ page }) => {

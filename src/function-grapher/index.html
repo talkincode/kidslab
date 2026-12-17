@@ -2,35 +2,129 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>函数变形记 · KidsLab</title>
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>📈 函数变形记 · KidsLab</title>
+  <!--
+    THESIS: A glowing 3D track on a glass coordinate board that bends live as the child turns k, b, a, h, A, ω, φ.
+    OWN-WORLD: Frosted glass board with brushed-metal frame on a glossy pedestal, neon tube track with flowing energy, violet ghost track.
+    STORY: Pick slide / fountain / wave, turn one knob, lock a ghost to compare, drag the probe bead along the track, jot observations.
+    FIRST VIEWPORT: Full-bleed stage; HUD chips (x / y / slope); one coach line; collapsible glass control rail.
+  -->
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="3D function observatory"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 观测台，换一个新一点的浏览器再来玩吧。</p>
+
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">📈 <span data-t="title">函数变形记</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <aside class="panel side">
-      <div class="tabs" id="tabs" role="tablist"></div>
-      <p class="eq" id="eq" aria-live="polite"></p>
-      <div class="sliders" id="sliders"></div>
-      <div class="info" id="info"></div>
-    </aside>
+  <section class="hud" aria-label="probe readout">
+    <div class="hud__chip"><span class="hud__label" data-t="hudX">探针 x</span><b id="xVal">0</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudY">高度 y</span><b id="yVal">0</b></div>
+    <div class="hud__chip hud__chip--slope"><span class="hud__label" data-t="hudSlope">坡度</span><b><i id="slopeIcon" aria-hidden="true">↗</i> <span id="slopeVal">0</span></b></div>
+  </section>
 
-    <section class="panel plot-wrap">
-      <canvas id="plot"></canvas>
-    </section>
-  </main>
+  <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">拧一拧旋钮，看发光轨道往哪儿变</p>
 
-  <script src="main.js"></script>
+  <aside class="panel" id="panel">
+    <div class="panel__quick">
+      <div class="families" role="group" aria-label="function family">
+        <button class="seg seg--fam" type="button" data-family="linear" aria-pressed="true">🛝 <span data-t="famLinear">滑梯直线</span></button>
+        <button class="seg seg--fam" type="button" data-family="quadratic" aria-pressed="false">⛲ <span data-t="famQuadratic">喷泉抛物线</span></button>
+        <button class="seg seg--fam" type="button" data-family="sine" aria-pressed="false">🌊 <span data-t="famSine">海浪正弦</span></button>
+      </div>
+      <div class="btnrow">
+        <button class="btn btn--ghost btn--sm" id="ghostBtn" type="button" aria-pressed="false">👻 <span id="ghostText" data-t="btnGhost">锁定对照轨</span></button>
+        <button class="btn btn--ghost btn--sm" id="glideBtn" type="button" aria-pressed="false">🔮 <span id="glideText" data-t="btnGlide">探针滑行</span></button>
+        <button class="btn btn--sm" id="recordBtn" type="button">📒 <span data-t="btnRecord">记下这组</span></button>
+      </div>
+    </div>
+    <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true" aria-controls="panelBody">
+      <span data-t="panelTitle">观测台</span><i id="panelArrow">▾</i>
+    </button>
+    <div class="panel__body" id="panelBody">
+      <section class="panel__group eq">
+        <p class="eq__text" id="eqText">y = 0.5x + 1</p>
+        <button class="seg seg--form" id="formBtn" type="button" aria-pressed="false" hidden><span id="formText" data-t="formExpanded">看展开式</span></button>
+        <p class="note" id="note" role="note" hidden></p>
+      </section>
+
+      <section class="panel__group" id="sliders" aria-label="parameters"></section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="labProbe">探针位置 x</span><b class="panel__val" id="probeOut">1</b></p>
+        <input type="range" id="probeRange" min="-6" max="6" step="0.05" value="1" />
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label" data-t="labKeys">轨道上的发光浮标</p>
+        <ul class="keys" id="keyList"></ul>
+        <p class="ghostinfo" id="ghostInfo" hidden></p>
+      </section>
+
+      <section class="panel__group">
+        <div class="log__head">
+          <p class="panel__label" data-t="logTitle">观测记录本</p>
+          <button class="btn btn--ghost btn--sm btn--inline" id="clearBtn" type="button" hidden>🧽 <span data-t="btnClear">清空</span></button>
+        </div>
+        <table class="log" id="logTable" hidden>
+          <thead>
+            <tr>
+              <th data-t="colEq">轨道</th>
+              <th data-t="colFeature">我看到的特征</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <p class="log__empty" id="logEmpty" data-t="logEmpty">还没有记录。调好一组旋钮，按「记下这组」，再改一个旋钮记一行比一比。</p>
+      </section>
+
+      <section class="panel__group" id="lessonWrap" hidden>
+        <button class="lesson__toggle" id="lessonBtn" type="button" aria-expanded="false">
+          <span data-t="lessonTitle">观测小问题</span><i id="lessonArrow">▸</i>
+        </button>
+        <div class="lesson" id="lessonBody" hidden>
+          <p class="lesson__intro" id="lesson1"></p>
+          <p class="lesson__intro" id="lesson2"></p>
+          <p class="lesson__intro" id="lesson3"></p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <nav class="views" aria-label="camera">
+    <button class="pill pill--view" type="button" data-view="front">🖼️ <span data-t="viewFront">正面</span></button>
+    <button class="pill pill--view" type="button" data-view="oblique">↗️ <span data-t="viewOblique">斜视</span></button>
+    <button class="pill pill--view" type="button" data-view="top">🦅 <span data-t="viewTop">俯瞰</span></button>
+  </nav>
+
+  <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 拖住发光滚珠沿轨道走</p>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

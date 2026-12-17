@@ -5,18 +5,26 @@
     "en": "Function Shapeshifter"
   },
   "description": {
-    "zh": "拖动 a、b、c 三个旋钮，亲眼看见一次函数、二次函数、反比例和正弦曲线如何变形。",
-    "en": "Drag the a, b, c knobs and watch linear, quadratic, inverse and sine curves morph in real time."
+    "zh": "在 3D 玻璃坐标台上拧旋钮：滑梯直线、喷泉抛物线、海浪正弦实时变形；锁一条幽灵对照轨，拖着发光滚珠读坐标和坡度，把发现记进观测本。",
+    "en": "Turn knobs on a 3D glass coordinate board and watch a slide line, fountain arc and sea wave morph live. Lock a ghost track to compare, slide a glowing bead to read coordinates and slope, and jot findings in a notebook."
   },
   "category": "math",
   "levels": [
     "junior",
     "senior"
   ],
-  "grades": ["g8", "g9", "g10", "g11"],
+  "grades": [
+    "g8",
+    "g9",
+    "g10",
+    "g11"
+  ],
   "tags": [
-    "函数"
+    "函数",
+    "实验",
+    "3D"
   ],
   "icon": "📈",
-  "order": 20
+  "order": 20,
+  "badge": "new"
 }
