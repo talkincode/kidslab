@@ -5,13 +5,28 @@
     "en": "Computer Principles Lab"
   },
   "description": {
-    "zh": "少文字、强动画：点零件认识电脑，看数据在 CPU 与内存之间飞来飞去，最后自己当 CPU 算出 7+5。",
-    "en": "Less text, more motion: tap parts, watch data fly between CPU and memory, then be the CPU to make 7+5."
+    "zh": "走进一块会发光的 3D 微型电脑主板：程序和数据一起住在内存里，CPU 跟着时钟取指、译码、执行。看地址、数据和控制光包在总线上飞，改改内存里的数字，比比总共要走几个周期。",
+    "en": "Step onto a glowing 3D toy motherboard: programs and data live together in memory, and the CPU follows the clock — fetch, decode, execute. Watch address, data and control packets race along the buses, change the numbers in memory and compare how many cycles each run takes."
   },
   "category": "programming",
-  "levels": ["primary", "junior"],
-  "grades": ["g4", "g5", "g6", "g7"],
-  "tags": ["计算机原理", "编程启蒙", "实验"],
+  "levels": [
+    "primary",
+    "junior"
+  ],
+  "grades": [
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9"
+  ],
+  "tags": [
+    "计算机原理",
+    "编程启蒙",
+    "实验",
+    "3D"
+  ],
   "icon": "🖥️",
   "order": 81,
   "badge": "new"

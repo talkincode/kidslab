@@ -1,21 +1,24 @@
 # cpu-lab 知识断言
 
 ## 适用范围
-
-- 面向小学中高年级至初中的计算机组成入门，用可玩的电脑模型讲解冯·诺依曼结构与取指-译码-执行循环。
-- 覆盖：存储器存放程序与数据、CPU 负责运算与控制、部件之间通过通路传递数据、输入/输出与主机交换、取指-译码-执行循环，以及 LOAD/ADD/STORE/HALT 等示教级指令语义。
-- 不覆盖：流水线、缓存、中断、操作系统、真实汇编语法、二进制机器码编码、多核或外设驱动细节。总线在本课件中通过「数据小包裹沿通路移动」的动画抽象呈现，不单独作为可点击零件。
+- 面向小学高年级至初中（G4–G9）的计算机组成入门：用一台可玩的 3D 微型冯·诺依曼电脑，讲清「程序和数据一起存在内存里，CPU 按时钟节拍反复取指 → 译码 → 执行」。
+- 覆盖：存储程序思想；内存按地址存取；CPU 中控制单元 CU（含程序计数器 PC、指令寄存器 IR）、算术逻辑单元 ALU 与寄存器（累加器 ACC、零标志 Z）的职责；地址总线、数据总线、控制信号的分工；指令的二进制编码；指令周期与时钟节拍；顺序执行、无条件跳转 JMP 与条件跳转 JZ 构成的循环；输出设备。
+- 课件的「VN-8」示教机是人工设计的教学模型，不是任何真实 CPU：16 个内存格（地址 0–15），每格 8 位；指令字节 = 高 4 位操作码 + 低 4 位地址；操作码 0 HALT、1 LOAD、2 ADD、3 SUB、4 STORE、5 JMP、6 JZ、7 OUT，8–15 未定义（读到即故障停机）；单累加器结构；数值按 8 位无符号数处理，加减结果对 256 取模（如 0 − 1 得 255）。
+- 教学简化：本课件把每条指令固定拆成 3 个微步（取指、译码、执行各占 1 拍），「指令周期」指执行完的指令条数；真实 CPU 一条指令所需时钟周期数因设计和指令而异，常有流水线、缓存、中断、多核等机制，本课件均不覆盖；总线上的「光包」是信号传送的形象化动画，不表示真实电信号速度；为防止孩子写出死循环卡住页面，示教机在 200 个指令周期后强制「安全刹车」，这是课件保护，不是真实 CPU 行为。
 
 ## 知识断言
-
-- [F1] 现代通用计算机常按冯·诺依曼结构理解：同一存储器既存放程序指令，也存放数据；CPU 按地址依次取出指令并执行。[S1][S2]
-- [F2] CPU（中央处理器）是运算与控制中心：它含有寄存器（暂存操作数/结果）和算术逻辑单元 ALU（完成加减等运算），并通过程序计数器 PC 记住下一条指令的地址。本课件用「下一条 / 正在做 / 小本本」作为儿童可读标签，对应 PC、当前指令与累加器。[S1][S3]
-- [F3] 部件之间通过共享通路传送地址、数据与控制信号；本课件把该通路抽象成可见的数据小包裹移动，而不是单独的总线仪表盘。[S1]
-- [F4] 一条指令的典型执行过程可拆成取指（Fetch：按 PC 从内存读出指令）、译码（Decode：识别指令含义）、执行（Execute：完成运算或访存等动作）；完成后 PC 通常指向下一条指令，循环往复直到停机。[S2][S3]
-- [F5] 在本课件的示教指令集中：`LOAD addr` 把内存地址 `addr` 的值读入累加器 A；`ADD addr` 把内存 `addr` 的值加到 A；`STORE addr` 把 A 写回内存 `addr`；`HALT` 结束程序并把结果呈现到输出。这些语义用于建立“指令=对机器状态的精确改写”，不等于某一种商业 CPU 的真实编码。[S2][S3]
+- [F1] 冯·诺依曼（存储程序）结构：程序指令和数据以同样的二进制形式存放在同一个存储器中，计算机从存储器中取出指令逐条执行；改变程序或数据只需改写存储器内容。[S1] [S2]
+- [F2] 存储器由许多按地址编号的存储单元组成；CPU 给出地址即可读出该单元的内容，或把数据写入该单元（写入会覆盖原内容）。[S2] [S3]
+- [F3] CPU 的控制单元负责取指、译码并发出控制信号协调其他部件；程序计数器 PC 保存下一条要取的指令的地址，指令寄存器 IR 保存当前正在执行的指令。[S2] [S3]
+- [F4] 算术逻辑单元 ALU 完成加、减等算术运算和逻辑运算；运算的操作数和结果暂存在寄存器（如累加器 ACC）中，寄存器是 CPU 内部容量很小、速度很快的存储位置。[S2] [S3] [S4]
+- [F5] 指令执行循环（fetch–decode–execute）：取指时按 PC 中的地址从存储器取出指令放入 IR，并使 PC 指向下一条指令；译码时确定操作类型和操作数地址；执行时完成相应操作（读写存储器、ALU 运算、输出或修改 PC）；随后进入下一次取指，直到停机指令。[S2] [S3] [S4]
+- [F6] 跳转指令通过改写 PC 改变下一条要执行的指令：无条件跳转总是改写 PC；条件跳转先检查状态标志（如运算结果为 0 时置位的零标志 Z），条件成立才改写 PC，否则顺序执行下一条。条件跳转与向回跳转结合即可构成循环。[S2] [S3]
+- [F7] 部件之间通过总线传递信息：地址总线传送要访问的存储单元地址，数据总线传送指令或数据，控制总线/控制信号传送读、写等控制命令。[S2] [S3]
+- [F8] 计算机内部用二进制表示指令和数据；n 位二进制可以表示 2ⁿ 个不同的值，8 位无符号数的范围是 0–255；示教机中一个字节到底是指令还是数据，取决于 CPU 是否把它当作指令取出执行（即 PC 是否指向它），而不是字节本身带有标记。[S1] [S2] [S4]
+- [F9] CPU 的动作由时钟信号同步推进，每个时钟节拍完成一小步操作；完成同一任务所需的指令条数（和节拍数）取决于程序与输入数据，例如用循环做乘法时，循环次数越多，执行的指令越多。[S2] [S4]
 
 ## 来源
-
-- [S1] Brookshear, J. Glenn & Brylow, Dennis. *Computer Science: An Overview* (13th ed.). Pearson. Ch. 2 “Data Manipulation” / computer architecture overview (CPU, main memory, bus, I/O).
-- [S2] Null, Linda & Lobur, Julia. *The Essentials of Computer Organization and Architecture* (5th ed.). Jones & Bartlett. Ch. 4 “MARIE: An Introduction to a Simple Computer” — fetch-decode-execute cycle and simple instruction semantics.
-- [S3] CS Unplugged related materials on how computers follow stored instructions: https://www.csunplugged.org/
+- [S1] von Neumann, J. (1945). First Draft of a Report on the EDVAC. Moore School of Electrical Engineering, University of Pennsylvania. §2.2–2.8（中央算术部件、中央控制、存储器）与 §14–15（指令与数据同存于存储器）；重印于 IEEE Annals of the History of Computing 15(4), 1993, DOI 10.1109/85.238389
+- [S2] Null, L. & Lobur, J. The Essentials of Computer Organization and Architecture（第 5 版）. Jones & Bartlett, 2018. Ch. 4 “MARIE: An Introduction to a Simple Computer”：§4.1–4.2（CPU、寄存器、ALU、控制单元、总线、时钟）、§4.8（取指-译码-执行循环、PC/IR/AC 寄存器、Skipcond 条件跳转与 Jump）
+- [S3] Patterson, D. A. & Hennessy, J. L. Computer Organization and Design: The Hardware/Software Interface（RISC-V 版第 2 版）. Morgan Kaufmann, 2020. Ch. 1 §1.4（计算机五大经典部件：输入、输出、存储器、数据通路、控制）与 Ch. 2 §2.7（条件分支与循环）、§2.5（指令的二进制表示）
+- [S4] Brookshear, J. G. & Brylow, D. Computer Science: An Overview（第 13 版）. Pearson, 2019. Ch. 2 “Data Manipulation”：§2.1（CPU 结构、寄存器、存储程序概念）、§2.2（机器语言与指令编码）、§2.3（程序执行：程序计数器、指令寄存器、机器周期）

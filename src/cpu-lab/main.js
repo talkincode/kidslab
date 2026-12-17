@@ -1,1167 +1,767 @@
-(() => {
-  'use strict';
+import { createAudio } from './audio.js';
+import {
+  MAX_CYCLES,
+  PROGRAMS,
+  addRecord,
+  cellKind,
+  createMachine,
+  decode,
+  goalReached,
+  isProgram,
+  makeRecord,
+  nibbles,
+  restoreRecords,
+  restoreSetup,
+  sanitizeInputs,
+  snapSpeed,
+  step,
+} from './model.mjs';
+import { createCpuScene } from './scene.js';
 
-  const I18N = {
-    zh: {
-      doc: '🖥️ 电脑原理实验室 · KidsLab',
-      back: '返回平台',
-      title: '电脑原理实验室',
-      watchPassed: '太棒了',
-      soundOn: '关闭音效',
-      soundOff: '开启音效',
-      theme: '切换主题',
-      reset: '重新开始',
-      levels: ['找零件', '看它算', '当 CPU'],
-      watchLabels: ['第 1 关', '第 2 关', '第 3 关'],
-      missions: [
-        '数字和命令放在哪里？',
-        '看看 CPU 怎么算出 7 + 5',
-        '你现在就是 CPU',
-      ],
-      cues: ['点正确的零件', '点「下一步」', '选下一步动作'],
-      starts: [
-        '👉 点零件回答',
-        '👉 点「下一步」',
-        '👉 下一步做什么？',
-      ],
-      hints: [
-        '💡 记东西的是内存',
-        '💡 CPU 先去内存拿命令',
-        '💡 还没命令就不能算',
-      ],
-      partNames: {
-        mem: '内存',
-        cpu: 'CPU',
-        input: '输入',
-        output: '输出',
-      },
-      partIcons: {
-        mem: '🗄️',
-        cpu: '🧠',
-        input: '⌨️',
-        output: '🖥️',
-      },
-      quizAsks: [
-        '数字和命令放在哪里？',
-        '谁负责算？',
-        '数字从哪进来？',
-        '结果在哪显示？',
-      ],
-      quizOk: {
-        mem: '✓ 内存负责记东西',
-        cpu: '✓ CPU 负责算',
-        input: '✓ 输入送进电脑',
-        output: '✓ 输出给人看',
-      },
-      quizBad: '🤔 再想想',
-      quizDoneTitle: '零件都认识啦！',
-      quizDoneText: '输入 → CPU ↔ 内存 → 输出',
-      phaseFetch: '取命令',
-      phaseDecode: '看命令',
-      phaseExecute: '做命令',
-      stepNext: '下一步',
-      regPc: '下一条',
-      regIr: '正在做',
-      regA: '小本本',
-      decodeMap: {
-        'LOAD 4': '去第 4 格拿数',
-        'ADD 5': '加上第 5 格',
-        'STORE 6': '存回第 6 格',
-        HALT: '做完了，停下',
-      },
-      opKid: {
-        'LOAD 4': '取 4',
-        'ADD 5': '加 5',
-        'STORE 6': '存 6',
-        HALT: '停下',
-      },
-      fdePrompt: {
-        idle: '👉 点「下一步」开始',
-        fetch: '命令飞进 CPU',
-        decode: 'CPU 看懂命令',
-        execute: 'CPU 正在做事',
-        done: '算完啦！',
-      },
-      fdeDoneTitle: '你看见它怎么算了！',
-      fdeDoneText: '取命令 → 看命令 → 做命令',
-      playYou: '你就是 CPU',
-      playAsk: '下一步做什么？',
-      actFetch: '取指令',
-      actLoad: '拿数字',
-      actCalc: '计算',
-      playBad: {
-        fetch: '🤔 CPU 还没拿到命令',
-        load: '🤔 还没拿到数字',
-        calc: '🤔 该算一算了',
-      },
-      playOk: {
-        fetch: '拿到命令了',
-        load: '数字到手了',
-        calc: '算好了',
-      },
-      playDoneTitle: '你会当 CPU 啦！',
-      playDoneLine: '电脑就是这样一步一步工作的。',
-      summaryKids: ['取命令', '看命令', '做命令'],
-      summaryFormal: ['Fetch', 'Decode', 'Execute'],
-      summaryFlow: ['输入', '内存', 'CPU', '输出'],
-      next: '下一关',
-      replay: '再玩一遍',
-      locked: '先过前面一关哦',
-      outDash: '—',
-      inDemo: '7 + 5',
+const ID = 'cpu-lab';
+
+const I18N = {
+  zh: {
+    doc: '🖥️ 电脑原理实验室 · KidsLab',
+    back: '返回平台',
+    title: '电脑原理实验室',
+    nogl: '浏览器暂时跑不了 3D 主板，换一个新一点的浏览器再来玩吧。',
+    hudPhase: '下一步',
+    hudCycles: '指令周期',
+    tip0: '按「微步」，看 CPU 先去内存取指令',
+    pgAdder: '加法小工厂',
+    pgCountdown: '火箭倒计时',
+    pgMultiply: '连加乘法器',
+    btnMicro: '微步',
+    btnInstr: '一条指令',
+    btnAuto: '自动运行',
+    btnPause: '暂停',
+    btnReset: '重置',
+    btnClose: '收起',
+    btnClear: '清空',
+    panelTitle: '实验台',
+    labInputs: '内存里的数据',
+    labSpeed: '时钟速度',
+    spSlow: '🐢 慢慢看',
+    spFast: '飞快 ⚡',
+    labMem: '内存 16 格',
+    lgCode: '指令',
+    lgData: '数据',
+    logTitle: '实验记录本',
+    logEmpty: '程序跑到停机会自动记一条。换个程序或改改数据，再跑一遍比一比。',
+    lessonTitle: '观测小问题',
+    lessonNote: '真电脑的 CPU 一秒能走几十亿拍，但做的还是同一件事：取指、译码、执行。',
+    viewFront: '正面',
+    viewOblique: '斜视',
+    viewTop: '俯瞰',
+    footTip: '拖动转视角 · 滚轮缩放 · 点芯片看它在干什么',
+    musicOn: '关闭背景音乐',
+    musicOff: '打开背景音乐',
+    sfxOn: '关闭音效',
+    sfxOff: '打开音效',
+    theme: '切换主题',
+    speedLabel: '时钟速度',
+    dec: (n) => n + ' 减 1',
+    inc: (n) => n + ' 加 1',
+    phases: { fetch: '取指', decode: '译码', execute: '执行', halted: '停机' },
+    phaseNext: { fetch: '① 取指', decode: '② 译码', execute: '③ 执行', halted: '⏹ 停机' },
+    // scene labels
+    sRam: 'RAM 内存 · 程序和数据住一起',
+    sCu: 'CU 控制单元',
+    sReg: 'ACC 累加器（寄存器）',
+    sOut: 'OUT 输出屏',
+    sAluIdle: '等待计算…',
+    sOutEmpty: '还没有输出',
+    sPcHint: '下一条在这儿',
+    sZHint: '上次结果是 0 吗？',
+    sAddrBus: '地址总线 ADDRESS',
+    sDataBus: '数据总线 DATA',
+    sCtrlBus: '控制线 CONTROL',
+    sCuChip: '控制单元',
+    // coach lines
+    intro: (name) => name + '：按「微步」一步步看，或「自动运行」',
+    fetch: (a, text, pc) => '① 取指：按 PC 去 ' + a + ' 号格，取回「' + text + '」放进 IR，PC 变成 ' + pc,
+    decode: (m) => '② 译码：CU 看懂了——' + m,
+    m: {
+      LOAD: (a) => '把 ' + a + ' 号格的数搬进 ACC',
+      ADD: (a) => '让 ALU 把 ' + a + ' 号格的数加到 ACC 上',
+      SUB: (a) => '让 ALU 从 ACC 里减去 ' + a + ' 号格的数',
+      STORE: (a) => '把 ACC 里的数写回 ' + a + ' 号格',
+      OUT: () => '把 ACC 里的数送到屏幕',
+      JMP: (a) => '下一条改去 ' + a + ' 号格（跳转！）',
+      JZ: (a) => '如果 Z 灯亮（上次结果是 0），就跳到 ' + a + ' 号格',
+      HALT: () => '程序到头了，准备停机',
     },
-    en: {
-      doc: '🖥️ Computer Principles Lab · KidsLab',
-      back: 'Back to platform',
-      title: 'Computer Principles Lab',
-      watchPassed: 'Nice work',
-      soundOn: 'Mute sound',
-      soundOff: 'Turn sound on',
-      theme: 'Switch theme',
-      reset: 'Restart',
-      levels: ['Find parts', 'Watch it', 'Be the CPU'],
-      watchLabels: ['Level 1', 'Level 2', 'Level 3'],
-      missions: [
-        'Where do numbers and orders live?',
-        'Watch the CPU make 7 + 5',
-        'You are the CPU now',
-      ],
-      cues: ['Tap the right part', 'Tap Next', 'Pick the next action'],
-      starts: [
-        '👉 Tap a part',
-        '👉 Tap Next',
-        '👉 What next?',
-      ],
-      hints: [
-        '💡 Memory keeps things',
-        '💡 CPU gets an order first',
-        '💡 No order yet — cannot compute',
-      ],
-      partNames: {
-        mem: 'Memory',
-        cpu: 'CPU',
-        input: 'Input',
-        output: 'Output',
-      },
-      partIcons: {
-        mem: '🗄️',
-        cpu: '🧠',
-        input: '⌨️',
-        output: '🖥️',
-      },
-      quizAsks: [
-        'Where do numbers and orders live?',
-        'Who does the math?',
-        'Where do numbers come in?',
-        'Where is the answer shown?',
-      ],
-      quizOk: {
-        mem: '✓ Memory remembers',
-        cpu: '✓ CPU calculates',
-        input: '✓ Input sends in',
-        output: '✓ Output shows it',
-      },
-      quizBad: '🤔 Try again',
-      quizDoneTitle: 'You know the parts!',
-      quizDoneText: 'Input → CPU ↔ Memory → Output',
-      phaseFetch: 'Get order',
-      phaseDecode: 'Read order',
-      phaseExecute: 'Do order',
-      stepNext: 'Next',
-      regPc: 'Next line',
-      regIr: 'Doing',
-      regA: 'Notebook',
-      decodeMap: {
-        'LOAD 4': 'Get box 4',
-        'ADD 5': 'Add box 5',
-        'STORE 6': 'Save to box 6',
-        HALT: 'Done — stop',
-      },
-      opKid: {
-        'LOAD 4': 'get 4',
-        'ADD 5': 'add 5',
-        'STORE 6': 'save 6',
-        HALT: 'stop',
-      },
-      fdePrompt: {
-        idle: '👉 Tap Next to start',
-        fetch: 'Order flies to CPU',
-        decode: 'CPU reads the order',
-        execute: 'CPU is working',
-        done: 'Finished!',
-      },
-      fdeDoneTitle: 'You saw it work!',
-      fdeDoneText: 'Get → Read → Do',
-      playYou: 'You are the CPU',
-      playAsk: 'What should you do next?',
-      actFetch: 'Fetch',
-      actLoad: 'Get number',
-      actCalc: 'Compute',
-      playBad: {
-        fetch: '🤔 CPU has no order yet',
-        load: '🤔 Number not grabbed yet',
-        calc: '🤔 Time to compute',
-      },
-      playOk: {
-        fetch: 'Got the order',
-        load: 'Got the number',
-        calc: 'Computed',
-      },
-      playDoneTitle: 'You can be the CPU!',
-      playDoneLine: 'A computer works step by step like this.',
-      summaryKids: ['Get order', 'Read order', 'Do order'],
-      summaryFormal: ['Fetch', 'Decode', 'Execute'],
-      summaryFlow: ['Input', 'Memory', 'CPU', 'Output'],
-      next: 'Next level',
-      replay: 'Play again',
-      locked: 'Finish the earlier level first',
-      outDash: '—',
-      inDemo: '7 + 5',
+    exLOAD: (v, a) => '③ 执行：' + v + ' 从 ' + a + ' 号格搬进了 ACC',
+    exALU: (x, op, y, r) => '③ 执行：ALU 算出 ' + x + ' ' + op + ' ' + y + ' = ' + r + '，结果回到 ACC',
+    exWrap: (x, op, y, r) => '③ 执行：' + x + ' ' + op + ' ' + y + ' 超出 0–255，8 位只能留下 ' + r,
+    exSTORE: (v, a) => '③ 执行：' + v + ' 写进了 ' + a + ' 号格，内存变了！',
+    exOUT: (v) => '③ 执行：屏幕亮出 ' + v,
+    exJMP: (a) => '③ 执行：PC 改成 ' + a + '——跳回去再来一圈！',
+    exJZyes: (a) => '③ 执行：Z 灯亮着，PC 跳到 ' + a,
+    exJZno: () => '③ 执行：Z 灯没亮，不跳，接着往下走',
+    halted: (c) => '🏁 停机！一共走了 ' + c + ' 个指令周期（' + c * 3 + ' 拍）',
+    fault: { 'bad-op': '⚠️ CPU 读到一个看不懂的数，只好停机', 'pc-out': '⚠️ PC 跑出内存了，停机', limit: '⚠️ 转了 ' + MAX_CYCLES + ' 圈还没停，安全刹车' },
+    haltedTip: '已经停机啦，按「重置」再跑一遍',
+    reset: '内存重新装好了，PC 回到 0',
+    inputSet: (a, v) => '数据改好了：' + a + ' 号格现在是 ' + v + '，再跑一遍看看',
+    autoOn: '自动运行中，时钟一拍一拍走……',
+    autoOff: '暂停了，可以用「微步」慢慢看',
+    recorded: '📒 自动记下来了！换个数据或程序再跑一遍',
+    duplicate: '这组数据记过啦，改个数字再试',
+    cleared: '记录本清空了',
+    done: '🎉 记录本里有 3 条不同实验了！打开「观测小问题」想一想',
+    nudge: '试试「火箭倒计时」，盯着 PC 怎么跳回前面',
+    skip: '⏩ 快进到这一步结束',
+    parts: {
+      ram: ['🧠 内存 RAM', '16 个小格子，程序（指令）和数据都住在这里，每格存一个 8 位二进制数。CPU 靠「地址」找到格子。'],
+      cu: ['🧭 控制单元 CU', '指挥官：PC 记住下一条指令在几号格，IR 放着正在处理的指令；它译码后通过控制线指挥别的部件。'],
+      alu: ['🔺 算术逻辑单元 ALU', '只管算：把两个数加起来或减一减，算完把结果交回 ACC。'],
+      reg: ['💊 寄存器 ACC', 'CPU 手边的小本本，存着刚搬来或刚算出的数。Z 灯：上次结果是 0 就亮，JZ 靠它决定跳不跳。'],
+      out: ['📺 输出屏 OUT', 'OUT 指令把 ACC 里的数送到这里显示，这是电脑把结果告诉人的出口。'],
+      clock: ['⏱️ 时钟晶振', '每「滴答」一下，CPU 走一小步：取指、译码或执行。三拍走完一条指令。'],
     },
+    live: {
+      ram: (pc) => '现在 PC 指着 ' + pc + ' 号格。',
+      cu: (pc, ir) => '现在 PC = ' + pc + '，IR = ' + ir + '。',
+      alu: (e) => '刚才：' + e,
+      aluIdle: '还没算过东西。',
+      reg: (acc, bin, z) => 'ACC = ' + acc + '（二进制 ' + bin + '），Z = ' + (z ? 1 : 0) + '。',
+      out: (list) => '已输出：' + list,
+      outNone: '还没有输出。',
+      clock: (t, c) => '已经走了 ' + t + ' 拍，完成 ' + c + ' 条指令。',
+    },
+    recLine: (icon, name, ins, out, c) => icon + ' ' + name + '　' + ins + ' → ' + out,
+    recCycles: (c) => c + ' 个周期',
+    q: [
+      '火箭倒计时从 3 开始和从 6 开始，总周期差多少？每多数 1 个数，要多走几个周期？',
+      '连加乘法器算 3 × 5 和 5 × 3，答案一样，周期一样吗？为什么「加几次」更要紧？',
+      '内存里的数 13 写成二进制是 0000 1101，和 HALT 指令长得像。CPU 怎么知道一个格子里装的是指令还是数据？',
+    ],
+  },
+  en: {
+    doc: '🖥️ Computer Principles Lab · KidsLab',
+    back: 'Back',
+    title: 'Computer Principles Lab',
+    nogl: 'This browser cannot run the 3D motherboard. Try a newer browser.',
+    hudPhase: 'Next',
+    hudCycles: 'Cycles',
+    tip0: 'Tap “Micro-step” and watch the CPU fetch an instruction',
+    pgAdder: 'Adder',
+    pgCountdown: 'Countdown',
+    pgMultiply: 'Repeat-Add',
+    btnMicro: 'Micro-step',
+    btnInstr: 'Instruction',
+    btnAuto: 'Auto run',
+    btnPause: 'Pause',
+    btnReset: 'Reset',
+    btnClose: 'Hide',
+    btnClear: 'Clear',
+    panelTitle: 'Lab bench',
+    labInputs: 'Data in memory',
+    labSpeed: 'Clock speed',
+    spSlow: '🐢 Slow',
+    spFast: 'Fast ⚡',
+    labMem: 'Memory · 16 cells',
+    lgCode: 'code',
+    lgData: 'data',
+    logTitle: 'Lab notebook',
+    logEmpty: 'Each run that reaches HALT is saved here. Change the program or the numbers and run again to compare.',
+    lessonTitle: 'Things to look for',
+    lessonNote: 'A real CPU ticks billions of times a second — but it is still doing the same thing: fetch, decode, execute.',
+    viewFront: 'Front',
+    viewOblique: 'Angle',
+    viewTop: 'Top',
+    footTip: 'Drag to orbit · scroll to zoom · tap a chip to see its job',
+    musicOn: 'Turn music off',
+    musicOff: 'Turn music on',
+    sfxOn: 'Turn sound effects off',
+    sfxOff: 'Turn sound effects on',
+    theme: 'Switch theme',
+    speedLabel: 'Clock speed',
+    dec: (n) => n + ' minus 1',
+    inc: (n) => n + ' plus 1',
+    phases: { fetch: 'Fetch', decode: 'Decode', execute: 'Execute', halted: 'Halted' },
+    phaseNext: { fetch: '① Fetch', decode: '② Decode', execute: '③ Execute', halted: '⏹ Halted' },
+    sRam: 'RAM · programs and data together',
+    sCu: 'CU · Control Unit',
+    sReg: 'ACC · accumulator register',
+    sOut: 'OUT screen',
+    sAluIdle: 'waiting to compute…',
+    sOutEmpty: 'no output yet',
+    sPcHint: 'next one is here',
+    sZHint: 'was the last result 0?',
+    sAddrBus: 'ADDRESS BUS',
+    sDataBus: 'DATA BUS',
+    sCtrlBus: 'CONTROL',
+    sCuChip: 'CONTROL UNIT',
+    intro: (name) => name + ': micro-step through it, or press Auto run',
+    fetch: (a, text, pc) => '① Fetch: follow PC to cell ' + a + ', bring “' + text + '” into IR, PC becomes ' + pc,
+    decode: (m) => '② Decode: the CU understands — ' + m,
+    m: {
+      LOAD: (a) => 'copy the number in cell ' + a + ' into ACC',
+      ADD: (a) => 'ask the ALU to add cell ' + a + ' to ACC',
+      SUB: (a) => 'ask the ALU to take cell ' + a + ' away from ACC',
+      STORE: (a) => 'write ACC back into cell ' + a,
+      OUT: () => 'send ACC to the screen',
+      JMP: (a) => 'go to cell ' + a + ' next (a jump!)',
+      JZ: (a) => 'if the Z light is on (last result was 0), jump to cell ' + a,
+      HALT: () => 'the program is over — stop',
+    },
+    exLOAD: (v, a) => '③ Execute: ' + v + ' moved from cell ' + a + ' into ACC',
+    exALU: (x, op, y, r) => '③ Execute: the ALU works out ' + x + ' ' + op + ' ' + y + ' = ' + r + ' and puts it in ACC',
+    exWrap: (x, op, y, r) => '③ Execute: ' + x + ' ' + op + ' ' + y + ' is outside 0–255, so 8 bits keep only ' + r,
+    exSTORE: (v, a) => '③ Execute: ' + v + ' written into cell ' + a + ' — memory changed!',
+    exOUT: (v) => '③ Execute: the screen shows ' + v,
+    exJMP: (a) => '③ Execute: PC set to ' + a + ' — back round the loop!',
+    exJZyes: (a) => '③ Execute: Z is on, so PC jumps to ' + a,
+    exJZno: () => '③ Execute: Z is off — no jump, carry on',
+    halted: (c) => '🏁 Halted! ' + c + ' instruction cycles (' + c * 3 + ' ticks)',
+    fault: { 'bad-op': '⚠️ The CPU read a number it cannot understand and stopped', 'pc-out': '⚠️ PC ran off the end of memory — stopped', limit: '⚠️ Still looping after ' + MAX_CYCLES + ' cycles — safety brake' },
+    haltedTip: 'Already halted — press Reset to run again',
+    reset: 'Memory reloaded, PC back to 0',
+    inputSet: (a, v) => 'Data changed: cell ' + a + ' now holds ' + v + '. Run it again!',
+    autoOn: 'Auto running — the clock ticks on…',
+    autoOff: 'Paused — micro-step to watch slowly',
+    recorded: '📒 Saved to the notebook! Change the data or program and run again',
+    duplicate: 'Those numbers are already saved — change one and try again',
+    cleared: 'Notebook cleared',
+    done: '🎉 Three different runs saved! Open “Things to look for”',
+    nudge: 'Try Countdown and watch PC jump back',
+    skip: '⏩ Skipped to the end of this step',
+    parts: {
+      ram: ['🧠 Memory (RAM)', '16 little cells. The program (instructions) and the data live here together, one 8-bit binary number per cell. The CPU finds a cell by its address.'],
+      cu: ['🧭 Control Unit (CU)', 'The boss: PC remembers which cell holds the next instruction, IR holds the one being worked on. After decoding it sends control signals to the other parts.'],
+      alu: ['🔺 Arithmetic Logic Unit (ALU)', 'The calculator: adds or subtracts two numbers and hands the result back to ACC.'],
+      reg: ['💊 Register ACC', 'The CPU’s scratch pad, holding the number it just loaded or worked out. Z light: on when the last result was 0 — JZ uses it to decide.'],
+      out: ['📺 Output screen (OUT)', 'The OUT instruction sends ACC here — how the computer tells people the answer.'],
+      clock: ['⏱️ Clock crystal', 'Every tick the CPU takes one small step: fetch, decode or execute. Three ticks finish one instruction.'],
+    },
+    live: {
+      ram: (pc) => 'PC points at cell ' + pc + ' now.',
+      cu: (pc, ir) => 'PC = ' + pc + ', IR = ' + ir + '.',
+      alu: (e) => 'Last sum: ' + e,
+      aluIdle: 'Nothing computed yet.',
+      reg: (acc, bin, z) => 'ACC = ' + acc + ' (binary ' + bin + '), Z = ' + (z ? 1 : 0) + '.',
+      out: (list) => 'Output so far: ' + list,
+      outNone: 'No output yet.',
+      clock: (t, c) => t + ' ticks so far, ' + c + ' instructions done.',
+    },
+    recLine: (icon, name, ins, out, c) => icon + ' ' + name + '  ' + ins + ' → ' + out,
+    recCycles: (c) => c + ' cycles',
+    q: [
+      'Countdown from 3 and from 6: how many more cycles does 6 take? How many cycles does each extra number cost?',
+      'Repeat-Add: 3 × 5 and 5 × 3 give the same answer. Do they take the same number of cycles? Why does “how many times” matter more?',
+      'The number 13 is 0000 1101 in binary — it looks like the HALT instruction. How does the CPU know whether a cell holds an instruction or data?',
+    ],
+  },
+};
+
+let t = (key, ...args) => {
+  const v = I18N.zh[key];
+  return typeof v === 'function' ? v(...args) : v ?? key;
+};
+const $ = (id) => document.getElementById(id);
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lang = () => (document.documentElement.lang.startsWith('zh') ? 'zh' : 'en');
+const T = () => I18N[lang()];
+
+const audio = createAudio('kidslab.' + ID);
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem('kidslab.' + ID + '.' + key)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem('kidslab.' + ID + '.' + key, JSON.stringify(value)); } catch { /* private mode */ }
+  },
+};
+
+const setup = restoreSetup(store.get('setup', null));
+const state = {
+  program: setup.program,
+  inputs: setup.inputs,
+  machine: createMachine(setup.program, setup.inputs),
+  speed: snapSpeed(store.get('speed', 2)) ?? 2,
+  auto: false,
+  busy: false,
+  focus: null,
+  part: null,
+};
+let records = restoreRecords(store.get('records', []));
+let completed = goalReached(records);
+let coach = { key: 'tip0', args: [] };
+let scene3d = null;
+let unlocked = false;
+let lessonOpen = false;
+let runToken = 0;
+let lastInteract = performance.now();
+let stepped = false;
+let nudged = false;
+
+const panel = $('panel');
+const panelBody = $('panelBody');
+const panelHandle = $('panelHandle');
+const desktop = matchMedia('(min-width: 761px)');
+let panelOpen = desktop.matches;
+
+function setCoach(key, ...args) {
+  coach = { key, args };
+  $('coach').textContent = coachText();
+}
+function coachText() {
+  const { key, args } = coach;
+  if (key === 'decode') return T().decode(T().m[args[0]](args[1]));
+  if (key === 'fault') return T().fault[args[0]] ?? T().fault['bad-op'];
+  return t(key, ...args);
+}
+
+// ------------------------------------------------------------ views
+function viewOf(m, focus) {
+  return {
+    program: m.program,
+    mem: m.mem.map((value, addr) => {
+      const kind = cellKind(m.program, addr);
+      return { addr, value, kind, bin: nibbles(value), text: decode(value).text };
+    }),
+    pc: m.pc,
+    irText: m.ir === null ? '—' : decode(m.ir).text,
+    irBin: m.ir === null ? '---- ----' : nibbles(m.ir),
+    phase: m.phase,
+    acc: m.acc,
+    accBin: nibbles(m.acc),
+    z: m.z,
+    alu: m.alu,
+    out: m.out.slice(),
+    cycle: m.cycle,
+    halted: m.halted,
+    reason: m.reason,
+    focus: focus ?? null,
   };
-
-  const QUIZ = ['mem', 'cpu', 'input', 'output'];
-  const DEMO_PROGRAM = ['LOAD 4', 'ADD 5', 'STORE 6', 'HALT'];
-  const DEMO_DATA = { 4: 7, 5: 5, 6: 0 };
-  const SAVE_KEY = 'kidslab.cpu-lab';
-  const MUTE_KEY = 'kidslab.sound.muted';
-
-  // Stage 3: guided action sequence for 7 + 5 = 12
-  const PLAY_STEPS = [
-    { expect: 'fetch', op: 'LOAD 4' },
-    { expect: 'load', addr: 4, value: 7 },
-    { expect: 'fetch', op: 'ADD 5' },
-    { expect: 'load', addr: 5, value: 5 },
-    { expect: 'calc', mode: 'add', value: 5 },
-    { expect: 'fetch', op: 'STORE 6' },
-    { expect: 'calc', mode: 'store', addr: 6 },
-    { expect: 'fetch', op: 'HALT' },
-    { expect: 'calc', mode: 'halt' },
-  ];
-
-  const $ = (sel) => document.querySelector(sel);
-  const el = {
-    lang: $('#langBtn'),
-    theme: $('#themeBtn'),
-    sound: $('#soundBtn'),
-    reset: $('#resetBtn'),
-    phaseChip: $('#phaseChip'),
-    dots: $('#levelDots'),
-    watch: $('#watchLabel'),
-    mission: $('#missionTitle'),
-    cue: $('#missionCue'),
-    arena: $('#arena'),
-    prompt: $('#prompt'),
-    action: $('#actionBtn'),
-    actionLabel: $('#actionLabel'),
-    choiceRow: $('#choiceRow'),
-    hintBubble: $('#hintBubble'),
-    fx: $('#fxLayer'),
-    modal: $('#modal'),
-    modalMagic: $('#modalMagic'),
-    modalTitle: $('#modalTitle'),
-    modalBody: $('#modalBody'),
-    next: $('#nextBtn'),
+}
+function sceneLabels() {
+  const L = T();
+  return {
+    ram: L.sRam, cu: L.sCu, reg: L.sReg, out: L.sOut, aluIdle: L.sAluIdle, outEmpty: L.sOutEmpty,
+    pcHint: L.sPcHint, zHint: L.sZHint, zFlag: 'Z', phases: L.phases,
+    addrBus: L.sAddrBus, dataBus: L.sDataBus, ctrlBus: L.sCtrlBus, cuChip: L.sCuChip,
   };
+}
+function focusOf(event, prev) {
+  if (!event) return prev;
+  if (event.phase === 'fetch' && event.kind === 'fetch') return { addr: event.addr, mode: 'read' };
+  if (event.phase === 'decode') return prev;
+  if (['LOAD', 'ADD', 'SUB'].includes(event.kind)) return { addr: event.addr, mode: 'read' };
+  if (event.kind === 'STORE') return { addr: event.addr, mode: 'write' };
+  return null;
+}
 
-  let t = (key) => key;
-  let stage = 0;
-  let unlocked = 0;
-  let quizIndex = 0;
-  let promptType = '';
-  let hintTimer = 0;
-  let bubbleTimer = 0;
-  let audioContext = null;
-  let muted = false;
-  let busy = false;
-  let animToken = 0;
-
-  let machine = freshMachine();
-  let fdePhase = 'idle';
-  let fdeInstrIndex = 0;
-  let decodeText = '';
-  let playStep = 0;
-  let focusParts = null; // null | Set of part ids
-
-  try {
-    muted = localStorage.getItem(MUTE_KEY) === 'true';
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (saved && Number.isInteger(saved.stage) && Number.isInteger(saved.unlocked)) {
-      stage = Math.max(0, Math.min(2, saved.stage));
-      unlocked = Math.max(stage, Math.min(2, saved.unlocked));
-    }
-  } catch {
-    // optional storage
+// ------------------------------------------------------------ panel & layout
+function applyPanel() {
+  panel.classList.toggle('is-collapsed', !panelOpen);
+  panelBody.hidden = !panelOpen;
+  $('panelArrow').textContent = panelOpen ? '▾' : '▸';
+  panelHandle.setAttribute('aria-expanded', String(panelOpen));
+  updateInset();
+}
+let mobileReserve = null;
+function updateInset() {
+  if (!scene3d) return;
+  const coachBottom = $('coach').getBoundingClientRect().bottom + 6;
+  if (desktop.matches) {
+    const viewsTop = document.querySelector('.views').getBoundingClientRect().top;
+    scene3d.setInset(panelOpen ? (panel.offsetWidth + 24) / 2 : 0, coachBottom, Math.max(0, innerHeight - viewsTop + 4));
+    return;
   }
+  if (!panelOpen || !mobileReserve) mobileReserve = { top: coachBottom, bottom: innerHeight - panel.getBoundingClientRect().top + 6 };
+  scene3d.setInset(0, mobileReserve.top, mobileReserve.bottom);
+}
+panelHandle.addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  audio.click();
+  applyPanel();
+});
+desktop.addEventListener?.('change', () => updateInset());
 
-  function freshMachine() {
-    const mem = Array.from({ length: 7 }, () => ({ kind: 'empty', text: '?', value: 0 }));
-    DEMO_PROGRAM.forEach((text, i) => {
-      mem[i] = { kind: 'code', text, value: 0 };
-    });
-    Object.entries(DEMO_DATA).forEach(([addr, value]) => {
-      mem[Number(addr)] = { kind: 'data', text: String(value), value };
-    });
-    return {
-      pc: 0,
-      ir: '—',
-      a: 0,
-      out: null,
-      halted: false,
-      mem,
-      hotPart: '',
-      hotReg: '',
-      touchAddr: -1,
-      linkHot: false,
-      outLit: false,
-    };
+// ------------------------------------------------------------ render
+function renderHud() {
+  const m = state.machine;
+  $('pcVal').textContent = m.halted ? '—' : String(m.pc);
+  $('phaseVal').textContent = T().phaseNext[m.phase] ?? m.phase;
+  $('phaseVal').dataset.phase = m.phase;
+  $('cycleVal').textContent = String(m.cycle);
+}
+function renderControls() {
+  for (const b of document.querySelectorAll('button[data-program]')) b.setAttribute('aria-pressed', String(b.dataset.program === state.program));
+  const halted = state.machine.halted;
+  $('microBtn').disabled = halted && !state.busy;
+  $('instrBtn').disabled = halted || state.auto;
+  $('autoBtn').disabled = halted;
+  $('autoBtn').setAttribute('aria-pressed', String(state.auto));
+  $('autoText').textContent = t(state.auto ? 'btnPause' : 'btnAuto');
+  $('autoIcon').textContent = state.auto ? '⏸' : '⏯';
+  $('microBtn').setAttribute('aria-busy', String(state.busy));
+  $('speedOut').textContent = String(state.speed);
+  $('speedRange').value = String(state.speed);
+}
+function renderInputs() {
+  const p = PROGRAMS[state.program];
+  const L = lang();
+  $('inputs').innerHTML = p.inputs.map((s) => {
+    const v = state.inputs[s.key];
+    return '<div class="input" data-key="' + s.key + '">'
+      + '<span class="input__label">' + esc(s.label[L]) + ' <small>@' + s.addr + '</small></span>'
+      + '<button class="stepper" type="button" data-key="' + s.key + '" data-delta="-1" aria-label="' + esc(t('dec', s.label[L])) + '"' + (v <= s.min ? ' disabled' : '') + '>−</button>'
+      + '<b class="input__val" id="in-' + s.key + '">' + v + '</b>'
+      + '<button class="stepper" type="button" data-key="' + s.key + '" data-delta="1" aria-label="' + esc(t('inc', s.label[L])) + '"' + (v >= s.max ? ' disabled' : '') + '>+</button>'
+      + '<input type="range" min="' + s.min + '" max="' + s.max + '" step="1" value="' + v + '" data-key="' + s.key + '" aria-label="' + esc(s.label[L]) + '" />'
+      + '</div>';
+  }).join('');
+}
+function renderMem() {
+  const m = state.machine;
+  const f = state.focus;
+  $('memList').innerHTML = m.mem.map((value, a) => {
+    const kind = cellKind(m.program, a);
+    const meaning = kind === 'code' ? decode(value).text : kind === 'empty' ? '·' : String(value);
+    const cls = 'mem__cell mem__cell--' + kind + (m.pc === a && !m.halted ? ' is-pc' : '') + (f && f.addr === a ? ' is-focus is-' + f.mode : '');
+    return '<li class="' + cls + '" data-addr="' + a + '"><span class="mem__addr">' + String(a).padStart(2, '0') + '</span>'
+      + '<span class="mem__bin">' + nibbles(value) + '</span><span class="mem__txt">' + esc(meaning) + '</span></li>';
+  }).join('');
+}
+function renderPart() {
+  const p = state.part;
+  $('partWrap').hidden = !p;
+  if (!p) return;
+  const L = T();
+  const m = state.machine;
+  const [title, text] = L.parts[p];
+  $('partTitle').textContent = title;
+  $('partText').textContent = text;
+  let live = '';
+  if (p === 'ram') live = L.live.ram(m.pc);
+  else if (p === 'cu') live = L.live.cu(m.pc, m.ir === null ? '—' : decode(m.ir).text);
+  else if (p === 'alu') live = m.alu ? L.live.alu(m.alu.x + ' ' + m.alu.op + ' ' + m.alu.y + ' = ' + m.alu.r) : L.live.aluIdle;
+  else if (p === 'reg') live = L.live.reg(m.acc, nibbles(m.acc), m.z);
+  else if (p === 'out') live = m.out.length ? L.live.out(m.out.join(', ')) : L.live.outNone;
+  else if (p === 'clock') live = L.live.clock(m.ticks, m.cycle);
+  $('partLive').textContent = live;
+}
+function recInputs(r) {
+  const p = PROGRAMS[r.program];
+  if (r.program === 'adder') return r.inputs.a + ' + ' + r.inputs.b;
+  if (r.program === 'multiply') return r.inputs.a + ' × ' + r.inputs.b;
+  return p.inputs.map((s) => s.label[lang()] + ' ' + r.inputs[s.key]).join(' ');
+}
+function renderLog() {
+  $('logEmpty').hidden = records.length > 0;
+  $('logList').hidden = records.length === 0;
+  $('clearBtn').hidden = records.length === 0;
+  const L = lang();
+  $('logList').innerHTML = records.slice().reverse().map((r) => {
+    const p = PROGRAMS[r.program];
+    return '<li data-program="' + r.program + '"><p class="log__line">' + esc(t('recLine', p.icon, p.name[L], recInputs(r), r.out.join(' '), r.cycles)) + '</p>'
+      + '<p class="log__meta"><span>⏱ ' + esc(t('recCycles', r.cycles)) + '</span><span>🕹 ' + r.cycles * 3 + '</span></p></li>';
+  }).join('');
+}
+function renderLesson() {
+  const qs = t('q');
+  ['lesson1', 'lesson2', 'lesson3'].forEach((id, i) => { $(id).textContent = '🔎 ' + qs[i]; });
+  $('lessonWrap').hidden = !goalReached(records);
+  $('lessonBody').hidden = !lessonOpen;
+  $('lessonArrow').textContent = lessonOpen ? '▾' : '▸';
+  $('lessonBtn').setAttribute('aria-expanded', String(lessonOpen));
+}
+function renderAll() {
+  renderHud();
+  renderControls();
+  renderMem();
+  renderPart();
+  renderLog();
+  renderLesson();
+}
+function renderChrome() {
+  document.title = t('doc');
+  $('langBtn').textContent = lang() === 'zh' ? 'EN' : '中';
+  $('themeBtn').textContent = document.documentElement.dataset.theme === 'light' ? '🌙' : '☀️';
+  $('themeBtn').setAttribute('aria-label', t('theme'));
+  $('musicBtn').textContent = audio.musicOn ? '♫' : '♪';
+  $('musicBtn').setAttribute('aria-pressed', String(audio.musicOn));
+  $('musicBtn').setAttribute('aria-label', t(audio.musicOn ? 'musicOn' : 'musicOff'));
+  $('soundBtn').textContent = audio.sfxOn ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(audio.sfxOn));
+  $('soundBtn').setAttribute('aria-label', t(audio.sfxOn ? 'sfxOn' : 'sfxOff'));
+  $('speedRange').setAttribute('aria-label', t('speedLabel'));
+  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-label', b.textContent.trim());
+  $('coach').textContent = coachText();
+  renderInputs();
+  renderAll();
+  scene3d?.setLabels(sceneLabels());
+  scene3d?.setMachine(viewOf(state.machine, state.focus));
+  requestAnimationFrame(updateInset);
+}
+
+// ------------------------------------------------------------ actions
+async function unlockAll() {
+  if (unlocked) return;
+  unlocked = true;
+  window.cool?.stage?.('observe');
+  await audio.unlock();
+}
+const touch = () => { lastInteract = performance.now(); unlockAll(); };
+const persist = () => store.set('setup', { program: state.program, inputs: state.inputs });
+
+function soundFor(event) {
+  if (!event) return;
+  audio.tick(event.phase);
+  if (event.kind === 'ADD' || event.kind === 'SUB') setTimeout(() => audio.alu(), 250);
+  if (event.kind === 'OUT') setTimeout(() => audio.screen(), 250);
+  if ((event.kind === 'JMP' || event.kind === 'JZ') && event.jumped) audio.jump();
+}
+
+function coachFor(event, m) {
+  if (!event) return;
+  if (event.kind === 'fault') { setCoach('fault', event.reason); return; }
+  if (event.phase === 'fetch') { setCoach('fetch', event.addr, event.value === undefined ? '' : decode(event.value).text, event.pcAfter); return; }
+  if (event.phase === 'decode') { setCoach('decode', event.op, event.addr); return; }
+  switch (event.kind) {
+    case 'LOAD': setCoach('exLOAD', event.value, event.addr); break;
+    case 'ADD': case 'SUB': setCoach(m.alu?.wrapped ? 'exWrap' : 'exALU', event.x, m.alu.op, event.y, event.value); break;
+    case 'STORE': setCoach('exSTORE', event.value, event.addr); break;
+    case 'OUT': setCoach('exOUT', event.value); break;
+    case 'JMP': setCoach('exJMP', event.addr); break;
+    case 'JZ': if (event.jumped) setCoach('exJZyes', event.addr); else setCoach('exJZno'); break;
+    default: break;
   }
+}
 
-  function persist() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ stage, unlocked }));
-    } catch {
-      // optional
-    }
+// One micro-step with its animation. Resolves false when the run was reset meanwhile.
+async function microStep() {
+  const token = runToken;
+  const before = state.machine;
+  if (before.halted) return false;
+  const { machine: next, event } = step(before);
+  const focus = focusOf(event, state.focus);
+  state.busy = true;
+  stepped = true;
+  renderControls();
+  coachFor(event, next);
+  soundFor(event);
+  if (scene3d) await scene3d.play(event, viewOf(next, focus));
+  if (token !== runToken) return false;
+  state.machine = next;
+  state.focus = focus;
+  state.busy = false;
+  if (next.halted) onHalt(next, event);
+  renderAll();
+  return true;
+}
+
+function onHalt(m, event) {
+  state.auto = false;
+  if (m.reason !== 'halt') { audio.nope(); setCoach('fault', m.reason); return; }
+  audio.halt();
+  window.cool?.track?.('halt', { program: m.program, cycles: m.cycle });
+  const res = addRecord(records, makeRecord(m));
+  if (!res.ok) { setCoach('halted', m.cycle); return; }
+  records = res.records;
+  store.set('records', records);
+  setTimeout(() => audio.record(), 420);
+  scene3d?.celebrate();
+  if (!completed && goalReached(records)) {
+    completed = true;
+    lessonOpen = true;
+    setTimeout(() => audio.cheer(), 700);
+    setCoach('done');
+    window.cool?.complete?.();
+  } else {
+    setCoach('halted', m.cycle);
   }
+  renderLog();
+  renderLesson();
+}
 
-  function ensureAudio() {
-    if (muted) return null;
-    try {
-      const Ctor = window.AudioContext || window.webkitAudioContext;
-      if (!Ctor) return null;
-      audioContext ||= new Ctor();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      return audioContext;
-    } catch {
-      return null;
-    }
+async function doMicro() {
+  if (state.busy) { scene3d?.skip(); return; }
+  if (state.machine.halted) { audio.nope(); setCoach('haltedTip'); return; }
+  if (state.auto) stopAuto();
+  await microStep();
+}
+async function doInstruction() {
+  if (state.busy) { scene3d?.skip(); return; }
+  if (state.machine.halted) { audio.nope(); setCoach('haltedTip'); return; }
+  if (state.auto) return;
+  window.cool?.track?.('step-instruction', { program: state.program });
+  do {
+    if (!(await microStep())) return;
+  } while (!state.machine.halted && state.machine.phase !== 'fetch' && !state.auto);
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function autoRun() {
+  const token = runToken;
+  while (state.auto && token === runToken && !state.machine.halted) {
+    if (state.busy) { await wait(40); continue; }
+    if (!(await microStep())) return;
+    await wait([260, 160, 90, 40, 10][state.speed - 1] ?? 120);
   }
+  if (token === runToken) { state.auto = false; renderControls(); }
+}
+function startAuto() {
+  if (state.machine.halted) { audio.nope(); setCoach('haltedTip'); return; }
+  state.auto = true;
+  setCoach('autoOn');
+  audio.click();
+  window.cool?.track?.('auto-run', { program: state.program, speed: state.speed });
+  renderControls();
+  autoRun();
+}
+function stopAuto() {
+  state.auto = false;
+  renderControls();
+}
 
-  function tone(kind) {
-    const ctx = ensureAudio();
-    if (!ctx) return;
-    const patterns = {
-      tap: [[320, 0, 0.05, 0.04]],
-      bus: [[260, 0, 0.06, 0.035], [390, 0.05, 0.07, 0.04]],
-      wrong: [[180, 0, 0.12, 0.05], [130, 0.1, 0.14, 0.045]],
-      correct: [[440, 0, 0.07, 0.045], [580, 0.07, 0.11, 0.055]],
-      complete: [[392, 0, 0.09, 0.045], [523, 0.09, 0.11, 0.055], [659, 0.2, 0.16, 0.06]],
-    };
-    const now = ctx.currentTime;
-    for (const [freq, offset, dur, vol] of patterns[kind] || patterns.tap) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = kind === 'wrong' ? 'square' : 'sine';
-      o.frequency.setValueAtTime(freq, now + offset);
-      g.gain.setValueAtTime(0.0001, now + offset);
-      g.gain.exponentialRampToValueAtTime(vol, now + offset + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
-      o.connect(g).connect(ctx.destination);
-      o.start(now + offset);
-      o.stop(now + offset + dur + 0.02);
-    }
+function resetMachine(coachKey = 'reset', ...args) {
+  runToken += 1;
+  state.auto = false;
+  scene3d?.skip();
+  state.busy = false;
+  state.machine = createMachine(state.program, state.inputs);
+  state.focus = null;
+  setCoach(coachKey, ...args);
+  renderAll();
+  scene3d?.setMachine(viewOf(state.machine, null));
+}
+function setProgram(id) {
+  if (!isProgram(id)) return;
+  if (id === state.program && state.machine.ticks === 0) return;
+  state.program = id;
+  state.inputs = sanitizeInputs(id, store.get('inputs.' + id, null));
+  persist();
+  audio.program();
+  renderInputs();
+  resetMachine('intro', PROGRAMS[id].icon + ' ' + PROGRAMS[id].name[lang()]);
+  window.cool?.track?.('switch-program', { program: id });
+}
+function setInput(key, raw) {
+  const p = PROGRAMS[state.program];
+  const spec = p.inputs.find((s) => s.key === key);
+  if (!spec) return;
+  const next = sanitizeInputs(state.program, { ...state.inputs, [key]: raw });
+  if (next[key] === state.inputs[key] && state.machine.ticks === 0) { renderInputs(); return; }
+  state.inputs = next;
+  store.set('inputs.' + state.program, next);
+  persist();
+  audio.tune((next[key] - spec.min) / Math.max(1, spec.max - spec.min));
+  resetMachine('inputSet', spec.addr, next[key]);
+  // keep the slider focus: update values in place instead of rebuilding when possible
+  const box = document.querySelector('.input[data-key="' + key + '"]');
+  if (box) {
+    box.querySelector('.input__val').textContent = String(next[key]);
+    box.querySelector('input').value = String(next[key]);
+    box.querySelector('[data-delta="-1"]').disabled = next[key] <= spec.min;
+    box.querySelector('[data-delta="1"]').disabled = next[key] >= spec.max;
   }
+}
+function setSpeed(v) {
+  const s = snapSpeed(v);
+  if (s === null) return;
+  state.speed = s;
+  store.set('speed', s);
+  scene3d?.setSpeed(s);
+  audio.tune((s - 1) / 4);
+  renderControls();
+}
+function showPart(part) {
+  if (!part) { state.part = null; scene3d?.setSelected(null); renderPart(); return; }
+  state.part = part;
+  audio.pick();
+  scene3d?.setSelected(part);
+  if (!panelOpen) { panelOpen = true; applyPanel(); }
+  renderPart();
+  $('partWrap').scrollIntoView?.({ block: 'nearest' });
+  window.cool?.track?.('inspect-part', { part });
+}
 
-  function wait(ms) {
-    return new Promise((resolve) => window.setTimeout(resolve, ms));
-  }
-
-  function kidOp(text) {
-    return t('opKid')[text] || text;
-  }
-
-  function setPrompt(message, type = '') {
-    el.prompt.textContent = message;
-    promptType = type;
-    el.prompt.classList.toggle('is-error', type === 'error');
-    el.prompt.classList.toggle('is-success', type === 'success');
-  }
-
-  function showToast(message) {
-    const old = el.arena.querySelector('.toast');
-    if (old) old.remove();
-    const node = document.createElement('div');
-    node.className = 'toast';
-    node.textContent = message;
-    el.arena.appendChild(node);
-    window.setTimeout(() => node.remove(), 1200);
-  }
-
-  function showBubble(message) {
-    el.hintBubble.hidden = false;
-    el.hintBubble.textContent = message;
-    clearTimeout(bubbleTimer);
-    bubbleTimer = window.setTimeout(() => {
-      el.hintBubble.hidden = true;
-    }, 2800);
-  }
-
-  function scheduleHint() {
-    clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => {
-      if (!el.modal.hidden || busy) return;
-      showBubble(t('hints')[stage]);
-    }, 5000);
-  }
-
-  function centerOf(node) {
-    if (!node) {
-      return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    }
-    const r = node.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  }
-
-  function flyPacket(label, fromNode, toNode, ms = 420) {
-    return new Promise((resolve) => {
-      const from = centerOf(fromNode);
-      const to = centerOf(toNode);
-      const packet = document.createElement('div');
-      packet.className = 'packet';
-      packet.textContent = label;
-      packet.style.left = `${from.x}px`;
-      packet.style.top = `${from.y}px`;
-      el.fx.appendChild(packet);
-      tone('bus');
-      requestAnimationFrame(() => {
-        packet.style.left = `${to.x}px`;
-        packet.style.top = `${to.y}px`;
-      });
-      window.setTimeout(() => {
-        packet.classList.add('is-gone');
-        window.setTimeout(() => {
-          packet.remove();
-          resolve();
-        }, 180);
-      }, ms);
-    });
-  }
-
-  function displayCell(cell) {
-    if (!cell || cell.kind === 'empty') return '?';
-    if (cell.kind === 'data') return String(cell.value);
-    return kidOp(cell.text);
-  }
-
-  function applyOp(state, text) {
-    const parts = String(text).trim().split(/\s+/);
-    const op = (parts[0] || '').toUpperCase();
-    const arg = parts[1] !== undefined ? Number(parts[1]) : null;
-    const next = {
-      ...state,
-      mem: state.mem.map((cell) => ({ ...cell })),
-      hotPart: 'cpu',
-      hotReg: 'a',
-      touchAddr: -1,
-      linkHot: false,
-    };
-
-    if (op === 'LOAD' && Number.isFinite(arg)) {
-      const val = next.mem[arg]?.value ?? 0;
-      next.a = val;
-      next.touchAddr = arg;
-      next.hotPart = 'mem';
-      next.linkHot = true;
-      return { state: next, kind: 'load', addr: arg, value: val };
-    }
-    if (op === 'ADD' && Number.isFinite(arg)) {
-      const val = next.mem[arg]?.value ?? 0;
-      next.a += val;
-      next.touchAddr = arg;
-      next.hotPart = 'mem';
-      next.linkHot = true;
-      return { state: next, kind: 'add', addr: arg, value: val, result: next.a };
-    }
-    if (op === 'STORE' && Number.isFinite(arg)) {
-      next.mem[arg] = { kind: 'data', text: String(next.a), value: next.a };
-      next.touchAddr = arg;
-      next.hotPart = 'mem';
-      next.linkHot = true;
-      return { state: next, kind: 'store', addr: arg, value: next.a };
-    }
-    if (op === 'HALT') {
-      next.halted = true;
-      next.hotReg = '';
-      next.out = next.a;
-      next.outLit = true;
-      next.hotPart = 'output';
-      return { state: next, kind: 'halt', value: next.a };
-    }
-    return { state: next, kind: 'noop' };
-  }
-
-  function renderDots() {
-    el.dots.innerHTML = [0, 1, 2].map((index) =>
-      `<button class="dot ${index === stage ? 'is-active' : ''} ${index < unlocked ? 'is-done' : ''}" type="button" data-level="${index}" aria-label="${t('levels')[index]}" ${index > unlocked ? 'disabled' : ''}></button>`).join('');
-    el.dots.querySelectorAll('[data-level]').forEach((btn) => {
-      btn.addEventListener('click', () => setStage(Number(btn.dataset.level)));
-    });
-  }
-
-  function deviceClass(id, extra = '') {
-    const dim = focusParts && !focusParts.has(id) ? 'is-dim' : '';
-    const hot = machine.hotPart === id ? 'is-hot' : '';
-    const target = stage === 0 && QUIZ[quizIndex] === id ? 'is-target' : '';
-    return `device device--${id === 'input' ? 'in' : id === 'output' ? 'out' : id} ${dim} ${hot} ${target} ${extra}`.trim();
-  }
-
-  function renderMemGrid() {
-    return `<div class="mem-grid">${machine.mem.map((cell, addr) => {
-      const cls = [
-        'cell',
-        cell.kind === 'code' ? 'is-code' : '',
-        cell.kind === 'data' ? 'is-data' : '',
-        addr === machine.pc ? 'is-pc' : '',
-        addr === machine.touchAddr ? 'is-touch' : '',
-      ].filter(Boolean).join(' ');
-      return `<div class="${cls}" data-cell="${addr}"><b>${addr}</b><code>${displayCell(cell)}</code></div>`;
-    }).join('')}</div>`;
-  }
-
-  function renderCpuBody() {
-    const irShow = !machine.ir || machine.ir === '—' ? t('outDash') : kidOp(machine.ir);
-    return `
-      <div class="regs">
-        <div class="reg ${machine.hotReg === 'pc' ? 'is-hot' : ''}" data-reg="pc"><span>${t('regPc')}</span><strong>${machine.pc}</strong></div>
-        <div class="reg ${machine.hotReg === 'ir' ? 'is-hot' : ''}" data-reg="ir"><span>${t('regIr')}</span><code>${irShow}</code></div>
-        <div class="reg ${machine.hotReg === 'a' ? 'is-hot' : ''}" data-reg="a"><span>${t('regA')}</span><strong data-notebook>${machine.a}</strong></div>
-      </div>
-      <div class="decode-flash ${decodeText ? 'is-on' : ''}" data-decode>${decodeText || ''}</div>`;
-  }
-
-  function renderFullComputer(interactiveParts = false) {
-    const names = t('partNames');
-    const icons = t('partIcons');
-    const tag = (id) => interactiveParts ? '' : `<span class="device__tag">${names[id]}</span>`;
-    const wrap = (id, body) => interactiveParts
-      ? `<button class="${deviceClass(id)}" type="button" data-part="${id}" aria-label="${names[id]}">
-          <span class="device__icon" aria-hidden="true">${icons[id]}</span>
-          <span class="device__name">${names[id]}</span>
-          ${body}
-        </button>`
-      : `<div class="${deviceClass(id)}" data-part="${id}">
-          <span class="device__icon" aria-hidden="true">${icons[id]}</span>
-          <span class="device__name">${names[id]}</span>
-          ${tag(id)}
-          ${body}
-        </div>`;
-
-    const inBody = `<div class="io-value" data-io="in">${t('inDemo')}</div>`;
-    const outVal = machine.out === null || machine.out === undefined ? t('outDash') : machine.out;
-    const outBody = `<div class="io-value ${machine.outLit ? 'is-lit' : ''}" data-io="out">${outVal}</div>`;
-    const cpuBody = `<div class="device__body">${renderCpuBody()}</div>`;
-    const memBody = `<div class="device__body">${renderMemGrid()}</div>`;
-    const linkHot = machine.linkHot ? 'is-hot' : '';
-
-    return `
-      <div class="stage">
-        <div class="stage-grid">
-          <div class="slot-mem">${wrap('mem', memBody)}</div>
-          <div class="slot-link-v"><span class="flow-arrow ${linkHot}" aria-hidden="true">↕</span></div>
-          <div class="slot-in">${wrap('input', inBody)}</div>
-          <div class="slot-arr-l"><span class="flow-arrow" aria-hidden="true">→</span></div>
-          <div class="slot-cpu">${wrap('cpu', cpuBody)}</div>
-          <div class="slot-arr-r"><span class="flow-arrow" aria-hidden="true">→</span></div>
-          <div class="slot-out">${wrap('output', outBody)}</div>
-        </div>
-      </div>`;
-  }
-
-  function renderPlayComputer() {
-    const names = t('partNames');
-    const icons = t('partIcons');
-    const phase = fdePhase === 'idle' ? 'idle' : fdePhase;
-    const linkHot = machine.linkHot ? 'is-hot' : '';
-    const outVal = machine.out === null || machine.out === undefined ? t('outDash') : machine.out;
-    return `
-      <div class="stage stage--play">
-        <div class="phase-bar" aria-hidden="true">
-          <span class="phase-pill ${phase === 'fetch' ? 'is-active' : ''} ${['decode', 'execute', 'done'].includes(phase) || fdeInstrIndex > 0 ? 'is-done' : ''}">${t('phaseFetch')}</span>
-          <span class="phase-pill ${phase === 'decode' ? 'is-active' : ''} ${['execute', 'done'].includes(phase) ? 'is-done' : ''}">${t('phaseDecode')}</span>
-          <span class="phase-pill ${phase === 'execute' ? 'is-active' : ''} ${phase === 'done' ? 'is-done' : ''}">${t('phaseExecute')}</span>
-        </div>
-        <div class="play-board">
-          <div class="play-grid">
-            <div class="${deviceClass('mem')}" data-part="mem">
-              <span class="device__icon" aria-hidden="true">${icons.mem}</span>
-              <span class="device__name">${names.mem}</span>
-              <div class="device__body">${renderMemGrid()}</div>
-            </div>
-            <div class="play-link ${linkHot}" aria-hidden="true">↔</div>
-            <div class="${deviceClass('cpu')}" data-part="cpu">
-              <span class="device__icon" aria-hidden="true">${icons.cpu}</span>
-              <span class="device__name">${names.cpu}</span>
-              <div class="device__body">${renderCpuBody()}</div>
-            </div>
-          </div>
-          <div class="play-out">
-            <div class="${deviceClass('output')}" data-part="output">
-              <span class="device__icon" aria-hidden="true">${icons.output}</span>
-              <span class="device__name">${names.output}</span>
-              <div class="io-value ${machine.outLit ? 'is-lit' : ''}" data-io="out">${outVal}</div>
-            </div>
-          </div>
-        </div>
-      </div>`;
-  }
-
-  function renderQuiz() {
-    const names = t('partNames');
-    const icons = t('partIcons');
-    const done = new Set(QUIZ.slice(0, quizIndex));
-    const order = ['input', 'cpu', 'mem', 'output'];
-    el.arena.innerHTML = `
-      <div class="stage">
-        <div class="quiz-grid">
-          ${order.map((id) => `
-            <button class="quiz-tile quiz-tile--${id === 'input' ? 'in' : id === 'output' ? 'out' : id} ${QUIZ[quizIndex] === id ? 'is-target' : ''} ${done.has(id) ? 'is-done' : ''}" type="button" data-part="${id}" aria-label="${names[id]}">
-              <span class="device__icon" aria-hidden="true">${icons[id]}</span>
-              <span class="device__name">${names[id]}</span>
-            </button>`).join('')}
-        </div>
-      </div>`;
-    el.arena.querySelectorAll('[data-part]').forEach((btn) => {
-      btn.addEventListener('click', () => onPartTap(btn.dataset.part, btn));
-    });
-  }
-
-  function renderArena() {
-    if (stage === 0) {
-      renderQuiz();
-      return;
-    }
-    if (stage === 1) {
-      el.arena.innerHTML = renderPlayComputer();
-      return;
-    }
-    // stage 2 — full computer, you are CPU
-    focusParts = null;
-    const names = t('partNames');
-    const icons = t('partIcons');
-    const outVal = machine.out === null || machine.out === undefined ? t('outDash') : machine.out;
-    const linkHot = machine.linkHot ? 'is-hot' : '';
-    el.arena.innerHTML = `
-      <div class="stage">
-        <div class="you-badge">🧠 ${t('playYou')}</div>
-        <div class="stage-grid">
-          <div class="slot-mem">
-            <div class="${deviceClass('mem')}" data-part="mem">
-              <span class="device__icon" aria-hidden="true">${icons.mem}</span>
-              <span class="device__name">${names.mem}</span>
-              <div class="device__body">${renderMemGrid()}</div>
-            </div>
-          </div>
-          <div class="slot-link-v"><span class="flow-arrow ${linkHot}" aria-hidden="true">↕</span></div>
-          <div class="slot-in">
-            <div class="${deviceClass('input')}" data-part="input">
-              <span class="device__icon" aria-hidden="true">${icons.input}</span>
-              <span class="device__name">${names.input}</span>
-              <div class="io-value" data-io="in">${t('inDemo')}</div>
-            </div>
-          </div>
-          <div class="slot-arr-l"><span class="flow-arrow" aria-hidden="true">→</span></div>
-          <div class="slot-cpu">
-            <div class="${deviceClass('cpu')}" data-part="cpu">
-              <span class="device__icon" aria-hidden="true">${icons.cpu}</span>
-              <span class="device__name">${names.cpu}</span>
-              <div class="device__body">${renderCpuBody()}</div>
-            </div>
-          </div>
-          <div class="slot-arr-r"><span class="flow-arrow" aria-hidden="true">→</span></div>
-          <div class="slot-out">
-            <div class="${deviceClass('output')}" data-part="output">
-              <span class="device__icon" aria-hidden="true">${icons.output}</span>
-              <span class="device__name">${names.output}</span>
-              <div class="io-value ${machine.outLit ? 'is-lit' : ''}" data-io="out">${outVal}</div>
-            </div>
-          </div>
-        </div>
-      </div>`;
-  }
-
-  function renderActions() {
-    if (stage === 0) {
-      el.action.hidden = true;
-      el.choiceRow.hidden = true;
-      el.choiceRow.innerHTML = '';
-      return;
-    }
-    if (stage === 1) {
-      el.choiceRow.hidden = true;
-      el.choiceRow.innerHTML = '';
-      el.action.hidden = false;
-      el.action.disabled = busy || fdePhase === 'done';
-      el.actionLabel.textContent = t('stepNext');
-      return;
-    }
-    el.action.hidden = true;
-    el.choiceRow.hidden = false;
-    const disabled = busy || playStep >= PLAY_STEPS.length ? 'disabled' : '';
-    el.choiceRow.innerHTML = `
-      <button class="choice" type="button" data-act="fetch" ${disabled}>${t('actFetch')}</button>
-      <button class="choice" type="button" data-act="load" ${disabled}>${t('actLoad')}</button>
-      <button class="choice" type="button" data-act="calc" ${disabled}>${t('actCalc')}</button>`;
-    el.choiceRow.querySelectorAll('[data-act]').forEach((btn) => {
-      btn.addEventListener('click', () => onPlayChoice(btn.dataset.act, btn));
-    });
-  }
-
-  function render() {
-    document.body.dataset.stage = String(stage);
-    el.watch.textContent = t('watchLabels')[stage];
-    el.mission.textContent = stage === 0 ? t('quizAsks')[quizIndex] : t('missions')[stage];
-    el.cue.textContent = t('cues')[stage];
-    el.phaseChip.textContent = `${stage + 1} / 3`;
-    el.sound.textContent = muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-label', muted ? t('soundOff') : t('soundOn'));
-    el.sound.setAttribute('aria-pressed', String(muted));
-    el.theme.setAttribute('aria-label', t('theme'));
-    el.reset.setAttribute('aria-label', t('reset'));
-    el.prompt.classList.toggle('is-error', promptType === 'error');
-    el.prompt.classList.toggle('is-success', promptType === 'success');
-
-    renderDots();
-    renderArena();
-    renderActions();
-  }
-
-  async function onPartTap(part, btn) {
-    if (stage !== 0 || !el.modal.hidden || busy) return;
-    const expect = QUIZ[quizIndex];
-    if (part === expect) {
-      busy = true;
-      tone('correct');
-      btn.classList.add('is-correct');
-      window.cool?.track?.('identify_part', { value: quizIndex + 1 });
-      showToast(t('quizOk')[part]);
-      setPrompt(t('quizOk')[part], 'success');
-      await wait(700);
-      quizIndex += 1;
-      busy = false;
-      if (quizIndex >= QUIZ.length) {
-        completeStage(t('quizDoneTitle'), simpleBody(t('quizDoneText')), '🖥️✨', false);
-      } else {
-        promptType = '';
-        setPrompt(t('starts')[0]);
-        render();
-        scheduleHint();
-      }
-      return;
-    }
-    tone('wrong');
-    btn.classList.add('is-wrong');
-    window.setTimeout(() => btn.classList.remove('is-wrong'), 350);
-    setPrompt(t('quizBad'), 'error');
-    window.cool?.track?.('wrong_part');
-    scheduleHint();
-  }
-
-  function simpleBody(text) {
-    return `<p>${text}</p>`;
-  }
-
-  function summaryBody() {
-    const flow = t('summaryFlow');
-    const kids = t('summaryKids');
-    const formal = t('summaryFormal');
-    return `
-      <div class="summary-flow">
-        ${flow.map((item, i) => `<span style="animation-delay:${i * 0.12}s">${item}${i < flow.length - 1 ? ' ↓' : ''}</span>`).join('')}
-      </div>
-      <p>${t('playDoneLine')}</p>
-      <div class="summary-terms">
-        ${kids.map((item, i) => `<span class="term" style="animation-delay:${0.5 + i * 0.15}s">${item}</span>`).join('')}
-      </div>
-      <div class="summary-terms">
-        ${formal.map((item, i) => `<span class="term term--formal" style="animation-delay:${1.1 + i * 0.15}s">${item}</span>`).join('')}
-      </div>`;
-  }
-
-  async function stepFde() {
-    if (stage !== 1 || fdePhase === 'done' || busy) return;
-    const token = ++animToken;
-    busy = true;
-    el.action.disabled = true;
-
-    try {
-      if (fdePhase === 'idle' || fdePhase === 'execute') {
-        if (machine.halted || fdeInstrIndex >= DEMO_PROGRAM.length) {
-          fdePhase = 'done';
-          setPrompt(t('fdePrompt').done, 'success');
-          completeStage(t('fdeDoneTitle'), simpleBody(t('fdeDoneText')), '⚙️✨', false);
-          return;
-        }
-
-        // ① fetch
-        fdePhase = 'fetch';
-        decodeText = '';
-        machine.hotPart = 'mem';
-        machine.hotReg = 'pc';
-        machine.touchAddr = machine.pc;
-        machine.linkHot = true;
-        const ir = machine.mem[machine.pc]?.text || '???';
-        setPrompt(t('fdePrompt').fetch);
-        render();
-        const cell = el.arena.querySelector(`[data-cell="${machine.pc}"]`);
-        const cpu = el.arena.querySelector('[data-part="cpu"]');
-        await flyPacket(kidOp(ir), cell, cpu);
-        if (token !== animToken) return;
-
-        machine.ir = ir;
-        machine.hotPart = 'cpu';
-        machine.hotReg = 'ir';
-        machine.touchAddr = -1;
-        machine.linkHot = false;
-        render();
-        tone('correct');
-        window.cool?.track?.('fde_fetch');
-        busy = false;
-        renderActions();
-        scheduleHint();
-        return;
-      }
-
-      if (fdePhase === 'fetch') {
-        // ② decode
-        fdePhase = 'decode';
-        machine.hotPart = 'cpu';
-        machine.hotReg = 'ir';
-        machine.linkHot = false;
-        decodeText = t('decodeMap')[machine.ir] || '';
-        setPrompt(t('fdePrompt').decode);
-        render();
-        tone('tap');
-        window.cool?.track?.('fde_decode');
-        await wait(650);
-        if (token !== animToken) return;
-        busy = false;
-        renderActions();
-        scheduleHint();
-        return;
-      }
-
-      if (fdePhase === 'decode') {
-        // ③ execute
-        fdePhase = 'execute';
-        decodeText = '';
-        const before = machine;
-        const { state, kind, addr, value } = applyOp(machine, machine.ir);
-        setPrompt(t('fdePrompt').execute);
-
-        if (kind === 'load' || kind === 'add') {
-          machine = {
-            ...before,
-            ir: before.ir,
-            hotPart: 'mem',
-            hotReg: 'a',
-            touchAddr: addr,
-            linkHot: true,
-          };
-          render();
-          const cell = el.arena.querySelector(`[data-cell="${addr}"]`);
-          const note = el.arena.querySelector('[data-notebook]') || el.arena.querySelector('[data-part="cpu"]');
-          await flyPacket(String(value), cell, note);
-          if (token !== animToken) return;
-          machine = state;
-          machine.hotReg = 'a';
-          machine.hotPart = 'cpu';
-          machine.linkHot = false;
-          if (kind === 'add') {
-            decodeText = `${state.a - value} + ${value} = ${state.a}`;
-          }
-          render();
-          tone('correct');
-        } else if (kind === 'store') {
-          machine = {
-            ...before,
-            ir: before.ir,
-            a: before.a,
-            hotPart: 'cpu',
-            hotReg: 'a',
-            linkHot: true,
-          };
-          render();
-          const note = el.arena.querySelector('[data-notebook]') || el.arena.querySelector('[data-part="cpu"]');
-          const cell = el.arena.querySelector(`[data-cell="${addr}"]`);
-          await flyPacket(String(before.a), note, cell);
-          if (token !== animToken) return;
-          machine = state;
-          machine.hotPart = 'mem';
-          machine.linkHot = false;
-          render();
-          tone('correct');
-        } else if (kind === 'halt') {
-          machine = {
-            ...before,
-            ir: before.ir,
-            a: before.a,
-            hotPart: 'cpu',
-            hotReg: 'a',
-            linkHot: true,
-          };
-          render();
-          const cpu = el.arena.querySelector('[data-part="cpu"]');
-          const out = el.arena.querySelector('[data-io="out"]') || el.arena.querySelector('[data-part="output"]');
-          await flyPacket(String(before.a), cpu, out);
-          if (token !== animToken) return;
-          machine = state;
-          machine.hotPart = 'output';
-          machine.outLit = true;
-          machine.out = before.a;
-          render();
-          showToast(String(before.a));
-          tone('complete');
-        } else {
-          machine = state;
-          render();
-          tone('tap');
-        }
-
-        if (!machine.halted) {
-          machine.pc += 1;
-          machine.hotReg = 'pc';
-        }
-        fdeInstrIndex += 1;
-        window.cool?.track?.('fde_execute');
-        render();
-
-        if (machine.halted) {
-          fdePhase = 'done';
-          setPrompt(t('fdePrompt').done, 'success');
-          await wait(500);
-          if (token !== animToken) return;
-          completeStage(t('fdeDoneTitle'), simpleBody(t('fdeDoneText')), '⚙️✨', false);
-        }
-      }
-    } finally {
-      if (token === animToken) {
-        busy = false;
-        renderActions();
-        scheduleHint();
-      }
-    }
-  }
-
-  async function onPlayChoice(act, btn) {
-    if (stage !== 2 || busy || playStep >= PLAY_STEPS.length) return;
-    const step = PLAY_STEPS[playStep];
-    if (act !== step.expect) {
-      tone('wrong');
-      btn.classList.add('is-wrong');
-      window.setTimeout(() => btn.classList.remove('is-wrong'), 350);
-      setPrompt(t('playBad')[step.expect], 'error');
-      window.cool?.track?.('wrong_cpu_action');
-      scheduleHint();
-      return;
-    }
-
-    const token = ++animToken;
-    busy = true;
-    renderActions();
-    tone('correct');
-    setPrompt(t('playOk')[act], 'success');
-
-    try {
-      if (step.expect === 'fetch') {
-        machine.hotPart = 'mem';
-        machine.hotReg = 'pc';
-        machine.touchAddr = machine.pc;
-        machine.linkHot = true;
-        machine.ir = step.op;
-        render();
-        const cell = el.arena.querySelector(`[data-cell="${machine.pc}"]`);
-        const cpu = el.arena.querySelector('[data-part="cpu"]');
-        await flyPacket(kidOp(step.op), cell, cpu);
-        if (token !== animToken) return;
-        machine.hotPart = 'cpu';
-        machine.hotReg = 'ir';
-        machine.touchAddr = -1;
-        machine.linkHot = false;
-        decodeText = t('decodeMap')[step.op] || '';
-        render();
-        await wait(500);
-        decodeText = '';
-      } else if (step.expect === 'load') {
-        machine.hotPart = 'mem';
-        machine.touchAddr = step.addr;
-        machine.linkHot = true;
-        render();
-        const cell = el.arena.querySelector(`[data-cell="${step.addr}"]`);
-        const note = el.arena.querySelector('[data-notebook]') || el.arena.querySelector('[data-part="cpu"]');
-        await flyPacket(String(step.value), cell, note);
-        if (token !== animToken) return;
-        if (machine.ir === 'LOAD 4') machine.a = step.value;
-        // for ADD path, keep a until calc
-        machine.hotPart = 'cpu';
-        machine.hotReg = 'a';
-        machine.touchAddr = -1;
-        machine.linkHot = false;
-        render();
-      } else if (step.expect === 'calc') {
-        if (step.mode === 'add') {
-          const before = machine.a;
-          decodeText = `${before} + ${step.value}`;
-          machine.hotPart = 'cpu';
-          machine.hotReg = 'a';
-          render();
-          await wait(450);
-          if (token !== animToken) return;
-          machine.a = before + step.value;
-          decodeText = `${before} + ${step.value} = ${machine.a}`;
-          render();
-          await wait(500);
-          decodeText = '';
-        } else if (step.mode === 'store') {
-          machine.hotPart = 'cpu';
-          machine.hotReg = 'a';
-          machine.linkHot = true;
-          render();
-          const note = el.arena.querySelector('[data-notebook]') || el.arena.querySelector('[data-part="cpu"]');
-          const cell = el.arena.querySelector(`[data-cell="${step.addr}"]`);
-          await flyPacket(String(machine.a), note, cell);
-          if (token !== animToken) return;
-          machine.mem[step.addr] = { kind: 'data', text: String(machine.a), value: machine.a };
-          machine.touchAddr = step.addr;
-          machine.hotPart = 'mem';
-          machine.linkHot = false;
-          render();
-        } else if (step.mode === 'halt') {
-          machine.halted = true;
-          machine.out = machine.a;
-          machine.outLit = true;
-          machine.hotPart = 'output';
-          render();
-          const cpu = el.arena.querySelector('[data-part="cpu"]');
-          const out = el.arena.querySelector('[data-io="out"]') || el.arena.querySelector('[data-part="output"]');
-          await flyPacket(String(machine.a), cpu, out);
-          if (token !== animToken) return;
-          render();
-        }
-        if (!machine.halted && (step.mode === 'add' || step.mode === 'store' || machine.ir.startsWith('LOAD'))) {
-          // advance PC after finishing an instruction's last action
-        }
-      }
-
-      // advance PC after completing an instruction
-      const finishedInstruction =
-        (step.expect === 'load' && machine.ir.startsWith('LOAD'))
-        || (step.expect === 'calc' && (step.mode === 'add' || step.mode === 'store' || step.mode === 'halt'));
-      if (finishedInstruction && !machine.halted) {
-        machine.pc += 1;
-        machine.hotReg = 'pc';
-        render();
-      } else if (step.expect === 'load' && machine.ir.startsWith('ADD')) {
-        // number staged for add; wait for calc
-        render();
-      }
-
-      playStep += 1;
-      window.cool?.track?.('cpu_action', { value: playStep });
-
-      if (playStep >= PLAY_STEPS.length || machine.halted && step.mode === 'halt') {
-        setPrompt(t('fdePrompt').done, 'success');
-        await wait(400);
-        completeStage(t('playDoneTitle'), summaryBody(), '🎉🖥️', true);
-      } else {
-        promptType = '';
-        setPrompt(t('playAsk'));
-        render();
-      }
-    } finally {
-      if (token === animToken) {
-        busy = false;
-        renderActions();
-        scheduleHint();
-      }
-    }
-  }
-
-  function completeStage(title, bodyHtml, magic, finalSummary) {
-    if (stage < 2) {
-      unlocked = Math.max(unlocked, stage + 1);
-      persist();
-    } else {
-      window.cool?.complete?.();
-    }
-    window.cool?.stage?.(stage === 0 ? 'parts' : stage === 1 ? 'fde' : 'program');
-    el.modalMagic.textContent = magic;
-    el.modalTitle.textContent = title;
-    el.modalBody.innerHTML = bodyHtml;
-    el.next.textContent = stage === 2 ? t('replay') : t('next');
-    el.modal.hidden = false;
-    tone('complete');
-    renderDots();
-    if (finalSummary) {
-      // already animated via CSS delays in summaryBody
-    }
-  }
-
-  function resetStageState() {
-    animToken += 1;
-    busy = false;
-    quizIndex = 0;
-    fdePhase = 'idle';
-    fdeInstrIndex = 0;
-    decodeText = '';
-    playStep = 0;
-    focusParts = stage === 1 ? new Set(['cpu', 'mem']) : null;
-    machine = freshMachine();
-    promptType = '';
-    el.hintBubble.hidden = true;
-    el.fx.innerHTML = '';
-    setPrompt(stage === 2 ? t('playAsk') : t('starts')[stage]);
-  }
-
-  function setStage(next) {
-    if (next > unlocked) {
-      setPrompt(t('locked'), 'error');
-      return;
-    }
-    stage = next;
-    el.modal.hidden = true;
-    persist();
-    resetStageState();
-    window.cool?.stage?.(stage === 0 ? 'parts' : stage === 1 ? 'fde' : 'program');
-    render();
-    scheduleHint();
-  }
-
-  el.lang?.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme?.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.sound?.addEventListener('click', () => {
-    muted = !muted;
-    try { localStorage.setItem(MUTE_KEY, String(muted)); } catch { /* optional */ }
-    render();
+for (const b of document.querySelectorAll('button[data-program]')) b.addEventListener('click', () => { touch(); setProgram(b.dataset.program); });
+$('microBtn').addEventListener('click', () => { touch(); doMicro(); });
+$('instrBtn').addEventListener('click', () => { touch(); doInstruction(); });
+$('autoBtn').addEventListener('click', () => {
+  touch();
+  if (state.auto) { stopAuto(); setCoach('autoOff'); audio.click(); } else startAuto();
+});
+$('resetBtn').addEventListener('click', () => { touch(); audio.click(); resetMachine(); });
+$('inputs').addEventListener('click', (e) => {
+  const btn = e.target instanceof Element ? e.target.closest('button[data-delta]') : null;
+  if (!btn) return;
+  touch();
+  const key = btn.dataset.key;
+  setInput(key, state.inputs[key] + Number(btn.dataset.delta));
+});
+$('inputs').addEventListener('input', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || !el.dataset.key) return;
+  touch();
+  setInput(el.dataset.key, Number(el.value));
+});
+$('speedRange').addEventListener('input', (e) => { touch(); setSpeed(e.target.value); });
+$('partClose').addEventListener('click', () => { touch(); audio.click(); showPart(null); });
+$('clearBtn').addEventListener('click', () => {
+  touch();
+  records = [];
+  store.set('records', []);
+  audio.click();
+  setCoach('cleared');
+  renderLog();
+  renderLesson();
+});
+$('lessonBtn').addEventListener('click', () => {
+  lessonOpen = !lessonOpen;
+  audio.click();
+  renderLesson();
+});
+for (const b of document.querySelectorAll('[data-view]')) {
+  b.addEventListener('click', () => {
+    touch();
+    audio.click();
+    scene3d?.setView(b.dataset.view);
+    window.cool?.track?.('view', { view: b.dataset.view });
   });
-  el.reset?.addEventListener('click', () => {
-    resetStageState();
-    render();
-    tone('tap');
-    scheduleHint();
-  });
-  el.action?.addEventListener('click', () => { stepFde(); });
-  el.next?.addEventListener('click', () => {
-    el.modal.hidden = true;
-    if (stage >= 2) {
-      unlocked = 2;
-      setStage(0);
-      return;
-    }
-    setStage(stage + 1);
-  });
+}
+$('musicBtn').addEventListener('click', async () => { await unlockAll(); audio.setMusic(!audio.musicOn); renderChrome(); });
+$('soundBtn').addEventListener('click', async () => { await unlockAll(); audio.setSfx(!audio.sfxOn); renderChrome(); });
+$('langBtn').addEventListener('click', () => { window.cool.preferences.setLang(lang() === 'zh' ? 'en' : 'zh'); });
+$('themeBtn').addEventListener('click', () => {
+  window.cool.preferences.setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+});
 
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang, theme }) {
-      t = translate;
-      document.title = t('doc');
-      if (el.lang) el.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      if (el.theme) el.theme.textContent = theme === 'light' ? '🌙' : '☀️';
-      if (!promptType) setPrompt(stage === 2 ? t('playAsk') : t('starts')[stage]);
-      render();
-    },
-  });
+// ------------------------------------------------------------ boot
+try {
+  scene3d = createCpuScene({ canvas: $('scene'), cssVar, onFirstInteract: unlockAll, onPick: (part) => { touch(); showPart(part); } });
+} catch {
+  scene3d = null;
+}
+// exposed for automated visual checks (clicking a 3D chip in E2E)
+window.__cpuScene = scene3d;
+if (!scene3d) {
+  $('nogl').hidden = false;
+  $('scene').hidden = true;
+}
+scene3d?.setSpeed(state.speed);
+addEventListener('resize', updateInset);
 
-  resetStageState();
-  scheduleHint();
-})();
+window.cool.bindI18n(I18N, {
+  onChange({ kind, t: translate }) {
+    t = translate;
+    if (kind === 'theme') scene3d?.applyTheme();
+    renderChrome();
+  },
+});
+renderChrome();
+applyPanel();
+
+setInterval(() => {
+  if (!nudged && !stepped && performance.now() - lastInteract > 30000) {
+    nudged = true;
+    setCoach('nudge');
+  }
+}, 5000);

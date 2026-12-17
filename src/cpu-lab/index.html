@@ -1,62 +1,124 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🖥️ 电脑原理实验室 · KidsLab</title>
+  <!--
+    THESIS: Programs and data live together in memory; the CPU follows the clock: fetch → decode → execute, again and again.
+    OWN-WORLD: A glowing toy motherboard on a pedestal — RAM, control unit with clock crystal, ALU prism, ACC register capsule, OUT screen, three coloured buses.
+    STORY: Pick a program, micro-step or auto-run, watch address/data/control packets fly; change the input numbers and compare cycles in the notebook.
+    FIRST VIEWPORT: Full-bleed board; HUD chips (PC / phase / cycles); one coach line; collapsible glass control rail.
+  -->
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="3D toy computer motherboard"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 主板，换一个新一点的浏览器再来玩吧。</p>
+
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🖥️ <span data-t="title">电脑原理实验室</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
-      <button class="pill pill--icon" id="resetBtn" type="button" aria-label="重新开始">↻</button>
     </div>
   </header>
 
-  <main class="lab">
-    <section class="mission" aria-labelledby="missionTitle">
-      <div class="mission__meta">
-        <nav class="dots" id="levelDots" aria-label="关卡"></nav>
-        <strong class="mission__chip" id="phaseChip">1 / 3</strong>
+  <section class="hud" aria-label="readouts">
+    <div class="hud__chip hud__chip--pc"><span class="hud__label">PC</span><b id="pcVal">0</b></div>
+    <div class="hud__chip hud__chip--phase"><span class="hud__label" data-t="hudPhase">下一步</span><b id="phaseVal">取指</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudCycles">指令周期</span><b id="cycleVal">0</b></div>
+  </section>
+
+  <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">按「微步」，看 CPU 先去内存取指令</p>
+
+  <aside class="panel" id="panel">
+    <div class="panel__quick">
+      <div class="programs" role="group" aria-label="program">
+        <button class="seg" type="button" data-program="adder" aria-pressed="true">➕ <span data-t="pgAdder">加法小工厂</span></button>
+        <button class="seg" type="button" data-program="countdown" aria-pressed="false">🚀 <span data-t="pgCountdown">火箭倒计时</span></button>
+        <button class="seg" type="button" data-program="multiply" aria-pressed="false">✖️ <span data-t="pgMultiply">连加乘法器</span></button>
       </div>
-      <p class="mission__label" id="watchLabel">第 1 关</p>
-      <h2 class="mission__title" id="missionTitle">数字和命令放在哪里？</h2>
-      <p class="mission__cue" id="missionCue">点正确的零件</p>
-    </section>
+      <div class="ctrlrow">
+        <button class="btn btn--step" id="microBtn" type="button"><b aria-hidden="true">⏭</b><span data-t="btnMicro">微步</span></button>
+        <button class="btn btn--ghost" id="instrBtn" type="button"><b aria-hidden="true">▶</b><span data-t="btnInstr">一条指令</span></button>
+        <button class="btn btn--ghost" id="autoBtn" type="button" aria-pressed="false"><b aria-hidden="true" id="autoIcon">⏯</b><span id="autoText" data-t="btnAuto">自动运行</span></button>
+        <button class="btn btn--ghost" id="resetBtn" type="button"><b aria-hidden="true">🔁</b><span data-t="btnReset">重置</span></button>
+      </div>
+    </div>
+    <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true" aria-controls="panelBody">
+      <span data-t="panelTitle">实验台</span><i id="panelArrow">▾</i>
+    </button>
+    <div class="panel__body" id="panelBody">
+      <section class="panel__group">
+        <p class="panel__label"><span>🎛️ <span data-t="labInputs">内存里的数据</span></span></p>
+        <div class="inputs" id="inputs"></div>
+        <p class="panel__label"><span>⏱️ <span data-t="labSpeed">时钟速度</span></span><b class="panel__val" id="speedOut">2</b></p>
+        <input type="range" id="speedRange" min="1" max="5" step="1" value="2" />
+        <p class="range__ends"><span data-t="spSlow">🐢 慢慢看</span><span data-t="spFast">飞快 ⚡</span></p>
+      </section>
 
-    <section class="arena" id="arena" aria-live="polite"></section>
+      <section class="panel__group" id="partWrap" hidden>
+        <p class="panel__label"><span id="partTitle"></span><button class="btn btn--ghost btn--sm btn--inline" id="partClose" type="button" data-t="btnClose">收起</button></p>
+        <p class="part__text" id="partText"></p>
+        <p class="part__live" id="partLive"></p>
+      </section>
 
-    <section class="dock">
-      <p class="dock__prompt" id="prompt" role="status">👉 点零件回答</p>
-      <div class="dock__row" id="dockRow">
-        <button class="btn btn--primary" id="actionBtn" type="button" hidden>
-          <span aria-hidden="true">👉</span>
-          <span id="actionLabel">下一步</span>
+      <section class="panel__group">
+        <p class="panel__label"><span>🧠 <span data-t="labMem">内存 16 格</span></span><span class="legend"><i class="lg lg--code"></i><span data-t="lgCode">指令</span><i class="lg lg--data"></i><span data-t="lgData">数据</span></span></p>
+        <ol class="mem" id="memList"></ol>
+      </section>
+
+      <section class="panel__group">
+        <div class="log__head">
+          <p class="panel__label" data-t="logTitle">实验记录本</p>
+          <button class="btn btn--ghost btn--sm btn--inline" id="clearBtn" type="button" hidden>🧽 <span data-t="btnClear">清空</span></button>
+        </div>
+        <ol class="log" id="logList" hidden></ol>
+        <p class="log__empty" id="logEmpty" data-t="logEmpty">程序跑到停机会自动记一条。换个程序或改改数据，再跑一遍比一比。</p>
+      </section>
+
+      <section class="panel__group" id="lessonWrap" hidden>
+        <button class="lesson__toggle" id="lessonBtn" type="button" aria-expanded="false">
+          <span data-t="lessonTitle">观测小问题</span><i id="lessonArrow">▸</i>
         </button>
-      </div>
-      <div class="choice-row" id="choiceRow" hidden></div>
-    </section>
-  </main>
+        <div class="lesson" id="lessonBody" hidden>
+          <p class="lesson__intro" id="lesson1"></p>
+          <p class="lesson__intro" id="lesson2"></p>
+          <p class="lesson__intro" id="lesson3"></p>
+          <p class="lesson__note" data-t="lessonNote">真电脑的 CPU 一秒能走几十亿拍，但做的还是同一件事：取指、译码、执行。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
 
-  <div class="bubble" id="hintBubble" hidden role="status">💡</div>
-  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+  <nav class="views" aria-label="camera">
+    <button class="pill pill--view" type="button" data-view="front">🖼️ <span data-t="viewFront">正面</span></button>
+    <button class="pill pill--view" type="button" data-view="oblique">↗️ <span data-t="viewOblique">斜视</span></button>
+    <button class="pill pill--view" type="button" data-view="top">🦅 <span data-t="viewTop">俯瞰</span></button>
+  </nav>
 
-  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <section class="modal-card" id="modalCard">
-      <div class="modal-magic" id="modalMagic" aria-hidden="true">🖥️✨</div>
-      <p class="modal-kicker" data-t="watchPassed">太棒了</p>
-      <h2 id="modalTitle">零件都找到啦！</h2>
-      <div class="modal-body" id="modalBody"></div>
-      <button class="btn btn--primary" id="nextBtn" type="button">下一关</button>
-    </section>
-  </div>
+  <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 点芯片看它在干什么</p>
 
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

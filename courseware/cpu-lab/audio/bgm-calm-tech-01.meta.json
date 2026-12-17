@@ -1,0 +1,9 @@
+{
+  "id": "bgm-calm-tech-01",
+  "title": "安静的科技感",
+  "file": "bgm-calm-tech-01.ogg",
+  "loop": true,
+  "source": "bgm skill library bgm-calm-tech-01 (same file as src/function-grapher/audio)",
+  "volume": 0.16,
+  "notes": "Loopable calm tech bed for the 3D CPU motherboard lab. Unlock only after a user gesture."
+}

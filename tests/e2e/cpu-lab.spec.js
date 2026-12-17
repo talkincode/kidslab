@@ -1,127 +1,246 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => {
-    const controls = [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(style.fontSize),
-          display: style.display,
-        };
-      })
-      .filter(({ width, height, display }) => width > 0 && height > 0 && display !== 'none');
-    return {
-      width: document.documentElement.scrollWidth,
-      height: document.documentElement.scrollHeight,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      controls,
-    };
-  });
+const URL = '/courseware/cpu-lab/';
+const KEY = 'kidslab.cpu-lab.';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  const chrome = layout.controls.filter((item) => item.width >= 20 && item.height >= 20);
-  expect(chrome.filter((item) => item.height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
+async function ensurePanelOpen(page) {
+  if (await page.locator('#panelHandle').getAttribute('aria-expanded') === 'true') return;
+  await page.locator('#panelHandle').click();
+  await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'true');
+}
+async function ensurePanelClosed(page) {
+  if (await page.locator('#panelHandle').getAttribute('aria-expanded') === 'false') return;
+  await page.locator('#panelHandle').click();
+  await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'false');
+}
+async function setSpeed(page, value) {
+  await ensurePanelOpen(page);
+  await page.locator('#speedRange').fill(String(value));
+  await expect(page.locator('#speedOut')).toHaveText(String(value));
+}
+async function micro(page) {
+  await page.locator('#microBtn').click();
+  await expect(page.locator('#microBtn')).toHaveAttribute('aria-busy', 'false', { timeout: 45000 });
+}
+async function runToHalt(page) {
+  await page.locator('#autoBtn').click();
+  await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'halted', { timeout: 150000 });
+  await expect(page.locator('#autoBtn')).toHaveAttribute('aria-pressed', 'false');
+}
+async function clickPart(page, part) {
+  const p = await page.evaluate((name) => window.__cpuScene?.partScreen(name), part);
+  expect(p).toBeTruthy();
+  await page.mouse.click(p.x, p.y);
 }
 
-async function tapPart(page, part) {
-  const locator = page.locator(`[data-part="${part}"]`);
-  await locator.scrollIntoViewIfNeeded();
-  await locator.click({ force: true });
-}
+test.describe('CPU lab 3D motherboard', () => {
+  // software WebGL on a busy runner is slow; same budget as the other heavy Three.js labs
+  test.describe.configure({ timeout: 360000 });
 
-async function finishParts(page) {
-  const order = ['mem', 'cpu', 'input', 'output'];
-  for (const part of order) {
-    await tapPart(page, part);
-    await expect(page.locator('#prompt')).toContainText('✓', { timeout: 3000 });
-    await page.waitForTimeout(750);
-  }
-  await expect(page.getByRole('heading', { name: '零件都认识啦！' })).toBeVisible({ timeout: 10000 });
-  await page.locator('#nextBtn').click({ force: true });
-  await expect(page.locator('#modal')).toBeHidden();
-  await expect(page.locator('#actionBtn')).toBeVisible();
-}
-
-async function finishFde(page) {
-  const done = page.getByRole('heading', { name: '你看见它怎么算了！' });
-  const action = page.locator('#actionBtn');
-  for (let i = 0; i < 24; i += 1) {
-    if (await done.isVisible().catch(() => false)) break;
-    if (!(await page.locator('#modal').isHidden())) break;
-    await expect(action).toBeEnabled({ timeout: 5000 });
-    await action.click({ force: true });
-    // allow fetch/decode/execute animation to settle before next enabled check
-    await page.waitForTimeout(120);
-    await expect(action).toBeEnabled({ timeout: 5000 }).catch(() => {});
-  }
-  await expect(done).toBeVisible({ timeout: 15000 });
-  await page.locator('#nextBtn').click({ force: true });
-  await expect(page.locator('#modal')).toBeHidden();
-}
-
-async function finishCpuGame(page) {
-  const sequence = [
-    'fetch', 'load',
-    'fetch', 'load', 'calc',
-    'fetch', 'calc',
-    'fetch', 'calc',
-  ];
-  for (const act of sequence) {
-    const btn = page.locator(`[data-act="${act}"]`);
-    await expect(btn).toBeEnabled({ timeout: 10000 });
-    await btn.click({ force: true });
-    await page.waitForTimeout(200);
-    await expect(btn).toBeEnabled({ timeout: 8000 }).catch(() => {});
-  }
-  await expect(page.getByRole('heading', { name: '你会当 CPU 啦！' })).toBeVisible({ timeout: 15000 });
-}
-
-test.describe('cpu lab', () => {
+  let errors;
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
+    errors = [];
+    page.on('pageerror', (error) => errors.push('pageerror: ' + error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push('console: ' + message.text());
+    });
+    await page.addInitScript((key) => {
+      const flag = 'kidslab.e2e.cpu-lab.initialized';
+      if (sessionStorage.getItem(flag)) return;
       localStorage.setItem('kidslab.lang', 'zh');
       localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.cpu-lab');
+      localStorage.setItem(key + 'music', '0');
+      localStorage.setItem(key + 'sfx', '0');
+      for (const k of ['records', 'setup', 'speed', 'inputs.adder', 'inputs.countdown', 'inputs.multiply']) localStorage.removeItem(key + k);
       localStorage.removeItem('kidslab.progress.cpu-lab');
-      localStorage.removeItem('kidslab.sound.muted');
-    });
-    await page.goto('/courseware/cpu-lab/');
+      sessionStorage.setItem(flag, 'true');
+    }, KEY);
+    await page.goto(URL);
+    await expect(page.locator('#pcVal')).toHaveText('0');
   });
 
-  test('recovers from wrong parts and completes the three labs', async ({ page }) => {
-    test.setTimeout(90000);
-    await expect(page.locator('#missionTitle')).toContainText('放在哪里');
-
-    await tapPart(page, 'cpu');
-    await expect(page.locator('#prompt')).toContainText('再想想');
-
-    await finishParts(page);
-    await expect(page.locator('#missionTitle')).toContainText('7 + 5');
-
-    await finishFde(page);
-    await expect(page.locator('#missionTitle')).toContainText('CPU');
-
-    await finishCpuGame(page);
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.cpu-lab') || 'null')?.status)).toBe('completed');
+  test('boots a full-screen 3D board with zero errors, no scrollbars and a folded mobile drawer', async ({ page }) => {
+    await expect(page.locator('#nogl')).toBeHidden();
+    const canvas = page.locator('#scene');
+    await expect(canvas).toBeVisible();
+    const box = await canvas.boundingBox();
+    const vp = page.viewportSize();
+    expect(box.width).toBeGreaterThanOrEqual(vp.width - 1);
+    expect(box.height).toBeGreaterThanOrEqual(vp.height - 1);
+    const size = await canvas.evaluate((el) => ({ w: el.width, h: el.height }));
+    expect(size.w).toBeGreaterThan(200);
+    expect(size.h).toBeGreaterThan(200);
+    await expect.poll(() => page.evaluate(() => window.__cpuScene?.renders ?? 0)).toBeGreaterThan(2);
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'fetch');
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await expect(page.locator('#coach')).toContainText(/微步|火箭倒计时/);
+    await expect(page.locator('button[data-program="adder"]')).toHaveAttribute('aria-pressed', 'true');
+    const expanded = await page.locator('#panelHandle').getAttribute('aria-expanded');
+    expect(expanded).toBe(vp.width <= 760 ? 'false' : 'true');
+    const overflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - innerWidth,
+      y: document.documentElement.scrollHeight - innerHeight,
+    }));
+    expect(overflow.x).toBeLessThanOrEqual(0);
+    expect(overflow.y).toBeLessThanOrEqual(0);
+    for (const view of ['oblique', 'top', 'front']) {
+      await page.locator('[data-view="' + view + '"]').click();
+      await expect.poll(() => page.evaluate(() => window.__cpuScene.view)).toBe(view);
+    }
+    // the main controls stay reachable without opening the drawer
+    for (const id of ['#microBtn', '#instrBtn', '#autoBtn', '#resetBtn']) await expect(page.locator(id)).toBeInViewport();
+    await page.waitForTimeout(800);
+    expect(errors).toEqual([]);
   });
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+  test('micro-steps walk fetch → decode → execute, then an instruction and auto-run finish the adder', async ({ page }) => {
+    await setSpeed(page, 4);
+    await ensurePanelClosed(page);
+    await micro(page);
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'decode');
+    await expect(page.locator('#coach')).toContainText('取指');
+    await expect(page.locator('#pcVal')).toHaveText('1');
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await micro(page);
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'execute');
+    await expect(page.locator('#coach')).toContainText('译码');
+    await micro(page);
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'fetch');
+    await expect(page.locator('#cycleVal')).toHaveText('1');
+    await expect(page.locator('#coach')).toContainText('ACC');
+
+    // one whole instruction = three ticks
+    await page.locator('#instrBtn').click();
+    await expect(page.locator('#cycleVal')).toHaveText('2', { timeout: 60000 });
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'fetch');
+    await expect(page.locator('#coach')).toContainText('5 + 3 = 8');
+
+    await runToHalt(page);
+    await expect(page.locator('#cycleVal')).toHaveText('5');
+    await expect(page.locator('#coach')).toContainText('停机');
+    await expect(page.locator('#microBtn')).toBeDisabled();
+    await expect(page.locator('#instrBtn')).toBeDisabled();
+    await ensurePanelOpen(page);
+    await expect(page.locator('#memList li[data-addr="15"] .mem__txt')).toHaveText('8');
+    await expect(page.locator('#logList li')).toHaveCount(1);
+    await expect(page.locator('#logList li').first()).toContainText('5 + 3 → 8');
+    await expect(page.locator('#logList li').first()).toContainText('5 个周期');
+
+    // failure path: the same data again is not double-counted; reset brings the CPU back
+    await page.locator('#resetBtn').click();
+    await expect(page.locator('#microBtn')).toBeEnabled();
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await expect(page.locator('#memList li[data-addr="15"] .mem__txt')).toHaveText('0');
+    await runToHalt(page);
+    await expect(page.locator('#coach')).toContainText('停机');
+    await expect(page.locator('#logList li')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('switching programs and editing memory data changes output, cycles and fills the notebook', async ({ page }) => {
+    await setSpeed(page, 5);
+    await page.locator('button[data-program="countdown"]').click();
+    await expect(page.locator('button[data-program="countdown"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#coach')).toContainText('火箭倒计时');
+    await ensurePanelOpen(page);
+    await expect(page.locator('#memList li[data-addr="2"] .mem__txt')).toHaveText('JZ 7');
+    // countdown from 1: 5·1 + 4 = 9 cycles
+    for (let i = 0; i < 2; i += 1) await page.locator('.input[data-key="n"] [data-delta="-1"]').click();
+    await expect(page.locator('#in-n')).toHaveText('1');
+    await expect(page.locator('#memList li[data-addr="15"] .mem__txt')).toHaveText('1');
+    await expect(page.locator('#coach')).toContainText('15 号格');
+    await runToHalt(page);
+    await expect(page.locator('#cycleVal')).toHaveText('9');
+    await ensurePanelOpen(page);
+    await expect(page.locator('#logList li').first()).toContainText('1 0');
+
+    // mid-run edit resets the machine (failure → recovery), the program is untouched
+    await page.locator('button[data-program="adder"]').click();
+    await ensurePanelOpen(page);
+    await page.locator('.input[data-key="a"] input[type="range"]').fill('40');
+    await expect(page.locator('#in-a')).toHaveText('40');
+    await micro(page);
+    await page.locator('.input[data-key="b"] [data-delta="1"]').click();
+    await expect(page.locator('#in-b')).toHaveText('4');
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await expect(page.locator('#pcVal')).toHaveText('0');
+    await expect(page.locator('#memList li[data-addr="0"] .mem__txt')).toHaveText('LOAD 13');
+    await runToHalt(page);
+    await ensurePanelOpen(page);
+    await expect(page.locator('#logList li').first()).toContainText('40 + 4 → 44');
+    await expect(page.locator('#lessonWrap')).toBeHidden();
+
+    // Repeat-Add 3 × 1: 8·1 + 5 = 13 cycles
+    await page.locator('button[data-program="multiply"]').click();
+    await ensurePanelOpen(page);
+    for (let i = 0; i < 3; i += 1) await page.locator('.input[data-key="b"] [data-delta="-1"]').click();
+    await expect(page.locator('#in-b')).toHaveText('1');
+    await runToHalt(page);
+    await expect(page.locator('#cycleVal')).toHaveText('13');
+    await ensurePanelOpen(page);
+    await expect(page.locator('#logList li')).toHaveCount(3);
+    await expect(page.locator('#lessonWrap')).toBeVisible();
+    await expect(page.locator('#coach')).toContainText('观测小问题');
+    await expect(page.locator('#lessonBody')).toBeVisible();
+    await expect(page.locator('#lesson2')).toContainText('3 × 5');
+    const progress = await page.evaluate(() => JSON.parse(localStorage.getItem('kidslab.progress.cpu-lab') || 'null'));
+    expect(progress?.status).toBe('completed');
+
+    // notebook and setup survive a reload; a corrupted notebook is repaired
+    await page.reload();
+    await ensurePanelOpen(page);
+    await expect(page.locator('button[data-program="multiply"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#logList li')).toHaveCount(3);
+    await page.evaluate((key) => localStorage.setItem(key + 'records', '[{"program":"hack"},42,"x"'), KEY);
+    await page.reload();
+    await ensurePanelOpen(page);
+    await expect(page.locator('#logList')).toBeHidden();
+    await expect(page.locator('#logEmpty')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('tapping 3D chips explains each part with live values', async ({ page }) => {
+    await setSpeed(page, 5);
+    await ensurePanelClosed(page);
+    await page.locator('#instrBtn').click();
+    await expect(page.locator('#cycleVal')).toHaveText('1', { timeout: 60000 });
+    await page.waitForTimeout(400);
+    await clickPart(page, 'cu');
+    await expect(page.locator('#partWrap')).toBeVisible();
+    await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#partTitle')).toContainText('CU');
+    await expect(page.locator('#partLive')).toContainText('PC = 1');
+    await expect(page.locator('#partLive')).toContainText('LOAD 13');
+    await ensurePanelClosed(page);
+    await clickPart(page, 'reg');
+    await expect(page.locator('#partTitle')).toContainText('ACC');
+    await expect(page.locator('#partLive')).toContainText('ACC = 5');
+    await expect(page.locator('#partLive')).toContainText('0000 0101');
+    await ensurePanelClosed(page);
+    await clickPart(page, 'ram');
+    await expect(page.locator('#partTitle')).toContainText('RAM');
+    await page.locator('#partClose').click();
+    await expect(page.locator('#partWrap')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('language and theme switch instantly and persist', async ({ page }) => {
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#coach')).toContainText('Micro-step');
+    await expect(page.locator('#microBtn')).toContainText('Micro-step');
+    await expect(page.locator('#phaseVal')).toHaveText('① Fetch');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.waitForTimeout(400);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('button[data-program="countdown"]')).toContainText('Countdown');
+    await micro(page);
+    await expect(page.locator('#coach')).toContainText('Fetch');
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: /Where do numbers and orders live/i })).toBeVisible();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await expect(page.locator('#coach')).toContainText('取指');
+    expect(errors).toEqual([]);
   });
 });
