@@ -1,0 +1,9 @@
+{
+  "id": "bgm-mystery-thinking-01",
+  "title": "思考中的谜题",
+  "file": "bgm-mystery-thinking-01.ogg",
+  "loop": true,
+  "source": "bgm skill library bgm-mystery-thinking-01 (same file as src/density-detective-lab/audio)",
+  "volume": 0.18,
+  "notes": "Loopable, calm thinking bed for the neural network lab. Unlock only after a user gesture."
+}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>🧠 神经网络游乐场 · KidsLab</title>
+  <!--
+    THESIS: A living 3D terrain that a real neural network bends, fold by fold, until two teams of data balls are separated.
+    OWN-WORLD: KidsLab chunky pills on frosted glass, a matte lab pedestal, coral valleys vs cyan hills, a floating neuron sculpture.
+    STORY: Pick a puzzle map, press Train, watch the cloth fold; add hidden layers when a flat sheet cannot win; drop your own balls; record runs.
+    FIRST VIEWPORT: Full-bleed stage; HUD chips (epoch / accuracy / loss); one coach line; collapsible glass control rail.
+  -->
+  <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D neural network playground"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 游乐场，换一个新一点的浏览器再来玩吧。</p>
+
+  <header class="bar">
+    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <h1 class="bar__title">🧠 <span data-t="title">神经网络游乐场</span></h1>
+    <div class="bar__actions">
+      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+    </div>
+  </header>
+
+  <section class="hud" aria-label="live instruments">
+    <div class="hud__chip"><span class="hud__label" data-t="hudEpoch">训练轮数</span><b id="epochVal">0</b></div>
+    <div class="hud__chip hud__chip--acc"><span class="hud__label" data-t="hudAcc">分对了</span><b id="accVal">0%</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudLoss">误差 Loss</span><b id="lossVal">0.000</b></div>
+  </section>
+
+  <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">点「开始训练」，看地形怎么学会分开两队</p>
+
+
+  <aside class="panel" id="panel">
+    <div class="panel__quick">
+      <button class="btn btn--big" id="trainBtn" type="button" aria-pressed="false"><span id="trainIcon">▶️</span> <span id="trainText" data-t="btnTrain">开始训练</span></button>
+      <div class="btnrow">
+        <button class="btn btn--ghost btn--sm" id="stepBtn" type="button">👣 <span data-t="btnStep">走一轮</span></button>
+        <button class="btn btn--ghost btn--sm" id="resetBtn" type="button">🎲 <span data-t="btnReset">换个新大脑</span></button>
+      </div>
+      <div class="brush" role="group" aria-labelledby="brushLabel">
+        <span class="brush__label" id="brushLabel" data-t="brushLabel">点地形放球：</span>
+        <button class="seg seg--a" id="brushA" type="button" aria-pressed="true">🪸 <span data-t="teamA">A 队</span></button>
+        <button class="seg seg--b" id="brushB" type="button" aria-pressed="false">💠 <span data-t="teamB">B 队</span></button>
+      </div>
+    </div>
+    <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true" aria-controls="panelBody">
+      <span data-t="panelTitle">实验台</span><i id="panelArrow">▾</i>
+    </button>
+    <div class="panel__body" id="panelBody">
+      <section class="panel__group">
+        <p class="panel__label" data-t="labData">换一张谜题地图</p>
+        <div class="datasets" role="group" aria-label="datasets">
+          <button class="chip" type="button" data-dataset="linear">🧭 <span data-t="dsLinear">南北阵营</span></button>
+          <button class="chip" type="button" data-dataset="ring">🏰 <span data-t="dsRing">护城河环岛</span></button>
+          <button class="chip" type="button" data-dataset="xor">♟️ <span data-t="dsXor">棋盘对角</span></button>
+          <button class="chip" type="button" data-dataset="spiral">🌀 <span data-t="dsSpiral">双旋星系</span></button>
+        </div>
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="labLayers">隐藏层</span><b class="panel__val" id="shapeVal">2→1</b></p>
+        <div class="segrow" role="group" aria-label="hidden layers">
+          <button class="seg" type="button" data-layers="0">0</button>
+          <button class="seg" type="button" data-layers="1">1</button>
+          <button class="seg" type="button" data-layers="2">2</button>
+        </div>
+        <div class="stepper" id="layer1Row">
+          <span class="stepper__label" data-t="layer1">第 1 层神经元</span>
+          <button class="stepper__btn" type="button" data-layer="0" data-delta="-1">−</button>
+          <b class="stepper__val" id="layer1Val">4</b>
+          <button class="stepper__btn" type="button" data-layer="0" data-delta="1">+</button>
+        </div>
+        <div class="stepper" id="layer2Row">
+          <span class="stepper__label" data-t="layer2">第 2 层神经元</span>
+          <button class="stepper__btn" type="button" data-layer="1" data-delta="-1">−</button>
+          <b class="stepper__val" id="layer2Val">4</b>
+          <button class="stepper__btn" type="button" data-layer="1" data-delta="1">+</button>
+        </div>
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label" data-t="labAct">神经元的“弯法”</p>
+        <div class="segrow" role="group" aria-label="activation">
+          <button class="seg" type="button" data-act="tanh">〰️ tanh</button>
+          <button class="seg" type="button" data-act="relu">📐 ReLU</button>
+        </div>
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="labLr">学习步子</span><b class="panel__val" id="lrVal">0.1</b></p>
+        <input type="range" id="lrRange" min="0" max="5" step="1" value="3" />
+        <div class="segrow" role="group" aria-label="speed">
+          <button class="seg" type="button" data-speed="1">🐢 <span data-t="speedSlow">慢</span></button>
+          <button class="seg" type="button" data-speed="4">🐇 <span data-t="speedMid">中</span></button>
+          <button class="seg" type="button" data-speed="12">🚀 <span data-t="speedFast">快</span></button>
+        </div>
+      </section>
+
+      <section class="panel__group">
+        <div class="log__head">
+          <p class="panel__label" data-t="logTitle">实验记录表</p>
+          <button class="btn btn--ghost btn--sm btn--inline" id="recordBtn" type="button">📋 <span data-t="btnRecord">记下这次</span></button>
+        </div>
+        <table class="log" id="logTable">
+          <thead>
+            <tr>
+              <th data-t="colData">地图</th>
+              <th data-t="colShape">结构</th>
+              <th data-t="colEpoch">轮数</th>
+              <th data-t="colAcc">分对</th>
+              <th>Loss</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <p class="log__empty" id="logEmpty" data-t="logEmpty">还没有记录。训练一会儿，按「记下这次」，再换个结构比一比。</p>
+      </section>
+
+      <section class="panel__group" id="lessonWrap" hidden>
+        <button class="lesson__toggle" id="lessonBtn" type="button" aria-expanded="false">
+          <span data-t="lessonTitle">小课堂：隐藏层在做什么？</span><i id="lessonArrow">▸</i>
+        </button>
+        <div class="lesson" id="lessonBody" hidden>
+          <p class="lesson__intro" data-t="lessonText1">没有隐藏层时，大脑只能把地形摆成一块斜斜的平板，分界线永远是一条直线。</p>
+          <p class="lesson__intro" data-t="lessonText2">每个隐藏神经元先各自画一条直线（看上方小方块），下一层再把这些结果叠起来、折一折，就能围出圆圈、拼出棋盘、绕出螺旋。</p>
+          <p class="lesson__intro" data-t="lessonText3">训练就是：看看哪里分错了，把每根连线的粗细往“错得更少”的方向挪一小步。这一步有多大，就是学习步子。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <nav class="views" aria-label="camera">
+    <button class="pill pill--view" id="viewReset" type="button" data-view="reset">🎯 <span data-t="viewReset">回正</span></button>
+    <button class="pill pill--view" id="viewTop" type="button" data-view="top">⬇️ <span data-t="viewTop">顶视</span></button>
+    <button class="pill pill--view" id="viewSide" type="button" data-view="side">↗️ <span data-t="viewSide">斜视</span></button>
+  </nav>
+
+  <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 点地形放下数据球</p>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

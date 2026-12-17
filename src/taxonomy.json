@@ -86,6 +86,7 @@
     "排序算法": { "en": "Sorting", "kind": "knowledge", "aliases": ["sorting", "冒泡排序", "bubble sort", "选择排序", "selection sort", "插入排序", "insertion sort"] },
     "海龟绘图": { "en": "Turtle Graphics", "kind": "knowledge", "aliases": ["turtle", "logo", "turtle graphics", "海龟"] },
     "递归": { "en": "Recursion", "kind": "knowledge", "aliases": ["recursion"] },
+    "人工智能": { "en": "Artificial Intelligence", "kind": "knowledge", "aliases": ["artificial intelligence", "ai", "machine learning", "机器学习", "神经网络", "neural network", "neural networks", "深度学习", "deep learning", "感知机", "perceptron", "反向传播", "backpropagation", "梯度下降", "gradient descent", "决策边界", "decision boundary"] },
     "推理": { "en": "Reasoning", "kind": "knowledge", "aliases": ["reasoning", "演绎推理", "deduction", "排除法", "elimination", "逻辑网格", "logic grid", "逆向推理", "backward reasoning", "证据", "evidence", "inference"] },
     "策略": { "en": "Strategy", "kind": "knowledge", "aliases": ["strategy", "博弈策略", "game theory", "尼姆游戏", "nim"] },
     "找规律": { "en": "Patterns", "kind": "knowledge", "aliases": ["patterns", "模式识别", "pattern recognition", "逻辑启蒙"] },

@@ -1,0 +1,37 @@
+{
+  "id": "neural-net-lab",
+  "title": {
+    "zh": "神经网络游乐场",
+    "en": "Neural Network Lab"
+  },
+  "description": {
+    "zh": "亲手训练一个真正的小神经网络：看 3D 地形像折纸一样一步步弯折，把珊瑚队和青色队分开；加一层隐藏层，解开环岛、棋盘和螺旋星系。",
+    "en": "Train a real tiny neural network and watch a 3D terrain fold, step by step, to split the coral team from the cyan team. Add hidden layers to untangle rings, checkerboards and spirals."
+  },
+  "category": "programming",
+  "levels": [
+    "primary",
+    "junior",
+    "senior"
+  ],
+  "grades": [
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9",
+    "g10",
+    "g11",
+    "g12"
+  ],
+  "tags": [
+    "人工智能",
+    "分类",
+    "函数",
+    "实验",
+    "3D"
+  ],
+  "icon": "🧠",
+  "order": 73,
+  "badge": "new"
+}

@@ -31,7 +31,7 @@ KidsLab 应该是一组孩子打开就想玩的交互课件，而不是题库或
 
 - 主站课程浏览：`index.html`、`assets/js/app.js` 支持学段、年级、分类、搜索、双语、主题、强调色与置顶课件。
 - 静态构建发布：`scripts/build.mjs` 校验 `course.json`、压缩资源、生成 `courseware/index.json`；GitHub Pages workflow 在 `main` 推送后构建发布。
-- 课件源码库：当前 `src/` 下有 104 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
+- 课件源码库：当前 `src/` 下有 105 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
 - 小学课件规划：`docs/courseware-plan/` 覆盖数学、编程、逻辑、科学 82 个小学目标课件（`pattern-caterpillar`、`magnet-hockey` 已于 2026-12 作为过时粗糙课件下线并移出规划）。
 - 学段战略（方案 B）：初高中入口保持可见，产品语言与小学游戏叙事分开；决策记录在 [`README.md`](./README.md)，初中物理试点路径见 [`junior-physics.md`](./junior-physics.md)。
 - 课件模板：`docs/courseware-template/` 提供双语、主题、静态独立课件起点。
@@ -279,6 +279,7 @@ Agent 每次完成计划项后必须同步更新：
 | `ph-lab` 酸碱魔法水 | chemistry | junior/senior · `g8-g10` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量化学；3D 观测壳已完成，L3 稀释/中和/滴定仍待做 |
 | `ice-maker-lab` 制冰实验室 | physics | primary/junior | 已升级为全屏 three.js 观测实验：灌水/压缩机/开门对照，热账本 Q_h=Q_c+W；不计入小学 82 项规划 ID |
 | `cpu-lab` 电脑原理实验室 | programming | primary/junior | 计算机组成/冯·诺依曼与取指-译码-执行扩展，不计入小学 82 项规划 ID |
+| `neural-net-lab` 神经网络游乐场 | programming | primary/junior/senior · `g5-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 决策地形，亲手训练 0–2 层隐藏层的小神经网络，对比 0 层与 1 层能否解开环岛/螺旋；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
 
 ## 方向与意图
 
