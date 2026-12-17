@@ -19,6 +19,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'density-detective-lab',
   'ph-lab',
   'function-grapher',
+  'llm-next-word-lab',
 ]);
 
 async function storedValue(page, key) {

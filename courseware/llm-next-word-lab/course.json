@@ -1,0 +1,38 @@
+{
+  "id": "llm-next-word-lab",
+  "title": {
+    "zh": "大模型接龙实验室",
+    "en": "LLM Next-Word Lab"
+  },
+  "description": {
+    "zh": "走进 3D 概率发射台：大模型不是查标准答案，而是给每个候选词算概率再掷骰子接龙。拧温度和 Top-K 看水晶光柱削峰填谷，锁幽灵对照，一词一词接出太空、森林和侦探小故事。",
+    "en": "Step onto a 3D probability stage: a language model does not look up the answer — it gives every next word a probability and rolls the dice. Turn temperature and Top-K to reshape crystal pillars, lock a ghost to compare, and build space, forest and detective stories word by word."
+  },
+  "category": "programming",
+  "levels": [
+    "primary",
+    "junior",
+    "senior"
+  ],
+  "grades": [
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9",
+    "g10",
+    "g11",
+    "g12"
+  ],
+  "tags": [
+    "人工智能",
+    "统计与抽样",
+    "算法",
+    "实验",
+    "3D"
+  ],
+  "icon": "🔮",
+  "order": 74,
+  "badge": "new"
+}

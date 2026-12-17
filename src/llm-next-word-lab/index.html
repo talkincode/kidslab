@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>🔮 大模型接龙实验室 · KidsLab</title>
+  <!--
+    THESIS: A language model does not look up "the answer" — it scores every next word, turns scores into probabilities, and rolls the dice.
+    OWN-WORLD: A round glass stage with six crystal probability pillars; a floating story rail of glass word blocks behind them; a sampling orb.
+    STORY: Pick a story, drag temperature / Top-K and watch pillars reshape, lock a violet ghost to compare, sample word by word, jot experiments.
+    FIRST VIEWPORT: Full-bleed stage; HUD chips (T / spread / leader); one coach line; collapsible glass control rail.
+  -->
+  <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D next-word probability stage"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 舞台，换一个新一点的浏览器再来玩吧。</p>
+
+  <header class="bar">
+    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <h1 class="bar__title">🔮 <span data-t="title">大模型接龙实验室</span></h1>
+    <div class="bar__actions">
+      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+    </div>
+  </header>
+
+  <section class="hud" aria-label="readouts">
+    <div class="hud__chip hud__chip--t"><span class="hud__label" data-t="hudT">温度 T</span><b id="tVal">0.8</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudH">发散度</span><b id="hVal">0</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudTop">冠军占比</span><b id="topVal">0%</b></div>
+  </section>
+
+  <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">点「采样接龙」，看小光球挑中哪个词</p>
+
+  <aside class="panel" id="panel">
+    <div class="panel__quick">
+      <div class="scenarios" role="group" aria-label="story">
+        <button class="seg" type="button" data-scenario="space" aria-pressed="true">🚀 <span data-t="scSpace">太空探险</span></button>
+        <button class="seg" type="button" data-scenario="forest" aria-pressed="false">🌲 <span data-t="scForest">魔法森林</span></button>
+        <button class="seg" type="button" data-scenario="detective" aria-pressed="false">🐱 <span data-t="scDetective">侦探小猫</span></button>
+      </div>
+      <div class="btnrow">
+        <button class="btn btn--sample" id="sampleBtn" type="button">🎲 <span id="sampleText" data-t="btnSample">采样接龙</span></button>
+        <button class="btn btn--ghost btn--sm" id="ghostBtn" type="button" aria-pressed="false">👻 <span id="ghostText" data-t="btnGhost">锁定对照</span></button>
+        <button class="btn btn--ghost btn--sm" id="recordBtn" type="button">📒 <span data-t="btnRecord">记下这次</span></button>
+      </div>
+    </div>
+    <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true" aria-controls="panelBody">
+      <span data-t="panelTitle">实验台</span><i id="panelArrow">▾</i>
+    </button>
+    <div class="panel__body" id="panelBody">
+      <section class="panel__group">
+        <p class="story" id="storyText"></p>
+        <div class="story__bar">
+          <span class="story__step" id="stepText">1 / 4</span>
+          <button class="btn btn--ghost btn--sm btn--inline" id="backBtn" type="button">↩ <span data-t="btnBack">退一步</span></button>
+          <button class="btn btn--ghost btn--sm btn--inline" id="resetBtn" type="button">🔁 <span data-t="btnReset">重新开始</span></button>
+        </div>
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span>🌡️ <span data-t="labT">温度 T</span></span><b class="panel__val" id="tOut">0.8</b></p>
+        <input type="range" id="tRange" min="1" max="20" step="1" value="8" />
+        <p class="range__ends"><span data-t="tLow">❄️ 稳妥</span><span data-t="tHigh">脑洞 🔥</span></p>
+        <p class="panel__label"><span>✂️ <span data-t="labK">Top-K 候选数</span></span><b class="panel__val" id="kOut">6</b></p>
+        <input type="range" id="kRange" min="1" max="6" step="1" value="6" />
+      </section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="labCands">下一个词的候选</span><span class="cands__eff" id="effText"></span></p>
+        <ul class="cands" id="candList"></ul>
+        <div class="inspect" id="inspect" hidden>
+          <p class="inspect__text" id="inspectText"></p>
+          <button class="btn btn--sm" id="chooseBtn" type="button">✋ <span data-t="btnChoose">用这个词接龙</span></button>
+        </div>
+        <p class="ghostinfo" id="ghostInfo" hidden></p>
+      </section>
+
+      <section class="panel__group">
+        <div class="log__head">
+          <p class="panel__label" data-t="logTitle">实验记录本</p>
+          <button class="btn btn--ghost btn--sm btn--inline" id="clearBtn" type="button" hidden>🧽 <span data-t="btnClear">清空</span></button>
+        </div>
+        <ol class="log" id="logList" hidden></ol>
+        <p class="log__empty" id="logEmpty" data-t="logEmpty">还没有记录。接完一句或调好温度，按「记下这次」；换个温度再记一条比一比。</p>
+      </section>
+
+      <section class="panel__group" id="lessonWrap" hidden>
+        <button class="lesson__toggle" id="lessonBtn" type="button" aria-expanded="false">
+          <span data-t="lessonTitle">观测小问题</span><i id="lessonArrow">▸</i>
+        </button>
+        <div class="lesson" id="lessonBody" hidden>
+          <p class="lesson__intro" id="lesson1"></p>
+          <p class="lesson__intro" id="lesson2"></p>
+          <p class="lesson__intro" id="lesson3"></p>
+          <p class="lesson__note" data-t="lessonNote">提醒：概率高只说明「这样接很常见」，不保证是真的。大模型说得很顺，也可能说错。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <nav class="views" aria-label="camera">
+    <button class="pill pill--view" type="button" data-view="front">🖼️ <span data-t="viewFront">正面</span></button>
+    <button class="pill pill--view" type="button" data-view="oblique">↗️ <span data-t="viewOblique">斜视</span></button>
+    <button class="pill pill--view" type="button" data-view="top">🦅 <span data-t="viewTop">俯瞰</span></button>
+  </nav>
+
+  <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 点一根光柱看它的得分</p>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

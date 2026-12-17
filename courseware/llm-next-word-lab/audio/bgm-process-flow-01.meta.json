@@ -1,0 +1,9 @@
+{
+  "id": "bgm-process-flow-01",
+  "title": "流动的过程",
+  "file": "bgm-process-flow-01.ogg",
+  "loop": true,
+  "source": "bgm skill library bgm-process-flow-01 (same file as src/mass-conservation-lab/audio)",
+  "volume": 0.18,
+  "notes": "Loopable flowing tech bed for the LLM next-word lab. Unlock only after a user gesture."
+}

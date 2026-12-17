@@ -31,7 +31,7 @@ KidsLab 应该是一组孩子打开就想玩的交互课件，而不是题库或
 
 - 主站课程浏览：`index.html`、`assets/js/app.js` 支持学段、年级、分类、搜索、双语、主题、强调色与置顶课件。
 - 静态构建发布：`scripts/build.mjs` 校验 `course.json`、压缩资源、生成 `courseware/index.json`；GitHub Pages workflow 在 `main` 推送后构建发布。
-- 课件源码库：当前 `src/` 下有 105 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
+- 课件源码库：当前 `src/` 下有 106 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
 - 小学课件规划：`docs/courseware-plan/` 覆盖数学、编程、逻辑、科学 82 个小学目标课件（`pattern-caterpillar`、`magnet-hockey` 已于 2026-12 作为过时粗糙课件下线并移出规划）。
 - 学段战略（方案 B）：初高中入口保持可见，产品语言与小学游戏叙事分开；决策记录在 [`README.md`](./README.md)，初中物理试点路径见 [`junior-physics.md`](./junior-physics.md)。
 - 课件模板：`docs/courseware-template/` 提供双语、主题、静态独立课件起点。
@@ -280,6 +280,7 @@ Agent 每次完成计划项后必须同步更新：
 | `ice-maker-lab` 制冰实验室 | physics | primary/junior | 已升级为全屏 three.js 观测实验：灌水/压缩机/开门对照，热账本 Q_h=Q_c+W；不计入小学 82 项规划 ID |
 | `cpu-lab` 电脑原理实验室 | programming | primary/junior | 计算机组成/冯·诺依曼与取指-译码-执行扩展，不计入小学 82 项规划 ID |
 | `neural-net-lab` 神经网络游乐场 | programming | primary/junior/senior · `g5-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 决策地形，亲手训练 0–2 层隐藏层的小神经网络，对比 0 层与 1 层能否解开环岛/螺旋；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
+| `llm-next-word-lab` 大模型接龙实验室 | programming | primary/junior/senior · `g4-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 概率发射台，带温度 Softmax、Top-K 截断、香农熵、按真实概率采样接龙（太空/森林/侦探三场景各 4 步分支）、幽灵对照快照与实验记录本；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
 
 ## 方向与意图
 
@@ -322,6 +323,7 @@ Agent 每次完成计划项后必须同步更新：
 | 密度侦探实验室 | 高 | 已覆盖：桌面与触屏完成三次天平/排水现场读数、数据入表、质量—体积图，并由斜率锁定铝 | 已覆盖：先浸没被拒绝后可称重并原地改正 | 不适用：纯静态无角色 | 已覆盖：静音选择重载后保持；非法操作不写入数据表 | `tests/e2e/density-detective-lab.spec.js`；`tests/unit/density-detective-lab.test.mjs` |
 | 运动追踪实验室 | 高 | 已覆盖：桌面与触屏完成水平匀速打点、s-t / v-t 图生长、20° 斜面加速对照，以及直播播放让图自己长出来；中英与深浅主题切换无控制台错误 | 已覆盖：未点到小车被拒绝且不写入打点 | 不适用：纯静态无角色 | 已覆盖：打偏后可继续打点；音效静音选择重载后保持 | `tests/e2e/motion-tracker-lab.spec.js`；`tests/unit/motion-tracker-lab.test.mjs` |
 | 欧姆定律实验室 | 高 | 已覆盖：桌面与触屏完成预测、10 Ω/20 Ω 各两组 U-I 读数、两条图线比较、结论与 20 Ω/0.30 A 设计验证；中英/深浅主题、可读控件与无控制台错误均受测 | 已覆盖：电流表并联保护、伏特表/电流表超量程均拒绝记录且给出可修复反馈 | 不适用：纯静态无角色 | 已覆盖：错误接线/量程后保留已有数据；部分实验重载恢复，重新实验清空本课和平台进度 | `tests/e2e/ohms-law-lab.spec.js`；`tests/unit/ohms-law-lab.test.mjs` |
+| 大模型接龙实验室 | 中 | 已覆盖：桌面与触屏拖温度/Top-K 联动光柱与读数、锁定幽灵对照对比削峰填谷、采样接龙 4 步成句、点 3D 光柱查看得分并手选接龙、记录 3 条不同实验写入完成进度；中英/深浅主题与视角切换无控制台错误 | 已覆盖：Top-K 门外的词不能被选用、重复记录被拒绝 | 不适用：纯静态无角色 | 已覆盖：退一步/重新开始恢复接龙；设置、句子与记录本重载后恢复，脏 localStorage 数据由单测验证可容错恢复 | `tests/e2e/llm-next-word-lab.spec.js`；`tests/unit/llm-next-word-lab.test.mjs` |
 | 质量守恒实验室 | 高 | 已覆盖：桌面与触屏完成预测、敞口与密闭两次反应称量，并由对照完成质量守恒结论 | 已覆盖：未完成两个装置时结论按钮不可用；错误“质量消失”结论保留两条记录并可原地改正 | 不适用：纯静态无角色 | 已覆盖：实验中途重载恢复；重新实验清空本课状态和平台进度 | `tests/e2e/mass-conservation-lab.spec.js`；`tests/unit/mass-conservation-lab.test.mjs` |
 | 显微细胞实验室 | 高 | 已覆盖：桌面与触屏完成低倍对焦、记下 4×/10× 洋葱视野，再换口腔上皮完成植物/动物对照 | 已覆盖：40× 时粗准焦被拒绝且载物台位置不变；模糊视野不能写入记录 | 不适用：纯静态无角色 | 已覆盖：中途重载恢复记录；重新观察清空本课状态；错误操作后可继续记录 | `tests/e2e/microscope-cell-lab.spec.js`；`tests/unit/microscope-cell-lab.test.mjs` |
 | 抛体运动实验室 | 高 | 已覆盖：桌面与触屏完成平抛/自由落体对照记录，再以 30°、8 m/s 穿过铁环完成闭环；中英与深浅主题切换无控制台错误 | 已覆盖：未发射与飞行中记录均被拒绝且笔记本不被写入 | 不适用：纯静态无角色 | 已覆盖：中途重载恢复记录；重新实验清空本课状态；错误操作后可继续发射并记录 | `tests/e2e/projectile-motion-lab.spec.js`；`tests/unit/projectile-motion-lab.test.mjs` |
