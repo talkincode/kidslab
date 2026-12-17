@@ -2,43 +2,47 @@
 
 ## 适用范围
 
-- 课件使用 NASA/JPL 的长期近似开普勒轨道要素 Table 2a/2b，适用于公元前 3000 年至公元 3000 年；它不是 JPL Horizons 高精度数值历表，地球位置使用地月质心要素近似。
-- 模型计算八大行星的日心 J2000 黄道坐标，不包含卫星、矮行星、小天体、行星间摄动、相对论修正或太阳绕银河系的完整曲线轨道。
-- “邻居之间”把太阳相对本地静止标准的本动近似成匀速直线；“绕银心”用 230 km/s 的代表值和银河自转方向近似，并为教学清晰度忽略约 18 km/s 的太阳本动分量。
-- 天体显示半径使用平方根映射来保持大小排序但增强可见性；“压缩视图”对日心距离做平方根映射；“螺距缩放”只压缩太阳平移距离；“行星放大”只改变行星球体的显示半径。档案中的直径、距离、周期和速度数值不使用这些显示映射。
-- 太阳绕太阳系质心的摆动按真实要素计算，但在画面上按太阳显示半径与真实半径之比同步放大，以保持“偏离几个太阳半径”这一比例关系可见；仪表盘给出的太阳半径倍数与公里数是未经放大的真实值。
-- “星空视差”使用程序化近、中、远星层，并将层间深度与位移显著增强，让太阳系前进方向在有限时间和画幅内可见；它是运动方向提示，不代表真实恒星距离或可见视差角。视差强度独立于“螺距缩放”，远景星空仍作为近似无限远的惯性天球。
-- 星空、行星表面纹理、光晕和轨道线是程序化教学视觉，不是望远镜影像；行星自转轴姿态用于展示倾斜方向，不模拟岁差或章动。
+- 课件是一台教学用 3D 太阳系仪：八大行星在黄道面内沿**圆形轨道**绕太阳运动，半径取 JPL 半长轴 a，角度从 J2000 平黄经 L₀ 起按开普勒第三定律给出的平均角速度匀速推进；不模拟轨道偏心率、轨道倾角、近日点进动和行星间摄动，因此行星位置只是“今天大致在哪个方向”的近似，不能当作星历使用。
+- 显示映射（不改变档案数值）：日心距离按 r = 12 + 24·√a（场景单位）压缩；“观赏比例”下行星球半径 ∝ (D/D⊕)^0.55，“真实大小”下八大行星之间严格按直径比例；太阳在两种模式下都不按比例（真实直径约为地球的 109 倍，画面会注明）；月球轨道半径同样压缩；行星自转和月球绕地的屏幕速度做了平滑缩放，只保留快慢次序与顺/逆向。
+- 时间流速四档：暂停、每秒 4 天、每秒 20 天、每秒 100 天；同一档位下各行星的角速度之比与真实公转角速度之比一致。
+- 行星纹理、光环图案、星空与银河带、小行星带都是程序化教学视觉，不是望远镜影像；不显示木星、海王星极暗的光环，土星光环分区只是示意。
+- 不覆盖：矮行星（冥王星等）、彗星、卫星（月球除外）、日食月食、真实阴影与光行时。
 
 ## 知识断言
 
-- [F1] 课件按 JPL 给出的六个开普勒要素及其世纪变率求值，解开普勒方程 M=E−e sinE，再把轨道平面坐标旋转到 J2000 黄道坐标；木星至海王星还加入 Table 2b 的长期修正项。[S1]
-- [F2] JPL 将这组长期要素标为公元前 3000 年至公元 3000 年的低精度近似，并明确说明需要高精度时应使用 Horizons；课件因此在该时间边界自动暂停。[S1]
-- [F3] 课件显示的行星赤道半径、恒星自转周期和恒星公转周期采用 JPL Planetary Physical Parameters；负自转周期表示逆行自转。[S2]
-- [F4] 行星轨道是以太阳为焦点的近椭圆而非正圆，沿轨道的速度会变化；八大行星中水星的轨道偏心率最大，火星第二。[S1] [S3]
-- [F5] 水星约 88 天绕日一圈、约 58.6 天相对恒星自转一圈；由于 3∶2 自旋轨道共振，一个正午到下一个正午约需 176 个地球日。[S2] [S4]
-- [F6] 太阳约占太阳系总质量的 99.86%，其引力主导八大行星的日心轨道。[S5]
-- [F7] Schönrich、Binney 与 Dehnen 给出的太阳相对本地静止标准速度分量为 (U,V,W)=(11.1,12.24,7.25) km/s，合速度约 18.0 km/s；课件“邻居之间”参考系使用这组数值。[S6]
-- [F8] 太阳系绕银河系一圈约需 2.3–2.4 亿年；课件“绕银心”采用约 230 km/s（828,000 km/h）的代表性切向速度，表示太阳与行星共同绕银心运动，而不是把银河运动当成额外的日心引力。[S7] [S11]
-- [F9] 按 IAU 的 1 au 精确定义换算，230 km/s 约等于 48.5 au/年，因此地球每绕日一圈时太阳已经前进约 48.5 au；真实螺距远大于 1 au 的地球轨道半径，课件必须压缩螺距才能在同一画面看清线圈。[S8]
-- [F10] 课件用 IAU SOFA 的 ICRS/银道坐标定义和 J2000 黄赤交角换算银河自转方向，得到它与黄道面的夹角约 59.6°；所以真实教学示意应是斜螺旋，不是轨道面与前进方向成 90°、行星拖在太阳身后的“漩涡”画法。[S1] [S9]
-- [F11] 把同一个质心平移向量同时加到太阳和全部行星，不改变任一行星相对太阳的位置；质心、邻近恒星和银河三个参考系展示的是同一组轨道在不同整体运动下的轨迹。[S10]
-- [F12] 太阳系质心由太阳与各行星的质量矩共同决定，太阳绕该点运动而非固定在原点；课件用 JPL 的太阳/行星系质量比求 B=Σmᵢrᵢ/Σmᵢ，取太阳相对质心的位移。[S12]
-- [F13] 仅考虑木星时，日木质心位于太阳中心约 1.07 个太阳半径处，即落在太阳表面之外；计入全部行星、且巨行星大致同向时，太阳系质心与太阳中心的距离可接近 2 个太阳半径。[S13] [S14]
+- [F1] 绕太阳运行的天体满足开普勒第三定律：以年为周期单位、以天文单位（AU）为半长轴单位时近似有 T² = a³，即 T = a^1.5；课件据此计算每颗行星的平均角速度 n = 360°/T。[S1] [S3]
+- [F2] 用 JPL 半长轴代入 T = a^1.5 得到的周期与 NASA 事实表中的恒星公转周期相差不到 1%（如木星 a = 5.203 AU → 11.87 年，事实表 4331 天 ≈ 11.86 年）；课件档案同时显示事实表周期和“开普勒算出”的周期。[S1] [S2]
+- [F3] 行星离太阳越远，公转周期越长、绕日速度越慢：水星约 88 天一圈、平均 47.4 km/s；海王星约 165 年一圈、约 5.4 km/s。[S2]
+- [F4] 档案数值（日距、直径、公转周期、自转周期、卫星数、平均温度、自转轴倾角、绕日平均速度）取自 NASA NSSDCA 行星事实表；1 AU = 149,597,870.7 km（IAU 2012 定义），课件据此把 a 换算成公里。负自转周期表示逆向自转（金星、天王星）。[S2] [S4]
+- [F5] 卫星数采用 NSSDCA 事实表当前数值：地球 1、火星 2、木星 95、土星 274、天王星 28、海王星 16，水星和金星没有卫星；卫星数会随新发现更新。[S2]
+- [F6] 木星直径约 142,984 km，约为地球（12,756 km）的 11.2 倍，体积约为地球的 1321 倍（“1300 多倍”）；土星直径约为地球的 9.4 倍。[S2] [S5]
+- [F7] 太阳平均半径约 695,700 km，约为地球的 109 倍；太阳占太阳系总质量约 99.8%；光球层（太阳“表面”）温度约 5,500 °C；恒星自转周期约 609 小时（约 25.4 天）。[S6] [S7]
+- [F8] 水星白天最高可达约 430 °C，没有大气保温，夜里可降到约 −180 °C；它离太阳最近却不是最热的行星。[S8]
+- [F9] 金星平均温度约 464 °C，是最热的行星；金星逆向自转，一个自转（243 个地球日）比一个金星年（约 225 天）还长。[S2] [S9]
+- [F10] 地球是目前唯一已知有生命的星球；月球直径约 3,475 km（约为地球的 0.27 倍），绕地球一圈约 27.3 天。[S2] [S10]
+- [F11] 火星表面看起来是红色，是因为土壤里的铁矿物被氧化（生锈）；奥林匹斯山是太阳系中最大的火山。[S11]
+- [F12] 木星的大红斑是一场比地球还大的巨型风暴，已经持续了数百年。[S12]
+- [F13] 土星光环的颗粒大多是从尘埃大小的冰粒到房子大小的冰块与岩石；土星是太阳系中唯一平均密度小于水的行星（687 kg/m³）。[S2] [S13]
+- [F14] 天王星自转轴相对轨道面倾斜约 98°（事实表 97.8°），看起来像侧躺着、沿轨道滚动的球。[S2] [S14]
+- [F15] 海王星上冰冻甲烷云被超过 2,000 km/h 的风吹动。[S15]
+- [F16] 大多数小行星在火星与木星之间的主小行星带内绕太阳运行；课件把小行星带画在约 2.1–3.3 AU 之间，这是示意范围，带内的岩块数量、大小和间距都是程序化视觉。[S16]
+- [F17] 行星本身不发光，被太阳照亮的一侧是白天、背向太阳的一侧是黑夜；课件只用位于太阳中心的点光源照明，因此昼夜分界随行星绕日方向变化。[S1]
 
 ## 来源
 
-- [S1] NASA/JPL Solar System Dynamics：《Approximate Positions of the Planets》；https://ssd.jpl.nasa.gov/planets/approx_pos.html
-- [S2] NASA/JPL Solar System Dynamics：《Planetary Physical Parameters》；https://ssd.jpl.nasa.gov/planets/phys_par.html
-- [S3] OpenStax：《Astronomy 2e》Appendix F, Physical and Orbital Data for the Planets；https://openstax.org/books/astronomy-2e/pages/f-physical-and-orbital-data-for-the-planets
-- [S4] NASA Science：Mercury；https://science.nasa.gov/mercury/
-- [S5] Natural History Museum：《The Sun》；https://www.nhm.ac.uk/discover/factfile-the-sun.html
-- [S6] Schönrich, Binney & Dehnen (2010)：《Local kinematics and the local standard of rest》，MNRAS 403, 1829–1833；https://doi.org/10.1111/j.1365-2966.2010.16253.x
-- [S7] NASA Science：《Galaxies - Our Milky Way》；https://science.nasa.gov/universe/galaxies/
-- [S8] IAU 2012 Resolution B2：《Re-definition of the astronomical unit of length》；https://www.iau.org/static/resolutions/IAU2012_English.pdf
-- [S9] IAU Standards of Fundamental Astronomy：SOFA Astrometry Tools, Galactic Coordinates；https://www.iausofa.org/current_C.html
-- [S10] OpenStax：《University Physics Volume 1》5.2 Newton's First Law（惯性参考系）；https://openstax.org/books/university-physics-volume-1/pages/5-2-newtons-first-law
-- [S11] NASA/GSFC StarChild：《Does the Sun move around the Milky Way?》；https://starchild.gsfc.nasa.gov/docs/StarChild/questions/question18.html
-- [S12] NASA/JPL Solar System Dynamics：《Astrodynamic Parameters》（DE440 的太阳与行星系 GM；课件以 GM☉/GM行星系换算质量比）；https://ssd.jpl.nasa.gov/astro_par.html
-- [S13] NASA Space Place：《What Is a Barycenter?》；https://spaceplace.nasa.gov/barycenter/en/
-- [S14] Meeus, J. (1997)：《Mathematical Astronomy Morsels》第 16 章 “The Sun's Motion Around the Barycenter”
+- [S1] OpenStax：《Astronomy 2e》3.1 The Laws of Planetary Motion；https://openstax.org/books/astronomy-2e/pages/3-1-the-laws-of-planetary-motion
+- [S2] NASA NSSDCA：《Planetary Fact Sheet - Metric》；https://nssdc.gsfc.nasa.gov/planetary/factsheet/
+- [S3] NASA/JPL Solar System Dynamics：《Approximate Positions of the Planets》Table 1（J2000 半长轴 a 与平黄经 L）；https://ssd.jpl.nasa.gov/planets/approx_pos.html
+- [S4] IAU 2012 Resolution B2：《Re-definition of the astronomical unit of length》；https://www.iau.org/static/resolutions/IAU2012_English.pdf
+- [S5] NASA NSSDCA：《Jupiter Fact Sheet》（Volume ratio Jupiter/Earth 1321.33）；https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html
+- [S6] NASA NSSDCA：《Sun Fact Sheet》（Volumetric mean radius 695,700 km，Ratio 109.2；Sidereal rotation period 609.12 h）；https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html
+- [S7] NASA Science：《Sun: Facts》（99.8% of the solar system's mass；photosphere 5,500 °C）；https://science.nasa.gov/sun/facts/
+- [S8] NASA Science：《Mercury: Facts》；https://science.nasa.gov/mercury/facts/
+- [S9] NASA Science：《Venus: Facts》；https://science.nasa.gov/venus/facts/
+- [S10] NASA Science：《Earth: Facts》；https://science.nasa.gov/earth/facts/
+- [S11] NASA Science：《Mars: Facts》；https://science.nasa.gov/mars/facts/
+- [S12] NASA Science：《Jupiter: Facts》；https://science.nasa.gov/jupiter/facts/
+- [S13] NASA Science：《Saturn: Facts》；https://science.nasa.gov/saturn/facts/
+- [S14] NASA Science：《Uranus: Facts》；https://science.nasa.gov/uranus/facts/
+- [S15] NASA Science：《Neptune: Facts》；https://science.nasa.gov/neptune/facts/
+- [S16] NASA Science：《Asteroids: Facts》；https://science.nasa.gov/solar-system/asteroids/facts/

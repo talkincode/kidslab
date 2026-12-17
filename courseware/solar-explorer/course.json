@@ -5,8 +5,8 @@
     "en": "Solar System Tour"
   },
   "description": {
-    "zh": "用 JPL 轨道要素探索 3D 太阳系，切换参考系与多种视角，看太阳如何带着八大行星在银河中画出斜螺旋。",
-    "en": "Explore a 3D solar system built from JPL orbital elements, switch frames and viewpoints, and see the Sun carry all eight planets along a slanted helix."
+    "zh": "飞进一台 Three.js 3D 太阳系仪：发光的太阳和八大行星按开普勒第三定律公转。点一颗行星飞过去看档案，切到真实大小感受木星有多大，把时间调快看谁跑得最快。",
+    "en": "Fly into a Three.js 3D orrery: a glowing Sun and eight planets orbit by Kepler’s third law. Tap a planet to fly there and read its file, switch to true sizes to feel how huge Jupiter is, and speed up time to see who runs fastest."
   },
   "category": "science",
   "levels": [
