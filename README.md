@@ -219,7 +219,6 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🚣 消化道漂流记(Three.js) | 科学 | 小学 |
 | 🧬 DNA 复制实验室(Three.js) | 科学 | 高中·十二年级 |
 | 🔬 显微细胞实验室(Three.js) | 科学 | 初中·七年级 |
-| 🏒 磁力冰球 | 科学 | 小学 |
 | ⛵ 小小港湾 | 科学 | 小学 |
 | 🏗️ 小小金字塔 | 科学 | 小学 |
 | 🧊 制冰实验室(Three.js) | 物理 | 小学·初中 |
@@ -230,7 +229,6 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🀄 华容道 · 木关智局（Three.js + ScoreKit） | 逻辑 | 小学·初中·高中 |
 | 🔺 金属金字塔魔方(Three.js) | 逻辑 | 全部 |
 | 🧩 数独动物园 | 逻辑 | 小学·初中 |
-| 🐛 规律毛毛虫 | 逻辑 | 小学 |
 | 🛸 维恩太空港 · 轨道海关（Three.js + ScoreKit） | 逻辑 | 小学 |
 | 🎭 七巧板皮影戏 | 逻辑 | 小学 |
 | ⛵ 摆渡奇遇 | 逻辑 | 小学 |

@@ -27,18 +27,22 @@
 
 每个课件改进后都应满足 `AGENTS.md` 的音效条款，并至少人工验证：
 
+
 1. 按玩法实际存在的状态，核心直接操作、正确/成功、错误/无效操作、关卡或完整闭环通关有语义明确且彼此可辨的反馈；纯观察型玩法没有错误状态时不强造失败音。
+
 2. 音效不是唯一反馈，关闭声音后仍可依靠动画、文字、图标或形状完成玩法。
+
 3. 有可见、≥44×44px、支持中英双语 `aria-label` 和正确 `aria-pressed` 的静音开关；静音能关闭后续一次性声音和循环/环境音。
+
 4. 首次用户手势前不播放；WebAudio 不可用或恢复失败时静默降级，玩法和控制台不受影响。
+
 5. 快速拖动、连点、持续碰撞和长时间运行不会在 `pointermove`、动画帧或物理帧中堆叠音源。
+
 6. 在桌面与手机上完整玩一遍并人工听测；现有 Playwright smoke 只检查加载和控制台错误，不验证实际出声与听感。
 
 ## P0：先消除高频音源风险
 
-| 课件 | 已发现问题 | 最小改进 |
-| --- | --- | --- |
-| `magnet-hockey` 磁力冰球 | `pointer()` 在 `pointerdown` 和每次拖动 `pointermove` 中都创建短音；障碍碰撞音位于 60Hz 物理循环内，持续重叠时可能重复触发；页面没有静音开关 | 拖动改为只在拾起/释放或节流后的状态边界发声；碰撞只在“进入碰撞”时触发或增加冷却；增加可见、可访问且能关闭全部声音的静音开关 |
+> 原 P0 项 `magnet-hockey` 已于 2026-12 作为过时粗糙课件下线删除，无需再修复。`pattern-caterpillar` 亦已下线并从 P1 清单移除。
 
 ## P1：已有音效，但控制或连续反馈需要改进
 
@@ -103,7 +107,6 @@ loop-band
 magic-cube
 mystery-box
 optics-lab
-pattern-caterpillar
 pendulum-lab
 pixel-post
 plant-lab
@@ -120,8 +123,7 @@ zoom-ten
 
 ## 建议执行顺序
 
-1. 修复 `magnet-hockey` 的拖动和碰撞高频触发，并补静音开关。
-2. 修复 `molecule-disco` 连续输入建振荡器的问题。
-3. 给其余 11 个 P1 课件统一补标准静音控件，并顺手完成完整玩法听测。
-4. 从已有核心玩法 E2E 的无音频课件开始分批补 P2：`change-vending`、`wizard-jars`、`haunted-events`、`metamorph-hotel`、`tangram-theater`、`fox-stones`。
-5. 再覆盖其余 12 个无音频课件；每改一个都同步 `src/` 与构建产物，并运行构建、E2E 和人工听测。
+1. 修复 `molecule-disco` 连续输入建振荡器的问题。
+2. 给其余 11 个 P1 课件统一补标准静音控件，并顺手完成完整玩法听测。
+3. 从已有核心玩法 E2E 的无音频课件开始分批补 P2：`change-vending`、`wizard-jars`、`haunted-events`、`metamorph-hotel`、`tangram-theater`、`fox-stones`。
+4. 再覆盖其余 12 个无音频课件；每改一个都同步 `src/` 与构建产物，并运行构建、E2E 和人工听测。

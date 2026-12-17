@@ -76,41 +76,6 @@ async function dragOrchardField(page, startIndex, endIndex) {
   await page.mouse.up();
 }
 
-async function magnetPuckCenterX(page) {
-  return page.locator('#rink').evaluate((canvas) => {
-    const context = canvas.getContext('2d');
-    const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    const colors = ['--north', '--south'].map((name) => {
-      const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-      return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
-    });
-    const y0 = Math.floor(canvas.height * 0.42);
-    const y1 = Math.ceil(canvas.height * 0.58);
-    const columns = [];
-    for (let x = 0; x < canvas.width; x += 1) {
-      let matches = 0;
-      for (let y = y0; y < y1; y += 1) {
-        const offset = (y * canvas.width + x) * 4;
-        if (colors.some(([r, g, b]) =>
-          Math.abs(image.data[offset] - r) < 4 &&
-          Math.abs(image.data[offset + 1] - g) < 4 &&
-          Math.abs(image.data[offset + 2] - b) < 4)) {
-          matches += 1;
-        }
-      }
-      if (matches > 3) columns.push(x);
-    }
-    const groups = [];
-    for (const x of columns) {
-      const group = groups.at(-1);
-      if (!group || x - group.at(-1) > 5) groups.push([x]);
-      else group.push(x);
-    }
-    const puck = groups.at(-1);
-    return (puck[0] + puck.at(-1)) / 2 / (canvas.width / canvas.getBoundingClientRect().width);
-  });
-}
-
 test.describe('main site', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.clear());
@@ -528,28 +493,6 @@ test.describe('orchard orders special challenge', () => {
     await expect(page.locator('#liveMath')).toHaveText('已经播种 36 / 36 个苹果');
     await page.getByRole('button', { name: '浇水交货' }).click();
     await expect(page.locator('#tip')).toContainText('4×6 + 4×3 = 36', { timeout: 5_000 });
-  });
-});
-
-test.describe('magnet hockey polarity', () => {
-  test('matching facing poles repel the puck', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-    });
-    await page.goto('/courseware/magnet-hockey/');
-
-    const canvas = page.locator('#rink');
-    await canvas.scrollIntoViewIfNeeded();
-    const box = await canvas.boundingBox();
-    const before = await magnetPuckCenterX(page);
-    await page.mouse.move(box.x + box.width * 0.08, box.y + box.height * 0.5);
-    await page.mouse.down();
-    await page.waitForTimeout(700);
-    await page.mouse.up();
-    const after = await magnetPuckCenterX(page);
-
-    expect(after, 'facing S poles should push the puck away from the hand magnet').toBeGreaterThan(before + 3);
   });
 });
 
