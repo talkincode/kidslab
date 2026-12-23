@@ -268,7 +268,7 @@ Agent 每次完成计划项后必须同步更新：
 | 课件 | 分类 | 学段 | 处理建议 |
 | --- | --- | --- | --- |
 | `welcome` 欢迎来到KidsLab · 从一盏灯到宇宙 | featured | primary/junior/senior | 保持置顶，不计入小学学科规划 |
-| `plant-lab` 植物生长实验室 | science | primary/junior | 与已上线的 `plant-xray` 并存：前者是光照/水肥养成，后者是透视萌发、对照田和图鉴 |
+| `plant-lab` 植物生长实验室 | science | primary/junior | 2026-12 已升级为全屏 Three.js 3D 温室植物生长与对照实验台（豌豆/向日葵/番茄独立 3D 形态、透明根土窗、浇水施肥粒子、实时生长曲线与 5 步双语引导演示），已补齐 `facts.md` 与单测/E2E；与专注解剖微循环的 `plant-xray` 错位互补 |
 | `magic-cube` 魔方小达人 | logic | primary/junior/senior | 作为逻辑扩展课件，若纳入规划需补条目 |
 | `pyramid-cube` 金属金字塔魔方 | logic | primary/junior/senior | 魔方小达人姊妹篇：三阶 Pyraminx，金属材质，三档难度，一步提示与还原演示 |
 | `huarong-dao` 华容道 · 木关智局 | logic | primary/junior/senior | 作为空间规划与滑块算法扩展课件；含经典阵、十二步练习与求解演示 |

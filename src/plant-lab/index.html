@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="植物生长实验室 · KidsLab interactive plant growth simulation" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Three.js 3D 植物生长实验室：培育豌豆、向日葵与番茄，调节光照、湿度、温度与养分，观察全生命周期生长与环境对照实验。">
+  <meta name="color-scheme" content="light dark">
   <title>🌻 植物生长实验室 · KidsLab</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
     (() => {
       try {
@@ -15,107 +17,146 @@
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
         document.documentElement.dataset.theme = theme;
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      } catch {}
+      } catch { /* private mode */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
+  <canvas id="plantLabScene" aria-label="3D 温室植物生长与对照实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="fallback">当前设备暂不支持 WebGL 3D 视图，仍可使用右侧面板调节环境参数、推进天数并记录生长曲线。</p>
+  <main id="app" hidden data-status="live"></main>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <a class="pill" id="backBtn" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🌻 <span data-t="title">植物生长实验室</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
 
-  <main class="lab-shell">
-    <section class="status-strip" aria-label="plant status">
-      <div class="readout">
-        <span data-t="day">实验日</span>
-        <b id="dayRead">0.0</b>
+  <section class="hud" aria-label="live growth telemetry">
+    <div class="hud__chip"><span class="hud__label" data-t="hudDay">天数</span><b id="dayReadout">第 0 天</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudStage">生长阶段</span><b id="stageReadout">种子萌发</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudHeight">株高</span><b id="heightReadout">0.0 cm</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudHealth">健康度</span><b id="healthReadout">100%</b></div>
+    <div class="hud__chip hud__chip--curve">
+      <span class="hud__label" data-t="hudCurve">生长曲线</span>
+      <svg id="miniCurveSvg" class="mini-curve" viewBox="0 0 96 28" aria-label="mini growth curve"></svg>
+    </div>
+  </section>
+
+  <p class="coach" id="coachTip" role="status" aria-live="polite" data-t="coachDefault">选择豌豆、向日葵或番茄，调节光照/温湿度与浇水施肥，观察 3D 温室生长全周期</p>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <ol class="demo-card__steps" id="demoSteps" aria-hidden="true"></ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="结束演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <p class="demo-card__row">
+      <span class="demo-card__tag" data-t="demoWhat">这是什么</span>
+      <span id="demoWhatText"></span>
+    </p>
+    <p class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span>
+      <span id="demoPlayText"></span>
+    </p>
+    <div class="demo-card__foot">
+      <button class="demo-card__btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="demo-card__btn demo-card__btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="Camera views">
+    <button class="pill pill--view is-active" data-view="overview" type="button" data-t="viewOverview">立体</button>
+    <button class="pill pill--view" data-view="closeup" type="button" data-t="viewCloseup">植株特写</button>
+    <button class="pill pill--view" data-view="top" type="button" data-t="viewTop">俯视</button>
+    <button class="pill pill--view" data-view="roots" type="button" data-t="viewRoots">根土窗</button>
+  </nav>
+
+  <button class="pill panel-toggle" id="panelToggle" type="button" aria-expanded="false">
+    ⚙ <span data-t="controls">控制台</span>
+  </button>
+
+  <aside class="panel" id="panel" aria-label="Greenhouse experiment controls">
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="cropHeading">1. 选择作物</h2>
+        <span class="crop-trait" id="cropTrait">喜强光 · 粗茎金黄花盘</span>
       </div>
-      <div class="readout">
-        <span data-t="stage">阶段</span>
-        <b id="stageRead">种子</b>
-      </div>
-      <div class="readout">
-        <span data-t="growth">生长</span>
-        <b id="growthRead">0%</b>
-      </div>
-      <div class="readout">
-        <span data-t="health">健康</span>
-        <b id="healthRead">100%</b>
+      <div class="seg" role="group" aria-label="Select crop">
+        <button class="seg__btn" data-crop="pea" type="button" aria-pressed="false">🫛 <span data-t="cropPea">豌豆</span></button>
+        <button class="seg__btn is-active" data-crop="sunflower" type="button" aria-pressed="true">🌻 <span data-t="cropSunflower">向日葵</span></button>
+        <button class="seg__btn" data-crop="tomato" type="button" aria-pressed="false">🍅 <span data-t="cropTomato">番茄</span></button>
       </div>
     </section>
 
-    <section class="lab-grid">
-      <div class="stage">
-        <canvas id="scene" aria-label="3D plant growth laboratory"></canvas>
-        <div class="hud hud--top">
-          <span id="plantBadge">向日葵</span>
-          <span id="speedBadge">10×</span>
+    <section class="panel__sec">
+      <h2 data-t="careHeading">2. 照料与时间</h2>
+      <div class="action-grid">
+        <button class="btn btn--water" id="waterBtn" type="button">💧 <span data-t="waterBtn">浇水</span></button>
+        <button class="btn btn--fert" id="fertilizeBtn" type="button">✨ <span data-t="fertBtn">施肥</span></button>
+        <button class="btn btn--step" id="stepDayBtn" type="button">⏩ <span data-t="stepDayBtn">+1 天</span></button>
+        <button class="btn btn--play" id="autoGrowBtn" type="button" aria-pressed="false">▶ <span data-t="autoGrow">自动生长</span></button>
+      </div>
+      <button class="btn btn--subtle btn--full" id="resetBtn" type="button">↺ <span data-t="resetBtn">复位重种</span></button>
+    </section>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="envHeading">3. 环境参数</h2>
+        <span class="status-badge" id="statusBadge">生长旺盛</span>
+      </div>
+
+      <label class="slider">
+        <span class="slider__row"><span data-t="lightLabel">☀️ 光照强度</span><output id="lightVal">88%</output></span>
+        <input id="lightRange" type="range" min="0" max="100" step="1" value="88">
+      </label>
+
+      <label class="slider">
+        <span class="slider__row"><span data-t="moistureLabel">💧 土壤湿度</span><output id="moistureVal">62%</output></span>
+        <input id="moistureRange" type="range" min="0" max="100" step="1" value="62">
+      </label>
+
+      <label class="slider">
+        <span class="slider__row"><span data-t="tempLabel">🌡️ 环境温度</span><output id="tempVal">24 °C</output></span>
+        <input id="tempRange" type="range" min="0" max="42" step="1" value="24">
+      </label>
+
+      <label class="slider">
+        <span class="slider__row"><span data-t="nutrientLabel">🧪 土壤养分</span><output id="nutrientVal">65%</output></span>
+        <input id="nutrientRange" type="range" min="0" max="100" step="1" value="65">
+      </label>
+    </section>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="curveHeading">4. 实时生长曲线</h2>
+        <span class="curve-legend">
+          <i class="dot dot--h"></i><span data-t="legendHeight">株高</span>
+          <i class="dot dot--hp"></i><span data-t="legendHealth">健康</span>
+        </span>
+      </div>
+      <div class="curve-box">
+        <svg id="growthCurveSvg" class="curve-svg" viewBox="0 0 280 96" role="img" aria-label="Day vs Height and Health growth curve"></svg>
+      </div>
+    </section>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2><span data-t="logHeading">5. 对照实验记录</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="btn-mini btn-mini--primary" id="recordBtn" type="button" data-t="recordBtn">记录快照</button>
+          <button class="btn-mini" id="clearLogBtn" type="button" data-t="clearBtn">清空</button>
         </div>
-        <div class="hud hud--bottom" id="diagnosis">环境稳定，植物正在积累能量。</div>
-        <div class="nogl" id="nogl" hidden data-t="nogl">你的浏览器暂不支持 WebGL。</div>
       </div>
-
-      <aside class="panel" aria-label="experiment controls">
-        <section class="control-group">
-          <h2 data-t="choosePlant">选择植物</h2>
-          <div class="segmented" id="plantChoices"></div>
-        </section>
-
-        <section class="control-group">
-          <h2 data-t="environment">环境参数</h2>
-          <label class="slider-row">
-            <span data-t="light">光照</span>
-            <output id="lightOut">72%</output>
-            <input id="light" type="range" min="0" max="100" value="72" />
-          </label>
-          <label class="slider-row">
-            <span data-t="humidity">湿度</span>
-            <output id="humidityOut">58%</output>
-            <input id="humidity" type="range" min="0" max="100" value="58" />
-          </label>
-          <label class="slider-row">
-            <span data-t="temperature">温度</span>
-            <output id="tempOut">24°C</output>
-            <input id="temperature" type="range" min="8" max="42" value="24" />
-          </label>
-          <label class="slider-row">
-            <span data-t="nutrients">养分</span>
-            <output id="nutrientOut">42%</output>
-            <input id="nutrients" type="range" min="0" max="100" value="42" />
-          </label>
-          <div class="actions">
-            <button class="btn" id="waterBtn" type="button" data-t="water">浇水</button>
-            <button class="btn" id="fertilizeBtn" type="button" data-t="fertilize">施肥</button>
-          </div>
-        </section>
-
-        <section class="control-group">
-          <h2 data-t="timeMachine">时间加快装置</h2>
-          <div class="speed-row" id="speedChoices"></div>
-          <label class="slider-row compact">
-            <span data-t="jump">快进</span>
-            <output id="jumpOut">7天</output>
-            <input id="jumpDays" type="range" min="1" max="30" value="7" />
-          </label>
-          <div class="actions">
-            <button class="btn" id="jumpBtn" type="button" data-t="jumpBtn">推进时间</button>
-            <button class="btn btn--quiet" id="resetBtn" type="button" data-t="reset">重置</button>
-          </div>
-        </section>
-
-        <section class="control-group log-group">
-          <h2 data-t="journal">实验日志</h2>
-          <ol class="journal" id="journal"></ol>
-        </section>
-      </aside>
+      <ul class="log-list" id="logList"></ul>
     </section>
-  </main>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>
