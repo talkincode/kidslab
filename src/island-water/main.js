@@ -1,645 +1,678 @@
-import {
-  addLayer,
-  campComplete,
-  canPour,
-  createBucket,
-  heat,
-  isDrinkable,
-  pourFilter,
-  scoopLeaves,
-  setCollector,
-  settle,
-  shake,
-  taste,
-  waterLook,
-} from './water-model.js';
+import { DEFAULT_STATE, WATER_SOURCES, computePurification, normalizeState } from './model.mjs';
+import { createIslandWaterScene } from './scene.js';
+import { createWaterAudio } from './audio.js';
 
-const SOUND_KEY = 'kidslab.sound.muted';
-const SAVE_KEY = 'kidslab.island-water';
+const STORAGE_KEY = 'kidslab.island-water';
+const PROGRESS_KEY = 'kidslab.progress.island-water';
+const $ = (id) => document.getElementById(id);
 
 const I18N = {
   zh: {
-    doc: '荒岛净水师 · KidsLab',
+    pageTitle: '🏝️ 荒岛净水师 · KidsLab',
     back: '返回平台',
     title: '荒岛净水师',
-    soundOff: '关闭声音',
-    soundOn: '打开声音',
-    themeLabel: '切换主题',
-    campLabel: '营地',
-    turbidity: '浊度',
-    salinity: '含盐',
-    bucketLabel: '荒岛水桶',
-    bucketTitle: '眼前这桶浑汤',
-    hint: '轻提示',
-    filterLabel: '沙炭滤瓶',
-    toolsLabel: '岛上材料',
-    toolsTitle: '动手净水',
-    restart: '重开一桶',
-    campNav: '净水营地',
-    lockedCamp: '先完成前一营',
-    coconut: '冷凝壳',
-    drinkNo: '还不能喝',
-    drinkWarn: '清澈但仍咸',
-    drinkYes: '可以喝啦',
-    finalKicker: '三营净水完成',
-    finalTitle: '荒岛亮起可饮用绿灯！',
-    finalText: '泥沙能沉、能滤；盐溶解后只能靠蒸汽带走淡水。清澈不等于能喝。',
-    playAgain: '再救一桶水',
-    lesson: '泥沙会沉，落叶会浮。溶解的盐藏在水里，眼睛看不见。',
-    camps: [
+    demoStart: '完整演示',
+    demoStop: '退出演示',
+    panelBtn: '实验台',
+    nogl: '浏览器暂时跑不了 3D 净水实验台，请换一个支持 WebGL 的浏览器再试。',
+    hudTurbidity: '浊度',
+    hudSalt: '含盐度 TDS',
+    hudOdor: '异味残余',
+    hudVerdict: '饮用判定',
+    viewOverview: '全景流水线',
+    viewFilter: '沉淀与过滤',
+    viewMicro: '微粒透视',
+    viewDistill: '蒸馏冷凝',
+    demoWhatTag: '这是什么',
+    demoPlayTag: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '完成演示',
+    demoAuto: '自动播放中 · 点击场景或按钮可随时接管',
+    demoPaused: '已暂停 · 点击下一步继续',
+    secSource: '1. 选择原水',
+    srcRiver: '🌊 浑浊河水',
+    srcSea: '🧂 清澈海水',
+    srcMixed: '🏝️ 泥沙咸水',
+    secPipeline: '2. 净水流水线工位',
+    microToggle: '🔬 微粒透视',
+    stSediment: '工位 1 · 沉淀池',
+    stAlum: '加明矾絮凝（加速沉降）',
+    stFilter: '工位 2 · 多层过滤塔',
+    stCarbon: '启用活性炭层（去异味色素）',
+    stDistill: '工位 3 · 加热蒸馏器',
+    runPipeline: '启动净水流水线',
+    secDiag: '3. 科学水质诊断',
+    stg1Short: '沉淀后',
+    stg2Short: '过滤后',
+    stg3Short: '蒸馏后',
+    secLogs: '4. 实验记录',
+    saveLog: '记录本次',
+    clearLog: '清空',
+    logEmpty: '点击「记录本次」对比不同原水与净水组合。',
+    lblS1: '1 · 沉淀池',
+    lblS2: '2 · 多层过滤塔',
+    lblS3: '3 · 加热蒸馏器',
+    lblCup: '成品收集杯',
+    sourceMeta: {
+      river: '原水含大量泥沙与腐叶异味（88 NTU），但几乎不含盐（180 ppm）。',
+      sea: '原水看起来清澈（6 NTU），但溶解了超高浓度海盐（35000 ppm）。',
+      mixed: '荒岛最棘手的混合水：既有重度泥沙异味（96 NTU），又含大量海盐（28000 ppm）。',
+    },
+    verdicts: {
+      drinkable: { badge: '安全直饮', title: '✅ 达标！可以安全直饮', body: '浊度、含盐度与异味全部达标。' },
+      drinkable_with_scaling: { badge: '可饮（易结垢）', title: '⚠️ 可饮用，但蒸馏瓶易结垢', body: '蒸馏获得了纯净淡水，但未先除泥沙。' },
+      clear_but_salty: { badge: '清澈但仍咸', title: '🧂 清澈见底的水依然是咸的！', body: '多层过滤拦住了泥沙让水变清，但溶解的盐离子会畅通无阻穿过所有滤层，必须加热蒸馏才能除盐。' },
+      clear_but_odor: { badge: '清澈但有异味', title: '🫧 水变清了，但仍有异味色素', body: '开启活性炭吸附层（或蒸馏）即可去除残留异味。' },
+      turbid_and_salty: { badge: '浑浊且含盐', title: '🚫 既浑浊又含高盐，不能饮用', body: '需要先沉淀过滤除掉悬浮泥沙，再通过加热蒸馏分离溶解盐。' },
+      turbid: { badge: '浑浊不可饮', title: '🚫 仍有悬浮泥沙，不能直接喝', body: '开启沉淀池与多层过滤塔即可让河水清澈达标。' },
+      raw_unprocessed: { badge: '未处理原水', title: '💧 尚未开启任何净水工位', body: '打开下方的沉淀、过滤或蒸馏工位，再启动净水流水线观察变化。' },
+    },
+    efficiencyHint: {
+      river_optimal: ' 河水含盐极低，用沉淀 + 过滤（含活性炭）即可直饮，省去蒸馏更节能！',
+      river_overkill: ' 提示：河水原本就不咸，只用沉淀 + 过滤其实就够了，无需额外消耗燃料蒸馏。',
+      sea_optimal: ' 清澈海水几乎无泥沙，直接加热蒸馏就能高效取得纯淡水！',
+      sea_overkill: ' 提示：海水本身较清澈，跳过沉淀过滤直接蒸馏会更省事。',
+      mixed_optimal: ' 沉淀 → 过滤 → 蒸馏三步协同，既除泥防结垢又脱盐，是最优方案！',
+    },
+    scalingWarn: '⚠️ 泥沙未先沉淀过滤就直接烧煮，容易在烧瓶底形成厚泥垢甚至暴沸，建议先沉淀与过滤！',
+    bypassed: '已跳过',
+    demoSteps: [
       {
-        kicker: '第一营 · 沉淀',
-        title: '这桶浑汤能喝吗？先让泥沙沉下去',
-        ready: '点「静置」，看沙子自己往下掉。',
-        hint: '先别摇。静置一会儿，重的泥沙会沉到底。',
-        done: '泥沙沉下去了，落叶也捞干净了。下一步试试过滤。',
+        title: '认识 3D 荒岛净水工坊与三类原水',
+        what: '工作台上依次排列着沉淀池、多层过滤塔与加热蒸馏器；当前注入的是最棘手的「泥沙咸水」（96 NTU 浊度、28000 ppm 含盐）。',
+        play: '先看左上角实时仪表：此时三大工位都未开启，收集杯亮红灯，水既浑浊又很咸。',
       },
       {
-        kicker: '第二营 · 过滤',
-        title: '把泥沙拦住，再尝一口',
-        ready: '砾石、沙子、木炭都放进滤瓶，再倒水。',
-        hint: '三层滤材都放好才能倒水。滤完一定要尝一口。',
-        done: '水变清了，可舌头说它还是咸的！盐滤不掉。',
+        title: '工位 1 · 沉淀池：重力让大颗粒泥沙先沉底',
+        what: '开启沉淀池并加入明矾絮凝后，较重的泥沙颗粒聚团沉到缸底形成泥层，上层水浊度大幅下降，但溶解盐丝毫未减。',
+        play: '观察左侧透明水缸底部渐渐堆起的泥沙层，以及左上角浊度直降、含盐度却仍为 28000 ppm。',
       },
       {
-        kicker: '第三营 · 蒸馏',
-        title: '清水还是咸的！用蒸汽收淡水',
-        ready: '先扣上椰子壳，再点火加热。',
-        hint: '没有椰子壳接着，蒸汽会跑掉。扣壳再加热。',
-        done: '蒸汽变成淡水了。再尝一口，绿灯该亮了。',
+        title: '工位 2 · 多层过滤塔与“清澈的咸水”真相',
+        what: '水流穿过粗鹅卵石 → 细石英砂 → 黑色活性炭 → 白色滤棉后变得清澈见底；开启「微粒透视」可见青白色溶解盐离子依然畅通穿过所有滤层！',
+        play: '这就是核心科学真相：清澈不等于能喝！过滤只能拦住不溶悬浮物，拦不住溶解在溶液里的盐。',
+      },
+      {
+        title: '工位 3 · 加热蒸馏与冷凝取纯淡水',
+        what: '篝火把水加热汽化成水蒸气，经冷凝管液化成晶莹纯水滴落收集杯；不易挥发的海盐留在烧瓶底部析出白色结晶盐壳！',
+        play: '看看右侧收集杯亮起安全直饮绿灯：含盐度接近 0 ppm，微粒透视下盐离子彻底消失。',
+      },
+      {
+        title: '荒岛净水任务交给你！',
+        what: '不同水源的最优方案不同：例如现在切换为「浑浊河水」，它原本就不咸，只需沉淀 + 过滤（含活性炭）即可安全直饮，不必浪费篝火燃料。',
+        play: '点击退出或直接操作右侧实验台，试试为「清澈海水」「浑浊河水」「泥沙咸水」搭配最省力的净水流水线并记录对比！',
       },
     ],
-    tools: {
-      settle: { name: '静置', hint: '让泥沙自己沉' },
-      scoop: { name: '捞叶子', hint: '只捞浮上来的' },
-      shake: { name: '摇一摇', hint: '再搅浑看看' },
-      gravel: { name: '砾石', hint: '粗颗粒垫底' },
-      sand: { name: '沙子', hint: '拦住细泥' },
-      charcoal: { name: '木炭', hint: '吸附杂质' },
-      pour: { name: '倒进滤瓶', hint: '三层齐了再倒' },
-      collector: { name: '扣椰子壳', hint: '接着冷却蒸汽' },
-      heat: { name: '点火加热', hint: '让水变成蒸汽' },
-      taste: { name: '尝一口', hint: '舌头也是仪器' },
-    },
-    layers: {
-      gravel: '砾石层',
-      sand: '细沙层',
-      charcoal: '木炭层',
-    },
-    say: {
-      settled: '泥沙沉到底了，叶子浮上来。',
-      scooped: '浮叶捞走了。这水还是有点浑。',
-      notSettled: '叶子还搅在泥汤里，先静置。',
-      shaken: '咕嘟咕嘟，又搅成一锅浑汤！',
-      processed: '这桶已经滤过或蒸过，不用再摇了。',
-      layerIn: (name) => `${name}放进滤瓶了。`,
-      layerDup: '这一层已经在瓶子里。',
-      pourNeed: '滤瓶还缺材料。砾石、沙子、木炭都要有。',
-      poured: '水变清了！浊度降下去，含盐却没动。',
-      collectorOn: '椰子壳扣好了，准备接蒸汽。',
-      collectorOff: '椰子壳拿开了。',
-      steamLost: '蒸汽全跑了！没有壳接着，淡水收不到。',
-      distilled: '蒸汽在壳里凝成水珠。含盐掉下去了！',
-      muddy: '噗——满嘴泥沙！还不能喝。',
-      salty: '清澈见底……居然是咸的！盐藏在水里。',
-      fresh: '甜丝丝的淡水！可饮用灯亮了。',
-    },
   },
   en: {
-    doc: 'Island Water Master · KidsLab',
-    back: 'Back to platform',
+    pageTitle: '🏝️ Island Water Master · KidsLab',
+    back: 'Back',
     title: 'Island Water Master',
-    soundOff: 'Turn sound off',
-    soundOn: 'Turn sound on',
-    themeLabel: 'Switch theme',
-    campLabel: 'Camp',
-    turbidity: 'Cloudiness',
-    salinity: 'Salt',
-    bucketLabel: 'Island bucket',
-    bucketTitle: 'This muddy soup',
-    hint: 'Hint',
-    filterLabel: 'Sand-charcoal filter',
-    toolsLabel: 'Island kit',
-    toolsTitle: 'Clean the water',
-    restart: 'New bucket',
-    campNav: 'Water camps',
-    lockedCamp: 'Finish the previous camp first',
-    coconut: 'Coconut condenser',
-    drinkNo: 'Not drinkable',
-    drinkWarn: 'Clear but salty',
-    drinkYes: 'Drinkable',
-    finalKicker: 'All three camps done',
-    finalTitle: 'The drinkable light is green!',
-    finalText: 'Mud can settle and be filtered. Dissolved salt only leaves when steam carries fresh water away. Clear is not the same as safe to drink.',
-    playAgain: 'Save another bucket',
-    lesson: 'Mud sinks and leaves float. Dissolved salt hides in the water, invisible.',
-    camps: [
+    demoStart: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    panelBtn: 'Lab Panel',
+    nogl: 'Your browser cannot run the 3D WebGL water lab right now. Please try a WebGL-capable browser.',
+    hudTurbidity: 'Turbidity',
+    hudSalt: 'Salinity TDS',
+    hudOdor: 'Odor Left',
+    hudVerdict: 'Drinkability',
+    viewOverview: 'Full Line',
+    viewFilter: 'Settle & Filter',
+    viewMicro: 'Micro X-Ray',
+    viewDistill: 'Distillation',
+    demoWhatTag: 'What it is',
+    demoPlayTag: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Finish',
+    demoAuto: 'Auto-playing · Interact anytime to take over',
+    demoPaused: 'Paused · Click Next to continue',
+    secSource: '1. Raw Water Source',
+    srcRiver: '🌊 Muddy River',
+    srcSea: '🧂 Clear Seawater',
+    srcMixed: '🏝️ Muddy Saltwater',
+    secPipeline: '2. Purification Stations',
+    microToggle: '🔬 Micro X-Ray',
+    stSediment: 'Station 1 · Sedimentation',
+    stAlum: 'Add Alum Flocculant (faster)',
+    stFilter: 'Station 2 · Multi-Layer Filter',
+    stCarbon: 'Activated Carbon (odor/color)',
+    stDistill: 'Station 3 · Distillation Rig',
+    runPipeline: 'Run Water Pipeline',
+    secDiag: '3. Water Quality Diagnosis',
+    stg1Short: 'Settled',
+    stg2Short: 'Filtered',
+    stg3Short: 'Distilled',
+    secLogs: '4. Experiment Log',
+    saveLog: 'Save Run',
+    clearLog: 'Clear',
+    logEmpty: 'Click "Save Run" to compare sources and station combos.',
+    lblS1: '1 · Settling Tank',
+    lblS2: '2 · Filter Tower',
+    lblS3: '3 · Distillation',
+    lblCup: 'Output Cup',
+    sourceMeta: {
+      river: 'High mud & leaf odor (88 NTU), but very low dissolved salt (180 ppm).',
+      sea: 'Looks clear (6 NTU), but packed with dissolved sea salt (35,000 ppm).',
+      mixed: 'Toughest island water: heavy mud & odor (96 NTU) plus high salt (28,000 ppm).',
+    },
+    verdicts: {
+      drinkable: { badge: 'Safe to Drink', title: '✅ Safe Drinking Water!', body: 'Turbidity, salinity, and odor all meet safe drinking limits.' },
+      drinkable_with_scaling: { badge: 'Safe (Scaling!)', title: '⚠️ Drinkable, but Mud Scaling Risk', body: 'Distillation produced fresh water, but skipping pre-filtration coats the flask with mud.' },
+      clear_but_salty: { badge: 'Clear but Salty', title: '🧂 Crystal-Clear Water Can Still Be Salty!', body: 'Filtration traps insoluble mud, yet dissolved salt ions pass straight through every filter layer. Distill to remove salt.' },
+      clear_but_odor: { badge: 'Clear, Has Odor', title: '🫧 Clear Water, Odor Remains', body: 'Enable the activated carbon layer (or distill) to remove remaining odor and tint.' },
+      turbid_and_salty: { badge: 'Muddy & Salty', title: '🚫 Both Muddy and Salty', body: 'Settle and filter out suspended mud first, then distill to separate dissolved salt.' },
+      turbid: { badge: 'Too Muddy', title: '🚫 Suspended Mud Remains', body: 'Turn on sedimentation and multi-layer filtration to clarify river water.' },
+      raw_unprocessed: { badge: 'Raw Water', title: '💧 No Stations Active Yet', body: 'Enable settling, filtering, or distillation below and run the water pipeline.' },
+    },
+    efficiencyHint: {
+      river_optimal: ' River water is already fresh—settling + carbon filtration is the smart, fuel-saving choice!',
+      river_overkill: ' Tip: River water has almost no salt, so settling + filtering alone saves campfire fuel.',
+      sea_optimal: ' Clear seawater has little mud—direct distillation gets pure freshwater efficiently!',
+      sea_overkill: ' Tip: Seawater is already clear, so direct distillation is simpler.',
+      mixed_optimal: ' Settle → Filter → Distill prevents flask scaling and removes all salt—optimal!',
+    },
+    scalingWarn: '⚠️ Boiling muddy water without settling & filtering causes heavy mud scaling inside the flask!',
+    bypassed: 'Bypassed',
+    demoSteps: [
       {
-        kicker: 'Camp 1 · Settle',
-        title: 'Can you drink this soup? Let the mud sink first',
-        ready: 'Tap Settle and watch the grit drop.',
-        hint: 'Don’t shake. Wait, and the heavy grit will sink.',
-        done: 'The grit sank and the leaves are gone. Next: filter.',
+        title: 'Meet the 3D Island Water Lab & 3 Sources',
+        what: 'Three transparent stations sit on the beach workbench: Settling Tank, Multi-Layer Filter Tower, and Distillation Rig. Loaded with Muddy Saltwater (96 NTU, 28,000 ppm salt).',
+        play: 'Check the top-left HUD: with all stations off, the cup glows red—both muddy and salty.',
       },
       {
-        kicker: 'Camp 2 · Filter',
-        title: 'Trap the grit, then take a sip',
-        ready: 'Load gravel, sand, and charcoal, then pour.',
-        hint: 'All three layers must be in before you pour. Then taste.',
-        done: 'It looks clear, but your tongue says salty! Salt won’t filter out.',
+        title: 'Station 1 · Gravity Settling Drops Heavy Mud',
+        what: 'Turning on Sedimentation with alum flocculant pulls suspended mud to the bottom bed, slashing turbidity while leaving dissolved salt unchanged.',
+        play: 'Watch the mud layer build at the tank floor as turbidity plunges—yet salinity stays 28,000 ppm.',
       },
       {
-        kicker: 'Camp 3 · Distill',
-        title: 'Clear water is still salty! Catch steam',
-        ready: 'Cover with the coconut shell, then heat.',
-        hint: 'With no shell, the steam escapes. Cover, then heat.',
-        done: 'Steam turned into fresh water. Taste it — the green light should come on.',
+        title: 'Station 2 · Filter Tower & the "Clear Salty Water" Truth',
+        what: 'Pebbles → quartz sand → activated carbon → cotton make water crystal clear. With Micro X-Ray ON, glowing cyan salt ions stream straight through every layer!',
+        play: 'Key science insight: clear does not mean drinkable! Filters trap insoluble particles, never dissolved salt.',
+      },
+      {
+        title: 'Station 3 · Boiling & Condensation Yield Pure Freshwater',
+        what: 'The campfire boils water into rising steam that condenses into pure droplets in the cup, leaving white sea-salt crystals behind in the flask.',
+        play: 'The output cup halo turns emerald green: salinity drops near 0 ppm and all salt ions vanish!',
+      },
+      {
+        title: 'Your Turn to Master Island Water!',
+        what: 'Match the rig to the source: Muddy River water has almost no salt, so Settling + Carbon Filtering makes it drinkable without wasting fuel on distillation.',
+        play: 'Exit or adjust any switch to find the smartest pipeline for River, Seawater, and Muddy Saltwater, then save runs to compare!',
       },
     ],
-    tools: {
-      settle: { name: 'Settle', hint: 'Let grit sink' },
-      scoop: { name: 'Scoop leaves', hint: 'Only floating ones' },
-      shake: { name: 'Shake', hint: 'Muddy it again' },
-      gravel: { name: 'Gravel', hint: 'Coarse base' },
-      sand: { name: 'Sand', hint: 'Trap fine silt' },
-      charcoal: { name: 'Charcoal', hint: 'Grab leftover bits' },
-      pour: { name: 'Pour through', hint: 'All three layers first' },
-      collector: { name: 'Coconut lid', hint: 'Catch cooling steam' },
-      heat: { name: 'Light a fire', hint: 'Turn water to steam' },
-      taste: { name: 'Take a sip', hint: 'Your tongue is a meter' },
-    },
-    layers: {
-      gravel: 'Gravel',
-      sand: 'Sand',
-      charcoal: 'Charcoal',
-    },
-    say: {
-      settled: 'Grit sank. Leaves floated up.',
-      scooped: 'Leaves scooped. The water is still a bit cloudy.',
-      notSettled: 'The leaves are still mixed in. Settle first.',
-      shaken: 'Glug-glug — back to muddy soup!',
-      processed: 'This bucket is already filtered or distilled.',
-      layerIn: (name) => `${name} is in the bottle.`,
-      layerDup: 'That layer is already in the bottle.',
-      pourNeed: 'The filter is missing layers. Need gravel, sand, and charcoal.',
-      poured: 'It turned clear! Cloudiness dropped. Salt did not.',
-      collectorOn: 'Coconut shell is on, ready for steam.',
-      collectorOff: 'Coconut shell taken off.',
-      steamLost: 'The steam escaped! No shell, no fresh water.',
-      distilled: 'Steam beaded into water. The salt reading dropped!',
-      muddy: 'Ptooey — a mouthful of grit! Not drinkable.',
-      salty: 'Crystal clear… and salty! The salt was hiding in the water.',
-      fresh: 'Sweet fresh water! The drinkable light is on.',
-    },
   },
 };
 
-const CAMP_TOOLS = [
-  ['settle', 'scoop', 'shake', 'taste'],
-  ['gravel', 'sand', 'charcoal', 'pour', 'taste'],
-  ['collector', 'heat', 'taste'],
+const DEMO_CONFIGS = [
+  {
+    state: { sourceId: 'mixed', sediment: false, alum: false, filter: false, carbon: true, distill: false, microView: false },
+    view: 'overview',
+  },
+  {
+    state: { sourceId: 'mixed', sediment: true, alum: true, filter: false, carbon: true, distill: false, microView: false },
+    view: 'filter',
+  },
+  {
+    state: { sourceId: 'mixed', sediment: true, alum: true, filter: true, carbon: true, distill: false, microView: true },
+    view: 'micro',
+  },
+  {
+    state: { sourceId: 'mixed', sediment: true, alum: true, filter: true, carbon: true, distill: true, microView: true },
+    view: 'distill',
+  },
+  {
+    state: { sourceId: 'river', sediment: true, alum: false, filter: true, carbon: true, distill: false, microView: false },
+    view: 'overview',
+  },
 ];
 
-const TOOL_META = {
-  settle: { icon: '⏳', camp: 0 },
-  scoop: { icon: '🍃', camp: 0 },
-  shake: { icon: '🫨', camp: 0 },
-  gravel: { icon: '🪨', camp: 1 },
-  sand: { icon: '🏜️', camp: 1 },
-  charcoal: { icon: '🪵', camp: 1 },
-  pour: { icon: '🫗', camp: 1 },
-  collector: { icon: '🥥', camp: 2 },
-  heat: { icon: '🔥', camp: 2 },
-  taste: { icon: '👅', camp: 'all' },
-};
+function getLang() {
+  return document.documentElement.lang.startsWith('en') ? 'en' : 'zh';
+}
 
-const els = {
-  soundBtn: document.getElementById('soundBtn'),
-  themeBtn: document.getElementById('themeBtn'),
-  langBtn: document.getElementById('langBtn'),
-  campNumber: document.getElementById('campNumber'),
-  campKicker: document.getElementById('campKicker'),
-  campTitle: document.getElementById('campTitle'),
-  status: document.getElementById('status'),
-  turbidityValue: document.getElementById('turbidityValue'),
-  salinityValue: document.getElementById('salinityValue'),
-  drinkLamp: document.getElementById('drinkLamp'),
-  drinkText: document.getElementById('drinkText'),
-  campNav: document.getElementById('campNav'),
-  hintBtn: document.getElementById('hintBtn'),
-  bucket: document.getElementById('bucket'),
-  steam: document.getElementById('steam'),
-  coconut: document.getElementById('coconut'),
-  coconutLabel: document.getElementById('coconutLabel'),
-  filter: document.getElementById('filter'),
-  filterStack: document.getElementById('filterStack'),
-  lessonText: document.getElementById('lessonText'),
-  toolGrid: document.getElementById('toolGrid'),
-  restartBtn: document.getElementById('restartBtn'),
-  completeModal: document.getElementById('completeModal'),
-  playAgainBtn: document.getElementById('playAgainBtn'),
-};
+function t(key) {
+  const dict = I18N[getLang()] || I18N.zh;
+  return dict[key] ?? I18N.zh[key] ?? key;
+}
 
-let t = (key) => key;
-let audioContext = null;
-let muted = false;
-let idleTimer = 0;
-let steamTimer = 0;
+// =========================================================================
+// App State & Persistence
+// =========================================================================
+let state = normalizeState(DEFAULT_STATE);
+let currentView = 'overview';
+let panelOpen = false;
+let logs = [];
 
-const state = {
-  camp: 0,
-  unlocked: 0,
-  completed: [],
-  bucket: createBucket(),
-  finished: false,
-  showLesson: false,
-};
-
-function ensureAudio() {
-  if (muted) return null;
+function loadSaved() {
   try {
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return null;
-    if (!audioContext) audioContext = new AudioCtor();
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-    return audioContext;
-  } catch {
-    return null;
-  }
-}
-
-function tone(freq, duration, type, gainValue, delay = 0) {
-  const ctx = ensureAudio();
-  if (!ctx || muted) return;
-  const now = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainValue, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
-}
-
-function playSound(kind) {
-  if (muted) return;
-  if (kind === 'tap') tone(520, 0.08, 'triangle', 0.03);
-  else if (kind === 'good') {
-    tone(523, 0.1, 'sine', 0.045);
-    tone(659, 0.12, 'sine', 0.04, 0.07);
-  } else if (kind === 'bad') {
-    tone(210, 0.14, 'sawtooth', 0.03);
-    tone(160, 0.16, 'triangle', 0.025, 0.05);
-  } else if (kind === 'pour') {
-    tone(380, 0.16, 'sine', 0.03);
-    tone(260, 0.2, 'triangle', 0.025, 0.08);
-  } else if (kind === 'steam') {
-    tone(880, 0.18, 'triangle', 0.02);
-    tone(720, 0.22, 'sine', 0.018, 0.08);
-  } else if (kind === 'win') {
-    [523, 659, 784, 1046].forEach((freq, index) => tone(freq, 0.18, 'sine', 0.045, index * 0.09));
-  }
-}
-
-function setMuted(next) {
-  muted = next;
-  try {
-    localStorage.setItem(SOUND_KEY, muted ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-  syncSoundButton();
-}
-
-function syncSoundButton() {
-  if (!els.soundBtn) return;
-  els.soundBtn.textContent = muted ? '🔇' : '🔊';
-  els.soundBtn.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-  els.soundBtn.setAttribute('aria-pressed', String(muted));
-}
-
-function track(name) {
-  try {
-    window.cool?.track?.(name);
-  } catch {
-    /* ignore */
-  }
-}
-
-function stage(name) {
-  try {
-    window.cool?.stage?.(name);
-  } catch {
-    /* ignore */
-  }
-}
-
-function save() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
-      camp: state.camp,
-      unlocked: state.unlocked,
-      completed: state.completed,
-      bucket: state.bucket,
-      finished: state.finished,
-      showLesson: state.showLesson,
-    }));
-  } catch {
-    /* ignore */
-  }
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object') return;
-    if (Number.isInteger(data.camp)) state.camp = Math.max(0, Math.min(2, data.camp));
-    if (Number.isInteger(data.unlocked)) state.unlocked = Math.max(0, Math.min(2, data.unlocked));
-    if (Array.isArray(data.completed)) {
-      state.completed = data.completed.filter((n) => n >= 0 && n <= 2);
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      if (parsed.state) state = normalizeState(parsed.state);
+      if (Array.isArray(parsed.logs)) logs = parsed.logs.slice(0, 12);
     }
-    if (data.bucket && typeof data.bucket === 'object') {
-      state.bucket = { ...createBucket(), ...data.bucket, layers: Array.isArray(data.bucket.layers) ? data.bucket.layers : [] };
-    }
-    state.finished = Boolean(data.finished);
-    state.showLesson = Boolean(data.showLesson);
-  } catch {
-    /* ignore */
-  }
+  } catch { /* ignore */ }
 }
 
-function setStatus(text) {
-  els.status.textContent = text;
-}
-
-function campCopy() {
-  return t('camps')[state.camp];
-}
-
-function applyBucket(next, okSound = 'good') {
-  const error = next.error;
-  delete next.error;
-  delete next.sip;
-  state.bucket = next;
-  if (error) playSound('bad');
-  else playSound(okSound);
-  afterChange();
-  return error;
-}
-
-function unlockIfNeeded() {
-  for (let camp = 0; camp <= 2; camp += 1) {
-    if (campComplete(state.bucket, camp) && !state.completed.includes(camp)) {
-      state.completed.push(camp);
-      if (camp < 2) state.unlocked = Math.max(state.unlocked, camp + 1);
-      stage(camp === 0 ? 'settle' : camp === 1 ? 'filter' : 'distill');
-    }
-  }
-}
-
-function finishIfNeeded() {
-  if (!state.bucket.tastedFresh || state.finished) return;
-  state.finished = true;
-  state.completed = [0, 1, 2];
-  state.unlocked = 2;
-  playSound('win');
+function persistState() {
+  if (demoActive) return; // Never pollute localStorage during guided demo
   try {
-    window.cool?.complete?.();
-  } catch {
-    /* ignore */
-  }
-  track('drinkable');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, logs }));
+  } catch { /* ignore */ }
 }
 
-function afterChange() {
-  unlockIfNeeded();
-  finishIfNeeded();
-  save();
-  render();
-  bumpIdle();
-}
-
-function bumpIdle() {
-  window.clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(() => {
-    if (!state.showLesson && !state.finished) {
-      state.showLesson = true;
-      setStatus(campCopy().hint);
-      render();
+function markCompletedIfDrinkable(result) {
+  if (demoActive || !result?.final?.drinkable) return;
+  try {
+    if (window.KidsLab?.progress?.complete) {
+      window.KidsLab.progress.complete('island-water');
+    } else {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({ status: 'completed', updatedAt: Date.now() }));
     }
-  }, 30000);
+  } catch { /* ignore */ }
 }
 
-function drinkState() {
-  if (isDrinkable(state.bucket)) return 'on';
-  if (waterLook(state.bucket) === 'clear') return 'warn';
-  return 'off';
+// =========================================================================
+// Guided Demo State Machine (kidslab-3d compliant)
+// =========================================================================
+let demoActive = false;
+let demoStep = 0;
+let demoPaused = false;
+let demoTimer = null;
+let demoPreSnapshot = null;
+
+function clearDemoTimer() {
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
+  }
 }
 
-function renderNav() {
-  els.campNav.innerHTML = '';
-  t('camps').forEach((camp, index) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = camp.kicker;
-    btn.disabled = index > state.unlocked;
-    if (index === state.camp) btn.setAttribute('aria-current', 'true');
-    if (btn.disabled) btn.title = t('lockedCamp');
-    btn.addEventListener('click', () => {
-      if (index > state.unlocked) return;
-      state.camp = index;
-      playSound('tap');
-      setStatus(campCopy().ready);
-      save();
-      render();
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || demoPaused || demoStep >= DEMO_CONFIGS.length - 1) return;
+  // Double-rAF ensures the step renders visually before starting the 7.5s timer
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!demoActive || demoPaused) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || demoPaused) return;
+        applyDemoStep(demoStep + 1, { manual: false });
+      }, 7500);
     });
-    els.campNav.append(btn);
-  });
-  els.campNav.setAttribute('aria-label', t('campNav'));
-}
-
-function renderTools() {
-  els.toolGrid.innerHTML = '';
-  CAMP_TOOLS[state.camp].forEach((id) => {
-    const meta = TOOL_META[id];
-    const copy = t('tools')[id];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = id === 'taste' ? 'tool tool--taste' : 'tool';
-    btn.dataset.tool = id;
-    if (id === 'collector') btn.setAttribute('aria-pressed', String(state.bucket.collectorOn));
-    if (id === 'gravel' || id === 'sand' || id === 'charcoal') {
-      btn.setAttribute('aria-pressed', String(state.bucket.layers.includes(id)));
-    }
-    btn.innerHTML = `<span class="tool__icon" aria-hidden="true">${meta.icon}</span><span class="tool__copy"><strong>${copy.name}</strong><small>${copy.hint}</small></span>`;
-    btn.addEventListener('click', () => useTool(id));
-    els.toolGrid.append(btn);
   });
 }
 
-function renderFilter() {
-  els.filterStack.innerHTML = '';
-  state.bucket.layers.forEach((id) => {
-    const row = document.createElement('div');
-    row.className = 'filter-layer';
-    row.dataset.id = id;
-    row.textContent = t('layers')[id];
-    els.filterStack.append(row);
+function startDemo() {
+  if (demoActive) return;
+  demoPreSnapshot = {
+    state: { ...state },
+    view: currentView,
+    panelOpen,
+  };
+  demoActive = true;
+  demoPaused = false;
+  demoStep = 0;
+  // Auto-collapse drawer on mobile so the 3D scene & demo card are unobstructed
+  if (window.innerWidth <= 860) {
+    panelOpen = false;
+    renderPanelDrawer();
+  }
+  applyDemoStep(0, { manual: false });
+}
+
+function applyDemoStep(index, { manual = false } = {}) {
+  demoStep = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, index));
+  if (manual) {
+    demoPaused = true;
+    clearDemoTimer();
+  }
+  const cfg = DEMO_CONFIGS[demoStep];
+  state = normalizeState(cfg.state);
+  currentView = cfg.view;
+  scene3d?.setView(currentView);
+  scene3d?.triggerFlow();
+  renderAll();
+  renderDemoCard();
+  if (!demoPaused) scheduleDemoAdvance();
+}
+
+function exitDemo({ restore = true } = {}) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  demoPaused = false;
+  if (restore && demoPreSnapshot) {
+    state = normalizeState(demoPreSnapshot.state);
+    currentView = demoPreSnapshot.view;
+    panelOpen = demoPreSnapshot.panelOpen;
+    scene3d?.setView(currentView);
+    renderPanelDrawer();
+  } else {
+    // Handover mode: keep current demo state and persist it
+    persistState();
+  }
+  demoPreSnapshot = null;
+  renderAll();
+  renderDemoCard();
+}
+
+function handoverIfDemo() {
+  if (demoActive) exitDemo({ restore: false });
+}
+
+// =========================================================================
+// Initialize 3D Scene & Audio
+// =========================================================================
+loadSaved();
+const audio = createWaterAudio();
+const scene3d = createIslandWaterScene($('waterScene'), {
+  onInteract: () => handoverIfDemo(),
+});
+if (!scene3d) {
+  $('nogl').hidden = false;
+}
+
+// =========================================================================
+// Rendering UI & Syncing to 3D Scene
+// =========================================================================
+function renderPanelDrawer() {
+  $('panel').classList.toggle('is-open', panelOpen);
+  $('panelToggleBtn').setAttribute('aria-expanded', String(panelOpen));
+}
+
+function renderDemoCard() {
+  const card = $('demoCard');
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = demoActive ? t('demoStop') : t('demoStart');
+
+  if (!demoActive) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  const lang = getLang();
+  const steps = I18N[lang].demoSteps;
+  const stepData = steps[demoStep];
+  $('demoBadge').textContent = lang === 'zh'
+    ? `步骤 ${demoStep + 1} / ${steps.length}`
+    : `Step ${demoStep + 1} / ${steps.length}`;
+  $('demoTitle').textContent = stepData.title;
+  $('demoWhat').textContent = stepData.what;
+  $('demoPlay').textContent = stepData.play;
+  $('demoStatus').textContent = demoPaused ? t('demoPaused') : t('demoAuto');
+
+  const dots = $('demoDots').children;
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].classList.toggle('is-done', i < demoStep);
+    dots[i].classList.toggle('is-active', i === demoStep);
+  }
+  $('demoPrevBtn').disabled = demoStep === 0;
+  $('demoNextBtn').textContent = demoStep === steps.length - 1 ? t('demoFinish') : t('demoNext');
+}
+
+function renderLogs() {
+  $('logCount').textContent = String(logs.length);
+  const list = $('logList');
+  list.innerHTML = '';
+  if (logs.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'log-empty';
+    li.textContent = t('logEmpty');
+    list.appendChild(li);
+    return;
+  }
+  const dict = I18N[getLang()] || I18N.zh;
+  for (const entry of logs) {
+    const li = document.createElement('li');
+    li.className = 'log-item';
+    const srcLabel = entry.sourceId === 'river' ? dict.srcRiver
+      : entry.sourceId === 'sea' ? dict.srcSea : dict.srcMixed;
+    const verdict = dict.verdicts[entry.verdictKey]?.badge || entry.verdictKey;
+    const left = document.createElement('span');
+    left.textContent = `${srcLabel} · ${entry.stepsText}`;
+    const right = document.createElement('b');
+    right.textContent = `${entry.turbidityNtu} NTU / ${entry.saltPpm} ppm · ${verdict}`;
+    li.append(left, right);
+    list.appendChild(li);
+  }
+}
+
+function renderAll() {
+  const result = computePurification(state);
+  const dict = I18N[getLang()] || I18N.zh;
+  const { final, afterSediment, afterFilter, afterDistill } = result;
+
+  // Sync HUD
+  $('hudTurbidity').textContent = `${final.turbidityNtu} NTU`;
+  $('hudSalt').textContent = `${final.saltPpm.toLocaleString()} ppm`;
+  $('hudOdor').textContent = `${final.odorPct}%`;
+
+  const vInfo = dict.verdicts[final.verdictKey] || dict.verdicts.raw_unprocessed;
+  $('hudVerdict').textContent = vInfo.badge;
+  const toneClass = final.drinkable ? 'is-ok'
+    : (final.verdictKey === 'clear_but_salty' || final.verdictKey === 'clear_but_odor') ? 'is-warn' : 'is-bad';
+  const vChip = $('hudVerdictChip');
+  vChip.classList.remove('is-ok', 'is-warn', 'is-bad');
+  vChip.classList.add(toneClass);
+
+  // Sync Source buttons & meta
+  document.querySelectorAll('[data-source]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.source === state.sourceId);
   });
-  els.filter.dataset.ready = String(canPour(state.bucket));
+  $('sourceMeta').textContent = dict.sourceMeta[state.sourceId];
+
+  // Sync Station checkboxes
+  $('toggleSediment').checked = state.sediment;
+  $('toggleAlum').checked = state.alum;
+  $('toggleAlum').disabled = !state.sediment;
+  $('toggleAlum').closest('.sub-toggle').classList.toggle('is-disabled', !state.sediment);
+
+  $('toggleFilter').checked = state.filter;
+  $('toggleCarbon').checked = state.carbon;
+  $('toggleCarbon').disabled = !state.filter;
+  $('toggleCarbon').closest('.sub-toggle').classList.toggle('is-disabled', !state.filter);
+
+  $('toggleDistill').checked = state.distill;
+  $('toggleMicro').checked = state.microView;
+
+  // Sync Camera preset pills
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === currentView);
+  });
+
+  // Sync Diagnosis Card
+  const diag = $('diagCard');
+  diag.classList.remove('is-ok', 'is-warn', 'is-bad');
+  diag.classList.add(toneClass);
+  $('diagTitle').textContent = vInfo.title;
+
+  let extra = '';
+  if (final.drinkable) {
+    const effKey = `${state.sourceId}_${final.efficiency}`;
+    if (dict.efficiencyHint[effKey]) extra = dict.efficiencyHint[effKey];
+  }
+  $('diagBody').textContent = vInfo.body + extra;
+
+  const warnEl = $('diagScaling');
+  warnEl.hidden = !final.scalingRisk;
+  warnEl.textContent = dict.scalingWarn;
+
+  // Stage-by-stage readout
+  $('stage1Val').textContent = afterSediment.active
+    ? `${afterSediment.turbidityNtu} NTU`
+    : dict.bypassed;
+  $('stage2Val').textContent = afterFilter.active
+    ? `${afterFilter.turbidityNtu} NTU / ${afterFilter.saltPpm} ppm`
+    : dict.bypassed;
+  $('stage3Val').textContent = afterDistill.active
+    ? `${afterDistill.saltPpm} ppm`
+    : dict.bypassed;
+
+  // Update 3D scene
+  scene3d?.applyResult(result);
+  markCompletedIfDrinkable(result);
 }
 
-function render() {
-  const copy = campCopy();
-  const look = waterLook(state.bucket);
-  const lamp = drinkState();
-  els.campNumber.textContent = String(state.camp + 1).padStart(2, '0');
-  els.campKicker.textContent = copy.kicker;
-  els.campTitle.textContent = copy.title;
-  els.turbidityValue.textContent = String(state.bucket.turbidity);
-  els.salinityValue.textContent = String(state.bucket.salinity);
-  els.drinkLamp.dataset.state = lamp;
-  els.drinkText.textContent = lamp === 'on' ? t('drinkYes') : lamp === 'warn' ? t('drinkWarn') : t('drinkNo');
-  els.bucket.dataset.look = look;
-  els.bucket.dataset.leaves = String(state.bucket.leaves);
-  els.coconut.hidden = !state.bucket.collectorOn;
-  els.coconutLabel.textContent = t('coconut');
-  els.steam.hidden = !state.bucket.heated || Boolean(steamTimer === 0 && !state.bucket.distilled && !state.bucket.collectorOn && !state.bucket.heated);
-  if (!state.bucket.heated) els.steam.hidden = true;
-  els.lessonText.hidden = !state.showLesson;
-  els.lessonText.textContent = t('lesson');
-  els.completeModal.hidden = !state.finished;
-  renderNav();
-  renderTools();
-  renderFilter();
-  syncSoundButton();
-  if (els.themeBtn) els.themeBtn.setAttribute('aria-label', t('themeLabel'));
+function renderChrome() {
+  const lang = getLang();
+  const dict = I18N[lang] || I18N.zh;
+  document.title = dict.pageTitle;
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.dataset.t;
+    if (dict[key]) el.textContent = dict[key];
+  });
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('soundBtn').textContent = audio.enabled ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(audio.enabled));
+
+  scene3d?.setTheme(theme);
+  scene3d?.setLabels({
+    s1: dict.lblS1,
+    s2: dict.lblS2,
+    s3: dict.lblS3,
+    cup: dict.lblCup,
+  });
+  renderAll();
+  renderLogs();
+  renderDemoCard();
 }
 
-function useTool(id) {
-  const say = t('say');
-  track(id);
-  if (id === 'settle') {
-    applyBucket(settle(state.bucket));
-    setStatus(say.settled);
-    state.showLesson = true;
-    return;
-  }
-  if (id === 'scoop') {
-    const error = applyBucket(scoopLeaves(state.bucket), 'tap');
-    setStatus(error === 'not-settled' ? say.notSettled : say.scooped);
-    if (!error && campComplete(state.bucket, 0)) setStatus(campCopy().done);
-    return;
-  }
-  if (id === 'shake') {
-    const error = applyBucket(shake(state.bucket), 'bad');
-    setStatus(error === 'already-processed' ? say.processed : say.shaken);
-    return;
-  }
-  if (id === 'gravel' || id === 'sand' || id === 'charcoal') {
-    const error = applyBucket(addLayer(state.bucket, id), 'tap');
-    setStatus(error === 'dup-layer' ? say.layerDup : say.layerIn(t('layers')[id]));
-    return;
-  }
-  if (id === 'pour') {
-    const error = applyBucket(pourFilter(state.bucket), 'pour');
-    setStatus(error === 'incomplete-filter' ? say.pourNeed : say.poured);
-    return;
-  }
-  if (id === 'collector') {
-    const nextOn = !state.bucket.collectorOn;
-    applyBucket(setCollector(state.bucket, nextOn), 'tap');
-    setStatus(nextOn ? say.collectorOn : say.collectorOff);
-    return;
-  }
-  if (id === 'heat') {
-    window.clearTimeout(steamTimer);
-    els.steam.hidden = false;
-    const next = heat(state.bucket);
-    const error = next.error;
-    steamTimer = window.setTimeout(() => {
-      steamTimer = 0;
-      applyBucket(next, error ? 'bad' : 'steam');
-      setStatus(error === 'no-collector' ? say.steamLost : say.distilled);
-    }, 280);
-    playSound(error ? 'bad' : 'steam');
-    return;
-  }
-  if (id === 'taste') {
-    const next = taste(state.bucket);
-    const sip = next.sip;
-    applyBucket(next, sip === 'fresh' ? 'win' : 'bad');
-    setStatus(say[sip]);
-    if (sip === 'salty' && campComplete(state.bucket, 1) && state.camp < 2) {
-      state.camp = 2;
-      save();
-      render();
-    }
-    if (sip === 'fresh') {
-      els.playAgainBtn?.focus();
-    }
-  }
-}
-
-function restart() {
-  state.camp = 0;
-  state.unlocked = 0;
-  state.completed = [];
-  state.bucket = createBucket();
-  state.finished = false;
-  state.showLesson = false;
-  playSound('tap');
-  setStatus(campCopy().ready);
-  save();
-  render();
-  bumpIdle();
-}
-
-els.soundBtn?.addEventListener('click', () => setMuted(!muted));
-els.themeBtn?.addEventListener('click', () => window.cool.preferences.toggleTheme());
-els.langBtn?.addEventListener('click', () => window.cool.preferences.toggleLang());
-els.hintBtn?.addEventListener('click', () => {
-  state.showLesson = true;
-  playSound('tap');
-  setStatus(campCopy().hint);
-  save();
-  render();
+// =========================================================================
+// Event Listeners
+// =========================================================================
+$('demoBtn').addEventListener('click', () => {
+  if (demoActive) exitDemo({ restore: true });
+  else startDemo();
 });
-els.restartBtn?.addEventListener('click', restart);
-els.playAgainBtn?.addEventListener('click', restart);
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && audioContext && audioContext.state === 'running') {
-    audioContext.suspend().catch(() => {});
+$('demoCloseBtn').addEventListener('click', () => exitDemo({ restore: true }));
+
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoStep <= 0) return;
+  applyDemoStep(demoStep - 1, { manual: true });
+});
+
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  if (demoStep >= DEMO_CONFIGS.length - 1) {
+    exitDemo({ restore: true });
+  } else {
+    applyDemoStep(demoStep + 1, { manual: true });
   }
 });
 
-try {
-  muted = localStorage.getItem(SOUND_KEY) === '1';
-} catch {
-  muted = false;
-}
-
-load();
-window.cool.bindI18n(I18N, {
-  onChange({ t: translate, lang, theme }) {
-    t = translate;
-    document.title = t('doc');
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    if (els.langBtn) els.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    if (els.themeBtn) els.themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    if (!els.status.textContent) setStatus(campCopy().ready);
-    render();
-  },
+$('soundBtn').addEventListener('click', () => {
+  const next = !audio.enabled;
+  audio.setEnabled(next);
+  $('soundBtn').textContent = next ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(next));
+  if (next) audio.playDrop(820);
 });
 
-if (!state.finished) setStatus(campCopy().ready);
-render();
-bumpIdle();
-stage('play');
+$('themeBtn').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('kidslab.theme', next); } catch { /* ignore */ }
+  renderChrome();
+});
+
+$('langBtn').addEventListener('click', () => {
+  const next = getLang() === 'zh' ? 'en' : 'zh';
+  document.documentElement.lang = next === 'zh' ? 'zh-CN' : 'en';
+  try { localStorage.setItem('kidslab.lang', next); } catch { /* ignore */ }
+  renderChrome();
+});
+
+$('panelToggleBtn').addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  renderPanelDrawer();
+});
+
+document.querySelectorAll('[data-source]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    handoverIfDemo();
+    state = normalizeState({ ...state, sourceId: btn.dataset.source });
+    scene3d?.triggerFlow();
+    audio.playFlow();
+    persistState();
+    renderAll();
+  });
+});
+
+function bindToggle(id, field) {
+  $(id).addEventListener('change', (e) => {
+    handoverIfDemo();
+    state = normalizeState({ ...state, [field]: e.target.checked });
+    scene3d?.triggerFlow();
+    audio.playDrop(e.target.checked ? 920 : 620);
+    persistState();
+    renderAll();
+  });
+}
+
+bindToggle('toggleSediment', 'sediment');
+bindToggle('toggleAlum', 'alum');
+bindToggle('toggleFilter', 'filter');
+bindToggle('toggleCarbon', 'carbon');
+bindToggle('toggleDistill', 'distill');
+bindToggle('toggleMicro', 'microView');
+
+$('runPipelineBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  scene3d?.triggerFlow();
+  const res = computePurification(state);
+  audio.playFlow();
+  setTimeout(() => {
+    if (res.final.drinkable) audio.playSuccess();
+    else audio.playWarning();
+  }, 450);
+  renderAll();
+});
+
+document.querySelectorAll('[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    handoverIfDemo();
+    currentView = btn.dataset.view;
+    scene3d?.setView(currentView);
+    renderAll();
+  });
+});
+
+$('saveLogBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  const res = computePurification(state);
+  const steps = [];
+  if (state.sediment) steps.push(state.alum ? 'S1+' : 'S1');
+  if (state.filter) steps.push(state.carbon ? 'S2+' : 'S2');
+  if (state.distill) steps.push('S3');
+  logs.unshift({
+    sourceId: state.sourceId,
+    stepsText: steps.length ? steps.join('→') : '-',
+    turbidityNtu: res.final.turbidityNtu,
+    saltPpm: res.final.saltPpm,
+    verdictKey: res.final.verdictKey,
+  });
+  logs = logs.slice(0, 12);
+  persistState();
+  renderLogs();
+  audio.playDrop(1040);
+});
+
+$('clearLogBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  logs = [];
+  persistState();
+  renderLogs();
+});
+
+// Initial paint
+renderChrome();
+renderPanelDrawer();

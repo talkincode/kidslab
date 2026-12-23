@@ -1,138 +1,156 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
+function trackErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('requestfailed', (req) => {
+    errors.push(`requestfailed: ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+  });
+  return errors;
 }
 
-async function useTool(page, id) {
-  await page.locator(`[data-tool="${id}"]`).click();
-}
-
-test.describe('island water', () => {
+test.describe('island-water 3D purification lab', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.island-water');
+      if (!sessionStorage.getItem('kidslab.e2e.inited')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        sessionStorage.setItem('kidslab.e2e.inited', '1');
+      }
     });
+  });
+
+  test('loads 3D scene cleanly and tests water sources, stations, micro X-ray, theme & language', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
     await page.goto('/courseware/island-water/');
-  });
 
-  test('recovers from muddy sips, incomplete filters, and lost steam, then finishes the line', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '这桶浑汤能喝吗？先让泥沙沉下去' })).toBeVisible();
-    await expect(page.locator('#turbidityValue')).toHaveText('92');
-    await expect(page.locator('#salinityValue')).toHaveText('78');
+    await expect(page.locator('#waterScene')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudVerdict')).toContainText('安全直饮');
 
-    await useTool(page, 'taste');
-    await expect(page.locator('#status')).toContainText('满嘴泥沙');
-    await expect(page.locator('#drinkText')).toHaveText('还不能喝');
+    // Open mobile drawer if on narrow viewport
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+    if (isMobile) await drawerBtn.click();
 
-    await useTool(page, 'scoop');
-    await expect(page.locator('#status')).toContainText('先静置');
+    // 1. Switch to Clear Seawater, turn off Distillation -> crystal clear yet still salty!
+    await page.locator('[data-source="sea"]').click();
+    await page.locator('#toggleDistill').uncheck();
+    await expect(page.locator('#hudVerdict')).toContainText('清澈但仍咸');
+    await expect(page.locator('#hudSalt')).toContainText('35,000');
 
-    await useTool(page, 'settle');
-    await expect(page.locator('#status')).toContainText('泥沙沉到底了');
-    await expect(page.locator('#turbidityValue')).toHaveText('40');
+    // Enable Micro X-Ray view
+    await page.locator('#toggleMicro').check();
+    await expect(page.locator('#toggleMicro')).toBeChecked();
 
-    await useTool(page, 'scoop');
-    await expect(page.locator('#status')).toContainText('下一步试试过滤');
+    // Turn Distillation back ON -> becomes safely drinkable with ~0 ppm salt
+    await page.locator('#toggleDistill').check();
+    await expect(page.locator('#hudVerdict')).toContainText('安全直饮');
+    await expect(page.locator('#hudSalt')).toContainText('8 ppm');
 
-    await page.locator('#campNav button').nth(1).click();
-    await expect(page.getByRole('heading', { name: '把泥沙拦住，再尝一口' })).toBeVisible();
+    // 2. Switch to Muddy River, turn off Distillation -> still drinkable via sediment + carbon filter
+    await page.locator('[data-source="river"]').click();
+    await page.locator('#toggleDistill').uncheck();
+    await expect(page.locator('#hudVerdict')).toContainText('安全直饮');
 
-    await useTool(page, 'pour');
-    await expect(page.locator('#status')).toContainText('滤瓶还缺材料');
+    // Turn off Carbon -> clear but has odor
+    await page.locator('#toggleCarbon').uncheck();
+    await expect(page.locator('#hudVerdict')).toContainText('清澈但有异味');
+    await page.locator('#toggleCarbon').check();
 
-    await useTool(page, 'gravel');
-    await useTool(page, 'sand');
-    await useTool(page, 'charcoal');
-    await useTool(page, 'pour');
-    await expect(page.locator('#status')).toContainText('含盐却没动');
-    await expect(page.locator('#turbidityValue')).toHaveText('6');
-    await expect(page.locator('#salinityValue')).toHaveText('78');
-    await expect(page.locator('#drinkText')).toHaveText('清澈但仍咸');
+    // 3. Save experiment log and verify persistence across reload
+    await page.locator('#saveLogBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
 
-    await useTool(page, 'taste');
-    await expect(page.locator('#status')).toContainText('居然是咸的');
-    await expect(page.getByRole('heading', { name: '清水还是咸的！用蒸汽收淡水' })).toBeVisible();
+    // 4. Switch camera view, theme, and language
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-view="distill"]').click();
+    await expect(page.locator('[data-view="distill"]')).toHaveClass(/is-active/);
 
-    await useTool(page, 'heat');
-    await expect(page.locator('#status')).toContainText('蒸汽全跑了');
-    await expect(page.locator('#salinityValue')).toHaveText('78');
-
-    await useTool(page, 'collector');
-    await useTool(page, 'heat');
-    await expect(page.locator('#status')).toContainText('含盐掉下去了');
-    await expect(page.locator('#salinityValue')).toHaveText('1');
-
-    await useTool(page, 'taste');
-    await expect(page.getByRole('heading', { name: '荒岛亮起可饮用绿灯！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect(page.locator('#drinkText')).toHaveText('可以喝啦');
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.island-water') || 'null')?.status)).toBe('completed');
-  });
-
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Can you drink this soup? Let the mud sink first' })).toBeVisible();
-    await expect(page.locator('#campNav')).toHaveAttribute('aria-label', 'Water camps');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#hudVerdict')).toContainText('Safe to Drink');
+
+    // Verify log survived reload
+    await page.reload();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    expect(errors).toEqual([]);
   });
 
-  test('restores progress after reload and stays readable across camps', async ({ page }) => {
-    await useTool(page, 'settle');
-    await useTool(page, 'scoop');
-    await expect(page.locator('#status')).toContainText('下一步试试过滤');
+  test('5-step guided demo steps, non-overlap, handover, and clean restore', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
+    await page.goto('/courseware/island-water/');
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.island-water'));
-    expect(saved).toBeTruthy();
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
 
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.island-water', payload);
-    }, saved);
+    // Set a known pre-demo state: Clear Seawater with distillation OFF (clear_but_salty)
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-source="sea"]').click();
+    await page.locator('#toggleDistill').uncheck();
+    await expect(page.locator('#hudVerdict')).toContainText('清澈但仍咸');
 
-    await page.reload();
-    await expect(page.locator('#turbidityValue')).toHaveText('40');
-    await expect(page.locator('#campNav button').nth(1)).toBeEnabled();
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#hudVerdict')).toContainText('未处理原水');
 
-    await page.locator('#campNav button').nth(1).click();
-    await expectFitsViewport(page);
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Trap the grit, then take a sip' })).toBeVisible();
-    await expectFitsViewport(page);
+    if (isMobile) {
+      // Mobile drawer should auto-collapse when demo starts
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    } else {
+      // Desktop: demoCard must not overlap right panel
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(panelBox).not.toBeNull();
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(panelBox.x + 2);
+    }
+
+    // Step 2: Sedimentation ON -> still turbid & salty
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoStatus')).toContainText('暂停');
+    await expect(page.locator('#hudVerdict')).toContainText('浑浊且含盐');
+
+    // Step 3: Filter + Micro X-Ray -> clear but salty
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('[data-view="micro"]')).toHaveClass(/is-active/);
+    await expect(page.locator('#hudVerdict')).toContainText('清澈但仍咸');
+
+    // Step 4: Distillation ON -> safe to drink!
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('[data-view="distill"]')).toHaveClass(/is-active/);
+    await expect(page.locator('#hudVerdict')).toContainText('安全直饮');
+
+    // Exit demo -> cleanly restores pre-demo seawater (clear_but_salty) without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudVerdict')).toContainText('清澈但仍咸');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    // Re-enter demo and verify smooth user handover via camera preset click
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoNextBtn').click(); // Step 2 (turbid_and_salty)
+    await expect(page.locator('#hudVerdict')).toContainText('浑浊且含盐');
+    await page.locator('[data-view="overview"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudVerdict')).toContainText('浑浊且含盐');
+
+    expect(errors).toEqual([]);
   });
 });

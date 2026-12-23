@@ -3,116 +3,189 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>荒岛净水师 · KidsLab</title>
+  <meta name="description" content="Three.js 3D 热带荒岛净水工坊：串联沉淀池、多层过滤塔与加热蒸馏器，开启微粒透视看清“清澈见底的水也可能是咸的”。" />
+  <meta name="color-scheme" content="light dark" />
+  <title>🏝️ 荒岛净水师 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="island-bg" aria-hidden="true">
-    <i class="palm"></i>
-    <i class="palm palm--2"></i>
-    <i class="wave"></i>
-    <i class="wave wave--2"></i>
-  </div>
+  <canvas id="waterScene" aria-label="3D 荒岛净水流水线实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 净水实验台，请换一个支持 WebGL 的浏览器再试。</p>
 
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🏝️</span> <span data-t="title">荒岛净水师</span></h1>
+    <h1 class="bar__title">🏝️ <span data-t="title">荒岛净水师</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="false" aria-label="sound">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">☰ <span data-t="panelBtn">实验台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__camp">
-        <small data-t="campLabel">营地</small>
-        <strong id="campNumber">01</strong>
+  <section class="hud" aria-live="polite">
+    <div class="hud__row">
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudTurbidity">浊度</span>
+        <b class="hud__val" id="hudTurbidity">0.3 NTU</b>
       </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="campKicker">第一营 · 沉淀</p>
-        <h2 id="campTitle">这桶浑汤能喝吗？先让泥沙沉下去</h2>
-        <p id="status" role="status" aria-live="polite">点「静置」，看沙子自己往下掉。</p>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudSalt">含盐度 TDS</span>
+        <b class="hud__val" id="hudSalt">8 ppm</b>
       </div>
-      <div class="meters" aria-label="水质仪">
-        <div class="meter">
-          <span data-t="turbidity">浊度</span>
-          <strong id="turbidityValue">92</strong>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudOdor">异味残余</span>
+        <b class="hud__val" id="hudOdor">1%</b>
+      </div>
+      <div class="hud__chip hud__chip--verdict" id="hudVerdictChip">
+        <span class="hud__label" data-t="hudVerdict">饮用判定</span>
+        <b class="hud__val" id="hudVerdict">安全直饮</b>
+      </div>
+    </div>
+  </section>
+
+  <nav class="view-bar" aria-label="3D 视角切换">
+    <button class="view-pill is-active" type="button" data-view="overview" data-t="viewOverview">全景流水线</button>
+    <button class="view-pill" type="button" data-view="filter" data-t="viewFilter">沉淀与过滤</button>
+    <button class="view-pill" type="button" data-view="micro" data-t="viewMicro">微粒透视</button>
+    <button class="view-pill" type="button" data-view="distill" data-t="viewDistill">蒸馏冷凝</button>
+  </nav>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-card__text" id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlayTag">怎么玩</span>
+      <p class="demo-card__text" id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <span class="demo-card__status" id="demoStatus"></span>
+      <div class="demo-card__nav">
+        <button class="chip-btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+        <button class="chip-btn is-active" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="荒岛净水实验控制面板">
+    <section class="panel__sec">
+      <h2 data-t="secSource">1. 选择原水</h2>
+      <div class="preset-grid" id="sourceGrid">
+        <button class="chip-btn" type="button" data-source="river" data-t="srcRiver">🌊 浑浊河水</button>
+        <button class="chip-btn" type="button" data-source="sea" data-t="srcSea">🧂 清澈海水</button>
+        <button class="chip-btn is-active" type="button" data-source="mixed" data-t="srcMixed">🏝️ 泥沙咸水</button>
+      </div>
+      <p class="source-meta" id="sourceMeta"></p>
+    </section>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="secPipeline">2. 净水流水线工位</h2>
+        <label class="micro-pill">
+          <input type="checkbox" id="toggleMicro" />
+          <span data-t="microToggle">🔬 微粒透视</span>
+        </label>
+      </div>
+
+      <div class="station-list">
+        <div class="station-item">
+          <label class="switch-row">
+            <input type="checkbox" id="toggleSediment" checked />
+            <span class="switch-title" data-t="stSediment">工位 1 · 沉淀池</span>
+          </label>
+          <label class="sub-toggle">
+            <input type="checkbox" id="toggleAlum" />
+            <span data-t="stAlum">加明矾絮凝（加速沉降）</span>
+          </label>
         </div>
-        <div class="meter">
-          <span data-t="salinity">含盐</span>
-          <strong id="salinityValue">78</strong>
+
+        <div class="station-item">
+          <label class="switch-row">
+            <input type="checkbox" id="toggleFilter" checked />
+            <span class="switch-title" data-t="stFilter">工位 2 · 多层过滤塔</span>
+          </label>
+          <label class="sub-toggle">
+            <input type="checkbox" id="toggleCarbon" checked />
+            <span data-t="stCarbon">启用活性炭层（去异味色素）</span>
+          </label>
         </div>
-        <div class="lamp" id="drinkLamp" data-state="off">
-          <span class="lamp__dot" aria-hidden="true"></span>
-          <strong id="drinkText">还不能喝</strong>
+
+        <div class="station-item">
+          <label class="switch-row">
+            <input type="checkbox" id="toggleDistill" checked />
+            <span class="switch-title" data-t="stDistill">工位 3 · 加热蒸馏器</span>
+          </label>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runPipelineBtn" type="button">
+        <span aria-hidden="true">▶</span>
+        <span data-t="runPipeline">启动净水流水线</span>
+      </button>
+    </section>
+
+    <section class="panel__sec">
+      <h2 data-t="secDiag">3. 科学水质诊断</h2>
+      <div class="diag-card" id="diagCard">
+        <div class="diag-card__title" id="diagTitle"></div>
+        <p class="diag-card__body" id="diagBody"></p>
+        <p class="diag-card__warn" id="diagScaling" hidden></p>
+      </div>
+      <div class="stage-readout">
+        <div class="stage-pill">
+          <span data-t="stg1Short">沉淀后</span>
+          <b id="stage1Val">-</b>
+        </div>
+        <div class="stage-pill">
+          <span data-t="stg2Short">过滤后</span>
+          <b id="stage2Val">-</b>
+        </div>
+        <div class="stage-pill">
+          <span data-t="stg3Short">蒸馏后</span>
+          <b id="stage3Val">-</b>
         </div>
       </div>
     </section>
 
-    <nav class="camp-nav" id="campNav" aria-label="净水营地"></nav>
-
-    <section class="workspace">
-      <section class="scene card" aria-labelledby="sceneTitle">
-        <div class="scene__head">
-          <div>
-            <p class="section-label" data-t="bucketLabel">荒岛水桶</p>
-            <h2 id="sceneTitle" data-t="bucketTitle">眼前这桶浑汤</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2><span data-t="secLogs">4. 实验记录</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="chip-btn is-active" id="saveLogBtn" type="button" data-t="saveLog">记录本次</button>
+          <button class="chip-btn" id="clearLogBtn" type="button" data-t="clearLog">清空</button>
         </div>
-
-        <div class="stage" id="stage">
-          <div class="bucket-wrap">
-            <div class="bucket" id="bucket" data-look="muddy">
-              <div class="bucket__rim" aria-hidden="true"></div>
-              <div class="water" id="water">
-                <span class="leaf l1" aria-hidden="true">🍃</span>
-                <span class="leaf l2" aria-hidden="true">🍂</span>
-                <span class="grit" aria-hidden="true"></span>
-                <span class="salt" aria-hidden="true"></span>
-              </div>
-              <div class="sediment" id="sediment" aria-hidden="true"></div>
-              <div class="steam" id="steam" hidden></div>
-            </div>
-            <div class="coconut" id="coconut" hidden>
-              <span aria-hidden="true">🥥</span>
-              <small id="coconutLabel">冷凝壳</small>
-            </div>
-          </div>
-          <div class="filter" id="filter" data-ready="false">
-            <p class="section-label" data-t="filterLabel">沙炭滤瓶</p>
-            <div class="filter__stack" id="filterStack"></div>
-          </div>
-        </div>
-
-        <p class="lesson" id="lessonText" hidden>泥沙会沉，落叶会浮。溶解的盐藏在水里，眼睛看不见。</p>
-      </section>
-
-      <aside class="tools card">
-        <div class="tools__head">
-          <div>
-            <p class="section-label" data-t="toolsLabel">岛上材料</p>
-            <h2 id="toolsTitle" data-t="toolsTitle">动手净水</h2>
-          </div>
-          <button class="ghost-btn" id="restartBtn" type="button" data-t="restart">重开一桶</button>
-        </div>
-        <div class="tool-grid" id="toolGrid"></div>
-      </aside>
+      </div>
+      <ul class="log-list" id="logList"></ul>
     </section>
-  </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">🥥💧☀️</div>
-      <p class="modal__kicker" data-t="finalKicker">三营净水完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">荒岛亮起可饮用绿灯！</h2>
-      <p data-t="finalText">泥沙能沉、能滤；盐溶解后只能靠蒸汽带走淡水。清澈不等于能喝。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再救一桶水</button>
-    </section>
-  </div>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>
