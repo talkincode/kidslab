@@ -1,113 +1,204 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🌍 地球调度员 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=9653ba74" />
+  <link rel="stylesheet" href="style.css?v=5088f693" />
+  <meta name="description" content="全屏 3D 星空日地公转与地轴倾角实验台：操控全年公转日期与 0°–45° 地轴倾角，直观探索四季交替、太阳直射点移动、昼夜长短、极昼极夜与近日点误区。" />
+  <meta name="color-scheme" content="dark light" />
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        const theme = localStorage.getItem('kidslab.theme') || 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="earth-dj",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🌍 <span data-t="title">地球调度员</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+  <div id="earthScene" class="scene-stage" aria-label="3D 日地公转与地轴倾角观测台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可使用右侧光能观测窗与调度台探索四季、昼夜长短与地轴倾角规律。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🌍 <span data-t="title">地球调度员</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="false">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🎛 <span data-t="controls">调度台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">地球运行调度中心 · 新员工训练</p>
-        <p class="tip" id="tip" data-t="tip0">拖动视角观察，拨自转、推公转、掰地轴，亲手调出昼夜和四季。</p>
+  <section class="hud" aria-label="实时天文观测数据">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudDate">日期 / 节气</span>
+      <strong class="hud__val" id="hudDate">6月21日 · 夏至</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudSubsolar">太阳直射点</span>
+      <strong class="hud__val" id="hudSubsolar">北纬 23.5°</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudTilt">地轴倾角</span>
+      <strong class="hud__val" id="hudTilt">23.5°</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudSeasons">南北半球</span>
+      <strong class="hud__val" id="hudSeasons">北夏 ☀️ · 南冬 ❄️</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudDistance">日地距离</span>
+      <strong class="hud__val" id="hudDistance">1.520 亿 km</strong>
+    </div>
+  </section>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <div class="hero__meters">
-        <div class="big-readout"><span data-t="tiltNow">地轴</span><b id="tiltRead">23.5°</b></div>
-        <div class="big-readout"><span data-t="dateNow">日期</span><b id="dateRead">Jun 21</b></div>
-        <div class="big-readout season" id="seasonBadge"><span data-t="northSeason">北半球</span><b>Summer</b></div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 地球调度台！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoAuto">自动播放中 · 点击画面可自由接管</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="viewbar" aria-label="3D 视角预设">
+    <button class="view-pill is-active" type="button" data-view="orbit" data-t="viewOrbit">🌌 轨道全景</button>
+    <button class="view-pill" type="button" data-view="earth" data-t="viewEarth">🌍 地球特写</button>
+    <button class="view-pill" type="button" data-view="pole" data-t="viewPole">🧭 北极俯视</button>
+    <button class="view-pill" type="button" data-view="sun" data-t="viewSun">☀️ 太阳视角</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="地球运行调度控制台">
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" id="beamWindowTitle">🏮 北京 (39.9°N) · 光照能量窗</span>
+        <span class="badge badge--accent" id="citySeasonBadge">夏季 ☀️</span>
+      </div>
+      <canvas id="beamCanvas" class="beam-canvas" width="308" height="106" aria-label="直射与斜射阳光束展开面积对比图"></canvas>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-box__label" data-t="statAltLabel">正午太阳高度</span>
+          <strong class="stat-box__val" id="statAltitude">73.6°</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box__label" data-t="statDayLabel">白昼时长</span>
+          <strong class="stat-box__val" id="statDaylight">14.8 h</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box__label" data-t="statEnergyLabel">单位面积光能</span>
+          <strong class="stat-box__val" id="statEnergy">96%</strong>
+        </div>
       </div>
     </section>
 
-    <section class="sim-grid">
-      <div class="stage card" id="stageCard">
-        <canvas id="scene" aria-label="Earth Dispatcher 3D scene"></canvas>
-        <div class="nogl" id="nogl" hidden data-t="nogl">你的浏览器暂不支持 WebGL，请换一个支持 3D 的浏览器继续调度地球。</div>
-        <div class="label-layer" id="labelLayer"></div>
-        <div class="view-chip" id="viewChip" data-t="mainView">主视角：拖拽绕行，滚轮缩放，双击聚焦地球</div>
-        <div class="ground-panel" id="groundPanel" hidden>
-          <div class="ground-title" id="groundTitle">Beijing</div>
-          <div class="sky-dome"><span class="sun-dot" id="sunDot">☀</span><span class="horizon"></span></div>
-          <div class="ground-stats" id="groundStats"></div>
-        </div>
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="cityTitle">观测城市 / 纬度</span>
+        <span class="badge" id="hemisphereContrast">北夏 · 南冬</span>
       </div>
-
-      <aside class="side card">
-        <div class="tabs">
-          <button class="mini active" id="mainViewBtn" type="button" data-t="mainViewBtn">主视角</button>
-          <button class="mini" id="groundViewBtn" type="button" data-t="groundViewBtn">地面视角</button>
-        </div>
-
-        <div class="control-block">
-          <label for="spinSlider"><span data-t="spinDial">自转拨盘</span><output id="spinOut">0°</output></label>
-          <input id="spinSlider" type="range" min="0" max="360" value="0" step="1" />
-          <p data-t="spinHelp">让城市转进阳光，就是日出；转出阳光，就是夜晚。</p>
-        </div>
-
-        <div class="control-block">
-          <label for="daySlider"><span data-t="orbitPush">公转推杆</span><output id="dayOut">Day 172</output></label>
-          <input id="daySlider" type="range" min="0" max="365" value="172" step="1" />
-          <div class="season-ticks"><span data-t="spring">春分</span><span data-t="summer">夏至</span><span data-t="autumn">秋分</span><span data-t="winter">冬至</span></div>
-          <p data-t="orbitHelp">推地球绕太阳走，地轴方向保持不变，四季才会出现。</p>
-        </div>
-
-        <div class="control-block star-control">
-          <label for="tiltSlider"><span data-t="tiltKnob">地轴倾斜旋钮</span><output id="tiltOut">23.5°</output></label>
-          <input id="tiltSlider" type="range" min="0" max="90" value="23.5" step="0.5" />
-          <p id="magicHint" data-t="tiltHelp">默认 23.5°。掰直为 0°，全球四季会瞬间熄灭。</p>
-        </div>
-
-        <div class="city-picker" id="cityPicker"></div>
-
-        <div class="clocks">
-          <h2 data-t="clocks">四城当地时间</h2>
-          <div id="clockRows"></div>
-        </div>
-      </aside>
+      <div class="city-grid" id="cityGrid">
+        <button class="city-btn" type="button" data-city="longyearbyen">🧊 <span data-t="city_longyearbyen">朗伊尔城</span> <small>85°N</small></button>
+        <button class="city-btn is-active" type="button" data-city="beijing">🏮 <span data-t="city_beijing">北京</span> <small>40°N</small></button>
+        <button class="city-btn" type="button" data-city="quito">🌴 <span data-t="city_quito">基多</span> <small>0°</small></button>
+        <button class="city-btn" type="button" data-city="sydney">🦘 <span data-t="city_sydney">悉尼</span> <small>34°S</small></button>
+        <button class="city-btn" type="button" data-city="antarctica">🐧 <span data-t="city_antarctica">南极站</span> <small>75°S</small></button>
+      </div>
     </section>
 
-    <section class="mission card">
-      <div class="mission__head">
-        <div>
-          <p class="eyebrow" data-t="dispatchDesk">调度工单</p>
-          <h2 id="missionTitle">让北京日出</h2>
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="orbitTitle">公转日期与四大节气</span>
+        <div class="inline-actions">
+          <button class="mini-btn" id="orbitPlayBtn" type="button" aria-pressed="false">▶ <span data-t="playOrbit">公转</span></button>
+          <button class="mini-btn is-on" id="spinPlayBtn" type="button" aria-pressed="true">⟳ <span data-t="spinEarth">自转</span></button>
         </div>
-        <div class="stamp-row" id="stampRow"></div>
       </div>
-      <p id="missionBody" class="mission__body"></p>
-      <div class="mission__actions" id="missionActions"></div>
-      <div class="answer-row" id="answerRow"></div>
-      <button class="btn" id="nextMission" type="button" disabled data-t="nextMission">下一张工单 →</button>
+      <div class="slider-row">
+        <input id="daySlider" type="range" min="1" max="365" step="1" value="172" aria-label="公转日期" />
+        <output class="slider-out" id="dayOut">Day 172</output>
+      </div>
+      <div class="term-grid">
+        <button class="term-btn" type="button" data-term="vernal">🌱 <span data-t="term_vernal">春分</span> <small>3/20</small></button>
+        <button class="term-btn is-active" type="button" data-term="summer">☀️ <span data-t="term_summer">夏至</span> <small>6/21</small></button>
+        <button class="term-btn" type="button" data-term="autumn">🍂 <span data-t="term_autumn">秋分</span> <small>9/22</small></button>
+        <button class="term-btn" type="button" data-term="winter">❄️ <span data-t="term_winter">冬至</span> <small>12/21</small></button>
+      </div>
+      <p class="science-note" id="distanceNote"></p>
     </section>
-  </main>
 
-  <script type="module" src="main.js?v=0b0bff4b"></script>
+    <section class="panel__section panel__section--star">
+      <div class="section-head">
+        <span class="section-title" data-t="tiltTitle">地轴倾角调度（0°–45°）</span>
+        <output class="badge badge--accent" id="tiltOut">23.5°</output>
+      </div>
+      <div class="slider-row">
+        <input id="tiltSlider" type="range" min="0" max="45" step="0.5" value="23.5" aria-label="地轴倾角" />
+      </div>
+      <div class="preset-grid">
+        <button class="preset-btn" type="button" data-tilt="0" data-t="tiltZero">0° 无四季</button>
+        <button class="preset-btn is-active" type="button" data-tilt="23.5" data-t="tiltReal">23.5° 真实地球</button>
+        <button class="preset-btn" type="button" data-tilt="45" data-t="tiltExtreme">45° 极端倾斜</button>
+      </div>
+      <p class="science-note" id="tiltNote"></p>
+    </section>
+
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="overlayTitle">3D 天文透视层</span>
+      </div>
+      <label class="toggle-row">
+        <input id="ringsToggle" type="checkbox" checked />
+        <span data-t="toggleRings">🔴 纬线环（回归线/极圈）与太阳直射点</span>
+      </label>
+      <label class="toggle-row">
+        <input id="raysToggle" type="checkbox" checked />
+        <span data-t="toggleRays">☀️ 平行阳光射线束与轨道节气标牌</span>
+      </label>
+    </section>
+
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="logTitle">📒 调度观测记录本</span>
+        <div class="inline-actions">
+          <button class="mini-btn mini-btn--accent" id="recordLogBtn" type="button" data-t="recordLog">+ 记录快照</button>
+          <button class="mini-btn" id="clearLogsBtn" type="button" data-t="clearLogs">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+      <p class="log-empty" id="logEmpty" data-t="logEmpty">还没有记录，试试切换夏至/冬至或 0° 倾角后点击「记录快照」对比吧。</p>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js?v=ad9e5d03"></script>
 </body>
 </html>
