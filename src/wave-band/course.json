@@ -5,13 +5,22 @@
     "en": "Wave Band"
   },
   "description": {
-    "zh": "拨动会发光的琴弦，在示波器里看见频率与振幅，再把闹钟送进真空罩，完成一场看得见的声音演出。",
-    "en": "Pluck a glowing string, watch frequency and amplitude on an oscilloscope, then send an alarm clock into a vacuum chamber for a sound show you can see."
+    "zh": "在 3D 声学舞台上切换音叉、吉他弦与扬声器，观察空气分子纵波、发光示波带与真空罩隔声实验，听见并看见频率、振幅与音色的奥秘。",
+    "en": "Switch between a 3D tuning fork, guitar string, and speaker on an acoustic stage. Watch longitudinal air waves, glowing waveforms, and a vacuum bell jar while hearing pitch, loudness, and timbre."
   },
   "category": "science",
-  "levels": ["primary"],
-  "grades": ["g3", "g4"],
-  "tags": ["音乐", "实验"],
+  "levels": [
+    "primary"
+  ],
+  "grades": [
+    "g3",
+    "g4"
+  ],
+  "tags": [
+    "音乐",
+    "实验",
+    "3D"
+  ],
   "icon": "🎸",
   "order": 57,
   "badge": "new"

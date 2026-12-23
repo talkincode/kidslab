@@ -179,7 +179,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 电工鼠实验室 `electric-mouse`
 - [x] 地球调度员 `earth-dj`
 - [x] 星海水手 `star-sailor`
-- [x] 声波乐团 `wave-band`
+- [x] 声波乐团 `wave-band`（已翻新为 Three.js 3D 声学与声波可视化舞台 + Web Audio + 5 步双语引导演示）
 - [x] 彩虹舞台 `rainbow-stage`
 - [x] 垃圾变形记 `trash-transform`
 - [x] 荒岛净水师 `island-water`

@@ -25,6 +25,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'pressure-buoyancy-lab',
   'ohms-law-lab',
   'plant-xray',
+  'wave-band',
 ]);
 
 async function storedValue(page, key) {

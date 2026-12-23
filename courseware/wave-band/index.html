@@ -1,149 +1,187 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>声波乐团 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=9f85d603" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Three.js 3D 声波乐团：切换音叉、吉他弦与扬声器，观察空气分子纵波、发光示波带与真空罩隔声实验，探索频率、振幅、波长与音色。">
+  <meta name="color-scheme" content="light dark">
+  <title>🎸 声波乐团 · KidsLab</title>
+  <link rel="stylesheet" href="style.css?v=8a6a548a">
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="wave-band",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="waveBandScene" aria-label="3D 声学与声波可视化实验舞台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="fallback">当前设备暂不支持 WebGL 3D 视图，仍可使用右侧面板调节频率、振幅、波形与真空罩并试听声波。</p>
+  <main id="app" hidden data-status="live"></main>
+
   <header class="bar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🎸</span> <span data-t="title">声波乐团</span></h1>
+    <a class="pill" id="backBtn" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <h1 class="bar__title">🎸 <span data-t="title">声波乐团</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="muteBtn" type="button" aria-pressed="false" aria-label="静音切换">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
 
-  <main class="course">
-    <section class="brief card">
-      <div class="brief__number" aria-hidden="true"><small>LAB</small><strong id="missionNumber">01</strong></div>
-      <div class="brief__copy">
-        <p id="missionKicker">第一声部 · 音高</p>
-        <h2 id="missionTitle">把琴弦调成高音</h2>
-        <p id="missionText">绷紧琴弦，再拨一下。让示波器挤出更多波峰。</p>
+  <section class="hud" aria-label="实时声学读数">
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudFreq">频率 f</span>
+      <b id="hudFreq">440 Hz · A4</b>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudLambda">波长 λ</span>
+      <b id="hudLambda">0.78 m</b>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudLoud">响度</span>
+      <b id="hudLoud">77 dB</b>
+    </div>
+    <div class="hud__chip" id="hudMediumChip">
+      <span class="hud__label" data-t="hudMed">传播介质</span>
+      <b id="hudMedium">空气 · 343 m/s</b>
+    </div>
+    <div class="hud__chip hud__chip--scope" aria-hidden="true">
+      <svg id="hudWaveSvg" viewBox="0 0 110 34" width="110" height="34">
+        <line x1="0" y1="17" x2="110" y2="17" stroke="currentColor" stroke-opacity="0.22" stroke-width="1"/>
+        <polyline id="hudWaveLine" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="0,17 110,17"/>
+      </svg>
+    </div>
+  </section>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoStepBadge">步骤 1 / 5</span>
+      <ol class="demo-card__steps" id="demoProgress" aria-hidden="true">
+        <li class="is-active"></li><li></li><li></li><li></li><li></li>
+      </ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识 3D 声学舞台：振动产生声波</h2>
+    <div class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--what" data-t="demoTagWhat">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoTagPlay">怎么玩</span>
+      <p id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-card__nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <button class="demo-card__nav demo-card__nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="视角切换">
+    <button class="views__btn is-active" data-view="overview" type="button" data-t="viewOverview">立体</button>
+    <button class="views__btn" data-view="wave" type="button" data-t="viewWave">纵波特写</button>
+    <button class="views__btn" data-view="scope" type="button" data-t="viewScope">示波正视</button>
+    <button class="views__btn" data-view="source" type="button" data-t="viewSource">声源特写</button>
+  </nav>
+
+  <button class="panel-toggle pill" id="panelToggle" type="button" aria-expanded="false" aria-controls="panel">
+    🎛️ <span data-t="panelBtn">声学控制台</span>
+  </button>
+
+  <aside class="panel" id="panel" aria-label="声学控制台">
+    <div class="panel__section">
+      <div class="panel__head">
+        <span class="panel__label" data-t="secSource">3D 声源乐器</span>
+        <span class="panel__hint" id="timbreHint">纯净基频 · 正弦波</span>
       </div>
-      <nav class="mission-nav" id="missionNav" aria-label="实验关卡"></nav>
-    </section>
+      <div class="seg seg--3" id="sourceGroup" role="group">
+        <button class="seg__btn is-active" data-source="fork" type="button" data-t="srcFork">🔔 音叉</button>
+        <button class="seg__btn" data-source="string" type="button" data-t="srcString">🎸 吉他弦</button>
+        <button class="seg__btn" data-source="drum" type="button" data-t="srcDrum">🔊 扬声器</button>
+      </div>
+    </div>
 
-    <section class="lab">
-      <section class="stage card">
-        <div class="stage__top">
-          <p class="status" id="status" role="status" aria-live="polite">先拨一下琴弦，听听现在的声音。</p>
-          <div class="signal" id="signalBadge"><i></i><span data-t="signal">信号在线</span></div>
+    <div class="panel__section">
+      <div class="panel__head">
+        <span class="panel__label" data-t="secWave">波形（音色）</span>
+        <span class="panel__val" id="periodReadout">T = 2.27 ms</span>
+      </div>
+      <div class="seg seg--4" id="waveGroup" role="group">
+        <button class="seg__btn is-active" data-wave="sine" type="button" data-t="waveSine">正弦</button>
+        <button class="seg__btn" data-wave="triangle" type="button" data-t="waveTri">三角</button>
+        <button class="seg__btn" data-wave="square" type="button" data-t="waveSq">方波</button>
+        <button class="seg__btn" data-wave="sawtooth" type="button" data-t="waveSaw">锯齿</button>
+      </div>
+    </div>
+
+    <div class="panel__section">
+      <div class="panel__head">
+        <span class="panel__label" data-t="secNotes">快捷音阶（音调）</span>
+        <span class="panel__val" id="noteReadout">A4 · 440 Hz</span>
+      </div>
+      <div class="notes" id="notesGroup" role="group"></div>
+    </div>
+
+    <div class="panel__section">
+      <label class="slider">
+        <span class="slider__row">
+          <span data-t="lblFreq">频率 f（音调）</span>
+          <b id="freqVal">440 Hz</b>
+        </span>
+        <input id="freqRange" type="range" min="110" max="880" step="1" value="440">
+      </label>
+
+      <label class="slider">
+        <span class="slider__row">
+          <span data-t="lblAmp">振幅 A（响度）</span>
+          <b id="ampVal">65%</b>
+        </span>
+        <input id="ampRange" type="range" min="0" max="100" step="1" value="65">
+      </label>
+
+      <label class="slider">
+        <span class="slider__row">
+          <span data-t="lblTemp">气温 T（声速 v）</span>
+          <b id="tempVal">20 °C · 343 m/s</b>
+        </span>
+        <input id="tempRange" type="range" min="0" max="40" step="1" value="20">
+      </label>
+    </div>
+
+    <div class="panel__section panel__actions">
+      <button class="btn btn--vacuum" id="vacuumBtn" type="button" aria-pressed="false">
+        🧪 <span data-t="vacOff">罩上真空罩</span>
+      </button>
+      <div class="btn-row">
+        <button class="btn btn--primary" id="pulseBtn" type="button">🎵 <span data-t="btnPulse">试听一拍</span></button>
+        <button class="btn" id="playToggleBtn" type="button" aria-pressed="false">▶ <span data-t="btnPlay">持续发声</span></button>
+      </div>
+    </div>
+
+    <div class="panel__section panel__log">
+      <div class="panel__head">
+        <span class="panel__label" data-t="secLog">声波实验记录</span>
+        <div class="log-actions">
+          <button class="mini-btn" id="recordBtn" type="button" data-t="btnRecord">📌 记录</button>
+          <button class="mini-btn mini-btn--ghost" id="clearLogBtn" type="button" data-t="btnClear">清空</button>
         </div>
+      </div>
+      <ul class="obs-list" id="obsList"></ul>
+    </div>
+  </aside>
 
-        <div class="apparatus">
-          <div class="string-bench" id="stringBench">
-            <span class="bench-label" data-t="stringCam">高速琴弦相机</span>
-            <div class="peg peg--left" aria-hidden="true"></div>
-            <div class="string-wrap" aria-hidden="true"><i id="stringLine"></i></div>
-            <div class="peg peg--right" aria-hidden="true"></div>
-            <div class="pick" id="pick" aria-hidden="true">◆</div>
-            <div class="vibration-notes" aria-hidden="true"><span>♪</span><span>♫</span></div>
-          </div>
-
-          <div class="scope">
-            <div class="scope__head">
-              <span data-t="scope">波形观察窗</span>
-              <b id="scopeReadout">290 Hz</b>
-            </div>
-            <canvas id="waveCanvas" aria-label="声音波形图"></canvas>
-            <div class="scope__scale" aria-hidden="true"><span>TIME →</span><span>VOLT</span></div>
-          </div>
-
-          <div class="bell-jar" id="bellJar" hidden>
-            <span class="jar-label" data-t="vacuumJar">真空罩</span>
-            <div class="jar-glass">
-              <div class="alarm" id="alarm" aria-hidden="true"><i></i><b>⏰</b></div>
-              <div class="air-dots" id="airDots" aria-hidden="true"></div>
-            </div>
-            <div class="pump-hose" aria-hidden="true"></div>
-          </div>
-        </div>
-
-        <div class="meters" aria-label="实时测量">
-          <div><span data-t="frequency">频率</span><strong id="frequencyValue">290 <small>Hz</small></strong></div>
-          <div><span data-t="amplitude">振幅</span><strong id="amplitudeValue">1 <small>/ 3</small></strong></div>
-          <div><span data-t="air">空气</span><strong id="airValue">100 <small>%</small></strong></div>
-        </div>
-      </section>
-
-      <aside class="console card">
-        <div class="console__head">
-          <div>
-            <p data-t="controlDesk">WAVE BAND / 控制台</p>
-            <strong id="consoleTitle">琴弦调音器</strong>
-          </div>
-          <span class="on-air" aria-hidden="true">ON AIR</span>
-        </div>
-
-        <section class="control-panel" id="pitchPanel">
-          <label for="tensionSlider">
-            <span data-t="tension">琴弦松紧</span>
-            <strong id="tensionLabel">松</strong>
-          </label>
-          <input id="tensionSlider" type="range" min="1" max="3" step="1" value="1" />
-          <div class="range-labels" aria-hidden="true"><span data-t="loose">松</span><span data-t="tight">紧</span></div>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="pitchTarget">做出 510 Hz 的高音</b></div>
-          <button class="action action--pluck" id="pluckBtn" type="button"><span aria-hidden="true">✦</span> <span data-t="pluck">拨动琴弦</span></button>
-        </section>
-
-        <section class="control-panel" id="loudnessPanel" hidden>
-          <label for="strengthSlider">
-            <span data-t="pluckStrength">拨弦力度</span>
-            <strong id="strengthLabel">轻</strong>
-          </label>
-          <input id="strengthSlider" type="range" min="1" max="3" step="1" value="1" />
-          <div class="range-labels" aria-hidden="true"><span data-t="soft">轻</span><span data-t="strong">重</span></div>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="loudTarget">保持音高，做出大振幅响音</b></div>
-          <button class="action action--pluck" id="loudPluckBtn" type="button"><span aria-hidden="true">✦</span> <span data-t="pluck">拨动琴弦</span></button>
-        </section>
-
-        <section class="control-panel" id="vacuumPanel" hidden>
-          <div class="vacuum-copy">
-            <span data-t="airBridge">空气桥</span>
-            <strong id="airLabel">满格 · 声音能传出</strong>
-          </div>
-          <div class="air-gauge" aria-hidden="true"><i id="airGauge"></i></div>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="vacuumTarget">抽光空气，观察闹钟</b></div>
-          <div class="vacuum-actions">
-            <button class="action action--pump" id="pumpBtn" type="button"><span aria-hidden="true">⇣</span> <span data-t="pump">抽走空气</span></button>
-            <button class="action action--ghost" id="alarmBtn" type="button"><span aria-hidden="true">⏰</span> <span data-t="ring">敲响闹钟</span></button>
-          </div>
-          <button class="reset-link" id="refillBtn" type="button" data-t="refill">让空气回来</button>
-        </section>
-
-        <div class="lesson-card">
-          <span aria-hidden="true" id="lessonIcon">↟</span>
-          <p id="lessonText">弦越紧，每秒振动次数越多，音高越高。</p>
-        </div>
-
-        <div class="console__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">小提示</span></button>
-          <button class="action action--check" id="checkBtn" type="button"><span aria-hidden="true">✓</span> <span data-t="check">检查实验</span></button>
-          <button class="action action--next" id="nextBtn" type="button" hidden><span data-t="next">下一声部</span> <span aria-hidden="true">→</span></button>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="final-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <p data-t="finalKicker">三种声音秘密全部看见</p>
-      <h2 id="completeTitle" data-t="finalTitle">首席声波指挥！</h2>
-      <p data-t="finalText">你用频率改变音高，用振幅改变响度，还发现声音离不开传播介质。</p>
-      <button class="action action--check" id="playAgainBtn" type="button" data-t="playAgain">再演一次</button>
-    </section>
-  </div>
-
-  <script src="main.js?v=79b9636f"></script>
+  <script type="module" src="main.js?v=b0ffe5d7"></script>
 </body>
 </html>

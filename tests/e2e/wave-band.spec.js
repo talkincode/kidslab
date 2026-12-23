@@ -1,112 +1,182 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
+const URL = '/courseware/wave-band/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(16);
+async function ensurePanelOpen(page) {
+  const toggle = page.locator('#panelToggle');
+  if (await toggle.isVisible()) {
+    const expanded = await toggle.getAttribute('aria-expanded');
+    if (expanded !== 'true') {
+      await toggle.click();
+      await expect(page.locator('#panel')).toHaveClass(/is-open/);
+    }
+  }
 }
 
-test.describe('wave band', () => {
+test.describe('wave-band 3D acoustic stage', () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(90_000);
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
+      if (!sessionStorage.getItem('wave-band-test-init')) {
+        localStorage.removeItem('kidslab.wave-band.v2');
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        sessionStorage.setItem('wave-band-test-init', '1');
+      }
     });
-    await page.goto('/courseware/wave-band/');
   });
 
-  test('recovers from wrong settings and completes all three sound experiments', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '把琴弦调成高音' })).toBeVisible();
+  test('renders 3D canvas, HUD readouts, frequency/wavelength, amplitude, sources, waveforms & vacuum jar', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
 
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('先拨一下');
-    await page.locator('#tensionSlider').fill('2');
-    await page.locator('#pluckBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('还不是高音');
-    await page.locator('#tensionSlider').fill('3');
-    await page.locator('#pluckBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('510 Hz');
-    await page.locator('#nextBtn').click();
+    await page.goto(URL);
+    await expect(page.locator('#waveBandScene')).toBeVisible();
+    await expect(page.locator('#hudFreq')).toContainText('440 Hz');
+    await expect(page.locator('#hudLambda')).toContainText('0.78 m');
+    await expect(page.locator('#hudMedium')).toContainText('343 m/s');
 
-    await expect(page.getByRole('heading', { name: '只让声音变响' })).toBeVisible();
-    await page.locator('#loudPluckBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('振幅还不够大');
-    await page.locator('#strengthSlider').fill('3');
-    await page.locator('#loudPluckBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('音高没变');
-    await page.locator('#nextBtn').click();
+    await ensurePanelOpen(page);
 
-    await expect(page.getByRole('heading', { name: '让闹钟无声地响' })).toBeVisible();
-    await page.locator('#alarmBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('空气还在');
-    await page.locator('#pumpBtn').click({ clickCount: 4 });
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('再敲一次');
-    await page.locator('#alarmBtn').click();
-    await page.locator('#checkBtn').click();
+    // Note preset C5 -> shorter wavelength (v = λf)
+    await page.locator('#notesGroup .note-btn', { hasText: 'C5' }).click();
+    await expect(page.locator('#hudFreq')).toContainText('523 Hz');
+    await expect(page.locator('#hudLambda')).toContainText('0.66 m');
 
-    await expect(page.getByRole('heading', { name: '首席声波指挥！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.wave-band') || 'null')?.status)).toBe('completed');
+    // Amplitude slider changes loudness while preserving frequency
+    await page.locator('#ampRange').fill('95');
+    await page.locator('#ampRange').dispatchEvent('input');
+    await expect(page.locator('#ampVal')).toHaveText('95%');
+    await expect(page.locator('#hudFreq')).toContainText('523 Hz');
+
+    // Switch sound sources and waveforms
+    await page.locator('#sourceGroup [data-source="string"]').click();
+    await expect(page.locator('#waveGroup [data-wave="triangle"]')).toHaveClass(/is-active/);
+    await page.locator('#sourceGroup [data-source="drum"]').click();
+    await expect(page.locator('#waveGroup [data-wave="square"]')).toHaveClass(/is-active/);
+    await page.locator('#waveGroup [data-wave="sawtooth"]').click();
+    await expect(page.locator('#waveGroup [data-wave="sawtooth"]')).toHaveClass(/is-active/);
+
+    // Vacuum bell jar silences medium and sets loudness to 0 dB
+    await page.locator('#vacuumBtn').click();
+    await expect(page.locator('#vacuumBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#hudLoud')).toHaveText('0 dB');
+    await expect(page.locator('#hudMedium')).toContainText('真空');
+
+    // Release vacuum restores air
+    await page.locator('#vacuumBtn').click();
+    await expect(page.locator('#vacuumBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#hudMedium')).toContainText('空气');
+
+    // Play beat & continuous toggle do not throw
+    await page.locator('#pulseBtn').click();
+    await page.locator('#playToggleBtn').click();
+    await page.locator('#playToggleBtn').click();
+
+    expect(errors).toEqual([]);
   });
 
-  test('supports sound, language, theme, and the required viewport', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+  test('persists observations and state across reload and clears cleanly', async ({ page }) => {
+    await page.goto(URL);
+    await ensurePanelOpen(page);
+    await page.locator('#notesGroup .note-btn', { hasText: 'C4' }).click();
+    await page.locator('#recordBtn').click();
+    await page.locator('#vacuumBtn').click();
+    await page.locator('#recordBtn').click();
+
+    await expect(page.locator('#obsList .obs-item')).toHaveCount(2);
+
+    await page.reload();
+    await ensurePanelOpen(page);
+    await expect(page.locator('#obsList .obs-item')).toHaveCount(2);
+    await expect(page.locator('#hudFreq')).toContainText('262 Hz');
+    await expect(page.locator('#vacuumBtn')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('#clearLogBtn').click();
+    await expect(page.locator('#obsList .obs-item--empty')).toHaveCount(1);
+  });
+
+  test('5-step bilingual guided demo walks through all steps, supports manual nav, and restores state on exit', async ({ page }) => {
+    await page.goto(URL);
+    await ensurePanelOpen(page);
+
+    // Customize initial state and add 1 observation before demo
+    await page.locator('#notesGroup .note-btn', { hasText: 'G4' }).click();
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#obsList .obs-item')).toHaveCount(1);
+
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoWhat')).not.toBeEmpty();
+    await expect(page.locator('#demoPlay')).not.toBeEmpty();
+
+    // Step through 2 -> 3 -> 4 -> 5
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#hudFreq')).toContainText('523 Hz');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#ampVal')).toHaveText('95%');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#sourceGroup [data-source="drum"]')).toHaveClass(/is-active/);
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('#vacuumBtn')).toHaveAttribute('aria-pressed', 'true');
+
+    // Switch to English mid-demo
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 5 / 5');
+
+    // Prev button goes back to step 4
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 4 / 5');
+
+    // Close demo restores pre-demo G4 state and keeps exact 1 observation
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudFreq')).toContainText('392 Hz');
+    await expect(page.locator('#obsList .obs-item')).toHaveCount(1);
+
+    // Starting demo and interacting with a panel control hands off cleanly
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await ensurePanelOpen(page);
+    await page.locator('#notesGroup .note-btn', { hasText: 'E4' }).click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudFreq')).toContainText('330 Hz');
+  });
+
+  test('supports dark/light theme and bilingual UI switches', async ({ page }) => {
+    await page.goto(URL);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Tune a High Note' })).toBeVisible();
-    await expect(page.locator('#missionNav')).toHaveAttribute('aria-label', 'Lab missions');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle(/Wave Band/);
   });
 
-  test('keeps all three labs readable in Chinese and English', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.wave-band', JSON.stringify({ unlocked: 2, completed: [0, 1] }));
-    });
-    await page.reload();
+  test('mobile viewport keeps console drawer collapsible and demo card unobstructed', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(URL);
 
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
-    }
+    await expect(page.locator('#panelToggle')).toBeVisible();
+    await page.locator('#panelToggle').click();
+    await expect(page.locator('#panel')).toHaveClass(/is-open/);
 
-    await page.locator('#langBtn').click();
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
-    }
+    // Starting demo auto-closes mobile drawer
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });
