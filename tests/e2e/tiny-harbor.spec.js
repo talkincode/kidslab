@@ -1,91 +1,167 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    buttonHeights: [...document.querySelectorAll('button:not([hidden])')]
-      .map((button) => button.getBoundingClientRect().height)
-      .filter((height) => height > 0),
-    bodyFont: Number.parseFloat(getComputedStyle(document.querySelector('#missionText')).fontSize),
-    feedbackFont: Number.parseFloat(getComputedStyle(document.querySelector('#feedback')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(Math.min(...layout.buttonHeights)).toBeGreaterThanOrEqual(44);
-  expect(layout.bodyFont).toBeGreaterThanOrEqual(16);
-  expect(layout.feedbackFont).toBeGreaterThanOrEqual(16);
+function observeFailures(page) {
+  const failures = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') failures.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => failures.push(`page: ${err.message}`));
+  page.on('requestfailed', (req) => {
+    failures.push(`request: ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failures.push(`response: ${res.status()} ${res.url()}`);
+  });
+  return failures;
 }
 
-test.describe('tiny harbor buoyancy lab', () => {
+test.describe('tiny-harbor 3D buoyancy dock', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.tiny-harbor');
-      localStorage.removeItem('kidslab.progress.tiny-harbor');
-      localStorage.removeItem('kidslab.sound.muted');
+      if (!sessionStorage.getItem('__e2e_init__')) {
+        localStorage.clear();
+        sessionStorage.setItem('__e2e_init__', '1');
+      }
     });
+  });
+
+  test('buoyancy physics, cargo trim, seawater draft, persistence, and 5-step guided demo', async ({ page }) => {
+    test.setTimeout(90000);
+    const failures = observeFailures(page);
+
     await page.goto('/courseware/tiny-harbor/');
-  });
+    await expect(page.locator('#harborScene canvas')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
 
-  test('recovers from an overloaded ferry and completes all three missions', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '给渡船装 4 箱货' })).toBeVisible();
-
-    for (let crate = 0; crate < 6; crate += 1) {
-      await page.getByRole('button', { name: '＋ 装一箱' }).click();
-    }
-    await expect(page.locator('#feedback')).toContainText('第 6 箱让水漫进船舱');
-    await expect(page.locator('#waterlineValue')).toHaveText('进水');
-
-    await page.getByRole('button', { name: '－ 卸一箱' }).click();
-    await page.getByRole('button', { name: '－ 卸一箱' }).click();
-    await expect(page.locator('#readout')).toContainText('4 / 4');
-    await page.getByRole('button', { name: '鸣笛出港' }).click();
-
-    await expect(page.getByRole('heading', { name: '把泥球变成小船' })).toBeVisible();
-    await page.getByRole('button', { name: '放进水里' }).click();
-    await expect(page.locator('#feedback')).toContainText('泥球沉底了');
-
-    await page.getByRole('button', { name: '⏝ 捏成小碗' }).click();
-    await page.getByRole('button', { name: '放进水里' }).click();
-    await expect(page.locator('#feedback')).toContainText('小碗浮起来了');
-    for (let bolt = 0; bolt < 3; bolt += 1) {
-      await page.getByRole('button', { name: '＋ 放一颗螺丝帽' }).click();
+    // Open mobile drawer if on narrow viewport
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+      await drawerBtn.click();
+      await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
     }
 
-    await expect(page.getByRole('heading', { name: '先猜，再把材料扔下水' })).toBeVisible();
-    await page.getByRole('button', { name: '我猜会沉' }).click();
-    await page.getByRole('button', { name: '扑通！放进水' }).click();
-    await expect(page.locator('#feedback')).toContainText('这次和猜想不同');
-    await page.getByRole('button', { name: '试下一个' }).click();
+    // 1. Solid steel block (18 t) sinks directly to bottom
+    await page.locator('[data-hull="steel-block"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('沉入水底');
+    await expect(page.locator('[data-zone-add="center"]')).toBeDisabled();
 
-    for (const prediction of ['我猜会沉', '我猜会沉', '我猜会浮']) {
-      await page.getByRole('button', { name: prediction }).click();
-      await page.getByRole('button', { name: '扑通！放进水' }).click();
-      await page.getByRole('button', { name: '试下一个' }).click();
+    // 2. Switch to Wide Cargo Ship (18 t hollow steel) -> floats steadily
+    await page.locator('[data-hull="wide-cargo"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
+
+    // Clear deck and record empty draft
+    if (await page.locator('#clearCargoBtn').isEnabled()) {
+      await page.locator('#clearCargoBtn').click();
     }
+    const emptyDraftText = await page.locator('#hudDraft').textContent();
+    const emptyDraft = parseFloat(emptyDraftText || '0');
 
-    await expect(page.getByRole('heading', { name: '小小浮力工程师' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.tiny-harbor') || 'null')?.status)).toBe('completed');
-  });
+    // 3. Load heavy 10 t containers onto starboard -> draft deepens & rolls to capsize
+    await page.locator('[data-cargo-type="heavy"]').click();
+    await page.locator('[data-zone-add="starboard"]').click();
+    await page.locator('[data-zone-add="starboard"]').click();
+    await page.locator('[data-zone-add="starboard"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('偏载倾覆');
+    await expect(page.locator('#rightingBtn')).toBeVisible();
 
-  test('keeps controls readable across themes, languages, and viewport sizes', async ({ page }) => {
-    await expectFitsViewport(page);
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // Emergency righting recovers to safe
+    await page.locator('#rightingBtn').click();
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
+    await expect(page.locator('#rightingBtn')).toBeHidden();
 
+    // 4. Balanced load & Freshwater vs Seawater draft comparison
+    await page.locator('#balancedBtn').click();
+    const freshDraft = parseFloat((await page.locator('#hudDraft').textContent()) || '0');
+    expect(freshDraft).toBeGreaterThan(emptyDraft);
+
+    await page.locator('[data-water="sea"]').click();
+    const seaDraft = parseFloat((await page.locator('#hudDraft').textContent()) || '0');
+    expect(seaDraft).toBeLessThan(freshDraft);
+
+    // Toggle Force X-Ray off and back on
+    await page.locator('#toggleForces').uncheck();
+    await expect(page.locator('#toggleForces')).not.toBeChecked();
+    await page.locator('#toggleForces').check();
+    await expect(page.locator('#toggleForces')).toBeChecked();
+
+    // 5. Save snapshot log and verify persistence across reload
+    await page.locator('#saveLogBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+    await page.reload();
+    await expect(page.locator('#harborScene canvas')).toBeVisible();
+    if (isMobile) await drawerBtn.click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+    await expect(page.locator('[data-water="sea"]')).toHaveClass(/is-active/);
+    if (isMobile) await drawerBtn.click();
+
+    // 6. Camera presets, theme, and bilingual toggle
+    await page.locator('[data-view="underwater"]').click();
+    await expect(page.locator('[data-view="underwater"]')).toHaveClass(/is-active/);
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Load 4 crates on the ferry' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ Load a crate' })).toBeVisible();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await expect(page.locator('#hudStatus')).toContainText('Steady Float');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
+
+    // 7. 5-step Guided Demo: step forward, pause on manual step, exit restores state cleanly
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 1 / 5');
+    await expect(page.locator('#hudStatus')).toContainText('沉入水底');
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    }
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 2 / 5');
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 3 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 4 / 5');
+    await expect(page.locator('#hudStatus')).toContainText('偏载倾覆');
+
+    // Close demo -> restores pre-demo seawater balanced state without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudStatus')).toContainText('稳健浮航');
+    if (isMobile) await drawerBtn.click();
+    await expect(page.locator('[data-water="sea"]')).toHaveClass(/is-active/);
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    // User interaction handover during demo
+    if (isMobile) await drawerBtn.click();
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-hull="narrow-boat"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-hull="narrow-boat"]')).toHaveClass(/is-active/);
+
+    // No horizontal overflow
+    const overflow = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      return [...document.body.querySelectorAll('*')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        if (r.right <= vw + 1) return false;
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (['auto', 'scroll', 'hidden', 'clip'].includes(s.overflowX)) return false;
+        }
+        return true;
+      }).length;
+    });
+    expect(overflow).toBe(0);
+    expect(failures).toEqual([]);
   });
 });

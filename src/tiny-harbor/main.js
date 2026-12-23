@@ -1,847 +1,764 @@
-(() => {
-  'use strict';
+// Tiny Harbor 3D — Main Controller & 5-Step Guided Demo (kidslab-3d compliant)
+import {
+  CARGO_TYPES,
+  DEFAULT_STATE,
+  HULL_SPECS,
+  WATER_TYPES,
+  addCargo,
+  clearCargo,
+  computePhysics,
+  createSnapshot,
+  emergencyRighting,
+  loadBalancedPreset,
+  normalizeState,
+  removeCargo,
+} from './model.mjs';
+import { createHarborScene } from './scene.js';
+import { createHarborAudio } from './audio.js';
 
-  const I18N = {
-    zh: {
-      doc: '⛵ 小小港湾 · KidsLab',
-      back: '返回平台',
-      title: '小小港湾',
-      eyebrow: '今天的港务证',
-      tip0: '先装正好 4 箱货，再把一团泥变成会浮的小船。',
-      routeCargo: '装货',
-      routeClay: '造船',
-      routeMaterials: '试水',
-      waterline: '吃水线',
-      hint: '给我一点提示',
-      reset: '重做这一步',
-      certEyebrow: '港务局特别颁发',
-      certTitle: '小小浮力工程师',
-      certText: '你用吃水线管住了货物，还让一块会沉的泥载着三颗螺丝帽漂起来了！',
-      again: '再巡一次港',
-      soundOn: '关闭音效',
-      soundOff: '开启音效',
-      stageLabels: ['1 · 装货码头', '2 · 橡皮泥船坞', '3 · 材料试水池'],
-      stepCounts: ['任务 1 / 3', '任务 2 / 3', '任务 3 / 3'],
-      titles: ['给渡船装 4 箱货', '把泥球变成小船', '先猜，再把材料扔下水'],
-      descriptions: [
-        '每加一箱，船会沉低一点。别让水漫过红色安全线！',
-        '同一团橡皮泥，形状不同，排开的水也不同。',
-        '材料和里面的空气都会影响整体沉浮。猜错也没关系，实验会告诉你。',
-      ],
-      cargoReadout: (n) => `<strong>${n} / 4</strong> 箱货物`,
-      clayReadout: (shape, bolts) => shape === 'bowl'
-        ? `<strong>碗形小船</strong> · ${bolts} / 3 颗螺丝帽`
-        : '<strong>实心泥球</strong> · 还不能载货',
-      materialReadout: (done, total) => `<strong>${done} / ${total}</strong> 件材料完成试水`,
-      addCrate: '＋ 装一箱',
-      unloadCrate: '－ 卸一箱',
-      sail: '鸣笛出港',
-      clayBall: '● 捏成实心球',
-      clayBowl: '⏝ 捏成小碗',
-      testClay: '放进水里',
-      addBolt: '＋ 放一颗螺丝帽',
-      predictFloat: '我猜会浮',
-      predictSink: '我猜会沉',
-      dropMaterial: '扑通！放进水',
-      nextMaterial: '试下一个',
-      cargoStart: '水面离安全线还远，先装一箱看看。',
-      cargoOkay: '船下沉了一点，因为它要排开更多水来托住货物。',
-      cargoTarget: '正好 4 箱！吃水线仍在安全范围，鸣笛出港吧。',
-      cargoLight: '船长的清单要 4 箱，现在还少了一点。',
-      cargoExtra: '5 箱还能浮，但超过今天的安全装载单。卸下一箱更稳妥。',
-      cargoSunk: '咕嘟！第 6 箱让水漫进船舱了。卸货就能让船重新浮起来。',
-      cargoSuccess: '任务完成：货物越重，船就要排开越多水，所以会坐得更低。',
-      clayStart: '先试试实心泥球，再想办法让同一团泥浮起来。',
-      clayChoose: '先选一种形状，再放进水里。',
-      ballSinks: '泥球沉底了：它排开的水太少，托不起这团泥。',
-      bowlFloats: '小碗浮起来了！中空形状包住空气，也排开了更多水。',
-      needBowl: '先把泥捏成中空的小碗，才有地方放螺丝帽。',
-      boltAdded: '小船又低了一点，但仍在排开足够的水。',
-      claySuccess: '三颗都载住了！不是橡皮泥变轻了，是形状让整体更容易浮。',
-      materialStart: (name) => `轮到${name}。先猜它会浮还是会沉。`,
-      choosePrediction: '先按“会浮”或“会沉”，再做实验。',
-      predictionSet: (guess) => `你猜它会${guess}。现在放进水里验证！`,
-      materialRight: (name, result, why) => `猜对了！${name}${result}。${why}`,
-      materialWrong: (name, result, why) => `这次和猜想不同：${name}${result}。${why}`,
-      allMaterials: '四件材料都试过了：判断沉浮要看物体整体，而不能只看大小。',
-      cargoHint: '盯住船身的红线：4 箱时红线还在水面上，6 箱时水会漫进去。',
-      clayHint: '别换材料，只换形状。中空小碗能包住空气、排开更多水。',
-      materialHint: '想想物体是实心的，还是包住了很多空气；但最后一定要用实验验证。',
-      water: ['低', '较低', '安全', '危险', '进水'],
-      materials: [
-        { id: 'wood', name: '干木块', emoji: '🪵', result: '浮在水面', outcome: '浮', why: '这块干木头的平均密度比水小。' },
-        { id: 'stone', name: '石头', emoji: '🪨', result: '沉到池底', outcome: '沉', why: '这块实心石头的平均密度比水大。' },
-        { id: 'bolt', name: '钢制螺丝帽', emoji: '🔩', result: '沉到池底', outcome: '沉', why: '实心钢制零件比同体积的水重得多。' },
-        { id: 'bottle', name: '密封空瓶', emoji: '🧴', result: '浮在水面', outcome: '浮', why: '瓶里包住的空气让整个瓶子的平均密度变小。' },
-      ],
+const STORAGE_KEY = 'kidslab:tiny-harbor:v2';
+const PROGRESS_KEY = 'kidslab:progress:tiny-harbor';
+
+const I18N = {
+  zh: {
+    back: '返回平台',
+    title: '小小港湾',
+    demoStart: '完整演示',
+    demoExit: '退出演示',
+    controls: '港长面板',
+    nogl: '当前环境不支持 WebGL 3D 渲染，仍可使用右侧控制面板体验浮力与吃水计算。',
+    hudStatus: '航行状态',
+    hudDraft: '吃水深度',
+    hudRoll: '横倾角',
+    hudDisplaced: '排开水量',
+    hudForces: '浮力 / 重力',
+    statusSafe: '稳健浮航',
+    statusWarn: '倾斜/吃水预警',
+    statusCapsize: '偏载倾覆！',
+    statusSunk: '沉入水底！',
+    viewOverview: '港湾全景',
+    viewUnderwater: '水下剖面',
+    viewDeck: '甲板俯视',
+    viewBow: '船头横倾',
+    secHull: '1 · 选择船型 / 形态',
+    secWater: '2 · 水域密度（载重线实验）',
+    secCargo: '3 · 集装箱装载与左右配平',
+    hullSteel: '实心钢块',
+    hullNarrow: '窄底快艇',
+    hullWide: '宽体货轮',
+    waterFresh: '💧 淡水河港',
+    waterSea: '🌊 咸水海港',
+    cargoLight: '轻箱 2t',
+    cargoMed: '中箱 5t',
+    cargoHeavy: '重箱 10t',
+    zonePort: '左舷 Port',
+    zoneCenter: '中央 Center',
+    zoneStarboard: '右舷 Stbd',
+    btnBalanced: '⚖️ 均衡满载',
+    btnClear: '🧹 清空甲板',
+    btnRighting: '🚨 紧急扶正卸货',
+    toggleForces: '🔎 力学透视（浮力 / 重力 / 排水盒）',
+    toggleForcesDesc: '在 3D 水槽中显示蓝色浮力箭头、橙红重力箭头与排开水体积',
+    secDiag: '🔬 科学诊断',
+    secLogs: '📒 港务实验记录',
+    btnSaveLog: '+ 记录快照',
+    logEmpty: '还没有记录，试试保存当前配载方案。',
+    demoWhat: '这是什么',
+    demoPlay: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '开始实验',
+    demoAuto: '自动演示中 · 点击可接管',
+    demoPaused: '已暂停自动推进 · 可随时交互',
+    stepBadge: (i, n) => `步骤 ${i} / ${n}`,
+    hullMass: (m) => `船体 ${m} t`,
+    cargoTotal: (m) => `货重 ${m} t`,
+    freeboard: (m) => `干舷 ${m.toFixed(2)} m`,
+  },
+  en: {
+    back: 'Platform',
+    title: 'Tiny Harbor',
+    demoStart: 'Guided Demo',
+    demoExit: 'Exit Demo',
+    controls: 'Controls',
+    nogl: 'WebGL 3D is unavailable here, but you can still test buoyancy and draft in the panel.',
+    hudStatus: 'Vessel Status',
+    hudDraft: 'Draft Depth',
+    hudRoll: 'Roll Angle',
+    hudDisplaced: 'Displaced Water',
+    hudForces: 'Buoyancy / Weight',
+    statusSafe: 'Steady Float',
+    statusWarn: 'Tilt / Draft Warn',
+    statusCapsize: 'Capsized!',
+    statusSunk: 'Sunk to Bottom!',
+    viewOverview: 'Harbor View',
+    viewUnderwater: 'Underwater Cut',
+    viewDeck: 'Deck Top',
+    viewBow: 'Bow Roll View',
+    secHull: '1 · Choose Hull Shape',
+    secWater: '2 · Water Density (Load Line)',
+    secCargo: '3 · Cargo Loading & Balance',
+    hullSteel: 'Steel Block',
+    hullNarrow: 'Narrow Hull',
+    hullWide: 'Wide Cargo',
+    waterFresh: '💧 Freshwater',
+    waterSea: '🌊 Seawater',
+    cargoLight: 'Light 2t',
+    cargoMed: 'Med 5t',
+    cargoHeavy: 'Heavy 10t',
+    zonePort: 'Port (Left)',
+    zoneCenter: 'Center',
+    zoneStarboard: 'Starboard',
+    btnBalanced: '⚖️ Balanced Load',
+    btnClear: '🧹 Clear Deck',
+    btnRighting: '🚨 Emergency Righting',
+    toggleForces: '🔎 Force X-Ray (Fb / G / Volume)',
+    toggleForcesDesc: 'Show blue buoyancy arrow, orange weight arrow, and displaced water box',
+    secDiag: '🔬 Physics Diagnosis',
+    secLogs: '📒 Harbor Lab Log',
+    btnSaveLog: '+ Save Snapshot',
+    logEmpty: 'No snapshots yet. Save your cargo layout to compare.',
+    demoWhat: 'What it is',
+    demoPlay: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Try it now',
+    demoAuto: 'Auto-playing · Interact to take over',
+    demoPaused: 'Paused · Interact freely anytime',
+    stepBadge: (i, n) => `Step ${i} / ${n}`,
+    hullMass: (m) => `Hull ${m} t`,
+    cargoTotal: (m) => `Cargo ${m} t`,
+    freeboard: (m) => `Freeboard ${m.toFixed(2)} m`,
+  },
+};
+
+const DEMO_STEPS = [
+  {
+    view: 'underwater',
+    state: {
+      hull: 'steel-block',
+      water: 'fresh',
+      selectedCargo: 'heavy',
+      showForces: true,
+      cargo: { port: [], center: [], starboard: [] },
     },
-    en: {
-      doc: '⛵ Tiny Harbor · KidsLab',
-      back: 'Back to platform',
-      title: 'Tiny Harbor',
-      eyebrow: "Today's harbor license",
-      tip0: 'Load exactly 4 crates, then turn a lump of clay into a floating boat.',
-      routeCargo: 'Load',
-      routeClay: 'Build',
-      routeMaterials: 'Test',
-      waterline: 'Waterline',
-      hint: 'Give me a hint',
-      reset: 'Reset this step',
-      certEyebrow: 'Special award from the harbor office',
-      certTitle: 'Junior Buoyancy Engineer',
-      certText: 'You kept cargo below the safety line and made sinking clay carry three metal nuts!',
-      again: 'Patrol the harbor again',
-      soundOn: 'Mute sound',
-      soundOff: 'Turn sound on',
-      stageLabels: ['1 · Cargo dock', '2 · Clay shipyard', '3 · Material test pool'],
-      stepCounts: ['Mission 1 / 3', 'Mission 2 / 3', 'Mission 3 / 3'],
-      titles: ['Load 4 crates on the ferry', 'Turn a clay ball into a boat', 'Predict, then splash-test it'],
-      descriptions: [
-        'Each crate makes the boat sit lower. Keep water below the red safety line!',
-        'The same clay can push aside different amounts of water when its shape changes.',
-        'The material and any trapped air affect the whole object. A wrong guess is a useful experiment.',
-      ],
-      cargoReadout: (n) => `<strong>${n} / 4</strong> cargo crates`,
-      clayReadout: (shape, bolts) => shape === 'bowl'
-        ? `<strong>Bowl-shaped boat</strong> · ${bolts} / 3 metal nuts`
-        : '<strong>Solid clay ball</strong> · no cargo yet',
-      materialReadout: (done, total) => `<strong>${done} / ${total}</strong> materials tested`,
-      addCrate: '+ Load a crate',
-      unloadCrate: '− Unload a crate',
-      sail: 'Honk and sail',
-      clayBall: '● Make a solid ball',
-      clayBowl: '⏝ Make a bowl',
-      testClay: 'Put it in the water',
-      addBolt: '+ Add a metal nut',
-      predictFloat: 'I predict: float',
-      predictSink: 'I predict: sink',
-      dropMaterial: 'Splash-test it!',
-      nextMaterial: 'Test the next one',
-      cargoStart: 'The water is far below the safety line. Load one crate and watch.',
-      cargoOkay: 'The boat sits lower because it must displace more water to support the cargo.',
-      cargoTarget: 'Exactly 4! The safety line is still above water. Honk and sail.',
-      cargoLight: "The captain's list asks for 4 crates. You still need a few.",
-      cargoExtra: 'Five still float, but that is over today’s safe cargo order. Unload one for a safer trip.',
-      cargoSunk: 'Glug! The sixth crate lets water spill into the boat. Unload cargo to float again.',
-      cargoSuccess: 'Mission complete: heavier cargo needs more displaced water, so the boat sits lower.',
-      clayStart: 'Try the solid clay ball first. Then find a way to float the same lump of clay.',
-      clayChoose: 'Choose a shape before putting it in the water.',
-      ballSinks: 'The ball sank: it did not push aside enough water to support the clay.',
-      bowlFloats: 'The bowl floats! Its hollow shape traps air and pushes aside more water.',
-      needBowl: 'Make a hollow bowl first so there is somewhere to put the metal nuts.',
-      boltAdded: 'The boat sits a little lower, but it still displaces enough water.',
-      claySuccess: 'All three stay afloat! The clay did not get lighter—the new shape helps the whole object float.',
-      materialStart: (name) => `${name} is next. Predict whether it will float or sink.`,
-      choosePrediction: 'Choose “float” or “sink” before running the test.',
-      predictionSet: (guess) => `You predict it will ${guess}. Now test it in the water!`,
-      materialRight: (name, result, why) => `Correct! ${name} ${result}. ${why}`,
-      materialWrong: (name, result, why) => `Different from the prediction: ${name} ${result}. ${why}`,
-      allMaterials: 'All four are tested: judge the whole object, not only its size.',
-      cargoHint: 'Watch the red line on the hull: it stays above water with 4 crates, but floods with 6.',
-      clayHint: 'Keep the same material and change only its shape. A hollow bowl traps air and displaces more water.',
-      materialHint: 'Ask whether it is solid or holds lots of air—but always test the prediction.',
-      water: ['Low', 'Lower', 'Safe', 'Danger', 'Flooded'],
-      materials: [
-        { id: 'wood', name: 'dry wood block', emoji: '🪵', result: 'floats', outcome: 'float', why: 'This dry wood is less dense on average than water.' },
-        { id: 'stone', name: 'stone', emoji: '🪨', result: 'sinks to the bottom', outcome: 'sink', why: 'This solid stone is denser on average than water.' },
-        { id: 'bolt', name: 'steel nut', emoji: '🔩', result: 'sinks to the bottom', outcome: 'sink', why: 'A solid steel part is much heavier than the same volume of water.' },
-        { id: 'bottle', name: 'sealed empty bottle', emoji: '🧴', result: 'floats', outcome: 'float', why: 'The trapped air lowers the average density of the whole bottle.' },
-      ],
+    title: {
+      zh: '1 · 为什么 18 吨实心钢块会沉底？',
+      en: '1 · Why Does an 18 t Solid Steel Block Sink?',
     },
-  };
+    what: {
+      zh: '这是 3D 透明船坞浮力水槽！18 吨实心钢块体积很小，最多只能排开 2.3 m³ 水，向上的蓝色浮力箭头（Fb）远远小于向下的橙色重力箭头（G），所以直接沉到沙床上。',
+      en: 'Welcome to the 3D glass buoyancy dock! This 18 t solid steel block displaces only 2.3 m³ of water, so upward buoyancy (Fb) is much smaller than weight (G) and it sinks.',
+    },
+    play: {
+      zh: '盯着水下蓝色 Fb 与橙色 G 箭头的长度差距，准备看同样 18 吨钢铁变成空心船后会发生什么！',
+      en: 'Compare the short blue Fb arrow against the long orange G arrow—next we reshape the exact same 18 t of steel into a hollow ship!',
+    },
+  },
+  {
+    view: 'overview',
+    state: {
+      hull: 'wide-cargo',
+      water: 'fresh',
+      selectedCargo: 'heavy',
+      showForces: true,
+      cargo: { port: [], center: [], starboard: [] },
+    },
+    title: {
+      zh: '2 · 同样 18 吨钢铁，做成空心宽体货轮就能浮起！',
+      en: '2 · Same 18 t of Steel—Hollow Wide Hull Floats!',
+    },
+    what: {
+      zh: '把 18 吨钢铁压成宽平底空心船壳后，船体包住大量空气，能排开高达 18 m³ 的水！此时向上的浮力正好等于重力，钢铁巨轮稳稳浮在水面。',
+      en: 'Shaping the same 18 t of steel into a wide hollow hull traps air and displaces 18 m³ of water—upward buoyancy now equals weight!',
+    },
+    play: {
+      zh: '在右侧面板第 1 区，可以随时在「实心钢块 / 窄底快艇 / 宽体货轮」之间切换对比。',
+      en: 'Use Section 1 in the right panel anytime to swap between Steel Block, Narrow Hull, and Wide Cargo Ship.',
+    },
+  },
+  {
+    view: 'underwater',
+    state: {
+      hull: 'wide-cargo',
+      water: 'fresh',
+      selectedCargo: 'heavy',
+      showForces: true,
+      cargo: {
+        port: ['heavy'],
+        center: ['heavy', 'heavy'],
+        starboard: ['heavy'],
+      },
+    },
+    title: {
+      zh: '3 · 装上集装箱：货越重，吃水越深',
+      en: '3 · Load Containers: Heavier Cargo Means Deeper Draft',
+    },
+    what: {
+      zh: '我们在甲板装入了 40 吨重型集装箱！为了获得更大的浮力托起总重 58 吨的船与货，船体必须下沉得更深，水下发光的“排开水体积盒”明显变大。',
+      en: 'We loaded 40 t of heavy containers! To balance the 58 t total weight, the hull sinks deeper and the glowing displaced-water box expands.',
+    },
+    play: {
+      zh: '观察左侧 3D 吃水刻度标尺的红色游标下降，记住阿基米德规律：排开的水越多，浮力越大。',
+      en: 'Watch the red draft marker drop on the left ruler—displacing more water creates greater upward buoyancy.',
+    },
+  },
+  {
+    view: 'bow',
+    state: {
+      hull: 'wide-cargo',
+      water: 'fresh',
+      selectedCargo: 'heavy',
+      showForces: true,
+      cargo: {
+        port: [],
+        center: [],
+        starboard: ['heavy', 'heavy', 'heavy'],
+      },
+    },
+    title: {
+      zh: '4 · 危险的偏载测试与均衡配平',
+      en: '4 · Dangerous Asymmetric Load vs. Balanced Trim',
+    },
+    what: {
+      zh: '如果把 3 个 10 吨重箱全堆在右舷，重心严重偏右，船体立刻向右剧烈横倾并触发倾覆红光警报！',
+      en: 'Stacking three 10 t heavy boxes only on the starboard side shifts the center of gravity, causing a severe roll and capsize alarm!',
+    },
+    play: {
+      zh: '实战时请点击左舷/右舷的 +/− 对称配平，或者点击红色「紧急扶正卸货」一键化险为夷。',
+      en: 'Balance port and starboard with +/− controls, or press Emergency Righting to recover instantly.',
+    },
+  },
+  {
+    view: 'overview',
+    state: {
+      hull: 'wide-cargo',
+      water: 'sea',
+      selectedCargo: 'medium',
+      showForces: true,
+      cargo: {
+        port: ['heavy', 'medium'],
+        center: ['heavy', 'heavy'],
+        starboard: ['heavy', 'medium'],
+      },
+    },
+    title: {
+      zh: '5 · 淡水 vs 海水载重线，港长任务交给你！',
+      en: '5 · Freshwater vs. Seawater—Over to You, Harbor Master!',
+    },
+    what: {
+      zh: '现在已均衡满载 50 吨货并切到「咸水海港（1.03 g/cm³）」。海水密度比淡水更大，同一艘满载货轮在海里吃水更浅、干舷更安全！',
+      en: 'Now balanced with 50 t of cargo in Seawater (1.03 g/cm³). Denser seawater lifts the same loaded ship higher than freshwater!',
+    },
+    play: {
+      zh: '点击「开始实验」自由接管：试试对比窄底快艇的稳性，切回淡水观察吃水变化，并把你的配载方案记进实验记录本吧！',
+      en: 'Click Try it now to take over: test the Narrow Hull, toggle Freshwater vs. Seawater, and log your snapshots!',
+    },
+  },
+];
 
-  const els = {
-    lang: document.getElementById('langBtn'),
-    theme: document.getElementById('themeBtn'),
-    sound: document.getElementById('soundBtn'),
-    canvas: document.getElementById('harborCanvas'),
-    route: document.getElementById('route'),
-    label: document.getElementById('stageLabel'),
-    waterMeter: document.getElementById('waterMeter'),
-    waterline: document.getElementById('waterlineValue'),
-    master: document.getElementById('harborMaster'),
-    stepCount: document.getElementById('stepCount'),
-    title: document.getElementById('missionTitle'),
-    text: document.getElementById('missionText'),
-    readout: document.getElementById('readout'),
-    controls: document.getElementById('controls'),
-    feedback: document.getElementById('feedback'),
-    hint: document.getElementById('hintBtn'),
-    reset: document.getElementById('resetBtn'),
-    celebration: document.getElementById('celebration'),
-    again: document.getElementById('againBtn'),
-  };
+// =========================================================================
+// App State & Persistence
+// =========================================================================
+let lang = (() => { try { return localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh'; } catch { return 'zh'; } })();
+let theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+let soundEnabled = false;
+let currentView = 'overview';
+let panelOpen = false;
+let state = normalizeState(DEFAULT_STATE);
+let logs = [];
+let prevStatus = 'safe';
 
-  const STEPS = ['cargo', 'clay', 'materials'];
-  const SAVE_KEY = 'kidslab.tiny-harbor';
-  const MUTE_KEY = 'kidslab.sound.muted';
-  const ctx = els.canvas.getContext('2d');
-  let t = (key) => key;
-  let lang = window.cool.preferences.lang;
-  let audioContext = null;
-  let muted = localStorage.getItem(MUTE_KEY) === 'true';
-  let hintTimer = 0;
-  let animationFrame = 0;
+const audio = createHarborAudio();
+let scene3d = null;
 
-  const state = {
-    step: 'cargo',
-    cargo: 0,
-    shape: 'ball',
-    testedShape: '',
-    bolts: 0,
-    materialIndex: 0,
-    prediction: '',
-    materialTested: false,
-    materialResults: [],
-    feedbackKey: 'cargoStart',
-    feedbackType: '',
-    splash: 0,
-  };
-
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        step: state.step,
-        materialResults: state.materialResults,
-      }));
-    } catch {}
-  }
-
-  function restore() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (!saved || !STEPS.includes(saved.step)) return;
-      state.step = saved.step;
-      state.materialResults = Array.isArray(saved.materialResults) ? saved.materialResults.slice(0, 4) : [];
-      if (state.step === 'materials') state.materialIndex = Math.min(state.materialResults.length, 3);
-      state.feedbackKey = state.step === 'cargo' ? 'cargoStart' : state.step === 'clay' ? 'clayStart' : 'materialStart';
-    } catch {}
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-
-  function stepIndex() {
-    return Math.max(0, STEPS.indexOf(state.step));
-  }
-
-  function currentMaterial() {
-    return t('materials')[state.materialIndex];
-  }
-
-  function ensureAudio() {
-    if (muted) return null;
-    try {
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) return null;
-      audioContext ||= new AudioCtor();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      return audioContext;
-    } catch {
-      return null;
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      if (parsed.state) state = normalizeState(parsed.state);
+      if (Array.isArray(parsed.logs)) logs = parsed.logs.slice(0, 12);
     }
-  }
+  } catch { /* ignore */ }
+}
 
-  function tone(kind) {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const patterns = {
-      tap: [[310, 0, 0.07, 0.06]],
-      plop: [[190, 0, 0.12, 0.08], [125, 0.08, 0.14, 0.06]],
-      correct: [[440, 0, 0.09, 0.07], [660, 0.1, 0.14, 0.08]],
-      wrong: [[210, 0, 0.12, 0.08], [150, 0.11, 0.17, 0.07]],
-      complete: [[392, 0, 0.12, 0.07], [523, 0.11, 0.14, 0.08], [659, 0.23, 0.2, 0.09]],
-    };
-    const now = ac.currentTime;
-    for (const [frequency, offset, duration, volume] of patterns[kind] || patterns.tap) {
-      const oscillator = ac.createOscillator();
-      const gain = ac.createGain();
-      oscillator.type = kind === 'wrong' ? 'square' : 'sine';
-      oscillator.frequency.setValueAtTime(frequency, now + offset);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(volume, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
-      oscillator.connect(gain).connect(ac.destination);
-      oscillator.start(now + offset);
-      oscillator.stop(now + offset + duration + 0.02);
-    }
-  }
+function persistState() {
+  if (demoActive) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, logs }));
+  } catch { /* ignore */ }
+}
 
-  function updateSoundButton() {
-    els.sound.textContent = muted ? '🔇' : '🔊';
-    els.sound.setAttribute('aria-pressed', String(muted));
-    els.sound.setAttribute('aria-label', t(muted ? 'soundOff' : 'soundOn'));
-    els.sound.title = t(muted ? 'soundOff' : 'soundOn');
+function markCompletedIfExplored(physics) {
+  if (demoActive) return;
+  if (physics.status === 'safe' && physics.cargoMassT >= 10) {
+    try {
+      if (window.KidsLab?.progress?.complete) {
+        window.KidsLab.progress.complete('tiny-harbor');
+      } else {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify({ status: 'completed', updatedAt: Date.now() }));
+      }
+    } catch { /* ignore */ }
   }
+}
 
-  function setFeedback(key, type = '') {
-    state.feedbackKey = key;
-    state.feedbackType = type;
-    renderFeedback();
-    scheduleHint();
+// =========================================================================
+// Guided Demo State Machine (kidslab-3d compliant)
+// =========================================================================
+let demoActive = false;
+let demoStep = 0;
+let demoPaused = false;
+let demoTimer = null;
+let demoPreSnapshot = null;
+
+function clearDemoTimer() {
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
   }
+}
 
-  function renderFeedback() {
-    let message;
-    if (state.feedbackKey === 'materialStart') message = t('materialStart', currentMaterial().name);
-    else if (state.feedbackKey === 'predictionSet') message = t('predictionSet', state.prediction);
-    else if (state.feedbackKey === 'materialRight' || state.feedbackKey === 'materialWrong') {
-      const material = currentMaterial();
-      message = t(state.feedbackKey, material.name, material.result, material.why);
-    }
-    else message = t(state.feedbackKey);
-    els.feedback.textContent = message;
-    els.feedback.className = `feedback${state.feedbackType ? ` is-${state.feedbackType}` : ''}`;
-  }
-
-  function renderRoute() {
-    const active = stepIndex();
-    [...els.route.children].forEach((item, index) => {
-      item.classList.toggle('is-active', index === active);
-      item.classList.toggle('is-done', index < active);
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || demoPaused || demoStep >= DEMO_STEPS.length - 1) return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!demoActive || demoPaused) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || demoPaused) return;
+        applyDemoStep(demoStep + 1, { manual: false });
+      }, 7500);
     });
-  }
+  });
+}
 
-  function button(label, action, className = 'primary', disabled = false) {
-    return `<button class="${className}" type="button" data-action="${action}"${disabled ? ' disabled' : ''}>${label}</button>`;
+function startDemo() {
+  if (demoActive) return;
+  demoPreSnapshot = {
+    state: normalizeState(state),
+    view: currentView,
+    panelOpen,
+  };
+  demoActive = true;
+  demoPaused = false;
+  demoStep = 0;
+  if (window.innerWidth <= 860) {
+    panelOpen = false;
+    renderPanelDrawer();
   }
+  applyDemoStep(0, { manual: false });
+}
 
-  function renderControls() {
-    if (state.step === 'cargo') {
-      els.readout.innerHTML = t('cargoReadout', state.cargo);
-      els.controls.innerHTML = [
-        button(t('addCrate'), 'add-cargo', 'primary', state.cargo >= 6),
-        button(t('unloadCrate'), 'remove-cargo', 'secondary', state.cargo === 0),
-        button(t('sail'), 'sail', 'material-choice', false),
-      ].join('');
-      return;
+function applyDemoStep(index, { manual = false } = {}) {
+  demoStep = Math.max(0, Math.min(DEMO_STEPS.length - 1, index));
+  if (manual) {
+    demoPaused = true;
+    clearDemoTimer();
+  }
+  const cfg = DEMO_STEPS[demoStep];
+  state = normalizeState(cfg.state);
+  currentView = cfg.view;
+  scene3d?.setView(currentView);
+  scene3d?.triggerRipple();
+  renderAll();
+  renderDemoCard();
+  if (!demoPaused) scheduleDemoAdvance();
+}
+
+function exitDemo({ restore = true } = {}) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  demoPaused = false;
+  if (restore && demoPreSnapshot) {
+    state = normalizeState(demoPreSnapshot.state);
+    currentView = demoPreSnapshot.view;
+    panelOpen = demoPreSnapshot.panelOpen;
+    scene3d?.setView(currentView);
+    renderPanelDrawer();
+  } else {
+    persistState();
+  }
+  demoPreSnapshot = null;
+  renderAll();
+  renderDemoCard();
+}
+
+function takeOverFromDemo() {
+  if (!demoActive) return;
+  exitDemo({ restore: false });
+}
+
+// =========================================================================
+// DOM Rendering
+// =========================================================================
+const els = {
+  scene: document.getElementById('harborScene'),
+  nogl: document.getElementById('nogl'),
+  demoBtn: document.getElementById('demoBtn'),
+  soundBtn: document.getElementById('soundBtn'),
+  themeBtn: document.getElementById('themeBtn'),
+  langBtn: document.getElementById('langBtn'),
+  panelToggleBtn: document.getElementById('panelToggleBtn'),
+  controlPanel: document.getElementById('controlPanel'),
+  hudStatusChip: document.getElementById('hudStatusChip'),
+  hudStatus: document.getElementById('hudStatus'),
+  hudDraft: document.getElementById('hudDraft'),
+  hudRoll: document.getElementById('hudRoll'),
+  hudDisplaced: document.getElementById('hudDisplaced'),
+  hudForces: document.getElementById('hudForces'),
+  hullMassTag: document.getElementById('hullMassTag'),
+  waterDensityTag: document.getElementById('waterDensityTag'),
+  cargoTotalTag: document.getElementById('cargoTotalTag'),
+  massPort: document.getElementById('massPort'),
+  massCenter: document.getElementById('massCenter'),
+  massStarboard: document.getElementById('massStarboard'),
+  balancedBtn: document.getElementById('balancedBtn'),
+  clearCargoBtn: document.getElementById('clearCargoBtn'),
+  rightingBtn: document.getElementById('rightingBtn'),
+  toggleForces: document.getElementById('toggleForces'),
+  diagCard: document.getElementById('diagCard'),
+  freeboardTag: document.getElementById('freeboardTag'),
+  diagText: document.getElementById('diagText'),
+  logCount: document.getElementById('logCount'),
+  logList: document.getElementById('logList'),
+  saveLogBtn: document.getElementById('saveLogBtn'),
+  demoCard: document.getElementById('demoCard'),
+  demoBadge: document.getElementById('demoBadge'),
+  demoDots: document.getElementById('demoDots'),
+  demoTitle: document.getElementById('demoTitle'),
+  demoWhatText: document.getElementById('demoWhatText'),
+  demoPlayText: document.getElementById('demoPlayText'),
+  demoHint: document.getElementById('demoHint'),
+  demoPrevBtn: document.getElementById('demoPrevBtn'),
+  demoNextBtn: document.getElementById('demoNextBtn'),
+  demoCloseBtn: document.getElementById('demoCloseBtn'),
+};
+
+function renderPanelDrawer() {
+  els.controlPanel.classList.toggle('is-open', panelOpen);
+  els.panelToggleBtn.setAttribute('aria-expanded', String(panelOpen));
+}
+
+function renderI18nStatic() {
+  const dict = I18N[lang];
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  document.querySelectorAll('[data-t]').forEach((node) => {
+    const key = node.getAttribute('data-t');
+    if (dict[key] && typeof dict[key] === 'string') {
+      node.textContent = dict[key];
     }
+  });
+  els.langBtn.textContent = lang === 'zh' ? 'EN' : '中文';
+  els.themeBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  els.soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+  els.soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+}
 
-    if (state.step === 'clay') {
-      els.readout.innerHTML = t('clayReadout', state.shape, state.bolts);
-      els.controls.innerHTML = [
-        button(t('clayBall'), 'shape-ball', `choice${state.shape === 'ball' ? ' is-selected' : ''}`),
-        button(t('clayBowl'), 'shape-bowl', `choice${state.shape === 'bowl' ? ' is-selected' : ''}`),
-        button(t('testClay'), 'test-clay', 'primary'),
-        button(t('addBolt'), 'add-bolt', 'material-choice', state.testedShape !== 'bowl' || state.bolts >= 3),
-      ].join('');
-      return;
+function renderDemoCard() {
+  const dict = I18N[lang];
+  els.demoBtn.classList.toggle('is-active', demoActive);
+  els.demoBtn.innerHTML = demoActive
+    ? `⏹ <span>${dict.demoExit}</span>`
+    : `▶ <span>${dict.demoStart}</span>`;
+
+  els.demoCard.hidden = !demoActive;
+  if (!demoActive) return;
+
+  const cfg = DEMO_STEPS[demoStep];
+  els.demoBadge.textContent = dict.stepBadge(demoStep + 1, DEMO_STEPS.length);
+  els.demoTitle.textContent = cfg.title[lang];
+  els.demoWhatText.textContent = cfg.what[lang];
+  els.demoPlayText.textContent = cfg.play[lang];
+  els.demoHint.textContent = demoPaused ? dict.demoPaused : dict.demoAuto;
+  els.demoPrevBtn.disabled = demoStep === 0;
+  els.demoNextBtn.textContent = demoStep === DEMO_STEPS.length - 1 ? dict.demoFinish : dict.demoNext;
+
+  [...els.demoDots.children].forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === demoStep);
+    dot.classList.toggle('is-done', i < demoStep);
+  });
+}
+
+function renderLogs() {
+  const dict = I18N[lang];
+  els.logCount.textContent = String(logs.length);
+  els.logList.innerHTML = '';
+  if (logs.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'log-empty';
+    li.textContent = dict.logEmpty;
+    els.logList.appendChild(li);
+    return;
+  }
+  logs.forEach((entry) => {
+    const li = document.createElement('li');
+    li.className = 'log-item';
+    const hullLabel = HULL_SPECS[entry.hull]?.[lang] || entry.hull;
+    const waterLabel = entry.water === 'sea' ? (lang === 'zh' ? '海水' : 'Sea') : (lang === 'zh' ? '淡水' : 'Fresh');
+    li.innerHTML = `<span>${hullLabel} · ${waterLabel} · ${entry.cargoMassT}t</span><strong>${entry.draftM.toFixed(2)}m / ${entry.rollDeg}°</strong>`;
+    els.logList.appendChild(li);
+  });
+}
+
+function renderAll() {
+  const dict = I18N[lang];
+  const physics = computePhysics(state);
+  const spec = HULL_SPECS[state.hull];
+
+  // Sync 3D scene
+  scene3d?.updateFromModel(state, physics);
+
+  // Audio feedback on status transitions
+  if (physics.status !== prevStatus) {
+    if (physics.status === 'sunk' || physics.status === 'capsize') {
+      audio.playAlarm();
+    } else if (physics.status === 'safe' && prevStatus !== 'safe') {
+      audio.playSteady();
     }
-
-    const material = currentMaterial();
-    const testedCount = state.materialResults.length + (state.materialTested ? 1 : 0);
-    els.readout.innerHTML = t('materialReadout', testedCount, t('materials').length);
-    els.controls.innerHTML = `
-      <div class="material-card"><span class="emoji">${material.emoji}</span><span>${material.name}</span></div>
-      ${button(t('predictFloat'), 'predict-float', `choice${state.prediction === 'float' || state.prediction === '浮' ? ' is-selected' : ''}`, state.materialTested)}
-      ${button(t('predictSink'), 'predict-sink', `choice${state.prediction === 'sink' || state.prediction === '沉' ? ' is-selected' : ''}`, state.materialTested)}
-      ${state.materialTested
-        ? button(t('nextMaterial'), 'next-material', 'material-choice')
-        : button(t('dropMaterial'), 'drop-material', 'primary', !state.prediction)}
-    `;
+    prevStatus = physics.status;
   }
 
-  function render() {
-    const index = stepIndex();
-    els.label.textContent = t('stageLabels')[index];
-    els.stepCount.textContent = t('stepCounts')[index];
-    els.title.textContent = t('titles')[index];
-    els.text.textContent = t('descriptions')[index];
-    els.waterMeter.hidden = state.step === 'materials';
-    renderRoute();
-    renderControls();
-    renderFeedback();
-    updateSoundButton();
-    drawHarbor(performance.now());
-  }
+  // HUD
+  const statusMap = {
+    safe: { text: dict.statusSafe, cls: 'is-ok' },
+    'tilt-warn': { text: dict.statusWarn, cls: 'is-warn' },
+    capsize: { text: dict.statusCapsize, cls: 'is-bad' },
+    sunk: { text: dict.statusSunk, cls: 'is-bad' },
+  };
+  const st = statusMap[physics.status] || statusMap.safe;
+  els.hudStatus.textContent = st.text;
+  els.hudStatusChip.className = `hud__chip hud__chip--verdict ${st.cls}`;
+  els.hudDraft.textContent = `${physics.draftM.toFixed(2)} m`;
+  els.hudRoll.textContent = `${physics.rollDeg > 0 ? '+' : ''}${physics.rollDeg.toFixed(1)}°`;
+  els.hudDisplaced.textContent = `${physics.displacedVolumeM3.toFixed(1)} m³`;
+  els.hudForces.textContent = `${Math.round(physics.buoyancyKN)} / ${Math.round(physics.gravityKN)} kN`;
 
-  function completeStep(next) {
-    state.step = next;
-    state.feedbackKey = next === 'clay' ? 'clayStart' : 'materialStart';
-    state.feedbackType = '';
-    save();
-    window.cool.stage(`${next}-mission`);
-    tone('complete');
-    render();
-    scheduleHint();
-  }
+  // Panel tags & segmented buttons
+  els.hullMassTag.textContent = dict.hullMass(physics.hullMassT);
+  els.waterDensityTag.textContent = `${WATER_TYPES[state.water].densityGcm3.toFixed(2)} g/cm³`;
+  els.cargoTotalTag.textContent = dict.cargoTotal(physics.cargoMassT);
 
-  function handleCargo(action) {
-    if (action === 'add-cargo' && state.cargo < 6) {
-      state.cargo += 1;
-      state.splash = 1;
-      tone(state.cargo === 6 ? 'wrong' : 'tap');
-      if (state.cargo === 6) {
-        setFeedback('cargoSunk', 'bad');
-        els.master.classList.add('is-alarmed');
-        setTimeout(() => els.master.classList.remove('is-alarmed'), 900);
-        window.cool.track('overload-cargo-boat');
-      } else if (state.cargo === 4) setFeedback('cargoTarget', 'good');
-      else if (state.cargo === 5) setFeedback('cargoExtra');
-      else setFeedback('cargoOkay');
-    }
-
-    if (action === 'remove-cargo' && state.cargo > 0) {
-      state.cargo -= 1;
-      tone('tap');
-      if (state.cargo === 4) setFeedback('cargoTarget', 'good');
-      else if (state.cargo === 0) setFeedback('cargoStart');
-      else setFeedback('cargoOkay');
-      window.cool.track('unload-cargo');
-    }
-
-    if (action === 'sail') {
-      if (state.cargo === 4) {
-        setFeedback('cargoSuccess', 'good');
-        window.cool.track('sail-safe-cargo');
-        setTimeout(() => completeStep('clay'), 550);
-      } else {
-        tone('wrong');
-        setFeedback(state.cargo < 4 ? 'cargoLight' : state.cargo === 6 ? 'cargoSunk' : 'cargoExtra', 'bad');
-      }
-    }
-    renderControls();
-  }
-
-  function handleClay(action) {
-    if (action === 'shape-ball' || action === 'shape-bowl') {
-      state.shape = action === 'shape-ball' ? 'ball' : 'bowl';
-      state.testedShape = '';
-      state.bolts = 0;
-      tone('tap');
-      setFeedback('clayChoose');
-      window.cool.track('shape-clay', { shape: state.shape });
-    }
-
-    if (action === 'test-clay') {
-      state.testedShape = state.shape;
-      state.splash = 1;
-      if (state.shape === 'ball') {
-        tone('plop');
-        setFeedback('ballSinks', 'bad');
-        window.cool.track('sink-clay-ball');
-      } else {
-        tone('correct');
-        setFeedback('bowlFloats', 'good');
-        window.cool.track('float-clay-bowl');
-      }
-    }
-
-    if (action === 'add-bolt') {
-      if (state.testedShape !== 'bowl') {
-        tone('wrong');
-        setFeedback('needBowl', 'bad');
-      } else if (state.bolts < 3) {
-        state.bolts += 1;
-        state.splash = 0.7;
-        tone(state.bolts === 3 ? 'complete' : 'tap');
-        if (state.bolts === 3) {
-          setFeedback('claySuccess', 'good');
-          window.cool.track('load-clay-boat');
-          setTimeout(() => completeStep('materials'), 700);
-        } else setFeedback('boltAdded', 'good');
-      }
-    }
-    renderControls();
-  }
-
-  function handleMaterials(action) {
-    const material = currentMaterial();
-    if (action === 'predict-float' || action === 'predict-sink') {
-      state.prediction = lang === 'zh'
-        ? (action === 'predict-float' ? '浮' : '沉')
-        : (action === 'predict-float' ? 'float' : 'sink');
-      tone('tap');
-      setFeedback('predictionSet');
-      window.cool.track('predict-material', { material: material.id, prediction: action.slice(8) });
-    }
-
-    if (action === 'drop-material') {
-      if (!state.prediction) {
-        tone('wrong');
-        setFeedback('choosePrediction', 'bad');
-        return;
-      }
-      state.materialTested = true;
-      state.splash = 1;
-      const correct = state.prediction === material.outcome;
-      state.feedbackKey = correct ? 'materialRight' : 'materialWrong';
-      state.feedbackType = correct ? 'good' : 'bad';
-      renderFeedback();
-      tone(correct ? 'correct' : 'wrong');
-      window.cool.track('test-material', { material: material.id, correct });
-    }
-
-    if (action === 'next-material' && state.materialTested) {
-      state.materialResults.push(material.id);
-      if (state.materialIndex >= t('materials').length - 1) {
-        save();
-        tone('complete');
-        setFeedback('allMaterials', 'good');
-        window.cool.complete?.();
-        setTimeout(() => { els.celebration.hidden = false; }, 450);
-      } else {
-        state.materialIndex += 1;
-        state.prediction = '';
-        state.materialTested = false;
-        state.feedbackKey = 'materialStart';
-        state.feedbackType = '';
-        save();
-        tone('tap');
-      }
-    }
-    renderControls();
-  }
-
-  function handleAction(action) {
-    ensureAudio();
-    if (state.step === 'cargo') handleCargo(action);
-    else if (state.step === 'clay') handleClay(action);
-    else handleMaterials(action);
-    render();
-  }
-
-  function resetStep() {
-    if (state.step === 'cargo') {
-      state.cargo = 0;
-      state.feedbackKey = 'cargoStart';
-    } else if (state.step === 'clay') {
-      state.shape = 'ball';
-      state.testedShape = '';
-      state.bolts = 0;
-      state.feedbackKey = 'clayStart';
-    } else {
-      state.prediction = '';
-      state.materialTested = false;
-      state.feedbackKey = 'materialStart';
-    }
-    state.feedbackType = '';
-    tone('tap');
-    render();
-    scheduleHint();
-    window.cool.track('reset-harbor-mission', { step: state.step });
-  }
-
-  function showHint() {
-    const key = state.step === 'cargo' ? 'cargoHint' : state.step === 'clay' ? 'clayHint' : 'materialHint';
-    setFeedback(key);
-    tone('tap');
-    window.cool.track('open-harbor-hint', { step: state.step });
-  }
-
-  function scheduleHint() {
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => {
-      const key = state.step === 'cargo' ? 'cargoHint' : state.step === 'clay' ? 'clayHint' : 'materialHint';
-      if (!state.feedbackType) {
-        state.feedbackKey = key;
-        renderFeedback();
-      }
-    }, 30000);
-  }
-
-  function waterLevel() {
-    if (state.step === 'cargo') return Math.min(4, Math.floor(state.cargo / 1.5));
-    if (state.step === 'clay') {
-      if (state.testedShape === 'ball') return 4;
-      if (state.testedShape === 'bowl') return Math.min(3, 1 + state.bolts);
-      return 0;
-    }
-    return currentMaterial().outcome === (lang === 'zh' ? '沉' : 'sink') && state.materialTested ? 4 : 1;
-  }
-
-  function roundedRect(context, x, y, width, height, radius) {
-    context.beginPath();
-    context.roundRect(x, y, width, height, radius);
-  }
-
-  function drawCloud(x, y, scale) {
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.beginPath();
-    ctx.arc(x, y, 24 * scale, 0, Math.PI * 2);
-    ctx.arc(x + 27 * scale, y - 10 * scale, 30 * scale, 0, Math.PI * 2);
-    ctx.arc(x + 58 * scale, y, 23 * scale, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawCargoBoat(width, height, time) {
-    const cx = width * 0.47;
-    const waterY = height * 0.59;
-    const sink = state.cargo * height * 0.013;
-    const bob = Math.sin(time / 650) * 2;
-    const y = waterY - height * 0.09 + sink + bob;
-    ctx.save();
-    if (state.cargo >= 6) ctx.rotate(0.08);
-    ctx.translate(cx, y);
-    ctx.fillStyle = cssVar('--boat');
-    ctx.strokeStyle = cssVar('--line-strong');
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.19, 0);
-    ctx.lineTo(width * 0.18, 0);
-    ctx.lineTo(width * 0.13, height * 0.12);
-    ctx.quadraticCurveTo(0, height * 0.17, -width * 0.14, height * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = cssVar('--sail');
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.16, height * 0.047);
-    ctx.lineTo(width * 0.15, height * 0.047);
-    ctx.stroke();
-
-    ctx.strokeStyle = cssVar('--line-strong');
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.03, 0);
-    ctx.lineTo(-width * 0.03, -height * 0.18);
-    ctx.stroke();
-    ctx.fillStyle = cssVar('--sail');
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.025, -height * 0.17);
-    ctx.lineTo(width * 0.095, -height * 0.08);
-    ctx.lineTo(-width * 0.025, -height * 0.045);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    const crateSize = Math.min(38, width * 0.055);
-    for (let i = 0; i < state.cargo; i += 1) {
-      const column = i % 3;
-      const row = Math.floor(i / 3);
-      const x = -crateSize * 1.15 + column * crateSize * 1.14;
-      const crateY = -crateSize * 0.45 - row * crateSize * 0.92;
-      ctx.fillStyle = '#d98a3b';
-      ctx.strokeStyle = cssVar('--line-strong');
-      ctx.lineWidth = 2.5;
-      roundedRect(ctx, x, crateY, crateSize, crateSize * 0.8, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x + 5, crateY + 4);
-      ctx.lineTo(x + crateSize - 5, crateY + crateSize * 0.8 - 4);
-      ctx.moveTo(x + crateSize - 5, crateY + 4);
-      ctx.lineTo(x + 5, crateY + crateSize * 0.8 - 4);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawClay(width, height, time) {
-    const waterY = height * 0.6;
-    const cx = width * 0.5;
-    ctx.save();
-    ctx.translate(cx, waterY);
-    ctx.strokeStyle = cssVar('--line-strong');
-    ctx.lineWidth = 4;
-    ctx.fillStyle = cssVar('--clay');
-
-    if (state.shape === 'ball') {
-      const sunk = state.testedShape === 'ball' ? height * 0.25 : -height * 0.1;
-      ctx.beginPath();
-      ctx.arc(0, sunk, Math.min(52, width * 0.08), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(-15, sunk - 11, 4, 0, Math.PI * 2);
-      ctx.arc(12, sunk - 17, 3, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fill();
-    } else {
-      const floatY = state.testedShape === 'bowl' ? state.bolts * height * 0.017 + Math.sin(time / 600) * 2 : -height * 0.11;
-      ctx.translate(0, floatY);
-      ctx.beginPath();
-      ctx.moveTo(-width * 0.15, -height * 0.05);
-      ctx.quadraticCurveTo(-width * 0.11, height * 0.095, 0, height * 0.11);
-      ctx.quadraticCurveTo(width * 0.11, height * 0.095, width * 0.15, -height * 0.05);
-      ctx.quadraticCurveTo(width * 0.09, -height * 0.005, 0, 0);
-      ctx.quadraticCurveTo(-width * 0.09, -height * 0.005, -width * 0.15, -height * 0.05);
-      ctx.fill();
-      ctx.stroke();
-      for (let i = 0; i < state.bolts; i += 1) {
-        const x = (i - 1) * 42;
-        ctx.fillStyle = cssVar('--stone');
-        ctx.beginPath();
-        ctx.arc(x, 8, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = cssVar('--card');
-        ctx.beginPath();
-        ctx.arc(x, 8, 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawMaterial(width, height, time) {
-    const material = currentMaterial();
-    const isSink = material.outcome === (lang === 'zh' ? '沉' : 'sink');
-    const waterY = height * 0.58;
-    const targetY = state.materialTested ? (isSink ? height * 0.79 : waterY - 18 + Math.sin(time / 550) * 3) : height * 0.39;
-    ctx.save();
-    ctx.translate(width * 0.5, targetY);
-    ctx.font = `${Math.min(74, width * 0.11)}px serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(material.emoji, 0, 0);
-    ctx.restore();
-  }
-
-  function drawHarbor(time) {
-    const rect = els.canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(rect.width));
-    const height = Math.max(1, Math.round(rect.height));
-    if (els.canvas.width !== width * ratio || els.canvas.height !== height * ratio) {
-      els.canvas.width = width * ratio;
-      els.canvas.height = height * ratio;
-    }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-
-    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
-    sky.addColorStop(0, cssVar('--sky-top'));
-    sky.addColorStop(1, cssVar('--sky-bottom'));
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
-    drawCloud(width * 0.1, height * 0.15, 0.75);
-    drawCloud(width * 0.65, height * 0.1, 0.55);
-
-    ctx.fillStyle = cssVar('--sand');
-    ctx.beginPath();
-    ctx.moveTo(0, height * 0.51);
-    ctx.quadraticCurveTo(width * 0.18, height * 0.46, width * 0.34, height * 0.54);
-    ctx.lineTo(width * 0.38, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fill();
-
-    const waterY = height * 0.57;
-    const water = ctx.createLinearGradient(0, waterY, 0, height);
-    water.addColorStop(0, cssVar('--water-top'));
-    water.addColorStop(1, cssVar('--water-bottom'));
-    ctx.fillStyle = water;
-    ctx.fillRect(0, waterY, width, height - waterY);
-
-    ctx.strokeStyle = cssVar('--water-glint');
-    ctx.lineWidth = 3;
-    for (let row = 0; row < 5; row += 1) {
-      ctx.beginPath();
-      const y = waterY + 14 + row * 28;
-      for (let x = -20; x < width + 30; x += 32) {
-        const wave = Math.sin((x + time * 0.05 + row * 23) / 28) * 3;
-        ctx.moveTo(x, y + wave);
-        ctx.lineTo(x + 17, y + wave);
-      }
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = cssVar('--dock');
-    ctx.strokeStyle = cssVar('--line-strong');
-    ctx.lineWidth = 4;
-    ctx.fillRect(0, height * 0.46, width * 0.26, height * 0.09);
-    ctx.strokeRect(-2, height * 0.46, width * 0.26 + 2, height * 0.09);
-    for (let x = 15; x < width * 0.26; x += 48) {
-      ctx.fillRect(x, height * 0.5, 14, height * 0.28);
-      ctx.strokeRect(x, height * 0.5, 14, height * 0.28);
-    }
-
-    ctx.setLineDash([10, 8]);
-    ctx.strokeStyle = cssVar('--coral') || '#ff667a';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(width * 0.31, waterY + height * 0.08);
-    ctx.lineTo(width * 0.72, waterY + height * 0.08);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    if (state.step === 'cargo') drawCargoBoat(width, height, time);
-    else if (state.step === 'clay') drawClay(width, height, time);
-    else drawMaterial(width, height, time);
-
-    state.splash = Math.max(0, state.splash - 0.035);
-    if (state.splash > 0) {
-      ctx.strokeStyle = cssVar('--sail');
-      ctx.globalAlpha = state.splash;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(width * 0.5, waterY + 14, 70 * (1.2 - state.splash), 15 * (1.2 - state.splash), 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    els.waterline.textContent = t('water')[waterLevel()];
-  }
-
-  function animate(time) {
-    drawHarbor(time);
-    animationFrame = requestAnimationFrame(animate);
-  }
-
-  els.controls.addEventListener('click', (event) => {
-    const target = event.target.closest('[data-action]');
-    if (target && !target.disabled) handleAction(target.dataset.action);
+  document.querySelectorAll('[data-hull]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.hull === state.hull);
+  });
+  document.querySelectorAll('[data-water]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.water === state.water);
+  });
+  document.querySelectorAll('[data-cargo-type]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.cargoType === state.selectedCargo);
+  });
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === currentView);
   });
 
-  els.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  els.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  els.sound.addEventListener('click', () => {
-    muted = !muted;
-    localStorage.setItem(MUTE_KEY, String(muted));
-    if (!muted) tone('tap');
-    updateSoundButton();
+  // Cargo zones
+  els.massPort.textContent = `${physics.portMassT} t`;
+  els.massCenter.textContent = `${physics.centerMassT} t`;
+  els.massStarboard.textContent = `${physics.starboardMassT} t`;
+
+  document.querySelectorAll('[data-zone-add]').forEach((btn) => {
+    const z = btn.dataset.zoneAdd;
+    btn.disabled = !spec.canCarryCargo || state.cargo[z].length >= spec.maxContainersPerZone;
   });
-  els.hint.addEventListener('click', showHint);
-  els.reset.addEventListener('click', resetStep);
-  els.again.addEventListener('click', () => {
-    Object.assign(state, {
-      step: 'cargo',
-      cargo: 0,
-      shape: 'ball',
-      testedShape: '',
-      bolts: 0,
-      materialIndex: 0,
-      prediction: '',
-      materialTested: false,
-      materialResults: [],
-      feedbackKey: 'cargoStart',
-      feedbackType: '',
-      splash: 0,
+  document.querySelectorAll('[data-zone-remove]').forEach((btn) => {
+    const z = btn.dataset.zoneRemove;
+    btn.disabled = !spec.canCarryCargo || state.cargo[z].length === 0;
+  });
+
+  els.balancedBtn.disabled = !spec.canCarryCargo;
+  els.clearCargoBtn.disabled = !spec.canCarryCargo || physics.containerCount === 0;
+  els.rightingBtn.hidden = !(physics.status === 'capsize' || (physics.status === 'sunk' && state.hull !== 'steel-block'));
+
+  // Force X-Ray checkbox
+  els.toggleForces.checked = state.showForces;
+
+  // Diagnosis card
+  els.diagCard.className = `card card--diag ${st.cls}`;
+  els.freeboardTag.textContent = dict.freeboard(physics.freeboardM);
+  els.diagText.textContent = physics.diagnosis[lang];
+
+  renderLogs();
+  markCompletedIfExplored(physics);
+}
+
+// =========================================================================
+// Event Wiring
+// =========================================================================
+function bindEvents() {
+  document.querySelectorAll('[data-hull]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      takeOverFromDemo();
+      state = normalizeState({ ...state, hull: btn.dataset.hull });
+      audio.playSplash();
+      scene3d?.triggerRipple();
+      persistState();
+      renderAll();
     });
-    els.celebration.hidden = true;
-    save();
-    render();
   });
 
-  window.addEventListener('resize', render);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      cancelAnimationFrame(animationFrame);
-      animationFrame = 0;
-    } else if (!animationFrame) {
-      animationFrame = requestAnimationFrame(animate);
+  document.querySelectorAll('[data-water]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      takeOverFromDemo();
+      state = normalizeState({ ...state, water: btn.dataset.water });
+      audio.playSplash();
+      scene3d?.triggerRipple();
+      persistState();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('[data-cargo-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      takeOverFromDemo();
+      state = normalizeState({ ...state, selectedCargo: btn.dataset.cargoType });
+      persistState();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('[data-zone-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      takeOverFromDemo();
+      state = addCargo(state, btn.dataset.zoneAdd, state.selectedCargo);
+      audio.playDrop();
+      scene3d?.triggerRipple();
+      persistState();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('[data-zone-remove]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      takeOverFromDemo();
+      state = removeCargo(state, btn.dataset.zoneRemove);
+      audio.playDrop();
+      scene3d?.triggerRipple();
+      persistState();
+      renderAll();
+    });
+  });
+
+  els.balancedBtn.addEventListener('click', () => {
+    takeOverFromDemo();
+    state = loadBalancedPreset(state);
+    audio.playSteady();
+    scene3d?.triggerRipple();
+    persistState();
+    renderAll();
+  });
+
+  els.clearCargoBtn.addEventListener('click', () => {
+    takeOverFromDemo();
+    state = clearCargo(state);
+    audio.playSplash();
+    scene3d?.triggerRipple();
+    persistState();
+    renderAll();
+  });
+
+  els.rightingBtn.addEventListener('click', () => {
+    takeOverFromDemo();
+    state = emergencyRighting(state);
+    audio.playSteady();
+    scene3d?.triggerRipple();
+    persistState();
+    renderAll();
+  });
+
+  els.toggleForces.addEventListener('change', () => {
+    takeOverFromDemo();
+    state = normalizeState({ ...state, showForces: els.toggleForces.checked });
+    persistState();
+    renderAll();
+  });
+
+  els.saveLogBtn.addEventListener('click', () => {
+    takeOverFromDemo();
+    const snap = createSnapshot(state);
+    logs = [snap, ...logs].slice(0, 12);
+    audio.playSteady();
+    persistState();
+    renderLogs();
+  });
+
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentView = btn.dataset.view;
+      scene3d?.setView(currentView);
+      document.querySelectorAll('[data-view]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.view === currentView);
+      });
+    });
+  });
+
+  els.panelToggleBtn.addEventListener('click', () => {
+    panelOpen = !panelOpen;
+    renderPanelDrawer();
+  });
+
+  els.soundBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    audio.setEnabled(soundEnabled);
+    renderI18nStatic();
+  });
+
+  els.themeBtn.addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('kidslab.theme', theme); } catch { /* ignore */ }
+    scene3d?.setTheme(theme);
+    renderI18nStatic();
+  });
+
+  els.langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('kidslab.lang', lang); } catch { /* ignore */ }
+    renderI18nStatic();
+    renderAll();
+    renderDemoCard();
+  });
+
+  // Guided Demo Controls
+  els.demoBtn.addEventListener('click', () => {
+    if (demoActive) exitDemo({ restore: true });
+    else startDemo();
+  });
+  els.demoCloseBtn.addEventListener('click', () => exitDemo({ restore: true }));
+  els.demoPrevBtn.addEventListener('click', () => {
+    if (demoStep > 0) applyDemoStep(demoStep - 1, { manual: true });
+  });
+  els.demoNextBtn.addEventListener('click', () => {
+    if (demoStep < DEMO_STEPS.length - 1) {
+      applyDemoStep(demoStep + 1, { manual: true });
+    } else {
+      exitDemo({ restore: false });
     }
   });
+}
 
-  restore();
-  window.cool.bindI18n(I18N, {
-    onChange(context) {
-      t = context.t;
-      lang = context.lang;
-      document.title = t('doc');
-      els.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      els.theme.textContent = context.theme === 'light' ? '🌙' : '☀️';
-      if (state.prediction) {
-        const predictsFloat = state.prediction === 'float' || state.prediction === '浮';
-        state.prediction = lang === 'zh' ? (predictsFloat ? '浮' : '沉') : (predictsFloat ? 'float' : 'sink');
-      }
-      render();
-    },
-  });
-  scheduleHint();
-  animationFrame = requestAnimationFrame(animate);
-})();
+// =========================================================================
+// Boot
+// =========================================================================
+loadSaved();
+scene3d = createHarborScene(els.scene, {
+  onUserInteract() {
+    if (demoActive && !demoPaused) {
+      demoPaused = true;
+      clearDemoTimer();
+      renderDemoCard();
+    }
+  },
+});
+if (!scene3d) {
+  els.nogl.hidden = false;
+} else {
+  scene3d.setTheme(theme);
+}
+bindEvents();
+renderI18nStatic();
+renderPanelDrawer();
+renderAll();
+renderDemoCard();

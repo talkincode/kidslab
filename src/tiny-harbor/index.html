@@ -5,70 +5,218 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>⛵ 小小港湾 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="全屏 3D 阳光海岸港湾与透明船坞浮力水槽：对比 18 吨实心钢块与空心宽体货轮、集装箱左右配平与阿基米德排水量。" />
+  <meta name="color-scheme" content="light dark" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">⛵ <span data-t="title">小小港湾</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+  <div id="harborScene" class="scene-stage" aria-label="3D 小小港湾浮力测试水槽"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可使用右侧控制面板体验浮力与吃水计算。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">⛵ <span data-t="title">小小港湾</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="false">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🎛 <span data-t="controls">港长面板</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="mission-strip" aria-label="mission progress">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">今天的港务证</p>
-        <p class="tip" id="tip" data-t="tip0">先装正好 4 箱货，再把一团泥变成会浮的小船。</p>
+  <section class="hud" aria-label="实时浮力与吃水数据">
+    <div class="hud__chip hud__chip--verdict is-ok" id="hudStatusChip">
+      <span class="hud__label" data-t="hudStatus">航行状态</span>
+      <strong class="hud__val" id="hudStatus">稳健浮航</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudDraft">吃水深度</span>
+      <strong class="hud__val" id="hudDraft">0.79 m</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudRoll">横倾角</span>
+      <strong class="hud__val" id="hudRoll">0.0°</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudDisplaced">排开水量</span>
+      <strong class="hud__val" id="hudDisplaced">27.0 m³</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudForces">浮力 / 重力</span>
+      <strong class="hud__val" id="hudForces">265 / 265 kN</strong>
+    </div>
+  </section>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <ol class="route" id="route">
-        <li data-step="cargo"><span>1</span><b data-t="routeCargo">装货</b></li>
-        <li data-step="clay"><span>2</span><b data-t="routeClay">造船</b></li>
-        <li data-step="materials"><span>3</span><b data-t="routeMaterials">试水</b></li>
-      </ol>
-    </section>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoAuto">自动演示中 · 点击可接管</span>
+      <button class="demo-nav demo-nav--next" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
 
-    <section class="game-shell">
-      <section class="stage-card" aria-labelledby="stageLabel">
-        <div class="stage-label" id="stageLabel">1 · 装货码头</div>
-        <canvas id="harborCanvas" aria-label="港口沉浮实验动画"></canvas>
-        <div class="water-meter" id="waterMeter">
-          <span data-t="waterline">吃水线</span>
-          <strong id="waterlineValue">低</strong>
+  <nav class="view-bar" aria-label="3D 视角预设">
+    <button class="view-pill is-active" data-view="overview" type="button" data-t="viewOverview">港湾全景</button>
+    <button class="view-pill" data-view="underwater" type="button" data-t="viewUnderwater">水下剖面</button>
+    <button class="view-pill" data-view="deck" type="button" data-t="viewDeck">甲板俯视</button>
+    <button class="view-pill" data-view="bow" type="button" data-t="viewBow">船头横倾</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="港长控制台">
+    <div class="panel__scroll">
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title" data-t="secHull">1 · 选择船型 / 形态</h2>
+          <span class="card__sub" id="hullMassTag">船体 18 t</span>
         </div>
-        <div class="harbor-master" id="harborMaster" aria-hidden="true">🦦</div>
+        <div class="seg-grid seg-grid--3" role="group" aria-label="船型选择">
+          <button class="seg-btn" data-hull="steel-block" type="button">
+            <span class="seg-btn__icon">🧱</span>
+            <span class="seg-btn__name" data-t="hullSteel">实心钢块</span>
+            <small class="seg-btn__meta">18 t</small>
+          </button>
+          <button class="seg-btn" data-hull="narrow-boat" type="button">
+            <span class="seg-btn__icon">⛵</span>
+            <span class="seg-btn__name" data-t="hullNarrow">窄底快艇</span>
+            <small class="seg-btn__meta">10 t</small>
+          </button>
+          <button class="seg-btn is-active" data-hull="wide-cargo" type="button">
+            <span class="seg-btn__icon">🚢</span>
+            <span class="seg-btn__name" data-t="hullWide">宽体货轮</span>
+            <small class="seg-btn__meta">18 t</small>
+          </button>
+        </div>
       </section>
 
-      <section class="control-card">
-        <div class="mission-copy">
-          <p class="step-count" id="stepCount">任务 1 / 3</p>
-          <h2 id="missionTitle">给渡船装 4 箱货</h2>
-          <p id="missionText">每加一箱，船会沉低一点。别让水漫过红色安全线！</p>
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title" data-t="secWater">2 · 水域密度（载重线实验）</h2>
+          <span class="card__sub" id="waterDensityTag">1.00 g/cm³</span>
         </div>
-        <div class="cargo-readout" id="readout" aria-live="polite"></div>
-        <div class="controls" id="controls"></div>
-        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
-        <div class="control-foot">
-          <button class="text-btn" id="hintBtn" type="button">💡 <span data-t="hint">给我一点提示</span></button>
-          <button class="text-btn" id="resetBtn" type="button">↻ <span data-t="reset">重做这一步</span></button>
+        <div class="seg-grid seg-grid--2" role="group" aria-label="水域选择">
+          <button class="seg-btn is-active" data-water="fresh" type="button">
+            <span class="seg-btn__name" data-t="waterFresh">💧 淡水河港</span>
+            <small class="seg-btn__meta">1.00 g/cm³</small>
+          </button>
+          <button class="seg-btn" data-water="sea" type="button">
+            <span class="seg-btn__name" data-t="waterSea">🌊 咸水海港</span>
+            <small class="seg-btn__meta">1.03 g/cm³</small>
+          </button>
         </div>
       </section>
-    </section>
-  </main>
 
-  <div class="celebration" id="celebration" hidden>
-    <section class="certificate">
-      <div class="seal">⚓</div>
-      <p class="eyebrow" data-t="certEyebrow">港务局特别颁发</p>
-      <h2 data-t="certTitle">小小浮力工程师</h2>
-      <p data-t="certText">你用吃水线管住了货物，还让一块会沉的泥载着三颗螺丝帽漂起来了！</p>
-      <button class="primary" id="againBtn" type="button" data-t="again">再巡一次港</button>
-    </section>
-  </div>
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title" data-t="secCargo">3 · 集装箱装载与左右配平</h2>
+          <span class="card__sub" id="cargoTotalTag">货重 9 t</span>
+        </div>
 
-  <script src="main.js"></script>
+        <div class="cargo-picker" role="group" aria-label="集装箱重量">
+          <button class="cargo-chip cargo-chip--light" data-cargo-type="light" type="button" data-t="cargoLight">轻箱 2t</button>
+          <button class="cargo-chip cargo-chip--medium is-active" data-cargo-type="medium" type="button" data-t="cargoMed">中箱 5t</button>
+          <button class="cargo-chip cargo-chip--heavy" data-cargo-type="heavy" type="button" data-t="cargoHeavy">重箱 10t</button>
+        </div>
+
+        <div class="zone-grid" id="zoneGrid">
+          <div class="zone-col">
+            <span class="zone-col__title" data-t="zonePort">左舷 Port</span>
+            <span class="zone-col__mass" id="massPort">2 t</span>
+            <div class="zone-col__btns">
+              <button class="mini-btn mini-btn--add" data-zone-add="port" type="button" aria-label="左舷装一箱">+</button>
+              <button class="mini-btn" data-zone-remove="port" type="button" aria-label="左舷卸一箱">−</button>
+            </div>
+          </div>
+          <div class="zone-col">
+            <span class="zone-col__title" data-t="zoneCenter">中央 Center</span>
+            <span class="zone-col__mass" id="massCenter">5 t</span>
+            <div class="zone-col__btns">
+              <button class="mini-btn mini-btn--add" data-zone-add="center" type="button" aria-label="中央装一箱">+</button>
+              <button class="mini-btn" data-zone-remove="center" type="button" aria-label="中央卸一箱">−</button>
+            </div>
+          </div>
+          <div class="zone-col">
+            <span class="zone-col__title" data-t="zoneStarboard">右舷 Stbd</span>
+            <span class="zone-col__mass" id="massStarboard">2 t</span>
+            <div class="zone-col__btns">
+              <button class="mini-btn mini-btn--add" data-zone-add="starboard" type="button" aria-label="右舷装一箱">+</button>
+              <button class="mini-btn" data-zone-remove="starboard" type="button" aria-label="右舷卸一箱">−</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="action-btn" id="balancedBtn" type="button" data-t="btnBalanced">⚖️ 均衡满载</button>
+          <button class="action-btn" id="clearCargoBtn" type="button" data-t="btnClear">🧹 清空甲板</button>
+        </div>
+
+        <button class="danger-btn" id="rightingBtn" type="button" hidden data-t="btnRighting">🚨 紧急扶正卸货</button>
+      </section>
+
+      <section class="card">
+        <div class="toggle-row">
+          <div>
+            <strong class="toggle-row__title" data-t="toggleForces">🔎 力学透视（浮力 / 重力 / 排水盒）</strong>
+            <p class="toggle-row__desc" data-t="toggleForcesDesc">在 3D 水槽中显示蓝色浮力箭头、橙红重力箭头与排开水体积</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleForces" checked />
+            <span class="switch__track"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card card--diag" id="diagCard">
+        <div class="card__head">
+          <h2 class="card__title" data-t="secDiag">🔬 科学诊断</h2>
+          <span class="card__sub" id="freeboardTag">干舷 1.81 m</span>
+        </div>
+        <p class="diag-text" id="diagText"></p>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title"><span data-t="secLogs">📒 港务实验记录</span> (<span id="logCount">0</span>)</h2>
+          <button class="tiny-link" id="saveLogBtn" type="button" data-t="btnSaveLog">+ 记录快照</button>
+        </div>
+        <ul class="log-list" id="logList"></ul>
+      </section>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

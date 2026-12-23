@@ -5,8 +5,8 @@
     "en": "Tiny Harbor"
   },
   "description": {
-    "zh": "在会呼吸的玩具港口里装货、捏橡皮泥船、预测材料沉浮。看吃水线一点点下降，亲手把会沉的泥球变成能载三颗螺丝帽的小船。",
-    "en": "Load cargo, reshape clay, and predict what floats in a lively toy harbor. Watch the waterline rise, then turn a sinking clay ball into a little boat that carries three metal nuts."
+    "zh": "全屏 3D 阳光海岸港湾与透明船坞浮力水槽！对比 18 吨实心钢块与空心宽体货轮的沉浮奥秘，在左/中/右甲板装卸集装箱观察吃水线与横倾稳性，并切换淡水河港与咸水海港探索阿基米德原理。",
+    "en": "Full-screen 3D sunlit harbor and glass buoyancy dock! Compare an 18 t solid steel block against a hollow wide cargo ship, load containers across port, center, and starboard decks to test draft and roll stability, and switch between freshwater and seawater."
   },
   "category": "science",
   "levels": [
@@ -20,7 +20,8 @@
   ],
   "tags": [
     "观察",
-    "实验"
+    "实验",
+    "3D"
   ],
   "icon": "⛵",
   "order": 58,

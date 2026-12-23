@@ -171,7 +171,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 神秘盒子 `mystery-box`
 - [x] 变形旅馆 `metamorph-hotel`
 - [x] 太阳系漫游 `solar-explorer`（2026-12 升级为全屏 Three.js 3D 太阳系仪：程序化纹理太阳/八大行星/月球、土星与天王星光环、小行星带与银河星空；开普勒第三定律公转、观赏/真实大小比例、行星聚焦跟随与科学档案、探索记录本 3 颗闭环；`facts.md` 已按 NASA 事实表重写）
-- [x] 小小港湾 `tiny-harbor`
+- [x] 小小港湾 `tiny-harbor`（2026-12 升级为全屏 Three.js 3D 阳光海岸港湾与透明浮力水槽：18 t 实心钢块 vs 窄底快艇 vs 宽体货轮对比、左/中/右集装箱配平与横倾稳性、淡水/海水载重线、力学透视箭头与排开水体积盒 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 云朵工厂 `cloud-factory`
 - [x] 分子迪斯科 `molecule-disco`（已升级 Three.js 3D 分子恒温恒压实验舱 + 5 步流程引导演示 + `facts.md` + 单测/E2E）
 - [x] 消化道漂流记 `body-rafting`
