@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T13:39:23.095Z",
+  "generatedAt": "2026-12-23T14:03:42.386Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -4134,8 +4134,8 @@
         "en": "Plant X-Ray Garden"
       },
       "description": {
-        "zh": "打开土壤 X 光：看胚根往下钻、对照田比命运、点亮根茎叶花果图鉴。",
-        "en": "Switch on soil X-ray: watch the radicle drill down, compare two plots, and light up root, stem, leaf, flower, and fruit."
+        "zh": "3D 植物解剖与微循环透视实验室：开启 X 光剖面，看根毛吸水、木质部输水、叶片光合释氧与韧皮部养分下运。",
+        "en": "3D plant anatomy and micro-circulation X-ray lab: reveal xylem water flow, leaf photosynthesis, transpiration, and phloem sugar transport."
       },
       "category": "science",
       "levels": [
@@ -4149,7 +4149,8 @@
       "tags": [
         "植物",
         "观察",
-        "实验"
+        "实验",
+        "3D"
       ],
       "icon": "🌱",
       "order": 72,
@@ -4168,7 +4169,11 @@
         "experiment",
         "simulation",
         "lab",
-        "模拟"
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
       ],
       "path": "courseware/plant-xray/index.html"
     },

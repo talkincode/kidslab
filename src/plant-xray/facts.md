@@ -2,22 +2,20 @@
 
 ## 适用范围
 
-- 覆盖小学低中年级对种子萌发顺序、植物生长条件和根茎叶花果功能的定性认识。
-- 用理想化对照田帮助区分缺水、不见光和积水三种常见失败；不覆盖激素调控、精确需水量、细胞水平向地性机制或完整光合作用方程式。
+- 覆盖绿色开花植物的四大核心器官结构（根、茎、叶、花）以及植物体内的水循环、蒸腾作用、光合作用与有机物运输等微循环过程。
+- 采用定性结合简化稳态速率模型（光照强度、土壤水分、空气二氧化碳浓度均为 `0–100%` 相对刻度），直观展示缺水萎蔫（水分 `< 18%`）、无光停止光合（光照 `≤ 5%`）与原料受限等常见生理边界；不模拟细胞级渗透压方程、暗呼吸消耗定量曲线或特定物种的光饱和/光补偿精确数值。
 
 ## 知识断言
 
-- [F1] 种子萌发时，胚根通常先突破种皮向下生长，然后胚芽向上长出地面。[S1][S2]
-- [F2] 根具有向地性，会朝重力方向往下伸；茎和幼苗地上部分会向上生长，并趋向光源。[S2][S3]
-- [F3] 种子萌发和幼苗继续生长需要适宜的水分；过干则难萌发，长期浸泡或积水会缺氧腐烂。[S1][S4]
-- [F4] 绿色植物生长还需要光。长期不见光的幼苗会又黄又瘦，不能正常变绿变壮。[S1][S5]
-- [F5] 一株开花植物通常可以分成根、茎、叶、花、果实：根从土壤吸收水分和无机养分，茎支撑并运输，叶接受阳光制造有机物，花发育成果实，果实里有种子。[S1][S6]
+- [F1] 根毛吸水与木质部向上输水：植物主要通过根尖成熟区的根毛从土壤中吸收水分和无机盐，再经茎内的木质部导管自下而上输送到叶片和花朵等地上器官。[S1][S2][S3]
+- [F2] 叶片气孔与蒸腾拉力：叶片表皮分布着由保卫细胞围成的气孔，水分以水蒸气形式通过气孔散失到大气中（蒸腾作用）；蒸腾作用产生的拉力是驱动水分在木质部中向上运输的重要动力，土壤严重缺水时气孔关闭以减少失水，植株出现萎蔫。[S1][S2][S3]
+- [F3] 叶绿体光合作用：绿色植物叶片细胞中的叶绿体利用光能，将空气中的二氧化碳（CO₂）与吸收来的水（H₂O）转化为储存能量的有机物（主要是葡萄糖 C₆H₁₂O₆），并释放氧气（O₂），总反应式为 `6CO₂ + 6H₂O --光能--> C₆H₁₂O₆ + 6O₂`；缺少光照时叶绿体无法进行光合作用，仅保留呼吸作用。[S1][S2][S3]
+- [F4] 韧皮部向下输送有机物：叶片光合作用制造的有机物（糖类）通过茎和叶脉中的韧皮部筛管，自上而下（及向生长旺盛部位）运输到茎、根、花和果实，为整株植物提供营养与能量；运输过程需要充足水分维持膨压。[S2][S3]
+- [F5] 花朵的生殖结构：花是被子植物的生殖器官，通常由花托、花萼、花瓣以及雄蕊（产生花粉）和雌蕊（接受花粉并孕育胚珠）组成，经传粉受精后可发育成果实与种子。[S1][S2][S3]
+- [F6] 多因素协同调控：光合作用与微循环速率同时受光照强度、土壤水分和空气二氧化碳浓度共同影响，任一关键条件严重不足都会成为限制因素。[S1][S3]
 
 ## 来源
 
-- [S1] 中华人民共和国教育部：《义务教育科学课程标准（2022年版）》。1–2 年级生命科学：观察常见植物，知道植物有根、茎、叶等部分，知道植物生长需要水、阳光等条件。3–4 年级生命科学：知道种子萌发需要一定的条件，能做简单对照观察。
-- [S2] Encyclopaedia Britannica, “Seed” / germination: the radicle is usually the first structure to emerge and grows downward. https://www.britannica.com/science/seed-plant-reproductive-part
-- [S3] Encyclopaedia Britannica, “Tropism”: roots show positive gravitropism (grow down); shoots show negative gravitropism and positive phototropism (grow up and toward light). https://www.britannica.com/science/tropism
-- [S4] Food and Agriculture Organization of the United Nations, seed and seedling notes: germination needs enough moisture; waterlogging reduces oxygen and can kill seeds and roots. https://www.fao.org/4/t0073e/T0073E03.htm
-- [S5] Encyclopaedia Britannica, “Photoperiodism” / plant light responses and etiolation: plants grown in darkness become pale, elongated, and weak. https://www.britannica.com/science/etiolation
-- [S6] Encyclopaedia Britannica, “Angiosperm”: vegetative organs (root, stem, leaf) and reproductive organs (flower, fruit/seed) and their roles. https://www.britannica.com/plant/angiosperm
+- [S1] 中华人民共和国教育部：《义务教育生物学课程标准（2022年版）》，学习主题三“植物的生活”（绿色开花植物的生活方式、蒸腾作用、光合作用、呼吸作用及生殖结构）；https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582343217634.pdf
+- [S2] 人民教育出版社：《义务教育教科书·生物学·七年级上册》，第三单元第三章“绿色植物与生物圈的水循环”、第四章“绿色植物是生物圈中有机物的制造者”及第五章“绿色植物与生物圈中的碳—氧平衡”。
+- [S3] OpenStax, *Biology 2e*, Chapter 8 "Photosynthesis" & Chapter 30 "Plant Form and Physiology" (Section 30.5 "Transport of Water and Solutes in Plants" & Section 32.1 "Reproductive Development and Structure"); https://openstax.org/books/biology-2e/pages/30-5-transport-of-water-and-solutes-in-plants

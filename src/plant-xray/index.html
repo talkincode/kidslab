@@ -1,138 +1,149 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>植物透视园 · KidsLab</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Three.js 3D 植物透视园：一键切换 X 光透视剖面，观察根毛吸水、木质部输水、叶片光合作用释氧、气孔蒸腾与韧皮部养分下运。">
+  <meta name="color-scheme" content="light dark">
+  <title>🌱 植物透视园 · KidsLab</title>
+  <link rel="stylesheet" href="style.css">
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="garden-bg" aria-hidden="true">
-    <i class="blob blob--sun"></i>
-    <i class="blob blob--leaf"></i>
-    <i class="blob blob--soil"></i>
-  </div>
+  <canvas id="plantScene" aria-label="3D 植物解剖与微循环透视实验室"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="fallback">这台设备暂时不能显示 3D 植物标本台，仍可使用右侧面板调节光照、水分与 CO₂ 并记录生理数据。</p>
+  <main id="app" hidden data-status="live"></main>
 
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🌱</span> <span data-t="title">植物透视园</span></h1>
+    <a class="pill" id="backBtn" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <h1 class="bar__title">🌱 <span data-t="title">植物透视园</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__camp">
-        <small data-t="campLabel">园地</small>
-        <strong id="campNumber">01</strong>
-      </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="campKicker">第一园 · 透视发芽</p>
-        <h2 id="campTitle">把豆子埋下去，看谁先往下钻</h2>
-        <p id="status" role="status" aria-live="polite">点「下种」，再浇一小口水。</p>
-      </div>
-      <div class="meters" aria-label="生长仪">
-        <div class="meter">
-          <span data-t="dayLabel">日子</span>
-          <strong id="dayValue">0</strong>
+  <section class="hud" aria-label="live physiology">
+    <div class="hud__chip"><span class="hud__label" data-t="hudWater">木质部输水</span><b id="waterFlowReadout">4.6 mm/s</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudPhoto">光合产糖</span><b id="photoReadout">10.8 mg/h</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudGas">蒸腾 / 释氧</span><b id="transpireReadout">6.2 / 8.6 mL/h</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudFocus">聚焦器官</span><b id="focusReadout">整株全景</b></div>
+  </section>
+
+  <p class="coach" id="coachTip" role="status" aria-live="polite" data-t="coachDefault">点击 3D 根/茎/叶/花聚焦观察，或开启 X 光透视查看木质部与韧皮部双通道</p>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <ol class="demo-card__steps" id="demoSteps" aria-hidden="true"></ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="结束演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <p class="demo-card__row">
+      <span class="demo-card__tag" data-t="demoWhat">这是什么</span>
+      <span id="demoWhatText"></span>
+    </p>
+    <p class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span>
+      <span id="demoPlayText"></span>
+    </p>
+    <div class="demo-card__foot">
+      <button class="demo-card__btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="demo-card__btn demo-card__btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
+
+  <div class="view-dock" role="group" aria-label="观察视角">
+    <button class="view-btn" id="viewOverviewBtn" type="button" data-view="overview" data-t="viewOverview">立体</button>
+    <button class="view-btn" id="viewRootBtn" type="button" data-view="root" data-t="viewRoot">根系</button>
+    <button class="view-btn" id="viewStemBtn" type="button" data-view="stem" data-t="viewStem">茎叶</button>
+    <button class="view-btn" id="viewXrayBtn" type="button" data-view="xray" data-t="viewXray">透视</button>
+  </div>
+
+  <aside class="panel" id="panel">
+    <div class="panel__quick">
+      <button class="btn btn--big" id="recordBtn" type="button" data-t="record">记下观察点</button>
+      <button class="btn btn--xray" id="xrayBtn" type="button" aria-pressed="false" data-t="xrayOff">X 光：关</button>
+    </div>
+    <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true">
+      <span data-t="panelTitle">微循环控制台</span><i id="panelArrow">▾</i>
+    </button>
+    <div class="panel__body" id="panelBody">
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="organLabel">聚焦器官</span><b id="organName" class="panel__val">整株全景</b></p>
+        <div class="segrow segrow--5" role="group" aria-label="Organ focus">
+          <button class="seg" data-focus="overview" type="button" aria-pressed="true" data-t="organOverview">全景</button>
+          <button class="seg" data-focus="root" type="button" aria-pressed="false" data-t="organRoot">根系</button>
+          <button class="seg" data-focus="stem" type="button" aria-pressed="false" data-t="organStem">茎干</button>
+          <button class="seg" data-focus="leaf" type="button" aria-pressed="false" data-t="organLeaf">叶片</button>
+          <button class="seg" data-focus="flower" type="button" aria-pressed="false" data-t="organFlower">花朵</button>
         </div>
-        <div class="meter">
-          <span data-t="waterLabel">水分</span>
-          <strong id="waterValue">干</strong>
-        </div>
-        <div class="lamp" id="growLamp" data-state="off">
-          <span class="lamp__dot" aria-hidden="true"></span>
-          <strong id="growText">还在睡</strong>
-        </div>
-      </div>
-    </section>
-
-    <nav class="camp-nav" id="campNav" aria-label="透视园地"></nav>
-
-    <section class="workspace">
-      <section class="scene card" aria-labelledby="sceneTitle">
-        <div class="scene__head">
-          <div>
-            <p class="section-label" data-t="bedLabel">X 光花床</p>
-            <h2 id="sceneTitle" data-t="bedTitle">土里藏着什么</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-        </div>
-
-        <div class="stage" id="stage" data-camp="0">
-          <div class="sky" aria-hidden="true">
-            <span class="sun" id="sun"></span>
-            <span class="cloud c1"></span>
-            <span class="cloud c2"></span>
-          </div>
-
-          <div class="plots" id="plots">
-            <article class="plot" id="plotA" data-look="surface" data-role="a">
-              <p class="plot__tag" id="plotATag">A 床</p>
-              <div class="plant" id="plantA">
-                <button class="organ organ--fruit" data-organ="fruit" type="button" hidden>🍓</button>
-                <button class="organ organ--flower" data-organ="flower" type="button" hidden>🌸</button>
-                <button class="organ organ--leaf organ--leaf-l" data-organ="leaf" type="button" hidden>🍃</button>
-                <button class="organ organ--leaf organ--leaf-r" data-organ="leaf" type="button" hidden>🍃</button>
-                <span class="shoot" aria-hidden="true"></span>
-                <span class="leaves" aria-hidden="true"></span>
-              </div>
-              <div class="soil">
-                <span class="scan" aria-hidden="true"></span>
-                <span class="seed" aria-hidden="true"></span>
-                <span class="root" aria-hidden="true"></span>
-                <span class="pebbles" aria-hidden="true"></span>
-                <button class="organ organ--root-hit" data-organ="root" type="button" hidden>🪵</button>
-              </div>
-            </article>
-
-            <article class="plot" id="plotB" data-look="seedling" data-role="b" hidden>
-              <p class="plot__tag" id="plotBTag">B 床</p>
-              <div class="plant" id="plantB">
-                <span class="shoot" aria-hidden="true"></span>
-                <span class="leaves" aria-hidden="true"></span>
-              </div>
-              <div class="soil" aria-hidden="true">
-                <span class="scan"></span>
-                <span class="seed"></span>
-                <span class="root"></span>
-                <span class="pebbles"></span>
-              </div>
-            </article>
-          </div>
-
-          <ol class="atlas" id="atlas" hidden></ol>
-        </div>
-
-        <p class="lesson" id="lessonText" hidden>胚根先往下钻，嫩芽再往上顶。水和光都要刚刚好。</p>
+        <p id="organRole" class="panel__hint"></p>
       </section>
 
-      <aside class="tools card">
-        <div class="tools__head">
-          <div>
-            <p class="section-label" data-t="toolsLabel">园丁工具</p>
-            <h2 id="toolsTitle" data-t="toolsTitle">动手照顾</h2>
-          </div>
-          <button class="ghost-btn" id="restartBtn" type="button" data-t="restart">再种一园</button>
+      <section class="panel__group">
+        <div class="slider-row">
+          <p class="panel__label"><span data-t="sunlightLabel">☀️ 光照强度</span><b id="sunlightVal" class="panel__val">75%</b></p>
+          <input id="sunlightRange" type="range" min="0" max="100" step="1" value="75" aria-label="光照强度">
         </div>
-        <div class="tool-grid" id="toolGrid"></div>
-      </aside>
-    </section>
-  </main>
+        <div class="slider-row">
+          <p class="panel__label"><span data-t="waterLabel">💧 土壤水分</span><b id="waterVal" class="panel__val">70%</b></p>
+          <input id="waterRange" type="range" min="0" max="100" step="1" value="70" aria-label="土壤水分">
+        </div>
+        <div class="slider-row">
+          <p class="panel__label"><span data-t="co2Label">🌬️ 空气 CO₂</span><b id="co2Val" class="panel__val">65%</b></p>
+          <input id="co2Range" type="range" min="0" max="100" step="1" value="65" aria-label="空气二氧化碳">
+        </div>
+      </section>
 
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">🌱☀️🫘</div>
-      <p class="modal__kicker" data-t="finalKicker">三园透视完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">胚根先向下，整株植物站起来了！</h2>
-      <p data-t="finalText">种子先往下扎根，再往上追光。缺水、不见光、泡太久，都会让对照田讲出不同的故事。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再种一园</button>
-    </section>
-  </div>
+      <section class="panel__group">
+        <div class="status-line">
+          <span class="status-pill" id="statusBadge">微循环旺盛</span>
+          <span class="phloem-tag"><span data-t="phloemLabel">韧皮部下运</span> <b id="phloemReadout">2.9 mm/s</b></span>
+        </div>
+        <p id="diagnosisText" class="readout"></p>
+        <p class="formula" id="formulaText">6CO₂ + 6H₂O <span data-t="formulaArrow">--光能→</span> C₆H₁₂O₆ + 6O₂</p>
+      </section>
+
+      <section class="panel__group">
+        <div class="panel__label">
+          <span data-t="notebookTitle">实验观察记录</span>
+          <span class="notebook-meta">
+            <b id="obsCount" class="panel__val">0</b>
+            <button class="btn-mini" id="clearObsBtn" type="button" data-t="clear">清空</button>
+          </span>
+        </div>
+        <div class="table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th data-t="colEnv">光/水/气</th>
+                <th data-t="colFlow">输水</th>
+                <th data-t="colPhoto">光合</th>
+                <th data-t="colState">状态</th>
+              </tr>
+            </thead>
+            <tbody id="obsRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>

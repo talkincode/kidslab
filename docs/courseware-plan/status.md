@@ -184,7 +184,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 垃圾变形记 `trash-transform`
 - [x] 荒岛净水师 `island-water`
 - [x] 地层挖掘队 `strata-dig`
-- [x] 植物透视园 `plant-xray`
+- [x] 植物透视园 `plant-xray`（已重做为 Three.js 3D 植物解剖与微循环透视实验室 + 5 步双语引导演示）
 - [x] 造兽工坊 `creature-workshop`
 - [x] 生态小岛 `eco-island`
 - [x] 小小金字塔 `mini-pyramid`（`g5,g6`；斜面、杠杆、滑轮组的省力—距离取舍）

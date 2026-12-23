@@ -1,151 +1,147 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
+const URL = '/courseware/plant-xray/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
+function attachErrorTrap(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('requestfailed', (req) => errors.push(`requestfailed: ${req.url()}`));
+  return errors;
 }
 
-async function useTool(page, id) {
-  await page.locator(`[data-tool="${id}"]`).click();
-}
-
-test.describe('plant x-ray', () => {
+test.describe('plant-xray 3D lab', () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(60000);
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.plant-xray');
+      if (!sessionStorage.getItem('__plant_xray_init')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        sessionStorage.setItem('__plant_xray_init', '1');
+      }
     });
-    await page.goto('/courseware/plant-xray/');
   });
 
-  test('recovers from a dry wait and a flood, then finishes three gardens', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '把豆子埋下去，看谁先往下钻' })).toBeVisible();
-    await expect(page.locator('#growText')).toHaveText('还在睡');
+  test('loads 3D canvas, toggles X-ray, focuses organs, and updates environment boundaries', async ({ page }) => {
+    const errors = attachErrorTrap(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('先下种');
+    await expect(page.locator('#plantScene')).toBeVisible();
+    await expect(page.locator('#waterFlowReadout')).toContainText('mm/s');
+    await expect(page.locator('#photoReadout')).toContainText('mg/h');
 
-    await useTool(page, 'plant');
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('土太干');
-    await expect(page.locator('#plotA')).toHaveAttribute('data-look', 'buried');
+    // Toggle X-ray
+    const xrayBtn = page.locator('#xrayBtn');
+    await expect(xrayBtn).toHaveAttribute('aria-pressed', 'false');
+    await xrayBtn.click();
+    await expect(xrayBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(xrayBtn).toContainText('X 光：开');
 
-    await useTool(page, 'flood');
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('泡坏了');
-    await expect(page.locator('#growText')).toHaveText('泡坏了');
+    // Focus organs
+    await page.locator('[data-focus="root"]').click();
+    await expect(page.locator('#focusReadout')).toContainText('根系与根毛');
+    await page.locator('[data-focus="flower"]').click();
+    await expect(page.locator('#focusReadout')).toContainText('花朵生殖结构');
 
-    await useTool(page, 'plant');
-    await useTool(page, 'water');
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('往下钻');
-    await expect(page.locator('#plotA')).toHaveAttribute('data-look', 'radicle');
+    // Darkness boundary -> photosynthesis 0.0 mg/h
+    await page.locator('#sunlightRange').fill('0');
+    await page.locator('#sunlightRange').dispatchEvent('input');
+    await expect(page.locator('#photoReadout')).toHaveText('0.0 mg/h');
+    await expect(page.locator('#statusBadge')).toContainText('无光');
 
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('胚根先向下');
-    await expect(page.getByRole('heading', { name: '一边好好养，一边自己作妖' })).toBeVisible();
+    // Drought boundary -> wilting alert
+    await page.locator('#sunlightRange').fill('80');
+    await page.locator('#sunlightRange').dispatchEvent('input');
+    await page.locator('#waterRange').fill('10');
+    await page.locator('#waterRange').dispatchEvent('input');
+    await expect(page.locator('#statusBadge')).toContainText('缺水萎蔫预警');
 
-    await useTool(page, 'wait1');
-    await expect(page.locator('#status')).toContainText('先把 A 床照顾好');
+    // Record observation & persist across reload
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#obsCount')).toHaveText('1');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#obsCount')).toHaveText('1');
 
-    await useTool(page, 'careA');
-    await useTool(page, 'wait1');
-    await expect(page.locator('#status')).toContainText('还没作妖');
+    await page.locator('#clearObsBtn').click();
+    await expect(page.locator('#obsCount')).toHaveText('0');
 
-    await useTool(page, 'dryB');
-    await useTool(page, 'wait1');
-    await expect(page.locator('#plotA')).toHaveAttribute('data-look', 'healthy');
-    await expect(page.locator('#plotB')).toHaveAttribute('data-look', 'wilted');
-
-    await useTool(page, 'guessDark');
-    await expect(page.locator('#status')).toContainText('不对');
-
-    await useTool(page, 'guessDry');
-    await expect(page.locator('#status')).toContainText('缺水会蔫');
-    await expect(page.getByRole('heading', { name: '点亮根茎叶花果，再找谁喝水' })).toBeVisible();
-
-    await useTool(page, 'root');
-    await expect(page.locator('#status')).toContainText('根点亮了');
-    await useTool(page, 'stem');
-    await useTool(page, 'leaf');
-    await useTool(page, 'flower');
-    await useTool(page, 'fruit');
-    await expect(page.locator('#status')).toContainText('谁从土里喝水');
-
-    await useTool(page, 'stem');
-    await expect(page.locator('#status')).toContainText('不是它');
-
-    await useTool(page, 'root');
-    await expect(page.getByRole('heading', { name: '胚根先向下，整株植物站起来了！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect(page.locator('#growText')).toHaveText('图鉴齐了');
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.plant-xray') || 'null')?.status)).toBe('completed');
+    expect(errors).toEqual([]);
   });
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+  test('runs 5-step bilingual guided demo, supports manual stepping, takeover, and restores state without polluting log', async ({ page }) => {
+    const errors = attachErrorTrap(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+
+    // Record 1 baseline observation before demo
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#obsCount')).toHaveText('1');
+
+    // Start guided demo and immediately pause auto-timer via manual step
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoWhatText')).not.toBeEmpty();
+    await expect(page.locator('#demoPlayText')).not.toBeEmpty();
+
+    // Click Next to pause auto-timer; if auto-advance fired mid-click on slow software WebGL, step Prev back to Step 2
+    await page.locator('#demoNextBtn').click();
+    if ((await page.locator('#demoBadge').textContent()) === '步骤 3 / 5') {
+      await page.locator('#demoPrevBtn').click();
+    }
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#xrayBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#focusReadout')).toContainText('根系');
+
+    // Step 3 focuses leaf with high sunlight
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#focusReadout')).toContainText('叶片');
+
+    // Switch to English mid-demo
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 3 / 5');
+    await expect(page.locator('#demoTitle')).toContainText('Sunlit Leaves');
+
+    // Step 4 & Step 5 then Finish restores pre-demo state & keeps 1 observation
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 4 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 5 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#obsCount')).toHaveText('1');
+
+    // Start demo again and take over via X-ray button
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#xrayBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    // Theme toggle works cleanly
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Bury the bean. Who drills down first?' })).toBeVisible();
-    await expect(page.locator('#campNav')).toHaveAttribute('aria-label', 'X-ray gardens');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+
+    expect(errors).toEqual([]);
   });
 
-  test('restores progress after reload and stays readable across gardens', async ({ page }) => {
-    await useTool(page, 'plant');
-    await useTool(page, 'water');
-    await useTool(page, 'wait0');
-    await expect(page.locator('#status')).toContainText('往下钻');
+  test('renders cleanly on mobile viewport without horizontal overflow', async ({ page }) => {
+    const errors = attachErrorTrap(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.plant-xray'));
-    expect(saved).toBeTruthy();
+    await expect(page.locator('#plantScene')).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
 
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.plant-xray', payload);
-    }, saved);
+    // Expand panel on mobile and start demo
+    await page.locator('#panelHandle').click();
+    await expect(page.locator('#sunlightRange')).toBeVisible();
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
 
-    await page.reload();
-    await expect(page.locator('#plotA')).toHaveAttribute('data-look', 'radicle');
-    await expect(page.locator('#growText')).toHaveText('根先钻');
-
-    await useTool(page, 'wait0');
-    await expect(page.locator('#campNav button').nth(1)).toBeEnabled();
-    await page.locator('#campNav button').nth(1).click();
-    await expectFitsViewport(page);
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Care for one. Mischief the other.' })).toBeVisible();
-    await expectFitsViewport(page);
+    expect(errors).toEqual([]);
   });
 });
