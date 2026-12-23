@@ -3,94 +3,209 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>变形旅馆 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=aa0cdb4f" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <title>🦋 变形旅馆 · KidsLab</title>
+  <link rel="stylesheet" href="style.css?v=8ba57c1e" />
+  <meta name="description" content="全屏 3D 阳光生态玻璃温室与动物变态发育观察台：观察帝王蝶（完全变态）、绿树蛙（两栖变态）与绿蝗虫（不完全变态）从卵到成体的生命蜕变。" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme');
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+        const lang = localStorage.getItem('kidslab.lang');
+        if (lang === 'en' || lang === 'zh') {
+          document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+        }
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="metamorph-hotel",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🦋 <span data-t="title">变形旅馆</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
-    </div>
-  </header>
+  <div id="metamorphScene" class="scene-viewport" aria-label="3D 变形旅馆生态玻璃温室"></div>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__stamp" aria-hidden="true">🔑</div>
-      <div class="brief__copy">
-        <p class="eyebrow" data-t="eyebrow">今日值班任务</p>
-        <p data-t="tip">看清客人现在的样子，安排合适房间。住对一晚，它就会进入下一个生命阶段！</p>
-      </div>
-      <div class="record-chip"><span data-t="records">变形档案</span> <strong id="recordCount">0/3</strong></div>
-    </section>
-
-    <nav class="guest-tabs" id="guestTabs" aria-label="旅馆客人"></nav>
-
-    <section class="game-shell">
-      <section class="hotel card" aria-labelledby="guestTitle">
-        <div class="hotel__head">
-          <div>
-            <p class="section-label" data-t="guestCard">入住登记卡</p>
-            <h2 id="guestTitle">蝴蝶客人</h2>
-          </div>
-          <button class="reset-button" id="resetBtn" type="button" aria-label="重新接待">↻</button>
-        </div>
-
-        <div class="stage-trail" id="stageTrail" aria-label="生命周期"></div>
-
-        <div class="room" id="room">
-          <div class="window" aria-hidden="true"><span></span><i></i></div>
-          <div class="room__plant" aria-hidden="true">🌿</div>
-          <div class="guest-wrap" id="guestWrap">
-            <div class="guest-glow" aria-hidden="true"></div>
-            <div class="guest-icon" id="guestIcon" aria-hidden="true">🥚</div>
-          </div>
-          <div class="desk" aria-hidden="true"><span>🔔</span></div>
-          <div class="stage-plaque">
-            <span data-t="currentStage">当前阶段</span>
-            <strong id="stageName">卵</strong>
-          </div>
-        </div>
-
-        <p class="narrator" id="narrator" aria-live="polite">蝴蝶从一枚小小的卵开始。哪间房能保护它？</p>
-      </section>
-
-      <aside class="service card">
-        <div class="service__head">
-          <div>
-            <p class="section-label" data-t="roomService">房间服务台</p>
-            <h2 data-t="chooseRoom">为这一阶段选房</h2>
-          </div>
-          <span class="bell" aria-hidden="true">🛎️</span>
-        </div>
-
-        <p class="mission" id="mission">选一间适合蝴蝶卵的房间。</p>
-        <div class="choice-grid" id="choiceGrid"></div>
-        <div class="service__actions">
-          <button class="hint-button" id="hintBtn" type="button" data-t="hint">💡 看一眼提示</button>
-          <div class="night-counter"><span data-t="night">旅程</span> <strong id="nightCount">1/4</strong></div>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <div class="modal__card">
-      <div class="modal__art" id="modalArt" aria-hidden="true">🦋✨</div>
-      <p class="modal__kicker" data-t="filed">档案已收录</p>
-      <h2 id="modalTitle">蝴蝶展翅退房啦！</h2>
-      <p id="modalText"></p>
-      <div class="cycle-summary" id="cycleSummary"></div>
-      <button class="next-button" id="nextBtn" type="button">接待下一位客人</button>
+  <!-- 3D Projected Anatomy X-Ray Floating Pin -->
+  <div id="xrayPin" class="xray-pin" hidden aria-live="polite">
+    <div class="xray-pin__dot" aria-hidden="true"></div>
+    <div class="xray-pin__body">
+      <div class="xray-pin__title" id="xrayPinTitle">咀嚼式口器 · 疯狂蓄能</div>
+      <div class="xray-pin__tags" id="xrayPinTags"></div>
     </div>
   </div>
 
-  <script src="main.js?v=84ed6f85"></script>
+  <!-- Top Translucent HUD Bar -->
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill pill--back" href="../../index.html" id="backLink">← <span data-t="back">返回</span></a>
+      <h1 class="topbar__title">🦋 <span data-t="title">变形旅馆</span></h1>
+    </div>
+
+    <div class="topbar__hud" aria-live="polite">
+      <span class="hud-chip hud-chip--type" id="hudType">完全变态</span>
+      <span class="hud-chip" id="hudStage">🐛 毛毛虫</span>
+      <span class="hud-chip hud-chip--day" id="hudDay">第 10 / 35 天</span>
+      <span class="hud-chip hud-chip--breath" id="hudBreath">体侧气门</span>
+    </div>
+
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demo">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="开关音效" title="开关音效">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题" title="切换主题">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="drawerBtn" type="button" aria-expanded="false" aria-controls="controlPanel">
+        ⚙️ <span data-t="panel">观察台</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 5-Step Guided Demo Card (above viewbar on bottom-left) -->
+  <aside id="demoCard" class="demo-card" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__progress" id="demoProgress" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoClose" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎入住 3D 变形旅馆！</h2>
+    <div class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--what" data-t="demoWhatTag">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--how" data-t="demoHowTag">怎么玩</span>
+      <p id="demoHow"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="pill pill--sm" id="demoPrev" type="button">← <span data-t="prev">上一步</span></button>
+      <button class="pill pill--sm pill--accent" id="demoNext" type="button"><span data-t="next">下一步</span> →</button>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Camera Presets -->
+  <nav class="viewbar" aria-label="相机视角">
+    <button class="view-btn is-active" type="button" data-view="overview" data-t="viewOverview">温室全景</button>
+    <button class="view-btn" type="button" data-view="closeup" data-t="viewCloseup">生物特写</button>
+    <button class="view-btn" type="button" data-view="topdown" data-t="viewTopdown">生态俯视</button>
+    <button class="view-btn" type="button" data-view="xray" data-t="viewXray">器官透视</button>
+  </nav>
+
+  <!-- Right 336px Collapsible Control Panel -->
+  <aside id="controlPanel" class="panel" aria-label="变态发育控制面板">
+    <!-- 1. Guest Rooms -->
+    <section class="card">
+      <div class="card__head">
+        <h2 data-t="guestsTitle">🏨 选择入住旅客</h2>
+        <span class="card__hint" id="guestTypeBadge">完全变态 · 4 阶段</span>
+      </div>
+      <div class="guest-grid" id="guestGrid">
+        <button class="guest-btn is-active" type="button" data-guest="butterfly">
+          <span class="guest-btn__icon">🦋</span>
+          <span class="guest-btn__meta">
+            <strong data-t="guestButterfly">1 号房 · 帝王蝶</strong>
+            <small data-t="guestButterflySub">完全变态 · 含蝶蛹</small>
+          </span>
+        </button>
+        <button class="guest-btn" type="button" data-guest="frog">
+          <span class="guest-btn__icon">🐸</span>
+          <span class="guest-btn__meta">
+            <strong data-t="guestFrog">2 号房 · 绿树蛙</strong>
+            <small data-t="guestFrogSub">两栖变态 · 水生→水陆</small>
+          </span>
+        </button>
+        <button class="guest-btn" type="button" data-guest="grasshopper">
+          <span class="guest-btn__icon">🦗</span>
+          <span class="guest-btn__meta">
+            <strong data-t="guestHopper">3 号房 · 绿蝗虫</strong>
+            <small data-t="guestHopperSub">不完全变态 · 无蛹期！</small>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Life Stages & Time-lapse -->
+    <section class="card">
+      <div class="card__head">
+        <h2 data-t="timelineTitle">⏳ 生命阶段与延时成长</h2>
+        <span class="pupa-skip-badge" id="pupaSkipBadge" hidden data-t="skipPupaBadge">⚡ 跳过蛹期</span>
+      </div>
+      <div class="stage-grid" id="stageBtns"></div>
+
+      <div class="slider-row">
+        <label for="daySlider" data-t="dayLabel">成长天数</label>
+        <strong id="dayReadout">第 10 / 35 天</strong>
+      </div>
+      <input id="daySlider" class="range" type="range" min="0" max="35" step="0.5" value="10" />
+
+      <div class="playback-row">
+        <button class="btn btn--primary" id="playBtn" type="button">▶ <span data-t="timelapse">延时成长</span></button>
+        <div class="speed-group" role="group" aria-label="倍速">
+          <button class="speed-btn" type="button" data-speed="0.5">0.5×</button>
+          <button class="speed-btn is-active" type="button" data-speed="1">1×</button>
+          <button class="speed-btn" type="button" data-speed="2">2×</button>
+        </div>
+        <button class="btn btn--ghost" id="resetBtn" type="button" title="回到第 0 天">↺</button>
+      </div>
+    </section>
+
+    <!-- 3. Anatomy X-Ray & Biological Diagnosis -->
+    <section class="card">
+      <div class="card__head">
+        <h2 data-t="xrayTitle">🔬 发育透视与器官档案</h2>
+        <label class="switch">
+          <input id="toggleXray" type="checkbox" checked />
+          <span class="switch__track"></span>
+        </label>
+      </div>
+      <div class="bio-grid">
+        <div class="bio-item">
+          <span class="bio-item__k" data-t="habitatKey">栖息环境</span>
+          <strong class="bio-item__v" id="bioHabitat">马利筋嫩叶与茎秆</strong>
+        </div>
+        <div class="bio-item">
+          <span class="bio-item__k" data-t="breathKey">呼吸方式</span>
+          <strong class="bio-item__v" id="bioBreath">体侧气门 + 气管系统</strong>
+        </div>
+        <div class="bio-item bio-item--full">
+          <span class="bio-item__k" data-t="feedKey">口器 / 食性</span>
+          <strong class="bio-item__v" id="bioFeed">咀嚼式口器 · 猛啃叶片</strong>
+        </div>
+      </div>
+      <p class="bio-fact" id="bioFact"></p>
+      <p class="bio-niche" id="bioNiche"></p>
+    </section>
+
+    <!-- 4. Quick Room Check Mini-Quiz -->
+    <section class="card card--quiz" id="quizCard">
+      <div class="card__head">
+        <h2 data-t="quizTitle">🔑 房型快测：需要蝶蛹房吗？</h2>
+      </div>
+      <div class="quiz-actions">
+        <button class="btn btn--soft" id="quizYesBtn" type="button" data-t="quizYes">🟢 需要蛹期</button>
+        <button class="btn btn--soft" id="quizNoBtn" type="button" data-t="quizNo">🚫 没有蛹期</button>
+      </div>
+      <p class="quiz-feedback" id="quizFeedback" hidden></p>
+    </section>
+
+    <!-- 5. Observation Notebook -->
+    <section class="card">
+      <div class="card__head">
+        <h2><span data-t="logTitle">📓 成长观察本</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="btn btn--accent btn--xs" id="saveLogBtn" type="button" data-t="saveLog">📝 记录</button>
+          <button class="btn btn--ghost btn--xs" id="clearLogBtn" type="button" data-t="clearLog">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js?v=2553611c"></script>
 </body>
 </html>
