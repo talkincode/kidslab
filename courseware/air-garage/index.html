@@ -4,72 +4,210 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🎈 空气车库 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=425759fb" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="style.css?v=ae719957" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="air-garage",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="airScene" class="scene-canvas" aria-label="3D 空气车库实验台"></canvas>
+
+  <div id="nogl" class="nogl" hidden>
+    <div class="nogl__box">
+      <h2 data-t="noglTitle">当前浏览器暂不支持 WebGL 3D</h2>
+      <p data-t="noglBody">请使用最新版 Chrome、Edge 或 Safari 打开空气车库。</p>
+    </div>
+  </div>
+
   <header class="bar">
-    <a class="pill pill--back" id="backBtn" href="../../index.html" aria-label="返回平台">← <span class="back-word" data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🎈 <span data-t="title">空气车库</span></h1>
+    <div class="bar__left">
+      <a class="pill pill--back" id="backBtn" href="../../index.html" aria-label="返回平台">
+        ← <span class="back-word" data-t="back">返回平台</span>
+      </a>
+      <h1 class="bar__title">🎈 <span data-t="title">空气车库</span></h1>
+    </div>
+
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="切换声音" aria-pressed="false">🔇</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false" data-t="drawerBtn">操控台</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="mission-strip" aria-label="车间进度">
-      <div class="mission-intro">
-        <p class="eyebrow" data-t="eyebrow">只烧空气的改装车间</p>
-        <p class="tip" id="tip">扣进水里，看看纸巾会不会湿。</p>
+  <section class="hud" aria-label="气压实时读数">
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudPressure">当前气压</span>
+      <b class="hud-chip__val" id="hudPressure">101.3 kPa</b>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudAtm">相对大气压</span>
+      <b class="hud-chip__val" id="hudAtm">1.00 atm · 14.7 PSI</b>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudCollision">分子撞击率</span>
+      <b class="hud-chip__val" id="hudCollision">1.00×</b>
+    </div>
+    <div class="hud-chip hud-chip--verdict is-ok" id="hudStatusChip">
+      <span class="hud-chip__lbl" data-t="hudStatusLbl">气压状态</span>
+      <b class="hud-chip__val" id="hudStatus">标准大气压</b>
+    </div>
+  </section>
+
+  <aside class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <div class="demo-card__meta">
+        <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+        <span class="demo-card__status" id="demoStatus">自动播放中</span>
       </div>
-      <ol class="route" id="route" aria-label="实验工位"></ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <h3 class="demo-card__title" id="demoTitle"></h3>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--what" data-t="demoTagWhat">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoTagPlay">怎么玩</span>
+      <p id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav-btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="demo-nav-btn demo-nav-btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </aside>
+
+  <nav class="view-bar" aria-label="视角预设">
+    <button class="view-pill is-active" data-view="overview" type="button" data-t="viewOverview">车库全景</button>
+    <button class="view-pill" data-view="rig" type="button" data-t="viewRig">实验特写</button>
+    <button class="view-pill" data-view="molecules" type="button" data-t="viewMolecules">分子微观</button>
+    <button class="view-pill" data-view="gauge" type="button" data-t="viewGauge">气压表</button>
+  </nav>
+
+  <aside class="panel" id="panel" aria-label="空气车库控制台">
+    <section class="panel__sec">
+      <h2 data-t="secRig">1. 选择 3D 气压实验台</h2>
+      <div class="seg-grid" role="group" aria-label="实验台选择">
+        <button class="seg-btn is-active" data-rig="piston" type="button">
+          <span class="seg-btn__icon">🧪</span>
+          <span data-t="rigPiston">活塞压缩</span>
+        </button>
+        <button class="seg-btn" data-rig="tire" type="button">
+          <span class="seg-btn__icon">🚲</span>
+          <span data-t="rigTire">轮胎打气</span>
+        </button>
+        <button class="seg-btn" data-rig="thermal" type="button">
+          <span class="seg-btn__icon">🎈</span>
+          <span data-t="rigThermal">热胀冷缩</span>
+        </button>
+      </div>
+      <label class="micro-toggle">
+        <input type="checkbox" id="toggleParticles" checked />
+        <span data-t="toggleParticles">微粒透视（显示高速撞击的空气分子）</span>
+      </label>
     </section>
 
-    <section class="game-shell">
-      <section class="stage-card" aria-labelledby="stageLabel">
-        <div class="stage-label" id="stageLabel">纸巾潜水</div>
-        <canvas id="garageCanvas" aria-label="空气实验动画"></canvas>
-        <div class="scene-badge" id="sceneBadge" aria-live="polite"></div>
-      </section>
+    <section class="panel__sec">
+      <h2 data-t="secCtrl">2. 实时操控台</h2>
 
-      <section class="control-card" aria-labelledby="missionTitle">
-        <div class="mission-copy">
-          <p class="step-count" id="stepCount">工位 1 / 3</p>
-          <h2 id="missionTitle">把杯子竖直扣进水里</h2>
-          <p id="missionText">杯底有一张纸巾。把它扣进水里。</p>
+      <!-- Rig 1: Piston Controls -->
+      <div class="ctrl-group" id="ctrlPiston">
+        <div class="btn-row">
+          <button class="action-chip is-active" id="sealBtn" type="button" data-t="btnSeal">🔒 堵住气口</button>
+          <button class="action-chip" id="ventBtn" type="button" data-t="btnVent">💨 拔掉塞子</button>
         </div>
+        <div class="slider-box">
+          <div class="slider-box__head">
+            <span data-t="lblVolume">气缸体积（压缩活塞）</span>
+            <b id="pistonVolVal">100%</b>
+          </div>
+          <input type="range" id="pistonSlider" min="25" max="100" step="1" value="100" />
+        </div>
+        <div class="stat-row">
+          <span data-t="lblRebound">弹性反推力</span>
+          <b id="pistonForceVal">0.0 N</b>
+        </div>
+        <button class="primary-btn" id="reboundBtn" type="button" data-t="btnRebound">⤴ 松手看活塞回弹</button>
+      </div>
 
-        <div class="readout" id="readout" aria-label="实验读数">
-          <div><span id="readLabelA">纸巾</span><strong id="readValueA">干燥</strong></div>
-          <div><span id="readLabelB">杯子</span><strong id="readValueB">在水面</strong></div>
-          <div><span id="readLabelC">发现</span><strong id="readValueC">还没试</strong></div>
+      <!-- Rig 2: Tire Controls -->
+      <div class="ctrl-group" id="ctrlTire" hidden>
+        <div class="btn-row">
+          <button class="primary-btn" id="pumpBtn" type="button" data-t="btnPump">⬆️ 用力打气 (+1)</button>
+          <button class="action-chip" id="tireVentBtn" type="button" data-t="btnTireVent">💨 放气阀</button>
         </div>
+        <div class="stat-grid">
+          <div class="stat-pill">
+            <span data-t="lblPumps">已打气次数</span>
+            <b id="tirePumpVal">2 次</b>
+          </div>
+          <div class="stat-pill">
+            <span data-t="lblInflation">轮胎饱满度</span>
+            <b id="tireInflVal">20%</b>
+          </div>
+        </div>
+        <p class="warn-banner" id="tireWarn" hidden></p>
+      </div>
 
-        <div class="control-zone" id="controlZone"></div>
-        <p class="feedback" id="status" role="status" aria-live="polite"></p>
-        <div class="control-foot">
-          <button class="text-btn" id="hintBtn" type="button" aria-expanded="false">💡 <span data-t="hint">给我一点提示</span></button>
-          <button class="text-btn" id="resetBtn" type="button">↻ <span data-t="reset">这一关重来</span></button>
+      <!-- Rig 3: Thermal Controls -->
+      <div class="ctrl-group" id="ctrlThermal" hidden>
+        <div class="seg-grid seg-grid--bath">
+          <button class="action-chip" data-bath="ice" type="button" data-t="bathIce">❄️ 冰水 0°C</button>
+          <button class="action-chip is-active" data-bath="room" type="button" data-t="bathRoom">🌡️ 室温 22°C</button>
+          <button class="action-chip" data-bath="hot" type="button" data-t="bathHot">🔥 热水 85°C</button>
         </div>
-      </section>
+        <div class="slider-box">
+          <div class="slider-box__head">
+            <span data-t="lblTemp">水浴温度</span>
+            <b id="tempVal">22 °C</b>
+          </div>
+          <input type="range" id="tempSlider" min="0" max="95" step="1" value="22" />
+        </div>
+        <div class="stat-row">
+          <span data-t="lblBalloonVol">气球体积倍率</span>
+          <b id="balloonVolVal">1.00×</b>
+        </div>
+      </div>
     </section>
-  </main>
 
-  <div class="celebration" id="celebration" hidden>
-    <section class="certificate" role="dialog" aria-modal="true" aria-labelledby="certTitle">
-      <div class="seal" aria-hidden="true">🎈</div>
-      <p class="eyebrow" data-t="certEyebrow">空气技师认证</p>
-      <h2 id="certTitle" data-t="certTitle">空气车库通关啦！</h2>
-      <p data-t="certText">看不见的空气会占地方、有重量，还能把车子推过终点。</p>
-      <button class="primary" id="againBtn" type="button" data-t="again">再开一间车库</button>
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="secDiag">3. 科学气压诊断</h2>
+        <span class="formula-tag">P ∝ n·T / V</span>
+      </div>
+      <div class="diag-card is-ok" id="diagCard">
+        <div class="diag-card__title" id="diagTitle"></div>
+        <p class="diag-card__body" id="diagBody"></p>
+      </div>
     </section>
-  </div>
 
-  <script type="module" src="main.js?v=7966a742"></script>
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2><span data-t="secLogs">4. 实验记录</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="chip-btn is-active" id="saveLogBtn" type="button" data-t="saveLog">记录本次</button>
+          <button class="chip-btn" id="clearLogBtn" type="button" data-t="clearLog">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js?v=074b2bea"></script>
 </body>
 </html>

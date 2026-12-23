@@ -1,103 +1,123 @@
-import assert from 'node:assert/strict';
 import test from 'node:test';
+import assert from 'node:assert/strict';
 
 import {
-  BURST_AT,
-  TRACK_LENGTH,
-  balloonMass,
-  createGarage,
-  dipCup,
-  judgeBalance,
-  launchRocket,
-  popBalloon,
-  pumpRocket,
-  resetStation,
-  setNozzle,
-} from '../../src/air-garage/air-model.js';
+  P0_KPA,
+  TIRE_MAX_PUMPS,
+  TIRE_OVERPRESSURE_PUMPS,
+  TIRE_SAFE_RELIEF_PUMPS,
+  computeAirPhysics,
+  createDefaultState,
+  createLogSnapshot,
+  deserializeLogs,
+  normalizeState,
+  pumpTire,
+  releasePiston,
+  serializeLogs,
+  ventTire,
+} from '../../src/air-garage/model.mjs';
 
-test('an inverted cup keeps the tissue dry because trapped air occupies the space', () => {
-  const result = dipCup(createGarage(), { tilt: false });
-
-  assert.equal(result.error, null);
-  assert.equal(result.garage.cup.inWater, true);
-  assert.equal(result.garage.cup.tissueWet, false);
-  assert.equal(result.garage.cup.provenDry, true);
-  assert.equal(result.garage.station, 1);
-  assert.deepEqual(result.garage.cleared, ['cup']);
+test('default state starts at sealed piston rig at standard atmospheric pressure', () => {
+  const s = createDefaultState();
+  const res = computeAirPhysics(s);
+  assert.equal(res.state.rig, 'piston');
+  assert.equal(res.state.pistonSealed, true);
+  assert.equal(res.state.particleView, true);
+  assert.equal(res.active.pressureKpa, P0_KPA);
+  assert.equal(res.active.pressureAtm, 1);
+  assert.equal(res.piston.reboundForceN, 0);
+  assert.equal(res.piston.statusKey, 'piston_idle');
 });
 
-test('tilting the cup lets air escape, wets the tissue, and leaves the station retryable', () => {
-  const failed = dipCup(createGarage(), { tilt: true });
+test('sealed piston follows Boyle law P * V = const and builds rebound force', () => {
+  const half = computeAirPhysics({ rig: 'piston', pistonSealed: true, pistonVolumePct: 50 });
+  assert.equal(half.piston.pressureKpa, 202.6);
+  assert.equal(half.piston.pressureAtm, 2);
+  assert.ok(half.piston.reboundForceN > 20);
+  assert.equal(half.piston.statusKey, 'piston_compressed');
 
-  assert.equal(failed.error, 'air-escaped');
-  assert.equal(failed.garage.cup.tissueWet, true);
-  assert.equal(failed.garage.cup.provenDry, false);
-  assert.equal(failed.garage.station, 0);
-  assert.deepEqual(failed.garage.cleared, []);
+  const quarter = computeAirPhysics({ rig: 'piston', pistonSealed: true, pistonVolumePct: 25 });
+  assert.equal(quarter.piston.pressureKpa, 405.2);
+  assert.equal(quarter.piston.pressureAtm, 4);
+  assert.equal(quarter.piston.statusKey, 'piston_high_pressure');
+  assert.ok(quarter.piston.reboundForceN > half.piston.reboundForceN);
 
-  const retried = dipCup(resetStation(failed.garage), { tilt: false });
-  assert.equal(retried.error, null);
-  assert.equal(retried.garage.cup.tissueWet, false);
-  assert.equal(retried.garage.station, 1);
+  const rel = releasePiston(quarter.state);
+  assert.equal(rel.rebounded, true);
+  assert.equal(rel.state.pistonVolumePct, 100);
 });
 
-test('popping exactly one balloon unbalances the scale because the remaining air still has mass', () => {
-  const garage = createGarage();
-  garage.station = 1;
-  garage.cleared = ['cup'];
+test('open vent piston lets air escape, keeps 101.3 kPa, and has zero rebound force', () => {
+  const open = computeAirPhysics({ rig: 'piston', pistonSealed: false, pistonVolumePct: 35 });
+  assert.equal(open.piston.pressureKpa, P0_KPA);
+  assert.equal(open.piston.reboundForceN, 0);
+  assert.equal(open.piston.statusKey, 'piston_vented');
+  assert.ok(open.piston.moleculeCount < 48);
 
-  assert.equal(balloonMass(garage.balance, 'left'), balloonMass(garage.balance, 'right'));
-  assert.ok(balloonMass(garage.balance, 'left') > balloonMass({ leftPopped: true }, 'left'));
-
-  const stillLevel = judgeBalance(garage);
-  assert.equal(stillLevel.error, 'still-balanced');
-  assert.equal(stillLevel.garage.station, 1);
-
-  const popped = popBalloon(garage, 'left');
-  const bothGone = judgeBalance(popBalloon(popped.garage, 'right').garage);
-  assert.equal(bothGone.error, 'air-gone');
-  assert.equal(bothGone.tilt, 0);
-  assert.equal(bothGone.garage.station, 1);
-
-  const recovered = judgeBalance(popBalloon(resetStation(bothGone.garage), 'right').garage);
-  assert.equal(recovered.error, null);
-  assert.equal(recovered.tilt, -1);
-  assert.equal(recovered.garage.station, 2);
-  assert.deepEqual(recovered.garage.cleared, ['cup', 'balance']);
+  const rel = releasePiston(open.state);
+  assert.equal(rel.rebounded, false);
+  assert.equal(rel.state.pistonVolumePct, 35);
 });
 
-test('a balloon engine needs enough compressed air, bursts if overpumped, and can relaunch', () => {
-  const ready = createGarage();
-  ready.station = 2;
-  ready.cleared = ['cup', 'balance'];
+test('tire pump increases molecules and pressure monotonically, warns on overpressure, and safety-relieves', () => {
+  const flat = computeAirPhysics({ rig: 'tire', tirePumps: 0 });
+  const opt = computeAirPhysics({ rig: 'tire', tirePumps: 8 });
+  const red = computeAirPhysics({ rig: 'tire', tirePumps: TIRE_OVERPRESSURE_PUMPS });
 
-  const empty = launchRocket(ready);
-  assert.equal(empty.error, 'no-air');
-  assert.equal(empty.distance, 0);
-  assert.equal(empty.garage.complete, false);
+  assert.equal(flat.tire.statusKey, 'tire_flat');
+  assert.equal(flat.tire.pressureKpa, P0_KPA);
+  assert.equal(opt.tire.statusKey, 'tire_optimal');
+  assert.ok(opt.tire.pressureKpa > flat.tire.pressureKpa);
+  assert.ok(opt.tire.fullness > flat.tire.fullness);
+  assert.equal(red.tire.overpressure, true);
+  assert.equal(red.tire.statusKey, 'tire_overpressure');
 
-  let pumped = ready;
-  for (let i = 0; i < 3; i += 1) pumped = pumpRocket(pumped).garage;
-  const short = launchRocket(pumped);
-  assert.equal(short.error, 'too-short');
-  assert.equal(short.distance, 3);
-  assert.ok(short.distance < TRACK_LENGTH);
+  // Pumping at max triggers safe relief valve rather than jamming
+  const atMax = pumpTire({ rig: 'tire', tirePumps: TIRE_MAX_PUMPS });
+  assert.equal(atMax.relieved, true);
+  assert.equal(atMax.state.tirePumps, TIRE_SAFE_RELIEF_PUMPS);
 
-  let burstState = ready;
-  for (let i = 0; i < BURST_AT; i += 1) burstState = pumpRocket(burstState).garage;
-  assert.equal(burstState.rocket.burst, true);
-  assert.equal(burstState.rocket.pumps, 0);
-  const popped = launchRocket(burstState);
-  assert.equal(popped.error, 'burst');
+  const vented = ventTire(opt.state, 3);
+  assert.equal(vented.tirePumps, 5);
+  assert.equal(ventTire(opt.state).tirePumps, 0);
+});
 
-  const reset = resetStation(popped.garage);
-  let full = setNozzle(reset, 'small').garage;
-  for (let i = 0; i < TRACK_LENGTH; i += 1) full = pumpRocket(full).garage;
-  const won = launchRocket(full);
-  assert.equal(won.error, null);
-  assert.equal(won.distance, TRACK_LENGTH);
-  assert.equal(won.duration, TRACK_LENGTH);
-  assert.equal(won.thrust, 1);
-  assert.equal(won.garage.complete, true);
-  assert.deepEqual(won.garage.cleared, ['cup', 'balance', 'rocket']);
+test('thermal expansion rig increases balloon volume and molecular speed with temperature', () => {
+  const ice = computeAirPhysics({ rig: 'thermal', temperatureC: 0 });
+  const room = computeAirPhysics({ rig: 'thermal', temperatureC: 22 });
+  const hot = computeAirPhysics({ rig: 'thermal', temperatureC: 85 });
+
+  assert.equal(ice.thermal.bathKey, 'ice');
+  assert.equal(ice.thermal.statusKey, 'thermal_cold');
+  assert.equal(room.thermal.bathKey, 'room');
+  assert.equal(room.thermal.balloonVolumeRatio, 1);
+  assert.equal(hot.thermal.bathKey, 'hot');
+  assert.equal(hot.thermal.statusKey, 'thermal_hot');
+
+  assert.ok(ice.thermal.balloonVolumeRatio < room.thermal.balloonVolumeRatio);
+  assert.ok(hot.thermal.balloonVolumeRatio > room.thermal.balloonVolumeRatio);
+  assert.ok(hot.thermal.speedFactor > room.thermal.speedFactor);
+  assert.ok(ice.thermal.speedFactor < room.thermal.speedFactor);
+  assert.ok(hot.thermal.pressureKpa > ice.thermal.pressureKpa);
+});
+
+test('normalizeState clamps invalid inputs and log snapshots serialize cleanly', () => {
+  const clamped = normalizeState({
+    rig: 'invalid',
+    pistonVolumePct: 5,
+    tirePumps: 99,
+    temperatureC: -40,
+  });
+  assert.equal(clamped.rig, 'piston');
+  assert.equal(clamped.pistonVolumePct, 25);
+  assert.equal(clamped.tirePumps, TIRE_MAX_PUMPS);
+  assert.equal(clamped.temperatureC, 0);
+
+  const snap = createLogSnapshot(computeAirPhysics({ rig: 'thermal', temperatureC: 85 }));
+  const raw = serializeLogs([snap]);
+  const parsed = deserializeLogs(raw);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].rig, 'thermal');
+  assert.equal(parsed[0].pressureKpa, snap.pressureKpa);
+  assert.deepEqual(deserializeLogs('bad-json'), []);
 });

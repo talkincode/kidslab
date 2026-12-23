@@ -1,720 +1,823 @@
 import {
-  NOZZLES,
-  STATIONS,
-  TRACK_LENGTH,
-  balloonMass,
-  createGarage,
-  dipCup,
-  judgeBalance,
-  launchRocket,
-  popBalloon,
-  pumpRocket,
-  resetStation,
-  setNozzle,
-} from './air-model.js';
+  THERMAL_BATHS,
+  computeAirPhysics,
+  createDefaultState,
+  createLogSnapshot,
+  deserializeLogs,
+  normalizeState,
+  pumpTire,
+  releasePiston,
+  serializeLogs,
+  ventTire,
+} from './model.mjs';
+import { createAirGarageScene } from './scene.js';
+import { createAirAudio } from './audio.js';
 
-const SAVE_KEY = 'kidslab.air-garage';
-const SOUND_KEY = 'kidslab.sound.muted';
+const STORAGE_STATE_KEY = 'kidslab.air-garage.state.v3';
+const STORAGE_LOGS_KEY = 'kidslab.air-garage.logs.v3';
+const LANG_KEY = 'kidslab.lang';
+const THEME_KEY = 'kidslab.theme';
+
+const $ = (id) => document.getElementById(id);
 
 const I18N = {
   zh: {
-    doc: '🎈 空气车库 · KidsLab',
+    pageTitle: '🎈 空气车库 · KidsLab',
     back: '返回平台',
     title: '空气车库',
-    soundOff: '关闭声音',
-    soundOn: '打开声音',
-    themeLabel: '切换主题',
-    routeLabel: '实验工位',
-    sceneCanvas: '空气实验动画',
-    readoutLabel: '实验读数',
-    eyebrow: '只烧空气的改装车间',
-    hint: '给我一点提示',
-    reset: '这一关重来',
-    complete: '空气车库通关啦！',
-    certEyebrow: '空气技师认证',
-    certTitle: '空气车库通关啦！',
-    certText: '看不见的空气会占地方、有重量，还能把车子推过终点。',
-    again: '再开一间车库',
-    airEscaped: '空气从斜口跑光了，纸巾湿了。竖直再试。',
-    stillBalanced: '两边一样重，天平还是平的。',
-    airGone: '两只气球都瘪了，空气跑光，天平又平了。',
-    noAir: '气球是瘪的，车子一步也没动。',
-    tooShort: '气不够，车子没跑到终点。',
-    burst: '打太满，气球砰地炸了！',
-    dipStraight: '竖直扣下去',
-    dipTilt: '斜着扣下去',
-    popLeft: '扎破左边',
-    popRight: '扎破右边',
-    weigh: '看天平',
-    pump: '打一下气',
-    launch: '放车上赛道',
-    tissueDry: '干燥',
-    tissueWet: '湿了',
-    cupAbove: '在水面',
-    cupIn: '在水里',
-    notTried: '还没试',
-    airInside: '空气占着',
-    airLeft: '空气跑了',
-    massUnit: '格',
-    pumpsUnit: '下',
-    tiltLeft: '左边更重',
-    tiltRight: '右边更重',
-    tiltLevel: '平衡',
-    burstLabel: '炸了',
-    missions: [
+    demoStart: '完整演示',
+    demoStop: '退出演示',
+    demoAuto: '自动播放中',
+    demoPaused: '已暂停 · 点下一步继续',
+    demoTagWhat: '这是什么',
+    demoTagPlay: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '完成演示',
+    drawerBtn: '操控台',
+    noglTitle: '当前浏览器暂不支持 WebGL 3D',
+    noglBody: '请使用最新版 Chrome、Edge 或 Safari 打开空气车库。',
+    hudPressure: '当前气压',
+    hudAtm: '相对大气压',
+    hudCollision: '分子撞击率',
+    hudStatusLbl: '气压状态',
+    viewOverview: '车库全景',
+    viewRig: '实验特写',
+    viewMolecules: '分子微观',
+    viewGauge: '气压表',
+    secRig: '1. 选择 3D 气压实验台',
+    rigPiston: '活塞压缩',
+    rigTire: '轮胎打气',
+    rigThermal: '热胀冷缩',
+    toggleParticles: '微粒透视（显示高速撞击的空气分子）',
+    secCtrl: '2. 实时操控台',
+    btnSeal: '🔒 堵住气口',
+    btnVent: '💨 拔掉塞子',
+    lblVolume: '气缸体积（压缩活塞）',
+    lblRebound: '弹性反推力',
+    btnRebound: '⤴ 松手看活塞回弹',
+    btnPump: '⬆️ 用力打气 (+1)',
+    btnTireVent: '💨 放气阀',
+    lblPumps: '已打气次数',
+    lblInflation: '轮胎饱满度',
+    bathIce: '❄️ 冰水 0°C',
+    bathRoom: '🌡️ 室温 22°C',
+    bathHot: '🔥 热水 85°C',
+    lblTemp: '水浴温度',
+    lblBalloonVol: '气球体积倍率',
+    secDiag: '3. 科学气压诊断',
+    secLogs: '4. 实验记录',
+    saveLog: '记录本次',
+    clearLog: '清空',
+    logEmpty: '还没有实验记录，试试压缩活塞、打气或调温后点击“记录本次”。',
+    pumpUnit: '次',
+    tireWarnHigh: '⚠️ 已进入高压红区！继续充气会触发自动安全泄压阀，避免爆胎。',
+    tireWarnRelief: '🛡️ 安全泄压阀已自动开启！气压已回落到安全骑行区间。',
+    lblRigPiston: '透明大活塞压缩舱',
+    lblRigTire: '自行车轮胎打气站',
+    lblRigThermal: '热胀冷缩气球台',
+    statuses: {
+      piston_idle: {
+        badge: '标准大气压',
+        title: '密闭气缸处于 1 atm 平衡状态',
+        body: '虽然看不见空气，但缸内满是不断乱撞的空气分子。试着拖动滑块向下压缩活塞，观察分子如何变密、气压表如何飙升！',
+      },
+      piston_compressed: {
+        badge: '压缩升压中',
+        title: '体积变小，空气分子撞击更频繁！',
+        body: '堵住气口后，分子总数不变但活动空间缩小，单位面积内撞击缸壁的次数成倍增加（玻意耳定律 P ∝ 1/V）。点击“松手看活塞回弹”感受压缩空气的弹力！',
+      },
+      piston_high_pressure: {
+        badge: '高压强弹性',
+        title: '高压红区！压缩空气蕴含强大弹性反推力',
+        body: '体积被压缩到不到三分之一，气压已超过 3 倍大气压！缸壁泛起橙红压力光晕，这就是气动工具和减震器的核心原理。',
+      },
+      piston_open_idle: {
+        badge: '气口已打开',
+        title: '塞子已拔掉，气缸与外界大气连通',
+        body: '现在向下推活塞试试看：空气分子会从底部喷嘴呼啸跑出，气压表会不会上升呢？',
+      },
+      piston_vented: {
+        badge: '放气无弹力',
+        title: '空气跑出去了，气压维持 101.3 kPa！',
+        body: '因为气口没堵住，压缩时空气分子直接从喷嘴逃逸，缸内分子密度不变，所以没有压缩弹力，松手活塞也不会回弹。',
+      },
+      tire_flat: {
+        badge: '轮胎全瘪',
+        title: '轮胎里只有 1 atm 的常压空气',
+        body: '胎内外气压相等，支撑不住自行车重量。点击“用力打气”往内胎充进更多空气分子吧！',
+      },
+      tire_soft: {
+        badge: '气压偏低',
+        title: '轮胎正在鼓起来，但还偏软',
+        body: '每按一次打气筒，就有更多空气分子涌入密闭内胎，分子撞击胎壁越来越频繁。继续打气到 6–12 次进入最佳骑行胎压！',
+      },
+      tire_optimal: {
+        badge: '最佳骑行胎压',
+        title: '轮胎饱满坚挺，弹性减震刚刚好！',
+        body: '内胎分子密度适中，气压达到 2.5–4.1 atm，既能稳稳撑起车身，又保留了压缩空气的弹性缓冲。',
+      },
+      tire_overpressure: {
+        badge: '高压警告红区',
+        title: '胎压过高！请使用放气阀或注意安全泄压',
+        body: '分子塞得太密，胎壁承受极大撞击力。继续打气将触发自动安全泄压阀保护轮胎，也可以点“放气阀”手动降压。',
+      },
+      thermal_room: {
+        badge: '室温平衡 22°C',
+        title: '室温下气球与烧瓶处于平衡状态',
+        body: '试着把烧瓶浸入“热水 85°C”或“冰水 0°C”，看看空气分子运动快慢如何改变气球大小！',
+      },
+      thermal_cold: {
+        badge: '遇冷收缩',
+        title: '冰水降温：分子变慢，气球明显瘪缩！',
+        body: '低温让空气分子热运动明显变慢（发光分子变成冰蓝色），撞击气球内壁的力度减弱，外界大气压把气球压小了。',
+      },
+      thermal_hot: {
+        badge: '受热膨胀',
+        title: '热水升温：分子飞奔，气球大幅鼓起！',
+        body: '高温让空气分子获得更多动能、运动速度肉眼可见地加快（发光分子变橙红），猛烈撞击把气球撑得鼓鼓的（查理定律 V ∝ T）。',
+      },
+    },
+    demoSteps: [
       {
-        name: '纸巾潜水',
-        label: '工位 1 / 3 · 杯子',
-        title: '把杯子竖直扣进水里',
-        text: '杯底有一张纸巾。把它扣进水里。',
-        hint: '杯子要开口朝下、竖直压进去。斜了，里面的空气就会跑掉。',
-        stage: '纸巾藏在杯底',
-        win: '纸巾还是干的！空气占着地方。',
-        readA: '纸巾',
-        readB: '杯子',
-        readC: '发现',
+        title: '认识 3D 空气车库与“看不见的空气分子”',
+        what: '你眼前是透明大活塞压缩舱，缸内闪耀的小球代表肉眼看不见的空气分子，它们正以每秒数百米的速度不停撞击缸壁，产生约 101.3 kPa 的标准大气压。',
+        play: '先看看右侧气压表稳稳指在 101 kPa；你也可以随时拖动画面旋转视角，或点击下一步看压缩实验。',
       },
       {
-        name: '气球天平',
-        label: '工位 2 / 3 · 天平',
-        title: '扎破一只气球',
-        text: '两只鼓气球一样重。扎破一只再看天平。',
-        hint: '只扎破一只。剩下那只还装着空气，会更重。',
-        stage: '两只气球正对着看',
-        win: '天平倾斜了！空气有重量。',
-        readA: '左边',
-        readB: '右边',
-        readC: '天平',
+        title: '堵住气口压缩活塞：体积越小，气压越大',
+        what: '现在底部红塞子堵住了气口，活塞把体积压到了 40%。空气分子跑不出去、挤在狭小空间里疯狂撞壁，气压飙升到 253 kPa，缸壁也泛起橙色压力光晕！',
+        play: '等演示结束或现在拖动“气缸体积”滑块，再点“松手看活塞回弹”，就能亲眼看到压缩空气的强大弹力。',
       },
       {
-        name: '气球赛车',
-        label: '工位 3 / 3 · 赛车',
-        title: '给赛车打满气',
-        text: '打够气再出发。喷嘴决定喷得猛还是喷得久。',
-        hint: '至少打 6 下。喷嘴越粗喷得越猛，气也越快用完。',
-        stage: '赛道等着被推过终点',
-        win: '压缩空气把车送过终点！',
-        readA: '打气',
-        readB: '推力',
-        readC: '续航',
+        title: '打开放气阀对比：空气跑出去就没有弹力了',
+        what: '同样压到 40% 体积，但我们拔掉了底部的塞子！空气分子从喷嘴呼啸逃逸，缸内分子不再拥挤，气压瞬间回到 101.3 kPa，松手也不会回弹。',
+        play: '对比“堵住气口”与“拔掉塞子”两种模式，就能明白：只有密闭的空气被压缩时，才会产生气压和弹力。',
+      },
+      {
+        title: '轮胎打气站：充进更多空气分子让轮胎鼓起来',
+        what: '这里是自行车轮胎打气站！通过立式打气筒压入 8 筒空气后，内胎里的分子数量大幅增加、撞击更密集，轮胎变得饱满坚挺，气压表升到最佳骑行区间。',
+        play: '点击“用力打气”听打气嗤嗤声并看轮胎鼓胀，也可以故意打到高压红区体验安全泄压阀，或点“放气阀”放气。',
+      },
+      {
+        title: '热胀冷缩与自由探索',
+        what: '最后是热胀冷缩实验台！烧瓶浸在 85°C 热水中，空气分子变成高速飞奔的橙红色小球，把气球撑得圆滚滚；若换成 0°C 冰水，分子变慢、气球立刻瘪缩。',
+        play: '演示即将结束！自由切换三大实验台，试试拖动温度滑块、开关“微粒透视”，把你的对比数据存进“实验记录”吧。',
       },
     ],
   },
   en: {
-    doc: '🎈 Air Garage · KidsLab',
-    back: 'Back to platform',
+    pageTitle: '🎈 Air Garage · KidsLab',
+    back: 'Platform',
     title: 'Air Garage',
-    soundOff: 'Turn sound off',
-    soundOn: 'Turn sound on',
-    themeLabel: 'Switch theme',
-    routeLabel: 'Lab stations',
-    sceneCanvas: 'Air experiment animation',
-    readoutLabel: 'Experiment readings',
-    eyebrow: 'A garage that runs on air',
-    hint: 'Give me a hint',
-    reset: 'Retry this station',
-    complete: 'Air garage complete!',
-    certEyebrow: 'Air mechanic certificate',
-    certTitle: 'Air garage complete!',
-    certText: 'Invisible air takes up space, has weight, and can push a car to the finish.',
-    again: 'Open another garage',
-    airEscaped: 'Air rushed out the tilt. The tissue is wet. Dip it straight.',
-    stillBalanced: 'Both sides still match, so the scale stays level.',
-    airGone: 'Both balloons are empty. The air is gone, and the scale is level again.',
-    noAir: 'The balloon is empty, so the car does not move.',
-    tooShort: 'Not enough air. The car stops short of the finish.',
-    burst: 'Too full! The balloon popped.',
-    dipStraight: 'Dip it straight',
-    dipTilt: 'Dip it tilted',
-    popLeft: 'Pop the left',
-    popRight: 'Pop the right',
-    weigh: 'Read the scale',
-    pump: 'Pump once',
-    launch: 'Launch the car',
-    tissueDry: 'dry',
-    tissueWet: 'wet',
-    cupAbove: 'above water',
-    cupIn: 'in water',
-    notTried: 'not yet',
-    airInside: 'air trapped',
-    airLeft: 'air escaped',
-    massUnit: 'tiles',
-    pumpsUnit: 'pumps',
-    tiltLeft: 'left heavier',
-    tiltRight: 'right heavier',
-    tiltLevel: 'level',
-    burstLabel: 'burst',
-    missions: [
+    demoStart: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    demoAuto: 'Auto-playing',
+    demoPaused: 'Paused · Click Next',
+    demoTagWhat: 'What is this',
+    demoTagPlay: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Finish',
+    drawerBtn: 'Controls',
+    noglTitle: 'WebGL 3D is unavailable',
+    noglBody: 'Please open Air Garage in a recent Chrome, Edge, or Safari browser.',
+    hudPressure: 'Pressure',
+    hudAtm: 'Relative Pressure',
+    hudCollision: 'Collision Rate',
+    hudStatusLbl: 'Status',
+    viewOverview: 'Garage View',
+    viewRig: 'Rig Close-up',
+    viewMolecules: 'Molecules',
+    viewGauge: 'Gauge',
+    secRig: '1. Choose 3D Air Rig',
+    rigPiston: 'Piston Rig',
+    rigTire: 'Tire Pump',
+    rigThermal: 'Thermal Lab',
+    toggleParticles: 'Particle X-Ray (show bouncing air molecules)',
+    secCtrl: '2. Live Controls',
+    btnSeal: '🔒 Plug Port',
+    btnVent: '💨 Open Vent',
+    lblVolume: 'Cylinder Volume (Compress)',
+    lblRebound: 'Elastic Rebound Force',
+    btnRebound: '⤴ Release & Watch Rebound',
+    btnPump: '⬆️ Pump Air (+1)',
+    btnTireVent: '💨 Release Valve',
+    lblPumps: 'Pump Strokes',
+    lblInflation: 'Tire Fullness',
+    bathIce: '❄️ Ice 0°C',
+    bathRoom: '🌡️ Room 22°C',
+    bathHot: '🔥 Hot 85°C',
+    lblTemp: 'Water Bath Temp',
+    lblBalloonVol: 'Balloon Volume Ratio',
+    secDiag: '3. Scientific Diagnosis',
+    secLogs: '4. Lab Log',
+    saveLog: 'Save Run',
+    clearLog: 'Clear',
+    logEmpty: 'No entries yet. Compress, pump, or heat air and click "Save Run".',
+    pumpUnit: 'x',
+    tireWarnHigh: '⚠️ High-pressure red zone! Pumping further triggers the safety relief valve.',
+    tireWarnRelief: '🛡️ Safety relief valve popped! Pressure dropped back to the safe riding zone.',
+    lblRigPiston: 'Glass Piston Rig',
+    lblRigTire: 'Bicycle Tire Pump Station',
+    lblRigThermal: 'Thermal Expansion Rig',
+    statuses: {
+      piston_idle: {
+        badge: '1 atm Standard',
+        title: 'Sealed cylinder balanced at 101.3 kPa',
+        body: 'Invisible air molecules constantly bounce off the walls. Drag the volume slider down to compress them and watch the 3D gauge climb!',
+      },
+      piston_compressed: {
+        badge: 'Compressed',
+        title: 'Smaller volume means faster wall collisions!',
+        body: 'With the port plugged, the same molecules crowd into less space (Boyle’s Law P ∝ 1/V). Click Release to watch the piston spring back!',
+      },
+      piston_high_pressure: {
+        badge: 'High Pressure',
+        title: 'Red Zone! Huge elastic rebound force stored',
+        body: 'Compressed below a third of its volume, pressure exceeds 3 atm and the glass glows coral-orange — just like pneumatic tools.',
+      },
+      piston_open_idle: {
+        badge: 'Vent Open',
+        title: 'Stopper removed — open to outside air',
+        body: 'Push the piston down now: air molecules escape through the brass nozzle instead of building up pressure.',
+      },
+      piston_vented: {
+        badge: 'Vented (No Spring)',
+        title: 'Air escaped — pressure stays at 101.3 kPa!',
+        body: 'Because the vent is open, molecules flow out during compression so density stays constant and there is zero rebound force.',
+      },
+      tire_flat: {
+        badge: 'Flat Tire',
+        title: 'Only 1 atm ambient air inside the tube',
+        body: 'With equal pressure inside and out, the tire is flat. Click Pump Air to pack more molecules into the inner tube!',
+      },
+      tire_soft: {
+        badge: 'Underinflated',
+        title: 'Filling up, still a bit soft',
+        body: 'Each pump stroke forces more molecules into the sealed tube. Keep pumping to 6–12 strokes for optimal riding firmness.',
+      },
+      tire_optimal: {
+        badge: 'Optimal Tire PSI',
+        title: 'Plump, firm, and ready to ride!',
+        body: 'Balanced molecular density (2.5–4.1 atm) supports the bicycle while giving bouncy air-cushion shock absorption.',
+      },
+      tire_overpressure: {
+        badge: 'Overpressure',
+        title: 'High-pressure red zone — vent or watch relief valve',
+        body: 'Too many molecules are slamming the tire walls. Use the release valve, or the built-in safety relief valve will protect the tire.',
+      },
+      thermal_room: {
+        badge: 'Room Temp 22°C',
+        title: 'Flask and balloon balanced at room temperature',
+        body: 'Switch to Hot 85°C or Ice 0°C to see how molecular speed expands or shrinks the latex balloon!',
+      },
+      thermal_cold: {
+        badge: 'Cold Contraction',
+        title: 'Ice bath: slower molecules, shrinking balloon!',
+        body: 'Cooling slows the molecules down (glowing icy blue), reducing wall impacts so outside air squeezes the balloon smaller.',
+      },
+      thermal_hot: {
+        badge: 'Heat Expansion',
+        title: 'Hot bath: zipping molecules inflate the balloon!',
+        body: 'Heating boosts molecular kinetic energy (glowing orange-red), pushing the elastic balloon much larger (Charles’s Law V ∝ T).',
+      },
+    },
+    demoSteps: [
       {
-        name: 'Tissue dive',
-        label: 'Station 1 / 3 · Cup',
-        title: 'Dip the cup straight into the water',
-        text: 'A tissue sits in the cup. Dip it into the water.',
-        hint: 'Keep the open end down and go in straight. Tilt, and the air inside escapes.',
-        stage: 'The tissue hides in the cup',
-        win: 'The tissue is still dry! Air inside the cup is taking up the space.',
-        readA: 'Tissue',
-        readB: 'Cup',
-        readC: 'Finding',
+        title: 'Meet the 3D Air Garage & Invisible Molecules',
+        what: 'This glass piston rig shows glowing spheres representing invisible air molecules bouncing off the walls to create 101.3 kPa atmospheric pressure.',
+        play: 'Check the brass 3D gauge pointing near 101 kPa. Drag anywhere to orbit, or click Next to compress the air.',
       },
       {
-        name: 'Balloon scale',
-        label: 'Station 2 / 3 · Scale',
-        title: 'Pop just one balloon',
-        text: 'Two puffed balloons match. Pop one, then read the scale.',
-        hint: 'Pop only one. The balloon that still holds air is heavier.',
-        stage: 'Two balloons face each other',
-        win: 'The scale tips! Invisible air really has weight.',
-        readA: 'Left',
-        readB: 'Right',
-        readC: 'Scale',
+        title: 'Plug & Compress: Less Volume, Higher Pressure',
+        what: 'With the red stopper sealing the nozzle, compressing to 40% volume crowds the molecules together so pressure jumps to 253 kPa!',
+        play: 'Try dragging the volume slider yourself and hitting Release to watch the compressed air bounce the piston back.',
       },
       {
-        name: 'Balloon racer',
-        label: 'Station 3 / 3 · Racer',
-        title: 'Pump the race car full',
-        text: 'Pump enough air, then go. The nozzle trades punch for lasting time.',
-        hint: 'Pump at least 6 times. A wider nozzle pushes harder, but the air is gone sooner.',
-        stage: 'The track waits for a finish',
-        win: 'Compressed air pushed the car past the finish!',
-        readA: 'Pumps',
-        readB: 'Thrust',
-        readC: 'Duration',
+        title: 'Open the Vent: Escaping Air Has No Spring',
+        what: 'At the same 40% volume with the stopper pulled out, molecules rush out of the nozzle and pressure drops straight back to 101.3 kPa.',
+        play: 'Compare Plug Port vs Open Vent to see why only trapped air builds elastic compression force.',
+      },
+      {
+        title: 'Tire Pump Station: Packing In More Molecules',
+        what: 'Pumping 8 strokes into the bicycle tire packs far more molecules into the tube, plumping up the tire into the optimal riding pressure zone.',
+        play: 'Click Pump Air to watch the 3D pump stroke and molecules multiply, or use the release valve to let air out.',
+      },
+      {
+        title: 'Thermal Expansion & Free Exploration',
+        what: 'In the 85°C hot bath, air molecules zip rapidly in orange-red and inflate the latex balloon; in 0°C ice water they slow down and the balloon shrinks.',
+        play: 'Demo complete! Switch freely among all 3 rigs, toggle Particle X-Ray, and save your measurements to the Lab Log.',
       },
     ],
   },
 };
 
-const els = {
-  backBtn: document.getElementById('backBtn'),
-  soundBtn: document.getElementById('soundBtn'),
-  themeBtn: document.getElementById('themeBtn'),
-  langBtn: document.getElementById('langBtn'),
-  route: document.getElementById('route'),
-  tip: document.getElementById('tip'),
-  stageLabel: document.getElementById('stageLabel'),
-  sceneBadge: document.getElementById('sceneBadge'),
-  canvas: document.getElementById('garageCanvas'),
-  stepCount: document.getElementById('stepCount'),
-  missionTitle: document.getElementById('missionTitle'),
-  missionText: document.getElementById('missionText'),
-  readout: document.getElementById('readout'),
-  readLabelA: document.getElementById('readLabelA'),
-  readValueA: document.getElementById('readValueA'),
-  readLabelB: document.getElementById('readLabelB'),
-  readValueB: document.getElementById('readValueB'),
-  readLabelC: document.getElementById('readLabelC'),
-  readValueC: document.getElementById('readValueC'),
-  controlZone: document.getElementById('controlZone'),
-  status: document.getElementById('status'),
-  hintBtn: document.getElementById('hintBtn'),
-  resetBtn: document.getElementById('resetBtn'),
-  celebration: document.getElementById('celebration'),
-  againBtn: document.getElementById('againBtn'),
-};
+const DEMO_CONFIGS = [
+  { view: 'overview',  state: { rig: 'piston', pistonVolumePct: 100, pistonSealed: true, particleView: true } },
+  { view: 'rig',       state: { rig: 'piston', pistonVolumePct: 40,  pistonSealed: true, particleView: true } },
+  { view: 'molecules', state: { rig: 'piston', pistonVolumePct: 40,  pistonSealed: false, particleView: true } },
+  { view: 'rig',       state: { rig: 'tire',   tirePumps: 8,         particleView: true } },
+  { view: 'overview',  state: { rig: 'thermal', temperatureC: 85,    particleView: true } },
+];
 
-let t = (key) => key;
-let activeLang = 'zh';
-let muted = localStorage.getItem(SOUND_KEY) === 'true';
-let audioContext = null;
-let garage = createGarage();
-let showHint = false;
-let feedback = '';
-let feedbackKind = '';
+// =========================================================================
+// App State & Persistence
+// =========================================================================
+let state = createDefaultState();
+let logs = [];
+let currentView = 'overview';
+let panelOpen = false;
+let safetyRelievedNotice = false;
+let exploredRigs = new Set(['piston']);
 
-function currentIndex() {
-  return Math.min(garage.station, STATIONS.length - 1);
+let demoActive = false;
+let demoStep = 0;
+let demoPaused = false;
+let demoTimer = null;
+let demoPreSnapshot = null;
+
+function getLang() {
+  const saved = localStorage.getItem(LANG_KEY);
+  return saved === 'en' ? 'en' : 'zh';
 }
 
-function missionFor(index = currentIndex()) {
-  return I18N[activeLang].missions[index];
+function setLang(lang) {
+  localStorage.setItem(LANG_KEY, lang);
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
 }
 
-function setFeedback(message, kind = '') {
-  feedback = message;
-  feedbackKind = kind;
+function getTheme() {
+  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
 }
 
-function restore() {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (!raw) return;
+function setTheme(theme) {
+  localStorage.setItem(THEME_KEY, theme);
+  document.documentElement.dataset.theme = theme;
+}
+
+function t(key) {
+  const dict = I18N[getLang()] || I18N.zh;
+  return dict[key] ?? key;
+}
+
+function loadSaved() {
+  setLang(getLang());
+  setTheme(getTheme());
   try {
-    const saved = JSON.parse(raw);
-    if (!saved?.garage || !Number.isInteger(saved.garage.station)
-      || saved.garage.station < 0 || saved.garage.station > STATIONS.length
-      || !Array.isArray(saved.garage.cleared)) {
-      throw new TypeError('invalid saved air-garage state');
-    }
-    garage = {
-      ...createGarage(),
-      ...saved.garage,
-      cleared: [...saved.garage.cleared],
-      cup: { ...createGarage().cup, ...(saved.garage.cup || {}) },
-      balance: { ...createGarage().balance, ...(saved.garage.balance || {}) },
-      rocket: { ...createGarage().rocket, ...(saved.garage.rocket || {}) },
-    };
-    feedback = saved.feedback || '';
-    feedbackKind = saved.feedbackKind || '';
-  } catch {
-    localStorage.removeItem(SAVE_KEY);
-    feedback = 'Saved garage was invalid and was reset.';
-    feedbackKind = 'is-error';
+    const raw = localStorage.getItem(STORAGE_STATE_KEY);
+    if (raw) state = normalizeState(JSON.parse(raw));
+  } catch { /* ignore */ }
+  logs = deserializeLogs(localStorage.getItem(STORAGE_LOGS_KEY));
+  exploredRigs.add(state.rig);
+}
+
+function persistState() {
+  if (demoActive) return;
+  try {
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+  } catch { /* ignore */ }
+}
+
+function persistLogs() {
+  try {
+    localStorage.setItem(STORAGE_LOGS_KEY, serializeLogs(logs));
+  } catch { /* ignore */ }
+}
+
+function markProgressIfReady() {
+  if (demoActive) return;
+  if (exploredRigs.size >= 3 && window.KidsLab?.progress) {
+    try {
+      window.KidsLab.progress.complete('air-garage');
+    } catch { /* ignore */ }
   }
 }
 
-function save() {
-  localStorage.setItem(SAVE_KEY, JSON.stringify({ garage, feedback, feedbackKind }));
+// =========================================================================
+// Guided Demo Controller (kidslab-3d compliant)
+// =========================================================================
+function clearDemoTimer() {
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
+  }
 }
 
-function applyResult(result, { success, errorMap, track }) {
-  garage = result.garage;
-  showHint = false;
-  window.cool?.stage('level2');
-  if (track) window.cool?.track(track);
-  if (result.error) {
-    setFeedback(t(errorMap[result.error] || 'reset'), 'is-error');
-    playSound(result.error === 'burst' ? 'burst' : 'error');
-  } else {
-    setFeedback(success, 'is-win');
-    if (garage.complete) {
-      window.cool?.complete?.();
-      playSound('complete');
-    } else {
-      playSound('success');
-    }
-  }
-  save();
-  render();
-  if (garage.complete) requestAnimationFrame(() => els.againBtn.focus());
-}
-
-function renderRoute() {
-  els.route.innerHTML = STATIONS.map((name, index) => {
-    const cleared = garage.cleared.includes(name);
-    const current = index === currentIndex() && !garage.complete;
-    return `<li><button type="button" data-route="${index}" disabled aria-current="${current ? 'step' : 'false'}" class="${cleared ? 'is-cleared' : ''}" aria-label="${missionFor(index).name}">${cleared ? '✓' : index + 1}</button></li>`;
-  }).join('');
-}
-
-function renderControls(mission) {
-  const kind = STATIONS[currentIndex()];
-  if (kind === 'cup') {
-    els.controlZone.innerHTML = `
-      <span class="choice-label">${mission.text}</span>
-      <div class="choices choices--2">
-        <button class="choice" id="dipStraightBtn" type="button">${t('dipStraight')}</button>
-        <button class="choice" id="dipTiltBtn" type="button">${t('dipTilt')}</button>
-      </div>`;
-    els.controlZone.querySelector('#dipStraightBtn').addEventListener('click', () => {
-      applyResult(dipCup(garage, { tilt: false }), {
-        success: missionFor(0).win,
-        errorMap: { 'air-escaped': 'airEscaped' },
-        track: 'dip-cup',
-      });
-    });
-    els.controlZone.querySelector('#dipTiltBtn').addEventListener('click', () => {
-      applyResult(dipCup(garage, { tilt: true }), {
-        success: missionFor(0).win,
-        errorMap: { 'air-escaped': 'airEscaped' },
-        track: 'dip-cup',
-      });
-    });
-    return;
-  }
-
-  if (kind === 'balance') {
-    els.controlZone.innerHTML = `
-      <span class="choice-label">${mission.text}</span>
-      <div class="choices">
-        <button class="choice" id="popLeftBtn" type="button" aria-pressed="${garage.balance.leftPopped}">${t('popLeft')}</button>
-        <button class="choice" id="popRightBtn" type="button" aria-pressed="${garage.balance.rightPopped}">${t('popRight')}</button>
-      </div>
-      <button class="primary" id="weighBtn" type="button">${t('weigh')}</button>`;
-    els.controlZone.querySelector('#popLeftBtn').addEventListener('click', () => {
-      garage = popBalloon(garage, 'left').garage;
-      setFeedback('');
-      playSound('pop');
-      window.cool?.track('pop-balloon');
-      save();
-      render();
-    });
-    els.controlZone.querySelector('#popRightBtn').addEventListener('click', () => {
-      garage = popBalloon(garage, 'right').garage;
-      setFeedback('');
-      playSound('pop');
-      window.cool?.track('pop-balloon');
-      save();
-      render();
-    });
-    els.controlZone.querySelector('#weighBtn').addEventListener('click', () => {
-      applyResult(judgeBalance(garage), {
-        success: missionFor(1).win,
-        errorMap: { 'still-balanced': 'stillBalanced', 'air-gone': 'airGone' },
-        track: 'weigh-balloons',
-      });
-    });
-    return;
-  }
-
-  els.controlZone.innerHTML = `
-    <span class="choice-label">${mission.select || mission.text}</span>
-    <div class="choices">
-      ${['small', 'medium', 'large'].map((nozzle) => `<button class="choice" type="button" data-nozzle="${nozzle}" aria-pressed="${garage.rocket.nozzle === nozzle}">${nozzle === 'small' ? (activeLang === 'zh' ? '细喷嘴' : 'Narrow') : nozzle === 'medium' ? (activeLang === 'zh' ? '中喷嘴' : 'Medium') : (activeLang === 'zh' ? '粗喷嘴' : 'Wide')}</button>`).join('')}
-    </div>
-    <button class="choice" id="pumpBtn" type="button">${t('pump')}</button>
-    <button class="primary" id="launchBtn" type="button">${t('launch')}</button>`;
-  els.controlZone.querySelectorAll('[data-nozzle]').forEach((button) => {
-    button.addEventListener('click', () => {
-      garage = setNozzle(garage, button.dataset.nozzle).garage;
-      setFeedback('');
-      playSound('select');
-      save();
-      render();
-    });
-  });
-  els.controlZone.querySelector('#pumpBtn').addEventListener('click', () => {
-    const result = pumpRocket(garage);
-    garage = result.garage;
-    showHint = false;
-    window.cool?.track('pump-balloon');
-    if (result.error === 'burst') {
-      setFeedback(t('burst'), 'is-error');
-      playSound('burst');
-    } else {
-      setFeedback('');
-      playSound('pump');
-    }
-    save();
-    render();
-  });
-  els.controlZone.querySelector('#launchBtn').addEventListener('click', () => {
-    applyResult(launchRocket(garage), {
-      success: missionFor(2).win,
-      errorMap: { 'no-air': 'noAir', 'too-short': 'tooShort', burst: 'burst' },
-      track: 'launch-car',
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || demoPaused) return;
+  // Double rAF before scheduling 7.5s timer so 3D frame settles cleanly
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!demoActive || demoPaused) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || demoPaused) return;
+        if (demoStep < DEMO_CONFIGS.length - 1) {
+          applyDemoStep(demoStep + 1, { manual: false });
+        } else {
+          exitDemo({ restore: true });
+        }
+      }, 7500);
     });
   });
 }
 
-function fillReadout(mission) {
-  els.readLabelA.textContent = mission.readA;
-  els.readLabelB.textContent = mission.readB;
-  els.readLabelC.textContent = mission.readC;
-  const kind = STATIONS[currentIndex()];
-  if (kind === 'cup') {
-    els.readValueA.textContent = garage.cup.tissueWet ? t('tissueWet') : t('tissueDry');
-    els.readValueB.textContent = garage.cup.inWater ? t('cupIn') : t('cupAbove');
-    els.readValueC.textContent = garage.cup.provenDry ? t('airInside') : garage.cup.tissueWet ? t('airLeft') : t('notTried');
-    return;
-  }
-  if (kind === 'balance') {
-    els.readValueA.textContent = `${balloonMass(garage.balance, 'left')} ${t('massUnit')}`;
-    els.readValueB.textContent = `${balloonMass(garage.balance, 'right')} ${t('massUnit')}`;
-    const left = balloonMass(garage.balance, 'left');
-    const right = balloonMass(garage.balance, 'right');
-    els.readValueC.textContent = left === right ? t('tiltLevel') : left > right ? t('tiltLeft') : t('tiltRight');
-    return;
-  }
-  const thrust = NOZZLES[garage.rocket.nozzle]?.thrust || 0;
-  els.readValueA.textContent = garage.rocket.burst ? t('burstLabel') : `${garage.rocket.pumps} ${t('pumpsUnit')}`;
-  els.readValueB.textContent = String(thrust);
-  els.readValueC.textContent = garage.rocket.pumps && thrust ? String(garage.rocket.pumps / thrust) : '0';
-}
-
-function render() {
-  const mission = missionFor();
-  document.title = t('doc');
-  els.backBtn.setAttribute('aria-label', t('back'));
-  els.langBtn.textContent = activeLang === 'zh' ? 'EN' : '中';
-  els.themeBtn.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙';
-  els.themeBtn.setAttribute('aria-label', t('themeLabel'));
-  els.soundBtn.textContent = muted ? '🔇' : '🔊';
-  els.soundBtn.setAttribute('aria-pressed', String(muted));
-  els.soundBtn.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-  els.route.setAttribute('aria-label', t('routeLabel'));
-  els.canvas.setAttribute('aria-label', t('sceneCanvas'));
-  els.readout.setAttribute('aria-label', t('readoutLabel'));
-  els.tip.textContent = showHint ? mission.hint : mission.text;
-  els.hintBtn.setAttribute('aria-expanded', String(showHint));
-  els.stepCount.textContent = mission.label;
-  els.missionTitle.textContent = mission.title;
-  els.missionText.textContent = mission.text;
-  els.stageLabel.textContent = mission.name;
-  els.sceneBadge.textContent = mission.stage;
-  els.status.textContent = feedback;
-  els.status.className = `feedback ${feedbackKind}`;
-  fillReadout(mission);
-  renderRoute();
-  renderControls(mission);
-  els.celebration.hidden = !garage.complete;
-  draw();
-}
-
-function resetCurrent() {
-  garage = resetStation(garage);
-  showHint = false;
-  setFeedback('');
-  save();
-  render();
-  playSound('select');
-}
-
-function resetAll() {
-  garage = createGarage();
-  showHint = false;
-  setFeedback('');
-  window.cool?.progress?.clear();
-  save();
-  render();
-  playSound('select');
-}
-
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
-function drawBalloon(ctx, x, y, size, popped, color) {
-  if (popped) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x - size * .3, y - size * .2);
-    ctx.lineTo(x + size * .25, y + size * .15);
-    ctx.moveTo(x + size * .28, y - size * .18);
-    ctx.lineTo(x - size * .2, y + size * .2);
-    ctx.stroke();
-    return;
-  }
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y, size * .7, size, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x, y + size);
-  ctx.lineTo(x, y + size * 1.35);
-  ctx.stroke();
-}
-
-function drawCupScene(ctx, w, h) {
-  const waterTop = h * .46;
-  const tankX = w * .14;
-  const tankW = w * .72;
-  const tankH = h * .46;
-  ctx.fillStyle = cssVar('--wood');
-  roundRect(ctx, tankX - 10, waterTop + tankH - 18, tankW + 20, 28, 8);
-  ctx.fill();
-
-  const water = ctx.createLinearGradient(0, waterTop, 0, waterTop + tankH);
-  water.addColorStop(0, cssVar('--water'));
-  water.addColorStop(1, '#219ebc');
-  ctx.fillStyle = water;
-  roundRect(ctx, tankX, waterTop, tankW, tankH, 18);
-  ctx.fill();
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  const dipped = garage.cup.inWater;
-  const tilt = garage.cup.tilted ? -0.42 : 0;
-  const cupX = w * .5;
-  const cupY = dipped ? waterTop + h * .08 : h * .22;
-  ctx.save();
-  ctx.translate(cupX, cupY);
-  ctx.rotate(tilt);
-  ctx.fillStyle = 'rgba(255,255,255,.35)';
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-42, -8);
-  ctx.lineTo(-52, 78);
-  ctx.lineTo(52, 78);
-  ctx.lineTo(42, -8);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = garage.cup.tissueWet ? '#7ad' : '#f8f1e3';
-  roundRect(ctx, -22, 8, 44, 16, 5);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  if (garage.cup.tilted && garage.cup.inWater) {
-    ctx.fillStyle = 'rgba(255,255,255,.75)';
-    for (const [bx, by, br] of [[w * .57, waterTop + 24, 8], [w * .62, waterTop + 48, 6], [w * .54, waterTop + 64, 5]]) {
-      ctx.beginPath();
-      ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-}
-
-function drawBalanceScene(ctx, w, h) {
-  const midX = w * .5;
-  const fulcrumY = h * .68;
-  const left = balloonMass(garage.balance, 'left');
-  const right = balloonMass(garage.balance, 'right');
-  const tilt = left === right ? 0 : left > right ? -0.18 : 0.18;
-  ctx.fillStyle = cssVar('--wood');
-  ctx.beginPath();
-  ctx.moveTo(midX - 28, fulcrumY + 18);
-  ctx.lineTo(midX, fulcrumY - 18);
-  ctx.lineTo(midX + 28, fulcrumY + 18);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(midX, fulcrumY - 16);
-  ctx.rotate(tilt);
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 8;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-w * .28, 0);
-  ctx.lineTo(w * .28, 0);
-  ctx.stroke();
-  drawBalloon(ctx, -w * .26, -58, 36, garage.balance.leftPopped, cssVar('--rubber'));
-  drawBalloon(ctx, w * .26, -58, 36, garage.balance.rightPopped, cssVar('--accent-2'));
-  ctx.restore();
-}
-
-function drawRocketScene(ctx, w, h) {
-  const trackY = h * .72;
-  ctx.fillStyle = cssVar('--paper-2');
-  roundRect(ctx, w * .08, trackY, w * .84, 18, 8);
-  ctx.fill();
-  ctx.strokeStyle = cssVar('--line-strong');
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.setLineDash([10, 10]);
-  ctx.beginPath();
-  ctx.moveTo(w * .1, trackY + 9);
-  ctx.lineTo(w * .9, trackY + 9);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const progress = Math.min(1, (garage.rocket.distance || 0) / TRACK_LENGTH);
-  const carX = w * .16 + progress * w * .58;
-  const carY = trackY - 18;
-  ctx.fillStyle = cssVar('--accent');
-  roundRect(ctx, carX, carY - 18, 72, 28, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = cssVar('--ink');
-  ctx.beginPath();
-  ctx.arc(carX + 16, carY + 12, 8, 0, Math.PI * 2);
-  ctx.arc(carX + 54, carY + 12, 8, 0, Math.PI * 2);
-  ctx.fill();
-  const balloonX = carX - 6;
-  const balloonY = carY - 38;
-  drawBalloon(ctx, balloonX, balloonY, 22 + garage.rocket.pumps * 2, garage.rocket.burst, cssVar('--rubber'));
-  ctx.fillStyle = cssVar('--ok');
-  roundRect(ctx, w * .86, trackY - 26, 18, 36, 4);
-  ctx.fill();
-}
-
-function draw() {
-  const rect = els.canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const scale = Math.min(window.devicePixelRatio || 1, 2);
-  els.canvas.width = Math.round(rect.width * scale);
-  els.canvas.height = Math.round(rect.height * scale);
-  const ctx = els.canvas.getContext('2d');
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  const { width: w, height: h } = rect;
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, cssVar('--sky'));
-  sky.addColorStop(1, cssVar('--paper'));
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = cssVar('--accent-2');
-  ctx.beginPath();
-  ctx.arc(w * .82, h * .16, Math.min(w, h) * .08, 0, Math.PI * 2);
-  ctx.fill();
-
-  const kind = STATIONS[currentIndex()];
-  if (kind === 'cup') drawCupScene(ctx, w, h);
-  else if (kind === 'balance') drawBalanceScene(ctx, w, h);
-  else drawRocketScene(ctx, w, h);
-}
-
-function playTone(context, kind) {
-  const frequencies = {
-    select: 460, pump: 390, pop: 240, error: 165, burst: 120, success: 660, complete: 780,
+function startDemo() {
+  if (demoActive) return;
+  demoPreSnapshot = {
+    state: { ...state },
+    view: currentView,
+    panelOpen,
+    safetyRelievedNotice,
   };
-  const osc = context.createOscillator();
-  const gain = context.createGain();
-  const now = context.currentTime;
-  osc.type = kind === 'error' || kind === 'burst' ? 'sawtooth' : kind === 'pop' ? 'triangle' : 'sine';
-  osc.frequency.setValueAtTime(frequencies[kind] || 460, now);
-  if (kind === 'complete') osc.frequency.exponentialRampToValueAtTime(1040, now + .16);
-  if (kind === 'burst') osc.frequency.exponentialRampToValueAtTime(70, now + .2);
-  gain.gain.setValueAtTime(.0001, now);
-  gain.gain.exponentialRampToValueAtTime(kind === 'burst' ? .16 : .12, now + .018);
-  gain.gain.exponentialRampToValueAtTime(.0001, now + (kind === 'complete' || kind === 'burst' ? .35 : .18));
-  osc.connect(gain).connect(context.destination);
-  osc.start(now);
-  osc.stop(now + (kind === 'complete' || kind === 'burst' ? .37 : .2));
+  demoActive = true;
+  demoPaused = false;
+  safetyRelievedNotice = false;
+  // Auto-collapse mobile drawer when guided demo begins
+  if (window.innerWidth <= 900) {
+    panelOpen = false;
+    renderPanelDrawer();
+  }
+  applyDemoStep(0, { manual: false });
 }
 
-function playSound(kind) {
-  if (muted) return;
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!audioContext) audioContext = new AudioContextClass();
-    if (audioContext.state === 'suspended') {
-      audioContext.resume()
-        .then(() => playTone(audioContext, kind))
-        .catch(() => { audioContext = null; });
-    } else {
-      playTone(audioContext, kind);
-    }
-  } catch {
-    audioContext = null;
+function applyDemoStep(index, { manual = false } = {}) {
+  demoStep = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, index));
+  if (manual) {
+    demoPaused = true;
+    clearDemoTimer();
+  }
+  const cfg = DEMO_CONFIGS[demoStep];
+  state = normalizeState({ ...state, ...cfg.state });
+  currentView = cfg.view;
+  scene3d?.setView(currentView);
+  if (demoStep === 2) scene3d?.triggerVentPuff();
+  if (demoStep === 3) scene3d?.triggerPump();
+  renderAll();
+  renderDemoCard();
+  if (!demoPaused) scheduleDemoAdvance();
+}
+
+function exitDemo({ restore = true } = {}) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  demoPaused = false;
+  if (restore && demoPreSnapshot) {
+    state = normalizeState(demoPreSnapshot.state);
+    currentView = demoPreSnapshot.view;
+    panelOpen = demoPreSnapshot.panelOpen;
+    safetyRelievedNotice = demoPreSnapshot.safetyRelievedNotice;
+    scene3d?.setView(currentView);
+    renderPanelDrawer();
+  } else {
+    persistState();
+  }
+  demoPreSnapshot = null;
+  renderAll();
+  renderDemoCard();
+}
+
+function handoverIfDemo() {
+  if (demoActive) exitDemo({ restore: false });
+}
+
+// =========================================================================
+// Initialize 3D Scene & Audio
+// =========================================================================
+loadSaved();
+const audio = createAirAudio();
+const scene3d = createAirGarageScene($('airScene'), {
+  onInteract: () => handoverIfDemo(),
+});
+if (!scene3d) {
+  $('nogl').hidden = false;
+}
+
+// =========================================================================
+// UI Rendering
+// =========================================================================
+function renderPanelDrawer() {
+  $('panel').classList.toggle('is-open', panelOpen);
+  $('panelToggleBtn').setAttribute('aria-expanded', String(panelOpen));
+}
+
+function renderDemoCard() {
+  const card = $('demoCard');
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = demoActive ? t('demoStop') : t('demoStart');
+
+  if (!demoActive) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  const lang = getLang();
+  const steps = I18N[lang].demoSteps;
+  const stepData = steps[demoStep];
+  $('demoBadge').textContent = lang === 'zh'
+    ? `步骤 ${demoStep + 1} / ${steps.length}`
+    : `Step ${demoStep + 1} / ${steps.length}`;
+  $('demoTitle').textContent = stepData.title;
+  $('demoWhat').textContent = stepData.what;
+  $('demoPlay').textContent = stepData.play;
+  $('demoStatus').textContent = demoPaused ? t('demoPaused') : t('demoAuto');
+
+  const dots = $('demoDots').children;
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].classList.toggle('is-done', i < demoStep);
+    dots[i].classList.toggle('is-active', i === demoStep);
+  }
+  $('demoPrevBtn').disabled = demoStep === 0;
+  $('demoNextBtn').textContent = demoStep === steps.length - 1 ? t('demoFinish') : t('demoNext');
+}
+
+function renderLogs() {
+  $('logCount').textContent = String(logs.length);
+  const list = $('logList');
+  list.innerHTML = '';
+  if (logs.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'log-empty';
+    li.textContent = t('logEmpty');
+    list.appendChild(li);
+    return;
+  }
+  const dict = I18N[getLang()] || I18N.zh;
+  for (const entry of logs) {
+    const li = document.createElement('li');
+    li.className = 'log-item';
+    const rigLabel = entry.rig === 'piston'
+      ? dict.rigPiston
+      : entry.rig === 'tire'
+        ? dict.rigTire
+        : dict.rigThermal;
+    const left = document.createElement('span');
+    left.textContent = `${rigLabel} · ${entry.detail}`;
+    const right = document.createElement('b');
+    right.textContent = `${entry.pressureKpa} kPa`;
+    li.append(left, right);
+    list.appendChild(li);
   }
 }
 
-els.soundBtn.addEventListener('click', () => {
-  muted = !muted;
-  localStorage.setItem(SOUND_KEY, String(muted));
-  render();
-  if (!muted) playSound('select');
-});
-els.langBtn.addEventListener('click', () => window.cool.preferences.toggleLang());
-els.themeBtn.addEventListener('click', () => window.cool.preferences.toggleTheme());
-els.hintBtn.addEventListener('click', () => {
-  showHint = !showHint;
-  render();
-  playSound('select');
-});
-els.resetBtn.addEventListener('click', resetCurrent);
-els.againBtn.addEventListener('click', resetAll);
-window.addEventListener('resize', draw);
-window.addEventListener('themechange', draw);
+function renderAll() {
+  const result = computeAirPhysics(state);
+  const dict = I18N[getLang()] || I18N.zh;
+  const { piston, tire, thermal, active } = result;
 
-restore();
-window.cool.bindI18n(I18N, {
-  onChange({ t: translate, lang }) {
-    t = translate;
-    activeLang = lang;
-    render();
-  },
+  // HUD
+  $('hudPressure').textContent = `${active.pressureKpa.toFixed(1)} kPa`;
+  $('hudAtm').textContent = `${active.pressureAtm.toFixed(2)} atm · ${active.pressurePsi.toFixed(1)} PSI`;
+  $('hudCollision').textContent = `${active.collisionRate.toFixed(2)}×`;
+
+  const statusInfo = dict.statuses[active.statusKey] || dict.statuses.piston_idle;
+  $('hudStatus').textContent = statusInfo.badge;
+  const toneClass = `is-${active.tone}`;
+  const chip = $('hudStatusChip');
+  chip.classList.remove('is-ok', 'is-warn', 'is-bad');
+  chip.classList.add(toneClass);
+
+  // Rig tabs & visibility
+  document.querySelectorAll('[data-rig]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.rig === state.rig);
+  });
+  $('ctrlPiston').hidden = state.rig !== 'piston';
+  $('ctrlTire').hidden = state.rig !== 'tire';
+  $('ctrlThermal').hidden = state.rig !== 'thermal';
+  $('toggleParticles').checked = state.particleView;
+
+  // Piston controls
+  $('sealBtn').classList.toggle('is-active', state.pistonSealed);
+  $('ventBtn').classList.toggle('is-active', !state.pistonSealed);
+  $('pistonSlider').value = String(state.pistonVolumePct);
+  $('pistonVolVal').textContent = `${piston.volumePct}%`;
+  $('pistonForceVal').textContent = `${piston.reboundForceN.toFixed(1)} N`;
+  $('reboundBtn').disabled = !state.pistonSealed || state.pistonVolumePct >= 100;
+
+  // Tire controls
+  $('tirePumpVal').textContent = `${tire.pumps} ${dict.pumpUnit}`;
+  $('tireInflVal').textContent = `${tire.inflationPct}%`;
+  const warnEl = $('tireWarn');
+  if (safetyRelievedNotice) {
+    warnEl.hidden = false;
+    warnEl.textContent = dict.tireWarnRelief;
+  } else if (tire.overpressure) {
+    warnEl.hidden = false;
+    warnEl.textContent = dict.tireWarnHigh;
+  } else {
+    warnEl.hidden = true;
+  }
+
+  // Thermal controls
+  document.querySelectorAll('[data-bath]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.bath === thermal.bathKey);
+  });
+  $('tempSlider').value = String(state.temperatureC);
+  $('tempVal').textContent = `${thermal.tempC} °C`;
+  $('balloonVolVal').textContent = `${thermal.balloonVolumeRatio.toFixed(2)}×`;
+
+  // View preset pills
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === currentView);
+  });
+
+  // Diagnosis card
+  const diag = $('diagCard');
+  diag.classList.remove('is-ok', 'is-warn', 'is-bad');
+  diag.classList.add(toneClass);
+  $('diagTitle').textContent = statusInfo.title;
+  $('diagBody').textContent = statusInfo.body;
+
+  scene3d?.applyResult(result);
+  markProgressIfReady();
+}
+
+function renderChrome() {
+  const lang = getLang();
+  const dict = I18N[lang] || I18N.zh;
+  document.title = dict.pageTitle;
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.dataset.t;
+    if (dict[key]) el.textContent = dict[key];
+  });
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  const theme = getTheme();
+  $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('soundBtn').textContent = audio.enabled ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(audio.enabled));
+
+  scene3d?.setTheme(theme);
+  scene3d?.setLabels({
+    piston: dict.lblRigPiston,
+    tire: dict.lblRigTire,
+    thermal: dict.lblRigThermal,
+  });
+  renderAll();
+  renderLogs();
+  renderDemoCard();
+}
+
+// =========================================================================
+// Event Listeners
+// =========================================================================
+$('demoBtn').addEventListener('click', () => {
+  if (demoActive) exitDemo({ restore: true });
+  else startDemo();
 });
+$('demoCloseBtn').addEventListener('click', () => exitDemo({ restore: true }));
+$('demoPrevBtn').addEventListener('click', () => {
+  if (demoStep > 0) applyDemoStep(demoStep - 1, { manual: true });
+});
+$('demoNextBtn').addEventListener('click', () => {
+  if (demoStep < DEMO_CONFIGS.length - 1) applyDemoStep(demoStep + 1, { manual: true });
+  else exitDemo({ restore: true });
+});
+
+$('soundBtn').addEventListener('click', () => {
+  audio.setEnabled(!audio.enabled);
+  renderChrome();
+});
+$('themeBtn').addEventListener('click', () => {
+  setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  renderChrome();
+});
+$('langBtn').addEventListener('click', () => {
+  setLang(getLang() === 'zh' ? 'en' : 'zh');
+  renderChrome();
+});
+$('panelToggleBtn').addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  renderPanelDrawer();
+});
+
+// Camera views
+document.querySelectorAll('[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    handoverIfDemo();
+    currentView = btn.dataset.view;
+    scene3d?.setView(currentView);
+    renderAll();
+  });
+});
+
+// Rig switching
+document.querySelectorAll('[data-rig]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    handoverIfDemo();
+    state = normalizeState({ ...state, rig: btn.dataset.rig });
+    exploredRigs.add(state.rig);
+    safetyRelievedNotice = false;
+    persistState();
+    renderAll();
+  });
+});
+
+// Particle X-Ray toggle
+$('toggleParticles').addEventListener('change', (e) => {
+  handoverIfDemo();
+  state = normalizeState({ ...state, particleView: e.target.checked });
+  persistState();
+  renderAll();
+});
+
+// Rig 1: Piston events
+$('sealBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  state = normalizeState({ ...state, rig: 'piston', pistonSealed: true });
+  persistState();
+  renderAll();
+});
+$('ventBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  state = normalizeState({ ...state, rig: 'piston', pistonSealed: false });
+  scene3d?.triggerVentPuff();
+  audio.playVent();
+  persistState();
+  renderAll();
+});
+$('pistonSlider').addEventListener('input', (e) => {
+  handoverIfDemo();
+  state = normalizeState({ ...state, rig: 'piston', pistonVolumePct: Number(e.target.value) });
+  if (!state.pistonSealed) {
+    scene3d?.triggerVentPuff();
+  }
+  persistState();
+  renderAll();
+});
+$('reboundBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  const res = releasePiston(state);
+  state = res.state;
+  if (res.rebounded) {
+    scene3d?.triggerRebound();
+    audio.playRebound();
+  }
+  persistState();
+  renderAll();
+});
+
+// Rig 2: Tire events
+$('pumpBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  const res = pumpTire(state);
+  state = res.state;
+  safetyRelievedNotice = res.relieved;
+  scene3d?.triggerPump();
+  if (res.relieved) {
+    audio.playVent();
+  } else {
+    audio.playPump();
+    if (state.tirePumps >= 13) audio.playAlert();
+  }
+  persistState();
+  renderAll();
+});
+$('tireVentBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  state = ventTire(state, 3);
+  safetyRelievedNotice = false;
+  audio.playVent();
+  persistState();
+  renderAll();
+});
+
+// Rig 3: Thermal events
+document.querySelectorAll('[data-bath]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    handoverIfDemo();
+    const nextTemp = THERMAL_BATHS[btn.dataset.bath] ?? 22;
+    state = normalizeState({ ...state, rig: 'thermal', temperatureC: nextTemp });
+    audio.playWarmth(nextTemp >= 50);
+    persistState();
+    renderAll();
+  });
+});
+$('tempSlider').addEventListener('input', (e) => {
+  handoverIfDemo();
+  state = normalizeState({ ...state, rig: 'thermal', temperatureC: Number(e.target.value) });
+  persistState();
+  renderAll();
+});
+
+// Logs
+$('saveLogBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  const result = computeAirPhysics(state);
+  logs = [createLogSnapshot(result), ...logs].slice(0, 12);
+  persistLogs();
+  renderLogs();
+});
+$('clearLogBtn').addEventListener('click', () => {
+  handoverIfDemo();
+  logs = [];
+  persistLogs();
+  renderLogs();
+});
+
+// Boot
+renderChrome();
+renderPanelDrawer();

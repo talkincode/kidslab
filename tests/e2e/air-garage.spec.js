@@ -1,130 +1,178 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    missionFont: Number.parseFloat(getComputedStyle(document.querySelector('#missionText')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.missionFont).toBeGreaterThanOrEqual(16);
+function trackErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('requestfailed', (req) => {
+    errors.push(`requestfailed: ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+  });
+  return errors;
 }
 
-test.describe('air garage', () => {
+test.describe('air-garage 3D pressure & thermal workshop', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.air-garage');
-      localStorage.removeItem('kidslab.progress.air-garage');
+      if (!sessionStorage.getItem('kidslab.e2e.air-garage.inited')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        sessionStorage.setItem('kidslab.e2e.air-garage.inited', '1');
+      }
     });
+  });
+
+  test('loads 3D scene cleanly and tests piston, tire pump, thermal expansion, particle toggle, theme & language', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
     await page.goto('/courseware/air-garage/');
-  });
 
-  test('recovers from a wet tissue, empty scale, and burst engine, then finishes the garage', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '把杯子竖直扣进水里' })).toBeVisible();
+    await expect(page.locator('#airScene')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudPressure')).toContainText('101.3 kPa');
 
-    await page.locator('#dipTiltBtn').click();
-    await expect(page.locator('#status')).toContainText('空气从斜口跑光了');
-    await expect(page.getByRole('heading', { name: '把杯子竖直扣进水里' })).toBeVisible();
-    await expect(page.locator('#readValueA')).toHaveText('湿了');
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+    if (isMobile) await drawerBtn.click();
 
-    await page.locator('#dipStraightBtn').click();
-    await expect(page.getByRole('heading', { name: '扎破一只气球' })).toBeVisible();
-    await expect(page.locator('#status')).toContainText('纸巾还是干的');
+    // 1. Piston Rig: sealed compression raises pressure -> open vent drops back to 101.3 kPa
+    await page.locator('#pistonSlider').fill('40');
+    await page.locator('#pistonSlider').dispatchEvent('input');
+    await expect(page.locator('#hudPressure')).toContainText('253.2 kPa');
+    await expect(page.locator('#hudStatus')).toContainText('压缩升压中');
 
-    await page.locator('#weighBtn').click();
-    await expect(page.locator('#status')).toContainText('天平还是平的');
+    // Open vent -> air escapes, pressure returns to 101.3 kPa
+    await page.locator('#ventBtn').click();
+    await expect(page.locator('#hudPressure')).toContainText('101.3 kPa');
+    await expect(page.locator('#hudStatus')).toContainText('放气无弹力');
 
-    await page.locator('#popLeftBtn').click();
-    await page.locator('#popRightBtn').click();
-    await page.locator('#weighBtn').click();
-    await expect(page.locator('#status')).toContainText('空气跑光');
-    await expect(page.getByRole('heading', { name: '扎破一只气球' })).toBeVisible();
+    // Plug port again and release piston to rebound back to 100%
+    await page.locator('#sealBtn').click();
+    await expect(page.locator('#hudPressure')).toContainText('253.2 kPa');
+    await page.locator('#reboundBtn').click();
+    await expect(page.locator('#hudPressure')).toContainText('101.3 kPa');
 
-    await page.locator('#resetBtn').click();
-    await page.locator('#popRightBtn').click();
-    await page.locator('#weighBtn').click();
-    await expect(page.getByRole('heading', { name: '给赛车打满气' })).toBeVisible();
-    await expect(page.locator('#status')).toContainText('天平倾斜了');
-
-    await page.locator('#launchBtn').click();
-    await expect(page.locator('#status')).toContainText('气球是瘪的');
-
+    // 2. Tire Pump Station: pumping raises pressure & fullness; venting reduces it
+    await page.locator('[data-rig="tire"]').click();
+    await expect(page.locator('#ctrlTire')).toBeVisible();
+    const initialPressureText = await page.locator('#hudPressure').textContent();
     await page.locator('#pumpBtn').click();
     await page.locator('#pumpBtn').click();
     await page.locator('#pumpBtn').click();
-    await page.locator('#launchBtn').click();
-    await expect(page.locator('#status')).toContainText('没跑到终点');
+    await page.locator('#pumpBtn').click();
+    await expect(page.locator('#hudPressure')).not.toHaveText(initialPressureText);
+    await expect(page.locator('#hudStatus')).toContainText('最佳骑行胎压');
 
-    await page.locator('#resetBtn').click();
-    for (let i = 0; i < 7; i += 1) await page.locator('#pumpBtn').click();
-    await expect(page.locator('#status')).toContainText('气球砰地炸了');
+    await page.locator('#tireVentBtn').click();
+    await expect(page.locator('#tirePumpVal')).toContainText('3');
 
-    await page.locator('#resetBtn').click();
-    await page.locator('[data-nozzle="small"]').click();
-    for (let i = 0; i < 6; i += 1) await page.locator('#pumpBtn').click();
-    await page.locator('#launchBtn').click();
-    await expect(page.locator('#certTitle')).toHaveText('空气车库通关啦！');
-    await expect(page.locator('#celebration')).toBeVisible();
-    await expect(page.locator('#againBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.air-garage') || 'null')?.status)).toBe('completed');
-  });
+    // 3. Thermal Expansion Rig: hot water inflates balloon, ice water shrinks it
+    await page.locator('[data-rig="thermal"]').click();
+    await expect(page.locator('#ctrlThermal')).toBeVisible();
+    await page.locator('[data-bath="hot"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('受热膨胀');
+    await expect(page.locator('#balloonVolVal')).toContainText('1.68×');
 
-  test('restores a partially completed garage and can reset the current station', async ({ page }) => {
-    await page.locator('#dipStraightBtn').click();
-    await expect(page.getByRole('heading', { name: '扎破一只气球' })).toBeVisible();
+    await page.locator('[data-bath="ice"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('遇冷收缩');
+    await expect(page.locator('#balloonVolVal')).toContainText('0.76×');
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.air-garage'));
-    expect(saved).toBeTruthy();
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.air-garage', payload);
-    }, saved);
-    await page.reload();
-    await expect(page.getByRole('heading', { name: '扎破一只气球' })).toBeVisible();
-    await expect(page.locator('[data-route="0"]')).toHaveClass(/is-cleared/);
+    // Toggle Particle X-Ray OFF and ON
+    await page.locator('#toggleParticles').uncheck();
+    await expect(page.locator('#toggleParticles')).not.toBeChecked();
+    await page.locator('#toggleParticles').check();
+    await expect(page.locator('#toggleParticles')).toBeChecked();
 
-    await page.evaluate(() => {
-      localStorage.setItem('kidslab.progress.air-garage', JSON.stringify({ status: 'played' }));
-    });
-    await page.locator('#resetBtn').click();
-    await expect(page.getByRole('heading', { name: '扎破一只气球' })).toBeVisible();
-    await expect(page.locator('#readValueC')).toHaveText('平衡');
-  });
+    // Save experiment log and verify persistence across reload
+    await page.locator('#saveLogBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // Camera preset, theme, and bilingual language switch
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-view="gauge"]').click();
+    await expect(page.locator('[data-view="gauge"]')).toHaveClass(/is-active/);
+
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Dip the cup straight into the water' })).toBeVisible();
-    await expect(page.locator('#route')).toHaveAttribute('aria-label', 'Lab stations');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expect(page.locator('#backBtn')).toHaveAttribute('aria-label', 'Back to platform');
-    await expect(page.locator('#garageCanvas')).toHaveAttribute('aria-label', 'Air experiment animation');
-    await expect(page.locator('#readout')).toHaveAttribute('aria-label', 'Experiment readings');
-    await expectFitsViewport(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#hudStatus')).toContainText('Cold Contraction');
+
+    await page.reload();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('5-step guided demo steps, non-overlap, handover, and clean restore', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
+    await page.goto('/courseware/air-garage/');
+
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+
+    // Set a known pre-demo state: Thermal rig at ice bath (0°C)
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-rig="thermal"]').click();
+    await page.locator('[data-bath="ice"]').click();
+    await expect(page.locator('#hudStatus')).toContainText('遇冷收缩');
+
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#hudPressure')).toContainText('101.3 kPa');
+
+    if (isMobile) {
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    } else {
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(panelBox).not.toBeNull();
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(panelBox.x + 2);
+    }
+
+    // Step 2: Sealed piston compressed to 40%
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoStatus')).toContainText('暂停');
+    await expect(page.locator('#hudPressure')).toContainText('253.2 kPa');
+
+    // Step 3: Open vent comparison -> drops to 101.3 kPa
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#hudPressure')).toContainText('101.3 kPa');
+
+    // Step 4: Tire pump station (8 strokes)
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#hudStatus')).toContainText('最佳骑行胎压');
+
+    // Step 5: Thermal hot bath (85°C)
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('#hudStatus')).toContainText('受热膨胀');
+
+    // Exit demo -> restores pre-demo ice bath cleanly without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudStatus')).toContainText('遇冷收缩');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    // Re-enter demo and verify smooth user handover via camera preset click
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoNextBtn').click(); // Step 2 (253.2 kPa)
+    await expect(page.locator('#hudPressure')).toContainText('253.2 kPa');
+    await page.locator('[data-view="overview"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudPressure')).toContainText('253.2 kPa');
+
+    expect(errors).toEqual([]);
   });
 });

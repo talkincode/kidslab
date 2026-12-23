@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T20:14:48.738Z",
+  "generatedAt": "2026-12-23T20:27:23.195Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -3614,8 +3614,8 @@
         "en": "Air Garage"
       },
       "description": {
-        "zh": "用杯子潜水、气球天平和气球赛车，亲手发现空气占地方、有重量，还能把车子推出去。",
-        "en": "Dive a cup, weigh balloons, and race a balloon car to see that air takes up space, has mass, and can push."
+        "zh": "走进 3D 机械空气车库，亲手压缩透明大活塞、给自行车轮胎打气、给气球做冷热水浴，透视看不见的空气分子与气压奥秘。",
+        "en": "Step into a 3D maker air garage: compress a glass piston, pump a bicycle tire, and heat or chill a balloon to see invisible air molecules and pressure at work."
       },
       "category": "science",
       "levels": [
@@ -3627,9 +3627,10 @@
       ],
       "tags": [
         "空气",
+        "分子运动",
         "质量",
-        "观察",
-        "实验"
+        "实验",
+        "3D"
       ],
       "icon": "🎈",
       "order": 69,
@@ -3645,6 +3646,10 @@
         "air occupies space",
         "balloon",
         "气球",
+        "Particle Model",
+        "particles",
+        "粒子模型",
+        "molecular motion",
         "Mass",
         "mass",
         "质量",
@@ -3652,16 +3657,15 @@
         "grams",
         "balance",
         "天平",
-        "Observation",
-        "observation",
-        "五感",
-        "five senses",
-        "特征",
         "Experiment",
         "experiment",
         "simulation",
         "lab",
-        "模拟"
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
       ],
       "path": "courseware/air-garage/index.html"
     },
