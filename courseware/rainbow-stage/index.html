@@ -3,116 +3,234 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>彩虹舞台 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=a2c9483f" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <meta name="description" content="Three.js 3D 彩虹舞台：RGB 色光加色舞台、CMY 颜料减色调色台与玻璃三棱镜色散光谱实验台。" />
+  <meta name="color-scheme" content="light dark" />
+  <title>🌈 彩虹舞台 · KidsLab</title>
+  <link rel="stylesheet" href="style.css?v=4c25d5d4" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="rainbow-stage",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="rainbowScene" aria-label="3D 彩虹舞台光学实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 彩虹舞台，请换一个支持 WebGL 的浏览器再试。</p>
+
   <header class="bar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🌈</span> <span data-t="title">彩虹舞台</span></h1>
+    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+    <h1 class="bar__title">🌈 <span data-t="title">彩虹舞台</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="false" aria-label="sound">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false" aria-controls="panel">
+        🎛 <span data-t="controls">控制台</span>
+      </button>
     </div>
   </header>
 
-  <main class="course">
-    <section class="mission card">
-      <div class="mission__badge" aria-hidden="true"><small>ACT</small><strong id="missionNumber">01</strong></div>
-      <div class="mission__copy">
-        <p id="missionKicker">第一幕 · 加色灯光</p>
-        <h2 id="missionTitle">把三束色光叠成白色</h2>
-        <p id="missionText">点亮红、绿、蓝聚光灯，让三束光在主唱脚下重合。</p>
+  <section class="hud" aria-live="polite">
+    <div class="hud__row">
+      <span class="hud__badge" id="hudMode">色光加色</span>
+      <span class="hud__swatch" id="hudSwatch" aria-hidden="true"></span>
+      <strong class="hud__result" id="hudResult">纯白光</strong>
+      <span class="hud__meta" id="hudMeta">RGB 100/100/100</span>
+    </div>
+    <p class="hud__coach" id="hudCoach">红、绿、蓝三束色光越叠加越明亮，等量重合可合成纯白光。</p>
+  </section>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__step" id="demoStepBadge">步骤 1 / 5</span>
+      <div class="demo-card__progress" id="demoProgress" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <nav class="mission-nav" id="missionNav" aria-label="舞台任务"></nav>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="close">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识 3D 彩虹舞台与 RGB 聚光灯</h2>
+    <div class="demo-card__grid">
+      <div class="demo-card__box">
+        <span class="demo-card__tag demo-card__tag--what" data-t="demoWhatTag">这是什么</span>
+        <p id="demoWhat"></p>
+      </div>
+      <div class="demo-card__box">
+        <span class="demo-card__tag demo-card__tag--how" data-t="demoHowTag">怎么玩</span>
+        <p id="demoHow"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="camera views">
+    <button class="view-btn is-active" type="button" data-view="stage" data-t="viewStage">全景舞台</button>
+    <button class="view-btn" type="button" data-view="backdrop" data-t="viewBackdrop">幕布正面</button>
+    <button class="view-btn" type="button" data-view="prism" data-t="viewPrism">棱镜特写</button>
+    <button class="view-btn" type="button" data-view="top" data-t="viewTop">俯视光路</button>
+  </nav>
+
+  <aside class="panel" id="panel" aria-label="optical controls">
+    <div class="panel__head">
+      <strong data-t="panelTitle">光学舞台控制台</strong>
+      <button class="panel__close" id="panelCloseBtn" type="button" aria-label="close">✕</button>
+    </div>
+
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab is-active" type="button" role="tab" aria-selected="true" data-mode="rgb" data-t="modeRgb">💡 色光 RGB</button>
+      <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="cmy" data-t="modeCmy">🎨 颜料 CMY</button>
+      <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="prism" data-t="modePrism">🔺 三棱镜</button>
+    </div>
+
+    <!-- Pane 1: RGB Additive -->
+    <div class="pane" id="paneRgb">
+      <div class="preset-grid">
+        <button class="chip-btn" type="button" data-rgb-preset="white" data-t="rgbWhite">纯白聚光</button>
+        <button class="chip-btn" type="button" data-rgb-preset="yellow" data-t="rgbYellow">暖黄舞台</button>
+        <button class="chip-btn" type="button" data-rgb-preset="cyan" data-t="rgbCyan">梦幻青光</button>
+        <button class="chip-btn" type="button" data-rgb-preset="magenta" data-t="rgbMagenta">品红派对</button>
+        <button class="chip-btn" type="button" data-rgb-preset="venn" data-t="rgbVenn">三色光斑</button>
+      </div>
+
+      <div class="slider-group">
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--r"></span><span data-t="chRed">红光 R</span><strong id="rgbRVal">100%</strong></span>
+          <input id="rgbR" type="range" min="0" max="100" step="1" value="100" />
+        </label>
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--g"></span><span data-t="chGreen">绿光 G</span><strong id="rgbGVal">100%</strong></span>
+          <input id="rgbG" type="range" min="0" max="100" step="1" value="100" />
+        </label>
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--b"></span><span data-t="chBlue">蓝光 B</span><strong id="rgbBVal">100%</strong></span>
+          <input id="rgbB" type="range" min="0" max="100" step="1" value="100" />
+        </label>
+        <label class="slider-row">
+          <span class="slider-row__head"><span data-t="rgbSpread">光斑交叠距离</span><strong id="rgbSpreadVal">34%</strong></span>
+          <input id="rgbSpread" type="range" min="0" max="100" step="1" value="34" />
+        </label>
+      </div>
+
+      <div class="result-card">
+        <div class="result-card__swatch" id="rgbMixSwatch"></div>
+        <div class="result-card__info">
+          <strong id="rgbMixName">纯白光</strong>
+          <small id="rgbMixFormula">#FFFFFF · 亮度 100%</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pane 2: CMY Subtractive -->
+    <div class="pane" id="paneCmy" hidden>
+      <div class="preset-grid">
+        <button class="chip-btn" type="button" data-cmy-preset="green" data-t="cmyGreen">青+黄=绿</button>
+        <button class="chip-btn" type="button" data-cmy-preset="red" data-t="cmyRed">品红+黄=红</button>
+        <button class="chip-btn" type="button" data-cmy-preset="blue" data-t="cmyBlue">青+品红=蓝</button>
+        <button class="chip-btn" type="button" data-cmy-preset="dark" data-t="cmyDark">三色趋黑</button>
+        <button class="chip-btn" type="button" data-cmy-preset="paper" data-t="cmyPaper">空白画布</button>
+      </div>
+
+      <div class="slider-group">
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--c"></span><span data-t="chCyan">青色颜料 C（吸收红光）</span><strong id="cmyCVal">100%</strong></span>
+          <input id="cmyC" type="range" min="0" max="100" step="1" value="100" />
+        </label>
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--m"></span><span data-t="chMagenta">品红颜料 M（吸收绿光）</span><strong id="cmyMVal">0%</strong></span>
+          <input id="cmyM" type="range" min="0" max="100" step="1" value="0" />
+        </label>
+        <label class="slider-row">
+          <span class="slider-row__head"><span class="dot dot--y"></span><span data-t="chYellow">黄色颜料 Y（吸收蓝光）</span><strong id="cmyYVal">100%</strong></span>
+          <input id="cmyY" type="range" min="0" max="100" step="1" value="100" />
+        </label>
+      </div>
+
+      <div class="result-card">
+        <div class="result-card__swatch" id="cmyMixSwatch"></div>
+        <div class="result-card__info">
+          <strong id="cmyMixName">鲜明绿色</strong>
+          <small id="cmyMixExplain">吸收红/蓝光 → 反射绿光</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pane 3: Prism Dispersion -->
+    <div class="pane" id="panePrism" hidden>
+      <div class="field-block">
+        <span class="field-label" data-t="prismMatLabel">棱镜玻璃材质</span>
+        <div class="seg-grid">
+          <button class="chip-btn" type="button" data-prism-mat="crown" data-t="matCrown">冕牌玻璃</button>
+          <button class="chip-btn" type="button" data-prism-mat="crystal" data-t="matCrystal">水晶</button>
+          <button class="chip-btn is-active" type="button" data-prism-mat="flint" data-t="matFlint">燧石玻璃</button>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <label class="slider-row">
+          <span class="slider-row__head"><span data-t="prismAngleLabel">白光入射角</span><strong id="prismAngleVal">48°</strong></span>
+          <input id="prismAngle" type="range" min="26" max="72" step="1" value="48" />
+        </label>
+      </div>
+
+      <div class="field-block">
+        <span class="field-label" data-t="prismFilterLabel">前置滤光片</span>
+        <div class="seg-grid">
+          <button class="chip-btn is-active" type="button" data-prism-filter="white" data-t="fltWhite">白光全谱</button>
+          <button class="chip-btn" type="button" data-prism-filter="rg" data-t="fltRg">仅红绿</button>
+          <button class="chip-btn" type="button" data-prism-filter="bv" data-t="fltBv">仅蓝紫</button>
+        </div>
+      </div>
+
+      <div class="prism-stats">
+        <div class="stat-pill">
+          <span data-t="statSpread">色散展开角</span>
+          <strong id="prismSpreadVal">5.62°</strong>
+        </div>
+        <div class="stat-pill">
+          <span data-t="statBands">可见光带</span>
+          <strong id="prismBandsVal">7 / 7</strong>
+        </div>
+        <div class="stat-pill">
+          <span data-t="statRed">红光偏折</span>
+          <strong id="prismRedVal">49.4°</strong>
+        </div>
+        <div class="stat-pill">
+          <span data-t="statViolet">紫光偏折</span>
+          <strong id="prismVioletVal">55.0°</strong>
+        </div>
+      </div>
+    </div>
+
+    <section class="logbook">
+      <div class="logbook__head">
+        <span>📝 <span data-t="logTitle">配色与光谱快照</span> (<span id="logCount">0</span>)</span>
+        <div class="logbook__btns">
+          <button class="mini-btn" id="snapshotBtn" type="button" data-t="logSave">记录</button>
+          <button class="mini-btn" id="clearLogBtn" type="button" data-t="logClear">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
     </section>
+  </aside>
 
-    <section class="workspace">
-      <section class="stage card">
-        <div class="stage__hud">
-          <p class="status" id="status" role="status" aria-live="polite">先点亮一盏聚光灯，看看颜色怎样叠加。</p>
-          <div class="live-sign" aria-hidden="true"><i></i><span>LIVE</span></div>
-        </div>
-        <div class="canvas-shell" id="canvasShell">
-          <canvas id="stageCanvas" aria-label="彩虹舞台实验画面"></canvas>
-          <div class="result-card" aria-live="polite">
-            <span id="resultLabel">舞台光色</span>
-            <strong id="resultName">黑暗</strong>
-            <small id="resultFormula">R 0 · G 0 · B 0</small>
-          </div>
-        </div>
-      </section>
-
-      <aside class="console card">
-        <div class="console__head">
-          <div>
-            <p id="consoleKicker">LIGHT DESK / 灯光台</p>
-            <strong id="consoleTitle">三色聚光灯</strong>
-          </div>
-          <span class="crew-pass" aria-hidden="true">CREW</span>
-        </div>
-
-        <section class="control-panel" id="lightPanel">
-          <p class="control-label" data-t="chooseLights">点亮色光</p>
-          <div class="light-controls">
-            <button class="color-btn color-btn--red" data-light="red" type="button" aria-pressed="false"><i></i><span data-t="redLight">红光</span></button>
-            <button class="color-btn color-btn--green" data-light="green" type="button" aria-pressed="false"><i></i><span data-t="greenLight">绿光</span></button>
-            <button class="color-btn color-btn--blue" data-light="blue" type="button" aria-pressed="false"><i></i><span data-t="blueLight">蓝光</span></button>
-          </div>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="lightTarget">用三盏灯做出白光</b></div>
-        </section>
-
-        <section class="control-panel" id="paintPanel" hidden>
-          <p class="control-label" data-t="choosePigments">倒入颜料</p>
-          <div class="paint-controls">
-            <button class="paint-btn paint-btn--cyan" data-pigment="cyan" type="button" aria-pressed="false"><i></i><span data-t="cyanPaint">青色</span></button>
-            <button class="paint-btn paint-btn--yellow" data-pigment="yellow" type="button" aria-pressed="false"><i></i><span data-t="yellowPaint">黄色</span></button>
-            <button class="paint-btn paint-btn--magenta" data-pigment="magenta" type="button" aria-pressed="false"><i></i><span data-t="magentaPaint">品红</span></button>
-          </div>
-          <button class="reset-link" id="clearPaintBtn" type="button" data-t="clearPaint">清空调色桶</button>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="paintTarget">只用两种颜料调出绿色</b></div>
-        </section>
-
-        <section class="control-panel" id="prismPanel" hidden>
-          <label for="prismSlider">
-            <span data-t="prismAngle">棱镜角度</span>
-            <strong id="prismAngleLabel">偏左</strong>
-          </label>
-          <input id="prismSlider" type="range" min="1" max="5" step="1" value="1" />
-          <div class="range-labels" aria-hidden="true"><span data-t="left">左</span><span data-t="right">右</span></div>
-          <button class="action action--shine" id="shineBtn" type="button"><span aria-hidden="true">✦</span> <span data-t="shine">打开白光</span></button>
-          <div class="target"><span data-t="target">演出目标</span><b data-t="prismTarget">让整条彩虹落进幕布框</b></div>
-        </section>
-
-        <div class="lesson-card">
-          <span aria-hidden="true" id="lessonIcon">＋</span>
-          <p id="lessonText">色光越叠越亮；红、绿、蓝三束光能一起组成白光。</p>
-        </div>
-
-        <div class="console__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-          <button class="action action--check" id="checkBtn" type="button"><span aria-hidden="true">✓</span> <span data-t="check">检查演出</span></button>
-          <button class="action action--next" id="nextBtn" type="button" hidden><span data-t="next">下一幕</span> <span aria-hidden="true">→</span></button>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="rainbow-crown" aria-hidden="true"><i></i><i></i><i></i></div>
-      <p data-t="finalKicker">三幕灯光实验全部完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">青蛙音乐节亮起来了！</h2>
-      <p data-t="finalText">你用加色光合出白色，用减色颜料留下绿色，还把白光里藏着的彩虹展开了。</p>
-      <button class="action action--check" id="playAgainBtn" type="button" data-t="playAgain">再办一场音乐节</button>
-    </section>
-  </div>
-
-  <script src="main.js?v=35a69c1d"></script>
+  <script type="module" src="main.js?v=125683c9"></script>
 </body>
 </html>

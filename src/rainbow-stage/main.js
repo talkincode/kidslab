@@ -1,884 +1,750 @@
-(() => {
-  'use strict';
+import {
+  createInitialState,
+  cloneState,
+  setMode,
+  setRgb,
+  applyRgbPreset,
+  setCmy,
+  applyCmyPreset,
+  setPrism,
+  computeRgbMix,
+  computeCmyMix,
+  computePrismSpectrum,
+  buildSnapshotEntry,
+  appendLog,
+  clearLogs,
+} from './model.mjs';
+import { createRainbowScene } from './scene.js';
+import { createAudioEngine } from './audio.js';
 
-  const I18N = {
-    zh: {
-      doc: '彩虹舞台 · KidsLab',
-      back: '返回平台',
-      title: '彩虹舞台',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      themeLabel: '切换主题',
-      missionsLabel: '舞台任务',
-      canvasLabel: '彩虹舞台实验画面',
-      lockedMission: '先完成前一幕',
-      missionLabel: (n, title) => `第 ${n} 幕：${title}`,
-      target: '演出目标',
-      chooseLights: '点亮色光',
-      redLight: '红光',
-      greenLight: '绿光',
-      blueLight: '蓝光',
-      lightTarget: '用三盏灯做出白光',
-      choosePigments: '倒入颜料',
-      cyanPaint: '青色',
-      yellowPaint: '黄色',
-      magentaPaint: '品红',
-      clearPaint: '清空调色桶',
-      paintTarget: '只用两种颜料调出绿色',
-      prismAngle: '棱镜角度',
-      left: '左',
-      right: '右',
-      shine: '打开白光',
-      prismTarget: '让整条彩虹落进幕布框',
-      hint: '轻提示',
-      check: '检查演出',
-      next: '下一幕',
-      finalKicker: '三幕灯光实验全部完成',
-      finalTitle: '青蛙音乐节亮起来了！',
-      finalText: '你用加色光合出白色，用减色颜料留下绿色，还把白光里藏着的彩虹展开了。',
-      playAgain: '再办一场音乐节',
-      act1Kicker: '第一幕 · 加色灯光',
-      act1Title: '把三束色光叠成白色',
-      act1Text: '点亮红、绿、蓝聚光灯，让三束光在主唱脚下重合。',
-      act1Console: '三色聚光灯',
-      act1Lesson: '色光越叠越亮；红、绿、蓝三束光能一起组成白光。',
-      act1Ready: '先点亮一盏聚光灯，看看颜色怎样叠加。',
-      act1Hint: '白光不是没有颜色。试着让红、绿、蓝三盏灯一起亮。',
-      act1Empty: '还没有灯亮。先点一盏色灯，再检查舞台。',
-      act1Wrong: '舞台还不是白色。还有色光没有加入重合区。',
-      act1Done: '白光出现了！红、绿、蓝三束色光在这里一起发亮。',
-      act2Kicker: '第二幕 · 减色颜料',
-      act2Title: '从颜料里留下绿色',
-      act2Text: '青色会拿走红光，黄色会拿走蓝光；找出留下绿色的两桶颜料。',
-      act2Console: '海报调色桶',
-      act2Lesson: '颜料会吸收一部分光。青色加黄色主要留下能反射进眼睛的绿光。',
-      act2Ready: '选两桶颜料倒进调色桶，目标是绿色。',
-      act2Hint: '青色主要拿走红光，黄色主要拿走蓝光。中间还剩哪种光？',
-      act2Empty: '调色桶还是空的。先倒入两种颜料。',
-      act2Count: '这张海报只准用两种颜料。可以点已选颜料取消。',
-      act2Wrong: '这组颜料没有留下绿色。看看青色和黄色各自拿走了什么。',
-      act2Done: '绿色调好了！青色和黄色共同吸收别的光，主要留下绿光。',
-      act3Kicker: '第三幕 · 棱镜压轴',
-      act3Title: '把白光里的彩虹展开',
-      act3Text: '转动三棱镜，再打开白光，让七条彩带完整落进右侧幕布。',
-      act3Console: '棱镜追光台',
-      act3Lesson: '棱镜让不同波长的光偏折不同：红光通常偏得少，紫光偏得多。',
-      act3Ready: '先打开白光，再转动棱镜寻找幕布中心。',
-      act3Hint: '彩带落得太高就把角度向右调；目标在刻度正中间。',
-      act3NeedShine: '白光还没打开。先让光穿过三棱镜。',
-      act3Wrong: '彩带还没落进幕布框。根据落点方向调整棱镜。',
-      act3Done: '整条光谱进框了！白光里的不同颜色被棱镜依次展开。',
-      dark: '黑暗',
-      white: '白光',
-      red: '红色',
-      green: '绿色',
-      blue: '蓝色',
-      yellow: '黄色',
-      cyan: '青色',
-      magenta: '品红',
-      mixedLight: '混合色光',
-      emptyBucket: '空桶',
-      mixedPaint: '混合颜料',
-      hiddenSpectrum: '等待白光',
-      spectrum: '可见光谱',
-      stageColor: '舞台光色',
-      posterColor: '海报颜料',
-      prismResult: '幕布读数',
-      angle1: '偏左',
-      angle2: '左中',
-      angle3: '正中',
-      angle4: '右中',
-      angle5: '偏右',
-    },
-    en: {
-      doc: 'Rainbow Stage · KidsLab',
-      back: 'Back to platform',
-      title: 'Rainbow Stage',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      themeLabel: 'Switch theme',
-      missionsLabel: 'Stage missions',
-      canvasLabel: 'Rainbow Stage experiment scene',
-      lockedMission: 'Finish the previous act first',
-      missionLabel: (n, title) => `Act ${n}: ${title}`,
-      target: 'Show target',
-      chooseLights: 'Switch on lights',
-      redLight: 'Red',
-      greenLight: 'Green',
-      blueLight: 'Blue',
-      lightTarget: 'Make white with all three lights',
-      choosePigments: 'Pour pigments',
-      cyanPaint: 'Cyan',
-      yellowPaint: 'Yellow',
-      magentaPaint: 'Magenta',
-      clearPaint: 'Empty the paint bucket',
-      paintTarget: 'Make green with only two pigments',
-      prismAngle: 'Prism angle',
-      left: 'Left',
-      right: 'Right',
-      shine: 'Switch on white light',
-      prismTarget: 'Land the full rainbow inside the screen',
-      hint: 'Small hint',
-      check: 'Check the show',
-      next: 'Next act',
-      finalKicker: 'ALL THREE LIGHT LABS COMPLETE',
-      finalTitle: 'The Frog Festival Is Glowing!',
-      finalText: 'You made white with additive light, left green with subtractive pigment, and unfolded the rainbow hidden inside white light.',
-      playAgain: 'Run another festival',
-      act1Kicker: 'ACT ONE · ADDITIVE LIGHT',
-      act1Title: 'Overlap Three Beams into White',
-      act1Text: 'Switch on red, green, and blue spotlights so all three overlap beneath the singer.',
-      act1Console: 'Three-color spotlights',
-      act1Lesson: 'Adding light makes the result brighter. Red, green, and blue light can combine into white.',
-      act1Ready: 'Switch on one spotlight and watch colors add together.',
-      act1Hint: 'White light is not an empty color. Try red, green, and blue together.',
-      act1Empty: 'No light is on yet. Switch on a color before checking.',
-      act1Wrong: 'The stage is not white yet. One or more beams are missing from the overlap.',
-      act1Done: 'White light! Red, green, and blue beams are all shining in the same place.',
-      act2Kicker: 'ACT TWO · SUBTRACTIVE PIGMENT',
-      act2Title: 'Leave Green in the Paint',
-      act2Text: 'Cyan takes away red light and yellow takes away blue. Find the pair that leaves green.',
-      act2Console: 'Poster paint bucket',
-      act2Lesson: 'Pigments absorb some light. Cyan plus yellow mainly leaves green light to reflect to your eyes.',
-      act2Ready: 'Pour two pigments into the bucket. Your target is green.',
-      act2Hint: 'Cyan mainly takes red away; yellow mainly takes blue away. Which light remains?',
-      act2Empty: 'The bucket is empty. Pour in two pigments first.',
-      act2Count: 'This poster allows exactly two pigments. Tap a selected one to remove it.',
-      act2Wrong: 'That pair does not leave green. Check what cyan and yellow each take away.',
-      act2Done: 'Green mixed! Cyan and yellow absorb other light and mainly leave green.',
-      act3Kicker: 'ACT THREE · PRISM FINALE',
-      act3Title: 'Unfold the Rainbow inside White Light',
-      act3Text: 'Turn the prism, switch on white light, and land all seven color ribbons on the screen.',
-      act3Console: 'Prism follow-spot',
-      act3Lesson: 'A prism bends wavelengths by different amounts: red usually bends less and violet more.',
-      act3Ready: 'Switch on white light, then turn the prism toward the screen center.',
-      act3Hint: 'If the rainbow lands too high, move the angle right. The target is the center mark.',
-      act3NeedShine: 'The white light is still off. Send it through the prism first.',
-      act3Wrong: 'The color ribbons miss the screen frame. Adjust the prism from the landing point.',
-      act3Done: 'The full spectrum is framed! The prism spread the colors inside white light.',
-      dark: 'Dark',
-      white: 'White light',
-      red: 'Red',
-      green: 'Green',
-      blue: 'Blue',
-      yellow: 'Yellow',
-      cyan: 'Cyan',
-      magenta: 'Magenta',
-      mixedLight: 'Mixed light',
-      emptyBucket: 'Empty bucket',
-      mixedPaint: 'Mixed pigment',
-      hiddenSpectrum: 'Light is off',
-      spectrum: 'Visible spectrum',
-      stageColor: 'Stage light',
-      posterColor: 'Poster paint',
-      prismResult: 'Screen reading',
-      angle1: 'Far left',
-      angle2: 'Center-left',
-      angle3: 'Centered',
-      angle4: 'Center-right',
-      angle5: 'Far right',
-    },
-  };
+const STORAGE_KEY = 'kidslab.rainbow-stage.v3';
 
-  const MISSIONS = [
-    {
-      kicker: 'act1Kicker',
-      title: 'act1Title',
-      text: 'act1Text',
-      console: 'act1Console',
-      lesson: 'act1Lesson',
-      ready: 'act1Ready',
-      hint: 'act1Hint',
-      icon: '＋',
+const I18N = {
+  zh: {
+    back: '返回平台',
+    title: '彩虹舞台',
+    controls: '控制台',
+    nogl: '浏览器暂时跑不了 3D 彩虹舞台，请换一个支持 WebGL 的浏览器再试。',
+    demoStart: '完整演示',
+    demoExit: '退出演示',
+    demoWhatTag: '这是什么',
+    demoHowTag: '怎么玩',
+    demoPrev: '← 上一步',
+    demoNext: '下一步 →',
+    demoFinish: '完成演示 ✓',
+    stepLabel: (i, n) => `步骤 ${i} / ${n}`,
+    viewStage: '全景舞台',
+    viewBackdrop: '幕布正面',
+    viewPrism: '棱镜特写',
+    viewTop: '俯视光路',
+    panelTitle: '光学舞台控制台',
+    modeRgb: '💡 色光 RGB',
+    modeCmy: '🎨 颜料 CMY',
+    modePrism: '🔺 三棱镜',
+    hudModeRgb: '色光加色',
+    hudModeCmy: '颜料减色',
+    hudModePrism: '棱镜色散',
+    rgbWhite: '纯白聚光',
+    rgbYellow: '暖黄舞台',
+    rgbCyan: '梦幻青光',
+    rgbMagenta: '品红派对',
+    rgbVenn: '三色光斑',
+    chRed: '红光 R',
+    chGreen: '绿光 G',
+    chBlue: '蓝光 B',
+    rgbSpread: '光斑交叠距离',
+    cmyGreen: '青+黄=绿',
+    cmyRed: '品红+黄=红',
+    cmyBlue: '青+品红=蓝',
+    cmyDark: '三色趋黑',
+    cmyPaper: '空白画布',
+    chCyan: '青色颜料 C（吸收红光）',
+    chMagenta: '品红颜料 M（吸收绿光）',
+    chYellow: '黄色颜料 Y（吸收蓝光）',
+    prismMatLabel: '棱镜玻璃材质',
+    matCrown: '冕牌玻璃',
+    matCrystal: '水晶',
+    matFlint: '燧石玻璃',
+    prismAngleLabel: '白光入射角',
+    prismFilterLabel: '前置滤光片',
+    fltWhite: '白光全谱',
+    fltRg: '仅红绿',
+    fltBv: '仅蓝紫',
+    statSpread: '色散展开角',
+    statBands: '可见光带',
+    statRed: '红光偏折',
+    statViolet: '紫光偏折',
+    logTitle: '配色与光谱快照',
+    logSave: '记录',
+    logClear: '清空',
+    rgbColors: {
+      dark: '熄灯暗场',
+      white: '纯白光',
+      yellow: '明亮黄光',
+      cyan: '清透青光',
+      magenta: '炫彩品红',
+      red: '纯红聚光',
+      green: '纯绿聚光',
+      blue: '纯蓝聚光',
+      warm: '暖色混合光',
+      cool: '冷色混合光',
+      custom: '自定义舞台光',
     },
-    {
-      kicker: 'act2Kicker',
-      title: 'act2Title',
-      text: 'act2Text',
-      console: 'act2Console',
-      lesson: 'act2Lesson',
-      ready: 'act2Ready',
-      hint: 'act2Hint',
-      icon: '−',
+    cmyColors: {
+      paper: '纯白画布',
+      charcoal: '深灰黑（吸收大部分光）',
+      green: '鲜明绿色',
+      red: '鲜明红色',
+      blue: '深邃蓝色',
+      cyan: '纯青颜料',
+      magenta: '纯品红颜料',
+      yellow: '纯黄颜料',
+      custom: '混合颜料',
     },
-    {
-      kicker: 'act3Kicker',
-      title: 'act3Title',
-      text: 'act3Text',
-      console: 'act3Console',
-      lesson: 'act3Lesson',
-      ready: 'act3Ready',
-      hint: 'act3Hint',
-      icon: '△',
+    rgbFormula: (mix) => `${mix.hex.toUpperCase()} · 相对亮度 ${mix.luminance}%`,
+    cmyExplain: (mix) => {
+      const chMap = { R: '红光', G: '绿光', B: '蓝光' };
+      const abs = mix.absorbed.length ? mix.absorbed.map((c) => chMap[c]).join('/') : '几乎不吸收';
+      const ref = mix.reflected.length ? mix.reflected.map((c) => chMap[c]).join('/') : '微弱反射';
+      return `吸收 ${abs} → 反射 ${ref}`;
     },
-  ];
+    coachRgb: '色光是「加色混合」：红、绿、蓝叠加得越多，舞台和小青蛙就越明亮。',
+    coachCmy: '颜料是「减色混合」：每种颜料都会吸收一部分色光，叠加越多反而越暗。',
+    coachPrism: '短波紫光折射率高于长波红光，经过三棱镜两次折射后展开成七色彩虹。',
+    prismSummary: (spec) => `${spec.visibleCount} 色彩带 · Δθ=${spec.angularSpreadDeg.toFixed(2)}°`,
+    prismMeta: (spec) => `入射 ${spec.incidentDeg}° · ${I18N.zh['mat' + spec.material[0].toUpperCase() + spec.material.slice(1)]}`,
+    logFormat: (entry) => {
+      if (entry.mode === 'rgb') {
+        return `💡 RGB(${entry.r}/${entry.g}/${entry.b}) → ${I18N.zh.rgbColors[entry.colorKey] || entry.hex}`;
+      }
+      if (entry.mode === 'cmy') {
+        return `🎨 CMY(${entry.c}/${entry.m}/${entry.y}) → ${I18N.zh.cmyColors[entry.colorKey] || entry.hex}`;
+      }
+      return `🔺 三棱镜 ${entry.incidentDeg}° · 展开 ${entry.spreadDeg.toFixed(2)}° (${entry.visibleCount}/7 带)`;
+    },
+    demoSteps: [
+      {
+        title: '1. 认识 3D 彩虹舞台与 RGB 聚光灯',
+        what: '桁架上挂着红、绿、蓝三盏色光聚光灯，同时照向小青蛙与后方弧形幕布；三束色光等量交叠处会合成纯白光。',
+        how: '观察幕布中央发光的白色交叠区与小青蛙身上的真实受光，也可以拖拽 3D 画面旋转舞台角度。',
+      },
+      {
+        title: '2. 色光加色混合的魔法',
+        what: '色光遵循「加色混合」原理：红光 + 绿光 = 黄光，绿光 + 蓝光 = 青光，红光 + 蓝光 = 品红，越加越亮。',
+        how: '现在红灯与绿灯全开、蓝灯关闭，舞台立刻变成温暖的明黄色；稍后你也可以拖动光斑距离看三色交叠。',
+      },
+      {
+        title: '3. 切换到 CMY 颜料减色调色台',
+        what: '颜料正好相反，遵循「减色混合」：青色吸收红光、黄色吸收蓝光，两者混在白纸上只剩绿光被反射出来！',
+        how: '对比画布上的青+黄=绿与三色叠加趋近深灰黑，感受「色光越加越亮、颜料越混越暗」的根本区别。',
+      },
+      {
+        title: '4. 玻璃三棱镜展开白光彩虹',
+        what: '白光其实藏着红橙黄绿青蓝紫多种波长；进入燧石玻璃三棱镜时，短波紫光偏折大于长波红光，展开 400–700 nm 彩虹光谱。',
+        how: '观察右侧光谱屏上的七色彩带与展开角，切换冕牌玻璃/燧石玻璃或转动入射角都能改变彩虹宽度。',
+      },
+      {
+        title: '5. 音乐节首席灯光师交给你',
+        what: '你已掌握 RGB 加色、CMY 减色与三棱镜色散三大光学法则，现在可以自由组合滤光片与舞台灯光！',
+        how: '点击任意滑块、预设、滤光片或拖动 3D 场景即可立即接管，别忘了把满意的配色或光谱「记录」进快照本。',
+      },
+    ],
+  },
+  en: {
+    back: 'Platform',
+    title: 'Rainbow Stage',
+    controls: 'Controls',
+    nogl: 'Your browser cannot run WebGL for the 3D Rainbow Stage. Please try a WebGL-enabled browser.',
+    demoStart: 'Guided Demo',
+    demoExit: 'Exit Demo',
+    demoWhatTag: 'What this is',
+    demoHowTag: 'How to play',
+    demoPrev: '← Prev',
+    demoNext: 'Next →',
+    demoFinish: 'Finish ✓',
+    stepLabel: (i, n) => `Step ${i} / ${n}`,
+    viewStage: 'Stage',
+    viewBackdrop: 'Backdrop',
+    viewPrism: 'Prism',
+    viewTop: 'Top-Down',
+    panelTitle: 'Optical Stage Console',
+    modeRgb: '💡 RGB Light',
+    modeCmy: '🎨 CMY Paint',
+    modePrism: '🔺 Prism',
+    hudModeRgb: 'RGB Additive',
+    hudModeCmy: 'CMY Subtractive',
+    hudModePrism: 'Prism Dispersion',
+    rgbWhite: 'Pure White',
+    rgbYellow: 'Warm Yellow',
+    rgbCyan: 'Dreamy Cyan',
+    rgbMagenta: 'Magenta Party',
+    rgbVenn: 'Venn Spots',
+    chRed: 'Red R',
+    chGreen: 'Green G',
+    chBlue: 'Blue B',
+    rgbSpread: 'Spot Overlap Spread',
+    cmyGreen: 'C + Y = Green',
+    cmyRed: 'M + Y = Red',
+    cmyBlue: 'C + M = Blue',
+    cmyDark: 'All 3 ≈ Dark',
+    cmyPaper: 'Blank Canvas',
+    chCyan: 'Cyan C (absorbs Red)',
+    chMagenta: 'Magenta M (absorbs Green)',
+    chYellow: 'Yellow Y (absorbs Blue)',
+    prismMatLabel: 'Prism Glass Material',
+    matCrown: 'Crown Glass',
+    matCrystal: 'Crystal',
+    matFlint: 'Flint Glass',
+    prismAngleLabel: 'Incident Angle',
+    prismFilterLabel: 'Optical Filter',
+    fltWhite: 'White Full',
+    fltRg: 'Red + Green',
+    fltBv: 'Blue + Violet',
+    statSpread: 'Dispersion Spread',
+    statBands: 'Visible Bands',
+    statRed: 'Red Bend',
+    statViolet: 'Violet Bend',
+    logTitle: 'Optical Snapshots',
+    logSave: 'Save',
+    logClear: 'Clear',
+    rgbColors: {
+      dark: 'Lights Off',
+      white: 'Pure White Light',
+      yellow: 'Bright Yellow',
+      cyan: 'Vivid Cyan',
+      magenta: 'Vibrant Magenta',
+      red: 'Pure Red',
+      green: 'Pure Green',
+      blue: 'Pure Blue',
+      warm: 'Warm Mix',
+      cool: 'Cool Mix',
+      custom: 'Custom Stage Light',
+    },
+    cmyColors: {
+      paper: 'White Canvas',
+      charcoal: 'Deep Charcoal',
+      green: 'Vivid Green',
+      red: 'Vivid Red',
+      blue: 'Deep Blue',
+      cyan: 'Pure Cyan',
+      magenta: 'Pure Magenta',
+      yellow: 'Pure Yellow',
+      custom: 'Mixed Pigment',
+    },
+    rgbFormula: (mix) => `${mix.hex.toUpperCase()} · Brightness ${mix.luminance}%`,
+    cmyExplain: (mix) => {
+      const abs = mix.absorbed.length ? mix.absorbed.join('/') : 'almost none';
+      const ref = mix.reflected.length ? mix.reflected.join('/') : 'very little';
+      return `Absorbs ${abs} → Reflects ${ref}`;
+    },
+    coachRgb: 'Light uses additive mixing: combining R, G, and B makes the stage brighter toward pure white.',
+    coachCmy: 'Pigments use subtractive mixing: each paint absorbs wavelengths, getting darker as you mix.',
+    coachPrism: 'Short-wave violet bends more than red inside glass, fanning white light into a 400–700 nm rainbow.',
+    prismSummary: (spec) => `${spec.visibleCount} bands · Δθ=${spec.angularSpreadDeg.toFixed(2)}°`,
+    prismMeta: (spec) => `Angle ${spec.incidentDeg}° · ${I18N.en['mat' + spec.material[0].toUpperCase() + spec.material.slice(1)]}`,
+    logFormat: (entry) => {
+      if (entry.mode === 'rgb') {
+        return `💡 RGB(${entry.r}/${entry.g}/${entry.b}) → ${I18N.en.rgbColors[entry.colorKey] || entry.hex}`;
+      }
+      if (entry.mode === 'cmy') {
+        return `🎨 CMY(${entry.c}/${entry.m}/${entry.y}) → ${I18N.en.cmyColors[entry.colorKey] || entry.hex}`;
+      }
+      return `🔺 Prism ${entry.incidentDeg}° · Δθ ${entry.spreadDeg.toFixed(2)}° (${entry.visibleCount}/7)`;
+    },
+    demoSteps: [
+      {
+        title: '1. Meet the 3D Rainbow Stage & RGB Spots',
+        what: 'Three truss spotlights (Red, Green, Blue) illuminate the festival frog and backdrop; equal overlap creates pure white light.',
+        how: 'Watch the glowing white overlap on the backdrop and the real lighting on the frog. Drag anywhere to orbit.',
+      },
+      {
+        title: '2. Additive Color Mixing Magic',
+        what: 'Colored light mixes additively: Red + Green = Yellow, Green + Blue = Cyan, Red + Blue = Magenta—brighter with every beam.',
+        how: 'Right now Red and Green are at 100% with Blue off, bathing the frog in warm yellow light.',
+      },
+      {
+        title: '3. Switch to CMY Subtractive Pigments',
+        what: 'Pigments work the opposite way: Cyan absorbs Red and Yellow absorbs Blue, leaving mostly Green reflected off the white canvas.',
+        how: 'Compare Cyan + Yellow = Green with additive light to see why mixing more paints makes colors darker.',
+      },
+      {
+        title: '4. Unfold White Light with a Glass Prism',
+        what: 'White light hides all rainbow wavelengths. Flint glass refracts short-wave violet more strongly than red, fanning 400–700 nm light.',
+        how: 'Check the spectrum screen and dispersion angle Δθ; try changing glass material or incident angle.',
+      },
+      {
+        title: '5. Your Turn as Festival Lighting Director',
+        what: 'You have seen RGB additive light, CMY subtractive paint, and prism dispersion in action!',
+        how: 'Touch any slider, preset, filter, or drag the 3D view to take over and save snapshots to your logbook.',
+      },
+    ],
+  },
+};
 
-  const SAVE_KEY = 'kidslab.rainbow-stage';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    canvas: $('#stageCanvas'),
-    resultLabel: $('#resultLabel'),
-    resultName: $('#resultName'),
-    resultFormula: $('#resultFormula'),
-    consoleKicker: $('#consoleKicker'),
-    consoleTitle: $('#consoleTitle'),
-    lightPanel: $('#lightPanel'),
-    paintPanel: $('#paintPanel'),
-    prismPanel: $('#prismPanel'),
-    lightButtons: [...document.querySelectorAll('[data-light]')],
-    paintButtons: [...document.querySelectorAll('[data-pigment]')],
-    clearPaint: $('#clearPaintBtn'),
-    prism: $('#prismSlider'),
-    prismLabel: $('#prismAngleLabel'),
-    shine: $('#shineBtn'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    hint: $('#hintBtn'),
-    check: $('#checkBtn'),
-    next: $('#nextBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
+const DEMO_CONFIGS = [
+  { mode: 'rgb', view: 'stage', rgb: { r: 100, g: 100, b: 100, spread: 34 } },
+  { mode: 'rgb', view: 'backdrop', rgb: { r: 100, g: 100, b: 0, spread: 28 } },
+  { mode: 'cmy', view: 'backdrop', cmy: { c: 100, m: 0, y: 100 } },
+  { mode: 'prism', view: 'prism', prism: { incidentDeg: 48, material: 'flint', filter: 'white' } },
+  { mode: 'prism', view: 'top', prism: { incidentDeg: 52, material: 'flint', filter: 'white' } },
+];
 
-  let t = (key) => key;
-  let language = 'zh';
-  let missionIndex = 0;
-  let unlocked = 0;
-  let completed = new Set();
-  let lights = new Set();
-  let pigments = new Set();
-  let prismAngle = 1;
-  let prismShining = false;
-  let statusMessage = { key: 'act1Ready', tone: '' };
-  let flashUntil = 0;
+const $ = (id) => document.getElementById(id);
 
+let lang = (() => {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
-    completed = new Set(Array.isArray(saved.completed)
-      ? saved.completed.filter((value) => Number.isInteger(value) && value >= 0 && value <= 2)
-      : []);
+    return localStorage.getItem('kidslab.lang')
+      || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
   } catch {
-    unlocked = 0;
-    completed = new Set();
+    return 'zh';
   }
+})();
+if (lang !== 'zh' && lang !== 'en') lang = 'zh';
 
-  class SoundEngine {
-    constructor() {
-      try {
-        this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY));
-      } catch {
-        this.muted = false;
-      }
-      this.context = null;
-    }
+let theme = document.documentElement.dataset.theme || 'light';
 
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
-    }
+let state = loadState();
+let sceneCtrl = null;
+const audio = createAudioEngine();
 
-    tone(frequency, duration, volume, type = 'sine', delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
+// Guided Demo Engine State
+let demoActive = false;
+let demoStep = 0;
+let demoSnapshot = null;
+let demoTimer = 0;
+let demoRaf1 = 0;
+let demoRaf2 = 0;
 
-    click(index = 0) {
-      this.tone([280, 350, 430][index % 3], 0.08, 0.024, 'triangle');
-    }
+function t() {
+  return I18N[lang];
+}
 
-    shine() {
-      [330, 440, 550].forEach((frequency, index) =>
-        this.tone(frequency, 0.18, 0.018, 'sine', index * 0.035));
-    }
-
-    success(final = false) {
-      [440, 554, 659, 880].forEach((frequency, index) =>
-        this.tone(frequency, final ? 0.36 : 0.22, 0.032, 'sine', index * 0.075));
-    }
-
-    error() {
-      this.tone(165, 0.16, 0.035, 'sawtooth');
-      this.tone(120, 0.2, 0.028, 'sawtooth', 0.08);
-    }
-
-    setMuted(value) {
-      this.muted = value;
-      try { localStorage.setItem(SOUND_KEY, value ? '1' : '0'); } catch {}
-      if (value && this.context) this.context.suspend().catch(() => {});
-    }
-  }
-
-  const sound = new SoundEngine();
-
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        unlocked,
-        completed: [...completed],
-      }));
-    } catch {}
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-
-  function setStatus(key, tone = '') {
-    statusMessage = { key, tone };
-    el.status.textContent = t(key);
-    el.status.className = `status${tone ? ` ${tone}` : ''}`;
-  }
-
-  function resetMissionState() {
-    lights = new Set();
-    pigments = new Set();
-    prismAngle = 1;
-    prismShining = false;
-    el.prism.value = '1';
-  }
-
-  function switchMission(index) {
-    if (index > unlocked) return;
-    missionIndex = index;
-    resetMissionState();
-    statusMessage = { key: MISSIONS[index].ready, tone: '' };
-    window.cool?.stage?.(`act-${index + 1}`);
-    sound.click(index);
-    render();
-  }
-
-  function renderNav() {
-    el.missionNav.replaceChildren();
-    MISSIONS.forEach((mission, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `mission-btn${index === missionIndex ? ' current' : ''}${completed.has(index) ? ' done' : ''}`;
-      button.textContent = String(index + 1).padStart(2, '0');
-      button.disabled = index > unlocked;
-      button.setAttribute('aria-label', index > unlocked
-        ? t('lockedMission')
-        : t('missionLabel', index + 1, t(mission.title)));
-      button.addEventListener('click', () => switchMission(index));
-      el.missionNav.append(button);
-    });
-  }
-
-  function lightResult() {
-    const red = lights.has('red') ? 255 : 0;
-    const green = lights.has('green') ? 255 : 0;
-    const blue = lights.has('blue') ? 255 : 0;
-    let key = 'mixedLight';
-    if (!lights.size) key = 'dark';
-    else if (lights.size === 3) key = 'white';
-    else if (lights.size === 1) key = [...lights][0];
-    else if (lights.has('red') && lights.has('green')) key = 'yellow';
-    else if (lights.has('green') && lights.has('blue')) key = 'cyan';
-    else if (lights.has('red') && lights.has('blue')) key = 'magenta';
-    return { red, green, blue, key };
-  }
-
-  function paintResult() {
-    if (!pigments.size) return { color: cssVar('--screen'), key: 'emptyBucket' };
-    let red = 242;
-    let green = 242;
-    let blue = 226;
-    if (pigments.has('cyan')) red *= 0.12;
-    if (pigments.has('magenta')) green *= 0.12;
-    if (pigments.has('yellow')) blue *= 0.12;
-    const key = pigments.size === 1 ? [...pigments][0]
-      : pigments.size === 2 && pigments.has('cyan') && pigments.has('yellow')
-        ? 'green'
-        : 'mixedPaint';
+function loadState() {
+  const base = createInitialState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const saved = JSON.parse(raw);
     return {
-      color: `rgb(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)})`,
-      key,
+      ...base,
+      mode: ['rgb', 'cmy', 'prism'].includes(saved.mode) ? saved.mode : base.mode,
+      view: ['stage', 'backdrop', 'prism', 'top'].includes(saved.view) ? saved.view : base.view,
+      rgb: { ...base.rgb, ...(saved.rgb || {}) },
+      cmy: { ...base.cmy, ...(saved.cmy || {}) },
+      prism: { ...base.prism, ...(saved.prism || {}) },
+      logs: Array.isArray(saved.logs) ? saved.logs.slice(0, 12) : [],
     };
+  } catch {
+    return base;
   }
+}
 
-  function renderResult() {
-    if (missionIndex === 0) {
-      const result = lightResult();
-      el.resultLabel.textContent = t('stageColor');
-      el.resultName.textContent = t(result.key);
-      el.resultFormula.textContent = `R ${result.red} · G ${result.green} · B ${result.blue}`;
-      return;
-    }
-    if (missionIndex === 1) {
-      const result = paintResult();
-      const names = [...pigments].map((key) => t(key));
-      el.resultLabel.textContent = t('posterColor');
-      el.resultName.textContent = t(result.key);
-      el.resultFormula.textContent = names.length ? names.join(' + ') : 'C 0 · M 0 · Y 0';
-      return;
-    }
-    el.resultLabel.textContent = t('prismResult');
-    el.resultName.textContent = t(prismShining ? 'spectrum' : 'hiddenSpectrum');
-    el.resultFormula.textContent = `△ ${t(`angle${prismAngle}`)}`;
+function saveState() {
+  if (demoActive) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch { /* ignore */ }
+}
+
+function closeMobileDrawer() {
+  $('panel').classList.remove('is-open');
+  $('panelToggleBtn').setAttribute('aria-expanded', 'false');
+}
+
+function clearDemoTimers() {
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = 0;
   }
-
-  function renderControls() {
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    el.lang.textContent = language === 'zh' ? 'EN' : '中';
-    el.theme.textContent = document.documentElement.dataset.theme === 'light' ? '🌙' : '☀️';
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-    el.sound.textContent = sound.muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-pressed', String(sound.muted));
-    el.sound.setAttribute('aria-label', sound.muted ? t('soundOn') : t('soundOff'));
-    el.missionNav.setAttribute('aria-label', t('missionsLabel'));
-    el.canvas.setAttribute('aria-label', t('canvasLabel'));
-    el.lightButtons.forEach((button) =>
-      button.setAttribute('aria-pressed', String(lights.has(button.dataset.light))));
-    el.paintButtons.forEach((button) =>
-      button.setAttribute('aria-pressed', String(pigments.has(button.dataset.pigment))));
-    el.prismLabel.textContent = t(`angle${prismAngle}`);
+  if (demoRaf1) {
+    cancelAnimationFrame(demoRaf1);
+    demoRaf1 = 0;
   }
-
-  function render() {
-    const mission = MISSIONS[missionIndex];
-    el.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
-    el.missionKicker.textContent = t(mission.kicker);
-    el.missionTitle.textContent = t(mission.title);
-    el.missionText.textContent = t(mission.text);
-    el.consoleKicker.textContent = missionIndex === 0
-      ? (language === 'zh' ? 'LIGHT DESK / 灯光台' : 'LIGHT DESK')
-      : missionIndex === 1
-        ? (language === 'zh' ? 'POSTER SHOP / 海报间' : 'POSTER SHOP')
-        : (language === 'zh' ? 'FOLLOW SPOT / 追光台' : 'FOLLOW SPOT');
-    el.consoleTitle.textContent = t(mission.console);
-    el.lessonIcon.textContent = mission.icon;
-    el.lessonText.textContent = t(mission.lesson);
-    el.lightPanel.hidden = missionIndex !== 0;
-    el.paintPanel.hidden = missionIndex !== 1;
-    el.prismPanel.hidden = missionIndex !== 2;
-    el.next.hidden = !completed.has(missionIndex) || missionIndex === 2;
-    el.check.hidden = completed.has(missionIndex);
-    setStatus(statusMessage.key, statusMessage.tone);
-    renderNav();
-    renderControls();
-    renderResult();
-    draw();
+  if (demoRaf2) {
+    cancelAnimationFrame(demoRaf2);
+    demoRaf2 = 0;
   }
+}
 
-  function completeMission() {
-    completed.add(missionIndex);
-    unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
-    save();
-    sound.success(missionIndex === 2);
-    flashUntil = performance.now() + 900;
-    if (missionIndex === 2) {
-      window.cool?.complete?.();
-      setTimeout(() => {
-        el.modal.hidden = false;
-        el.playAgain.focus();
-      }, 320);
-    }
-    render();
+function applyStaticI18n() {
+  const dict = t();
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.dataset.t;
+    if (typeof dict[key] === 'string') el.textContent = dict[key];
+  });
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+  $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('soundBtn').textContent = audio.isEnabled() ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(audio.isEnabled()));
+  $('demoBtn').setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = demoActive ? dict.demoExit : dict.demoStart;
+}
+
+function renderHud() {
+  const dict = t();
+  if (state.mode === 'rgb') {
+    const mix = computeRgbMix(state.rgb);
+    $('hudMode').textContent = dict.hudModeRgb;
+    $('hudSwatch').style.background = mix.hex;
+    $('hudResult').textContent = dict.rgbColors[mix.colorKey] || mix.hex;
+    $('hudMeta').textContent = `RGB ${state.rgb.r}/${state.rgb.g}/${state.rgb.b}`;
+    $('hudCoach').textContent = dict.coachRgb;
+  } else if (state.mode === 'cmy') {
+    const mix = computeCmyMix(state.cmy);
+    $('hudMode').textContent = dict.hudModeCmy;
+    $('hudSwatch').style.background = mix.hex;
+    $('hudResult').textContent = dict.cmyColors[mix.colorKey] || mix.hex;
+    $('hudMeta').textContent = `CMY ${state.cmy.c}/${state.cmy.m}/${state.cmy.y}`;
+    $('hudCoach').textContent = dict.coachCmy;
+  } else {
+    const spec = computePrismSpectrum(state.prism);
+    $('hudMode').textContent = dict.hudModePrism;
+    $('hudSwatch').style.background =
+      'linear-gradient(135deg, #ff3b30, #ffd60a, #30d158, #3b82f6, #9b51e0)';
+    $('hudResult').textContent = dict.prismSummary(spec);
+    $('hudMeta').textContent = dict.prismMeta(spec);
+    $('hudCoach').textContent = dict.coachPrism;
   }
+}
 
-  function checkMission() {
-    if (missionIndex === 0) {
-      if (!lights.size) {
-        sound.error();
-        setStatus('act1Empty', 'bad');
-      } else if (lights.size !== 3) {
-        sound.error();
-        setStatus('act1Wrong', 'bad');
-      } else {
-        setStatus('act1Done', 'good');
-        completeMission();
-      }
-      return;
-    }
+function renderPanel() {
+  const dict = t();
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
 
-    if (missionIndex === 1) {
-      if (!pigments.size) {
-        sound.error();
-        setStatus('act2Empty', 'bad');
-      } else if (pigments.size !== 2) {
-        sound.error();
-        setStatus('act2Count', 'bad');
-      } else if (!(pigments.has('cyan') && pigments.has('yellow'))) {
-        sound.error();
-        setStatus('act2Wrong', 'bad');
-      } else {
-        setStatus('act2Done', 'good');
-        completeMission();
-      }
-      return;
-    }
+  $('paneRgb').hidden = state.mode !== 'rgb';
+  $('paneCmy').hidden = state.mode !== 'cmy';
+  $('panePrism').hidden = state.mode !== 'prism';
 
-    if (!prismShining) {
-      sound.error();
-      setStatus('act3NeedShine', 'bad');
-    } else if (prismAngle !== 3) {
-      sound.error();
-      setStatus('act3Wrong', 'bad');
+  // RGB controls
+  $('rgbR').value = String(state.rgb.r);
+  $('rgbG').value = String(state.rgb.g);
+  $('rgbB').value = String(state.rgb.b);
+  $('rgbSpread').value = String(state.rgb.spread);
+  $('rgbRVal').textContent = `${state.rgb.r}%`;
+  $('rgbGVal').textContent = `${state.rgb.g}%`;
+  $('rgbBVal').textContent = `${state.rgb.b}%`;
+  $('rgbSpreadVal').textContent = `${state.rgb.spread}%`;
+  const rgbMix = computeRgbMix(state.rgb);
+  $('rgbMixSwatch').style.background = rgbMix.hex;
+  $('rgbMixName').textContent = dict.rgbColors[rgbMix.colorKey] || rgbMix.hex;
+  $('rgbMixFormula').textContent = dict.rgbFormula(rgbMix);
+
+  // CMY controls
+  $('cmyC').value = String(state.cmy.c);
+  $('cmyM').value = String(state.cmy.m);
+  $('cmyY').value = String(state.cmy.y);
+  $('cmyCVal').textContent = `${state.cmy.c}%`;
+  $('cmyMVal').textContent = `${state.cmy.m}%`;
+  $('cmyYVal').textContent = `${state.cmy.y}%`;
+  const cmyMix = computeCmyMix(state.cmy);
+  $('cmyMixSwatch').style.background = cmyMix.hex;
+  $('cmyMixName').textContent = dict.cmyColors[cmyMix.colorKey] || cmyMix.hex;
+  $('cmyMixExplain').textContent = dict.cmyExplain(cmyMix);
+
+  // Prism controls
+  $('prismAngle').value = String(state.prism.incidentDeg);
+  $('prismAngleVal').textContent = `${state.prism.incidentDeg}°`;
+  document.querySelectorAll('[data-prism-mat]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.prismMat === state.prism.material);
+  });
+  document.querySelectorAll('[data-prism-filter]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.prismFilter === state.prism.filter);
+  });
+  const spec = computePrismSpectrum(state.prism);
+  $('prismSpreadVal').textContent = `${spec.angularSpreadDeg.toFixed(2)}°`;
+  $('prismBandsVal').textContent = `${spec.visibleCount} / 7`;
+  $('prismRedVal').textContent = spec.redDeviationDeg != null ? `${spec.redDeviationDeg.toFixed(1)}°` : 'TIR';
+  $('prismVioletVal').textContent = spec.violetDeviationDeg != null ? `${spec.violetDeviationDeg.toFixed(1)}°` : 'TIR';
+}
+
+function renderViews() {
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === state.view);
+  });
+}
+
+function renderLogbook() {
+  const dict = t();
+  $('logCount').textContent = String(state.logs.length);
+  const ul = $('logList');
+  ul.innerHTML = '';
+  state.logs.forEach((entry) => {
+    const li = document.createElement('li');
+    li.textContent = dict.logFormat(entry);
+    ul.appendChild(li);
+  });
+}
+
+function renderDemoCard() {
+  const card = $('demoCard');
+  if (!demoActive) {
+    card.hidden = true;
+    return;
+  }
+  const dict = t();
+  const info = dict.demoSteps[demoStep];
+  card.hidden = false;
+  $('demoStepBadge').textContent = dict.stepLabel(demoStep + 1, DEMO_CONFIGS.length);
+  $('demoTitle').textContent = info.title;
+  $('demoWhat').textContent = info.what;
+  $('demoHow').textContent = info.how;
+
+  const segs = $('demoProgress').querySelectorAll('span');
+  segs.forEach((s, idx) => s.classList.toggle('is-done', idx <= demoStep));
+
+  $('demoPrevBtn').disabled = demoStep === 0;
+  $('demoNextBtn').textContent =
+    demoStep === DEMO_CONFIGS.length - 1 ? dict.demoFinish : dict.demoNext;
+}
+
+function renderAll() {
+  applyStaticI18n();
+  renderHud();
+  renderPanel();
+  renderViews();
+  renderLogbook();
+  renderDemoCard();
+  if (sceneCtrl) sceneCtrl.applyState(state);
+}
+
+// Guided Demo Lifecycle
+function applyDemoStep(index, autoAdvance) {
+  clearDemoTimers();
+  demoStep = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, index));
+  const cfg = DEMO_CONFIGS[demoStep];
+
+  state = setMode(state, cfg.mode);
+  state.view = cfg.view;
+  if (cfg.rgb) state = setRgb(state, cfg.rgb);
+  if (cfg.cmy) state = setCmy(state, cfg.cmy);
+  if (cfg.prism) state = setPrism(state, cfg.prism);
+
+  closeMobileDrawer();
+  if (sceneCtrl) sceneCtrl.setCameraView(cfg.view);
+  renderAll();
+
+  if (autoAdvance && demoStep < DEMO_CONFIGS.length - 1) {
+    // Double RAF ensures software WebGL finishes painting before 7.5s timer starts
+    demoRaf1 = requestAnimationFrame(() => {
+      demoRaf2 = requestAnimationFrame(() => {
+        if (!demoActive) return;
+        demoTimer = setTimeout(() => {
+          if (!demoActive) return;
+          applyDemoStep(demoStep + 1, true);
+        }, 7500);
+      });
+    });
+  }
+}
+
+function startDemo() {
+  if (demoActive) return;
+  demoSnapshot = cloneState(state);
+  demoActive = true;
+  applyDemoStep(0, true);
+}
+
+function stopDemo(restoreSnapshot) {
+  if (!demoActive) return;
+  clearDemoTimers();
+  demoActive = false;
+  if (restoreSnapshot && demoSnapshot) {
+    state = cloneState(demoSnapshot);
+    if (sceneCtrl) sceneCtrl.setCameraView(state.view);
+  }
+  demoSnapshot = null;
+  renderAll();
+  if (!restoreSnapshot) saveState();
+}
+
+function handoverDemo() {
+  if (!demoActive) return;
+  stopDemo(false);
+}
+
+// Event Wiring
+$('demoBtn').addEventListener('click', () => {
+  if (demoActive) stopDemo(true);
+  else startDemo();
+});
+$('demoCloseBtn').addEventListener('click', () => stopDemo(true));
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoStep <= 0) return;
+  applyDemoStep(demoStep - 1, false);
+});
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  if (demoStep >= DEMO_CONFIGS.length - 1) {
+    stopDemo(true);
+    return;
+  }
+  applyDemoStep(demoStep + 1, false);
+});
+
+$('soundBtn').addEventListener('click', () => {
+  audio.setEnabled(!audio.isEnabled());
+  applyStaticI18n();
+});
+
+$('themeBtn').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('kidslab.theme', theme); } catch { /* ignore */ }
+  if (sceneCtrl) sceneCtrl.applyTheme(theme);
+  applyStaticI18n();
+});
+
+$('langBtn').addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  try { localStorage.setItem('kidslab.lang', lang); } catch { /* ignore */ }
+  renderAll();
+});
+
+$('panelToggleBtn').addEventListener('click', () => {
+  const open = !$('panel').classList.contains('is-open');
+  $('panel').classList.toggle('is-open', open);
+  $('panelToggleBtn').setAttribute('aria-expanded', String(open));
+});
+$('panelCloseBtn').addEventListener('click', closeMobileDrawer);
+
+document.querySelectorAll('.mode-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    const nextMode = btn.dataset.mode;
+    state = setMode(state, nextMode);
+    if (nextMode === 'prism') {
+      state.view = 'prism';
+      if (sceneCtrl) sceneCtrl.setCameraView('prism');
+      audio.playPrismShimmer();
+    } else if (nextMode === 'cmy') {
+      state.view = 'backdrop';
+      if (sceneCtrl) sceneCtrl.setCameraView('backdrop');
+      audio.playPresetChord('cmy');
     } else {
-      setStatus('act3Done', 'good');
-      completeMission();
+      state.view = 'stage';
+      if (sceneCtrl) sceneCtrl.setCameraView('stage');
+      audio.playPresetChord('rgb');
     }
-  }
-
-  function fitCanvas() {
-    const rect = el.canvas.getBoundingClientRect();
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const width = Math.max(1, Math.round(rect.width * ratio));
-    const height = Math.max(1, Math.round(rect.height * ratio));
-    if (el.canvas.width !== width || el.canvas.height !== height) {
-      el.canvas.width = width;
-      el.canvas.height = height;
-    }
-    return ratio;
-  }
-
-  function roundedRect(context, x, y, width, height, radius) {
-    context.beginPath();
-    context.roundRect(x, y, width, height, radius);
-  }
-
-  function drawFrog(context, x, y, size, ratio, spotlight = false) {
-    context.save();
-    context.translate(x, y);
-    context.fillStyle = cssVar('--frog-dark');
-    context.beginPath();
-    context.ellipse(0, size * 0.25, size * 0.42, size * 0.34, 0, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = cssVar('--frog');
-    context.beginPath();
-    context.arc(0, 0, size * 0.34, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.arc(-size * 0.22, -size * 0.2, size * 0.13, 0, Math.PI * 2);
-    context.arc(size * 0.22, -size * 0.2, size * 0.13, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = cssVar('--stage-2');
-    context.beginPath();
-    context.arc(-size * 0.22, -size * 0.2, size * 0.045, 0, Math.PI * 2);
-    context.arc(size * 0.22, -size * 0.2, size * 0.045, 0, Math.PI * 2);
-    context.fill();
-    if (spotlight) {
-      context.strokeStyle = cssVar('--screen');
-      context.lineWidth = 2 * ratio;
-      context.beginPath();
-      context.arc(0, size * 0.02, size * 0.16, 0.18, Math.PI - 0.18);
-      context.stroke();
-    }
-    context.restore();
-  }
-
-  function drawStageBase(context, width, height, ratio) {
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, cssVar('--stage'));
-    gradient.addColorStop(1, cssVar('--stage-2'));
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-    context.strokeStyle = cssVar('--canvas-grid');
-    context.lineWidth = ratio;
-    for (let x = 0; x < width; x += 54 * ratio) {
-      context.beginPath();
-      context.moveTo(x, 0);
-      context.lineTo(x, height);
-      context.stroke();
-    }
-    context.fillStyle = 'rgba(255,255,255,0.08)';
-    context.fillRect(0, height * 0.72, width, height * 0.28);
-    context.fillStyle = 'rgba(0,0,0,0.2)';
-    for (let index = 0; index < 7; index += 1) {
-      context.beginPath();
-      context.arc(width * (0.08 + index * 0.14), height * 0.94, 18 * ratio, Math.PI, 0);
-      context.fill();
-    }
-  }
-
-  function drawLights(context, width, height, ratio) {
-    drawStageBase(context, width, height, ratio);
-    const colors = {
-      red: cssVar('--red'),
-      green: cssVar('--green'),
-      blue: cssVar('--blue'),
-    };
-    const origins = [
-      { key: 'red', x: width * 0.18 },
-      { key: 'green', x: width * 0.5 },
-      { key: 'blue', x: width * 0.82 },
-    ];
-    context.save();
-    context.globalCompositeOperation = 'lighter';
-    origins.forEach(({ key, x }) => {
-      context.fillStyle = colors[key];
-      context.globalAlpha = lights.has(key) ? 0.42 : 0.025;
-      context.beginPath();
-      context.moveTo(x - 17 * ratio, height * 0.08);
-      context.lineTo(width * 0.36, height * 0.77);
-      context.lineTo(width * 0.64, height * 0.77);
-      context.lineTo(x + 17 * ratio, height * 0.08);
-      context.closePath();
-      context.fill();
-      context.globalAlpha = lights.has(key) ? 1 : 0.18;
-      context.shadowColor = colors[key];
-      context.shadowBlur = lights.has(key) ? 18 * ratio : 0;
-      context.beginPath();
-      context.arc(x, height * 0.08, 12 * ratio, 0, Math.PI * 2);
-      context.fill();
-      context.shadowBlur = 0;
-    });
-    context.restore();
-    const result = lightResult();
-    context.fillStyle = `rgb(${result.red}, ${result.green}, ${result.blue})`;
-    context.globalAlpha = lights.size ? 0.9 : 0.08;
-    context.beginPath();
-    context.ellipse(width * 0.5, height * 0.76, width * 0.15, height * 0.055, 0, 0, Math.PI * 2);
-    context.fill();
-    context.globalAlpha = 1;
-    drawFrog(context, width * 0.5, height * 0.62, 42 * ratio, ratio, true);
-  }
-
-  function drawPaint(context, width, height, ratio) {
-    drawStageBase(context, width, height, ratio);
-    const centerX = width * 0.53;
-    const centerY = height * 0.53;
-    const result = paintResult();
-    context.fillStyle = cssVar('--panel-2');
-    roundedRect(context, width * 0.15, height * 0.18, width * 0.7, height * 0.56, 22 * ratio);
-    context.fill();
-    context.strokeStyle = cssVar('--line');
-    context.lineWidth = 3 * ratio;
-    context.stroke();
-    context.fillStyle = cssVar('--line');
-    roundedRect(context, centerX - width * 0.2, centerY - height * 0.13, width * 0.4, height * 0.3, 18 * ratio);
-    context.fill();
-    context.fillStyle = result.color;
-    roundedRect(context, centerX - width * 0.18, centerY - height * 0.11, width * 0.36, height * 0.24, 14 * ratio);
-    context.fill();
-    const pots = [
-      { key: 'cyan', color: '--cyan', x: width * 0.25 },
-      { key: 'yellow', color: '--yellow', x: width * 0.5 },
-      { key: 'magenta', color: '--magenta', x: width * 0.75 },
-    ];
-    pots.forEach((pot) => {
-      const selected = pigments.has(pot.key);
-      context.fillStyle = cssVar(pot.color);
-      context.globalAlpha = selected ? 1 : 0.38;
-      context.beginPath();
-      context.arc(pot.x, height * 0.24, 22 * ratio, 0, Math.PI * 2);
-      context.fill();
-      if (selected) {
-        context.strokeStyle = cssVar('--screen');
-        context.lineWidth = 4 * ratio;
-        context.beginPath();
-        context.moveTo(pot.x, height * 0.28);
-        context.quadraticCurveTo(centerX, height * 0.31, centerX, centerY - height * 0.1);
-        context.stroke();
-      }
-    });
-    context.globalAlpha = 1;
-    drawFrog(context, width * 0.18, height * 0.68, 35 * ratio, ratio);
-    drawFrog(context, width * 0.84, height * 0.68, 35 * ratio, ratio);
-  }
-
-  function drawPrism(context, width, height, ratio) {
-    drawStageBase(context, width, height, ratio);
-    const prismX = width * 0.43;
-    const prismY = height * 0.5;
-    const targetX = width * 0.88;
-    const targetY = height * 0.55;
-    context.fillStyle = cssVar('--screen');
-    context.globalAlpha = 0.9;
-    roundedRect(context, width * 0.79, height * 0.25, width * 0.16, height * 0.58, 8 * ratio);
-    context.fill();
-    context.globalAlpha = 1;
-    context.strokeStyle = prismAngle === 3 && prismShining ? cssVar('--green') : cssVar('--line');
-    context.lineWidth = 4 * ratio;
-    context.stroke();
-    context.strokeStyle = cssVar('--violet');
-    context.lineWidth = 2 * ratio;
-    context.beginPath();
-    context.moveTo(width * 0.79, targetY);
-    context.lineTo(width * 0.95, targetY);
-    context.stroke();
-
-    context.fillStyle = 'rgba(180, 235, 255, 0.28)';
-    context.strokeStyle = cssVar('--cyan');
-    context.lineWidth = 3 * ratio;
-    context.beginPath();
-    context.moveTo(prismX, prismY - height * 0.18);
-    context.lineTo(prismX - width * 0.1, prismY + height * 0.17);
-    context.lineTo(prismX + width * 0.1, prismY + height * 0.17);
-    context.closePath();
-    context.fill();
-    context.stroke();
-
-    if (!prismShining) {
-      context.fillStyle = 'rgba(255,255,255,0.18)';
-      context.beginPath();
-      context.arc(width * 0.1, prismY, 13 * ratio, 0, Math.PI * 2);
-      context.fill();
-      return;
-    }
-
-    context.strokeStyle = cssVar('--screen');
-    context.shadowColor = cssVar('--screen');
-    context.shadowBlur = 10 * ratio;
-    context.lineWidth = 8 * ratio;
-    context.beginPath();
-    context.moveTo(width * 0.08, prismY);
-    context.lineTo(prismX, prismY);
-    context.stroke();
-    context.shadowBlur = 0;
-
-    const landingY = height * (0.25 + prismAngle * 0.1);
-    const rays = ['--ray-red', '--ray-orange', '--ray-yellow', '--ray-green', '--ray-blue', '--ray-indigo', '--ray-violet'];
-    rays.forEach((color, index) => {
-      const spread = (index - 3) * height * 0.024;
-      context.strokeStyle = cssVar(color);
-      context.lineWidth = 5 * ratio;
-      context.beginPath();
-      context.moveTo(prismX + width * 0.035, prismY + index * ratio);
-      context.lineTo(targetX, landingY + spread);
-      context.stroke();
-    });
-  }
-
-  function draw() {
-    const ratio = fitCanvas();
-    const context = el.canvas.getContext('2d');
-    const width = el.canvas.width;
-    const height = el.canvas.height;
-    context.clearRect(0, 0, width, height);
-    if (missionIndex === 0) drawLights(context, width, height, ratio);
-    else if (missionIndex === 1) drawPaint(context, width, height, ratio);
-    else drawPrism(context, width, height, ratio);
-    if (performance.now() < flashUntil) {
-      context.fillStyle = 'rgba(255,255,255,0.12)';
-      context.fillRect(0, 0, width, height);
-      requestAnimationFrame(draw);
-    }
-  }
-
-  el.lightButtons.forEach((button, index) => {
-    button.addEventListener('click', () => {
-      const key = button.dataset.light;
-      if (lights.has(key)) lights.delete(key);
-      else lights.add(key);
-      sound.click(index);
-      setStatus('act1Ready');
-      renderControls();
-      renderResult();
-      draw();
-      window.cool?.track?.('toggle_stage_light', { color: key, enabled: lights.has(key) });
-    });
+    saveState();
+    renderAll();
   });
+});
 
-  el.paintButtons.forEach((button, index) => {
-    button.addEventListener('click', () => {
-      const key = button.dataset.pigment;
-      if (pigments.has(key)) pigments.delete(key);
-      else if (pigments.size < 2) pigments.add(key);
-      else {
-        sound.error();
-        setStatus('act2Count', 'bad');
-        return;
-      }
-      sound.click(index);
-      setStatus('act2Ready');
-      renderControls();
-      renderResult();
-      draw();
-      window.cool?.track?.('toggle_poster_pigment', { pigment: key, enabled: pigments.has(key) });
-    });
+// RGB controls
+document.querySelectorAll('[data-rgb-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state = applyRgbPreset(state, btn.dataset.rgbPreset);
+    audio.playPresetChord('rgb');
+    saveState();
+    renderAll();
   });
+});
 
-  el.clearPaint.addEventListener('click', () => {
-    pigments.clear();
-    sound.click();
-    setStatus('act2Ready');
-    renderControls();
-    renderResult();
-    draw();
+['rgbR', 'rgbG', 'rgbB', 'rgbSpread'].forEach((id) => {
+  $(id).addEventListener('input', (e) => {
+    if (demoActive) handoverDemo();
+    const key = id === 'rgbR' ? 'r' : id === 'rgbG' ? 'g' : id === 'rgbB' ? 'b' : 'spread';
+    state = setRgb(state, { [key]: Number(e.target.value) });
+    if (key !== 'spread') audio.playLightSwitch(key);
+    saveState();
+    renderAll();
   });
+});
 
-  el.prism.addEventListener('input', () => {
-    prismAngle = Number(el.prism.value);
-    prismShining = false;
-    setStatus('act3Ready');
-    renderControls();
-    renderResult();
-    draw();
+// CMY controls
+document.querySelectorAll('[data-cmy-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state = applyCmyPreset(state, btn.dataset.cmyPreset);
+    audio.playPigmentDrop();
+    saveState();
+    renderAll();
   });
+});
 
-  el.shine.addEventListener('click', () => {
-    prismShining = true;
-    sound.shine();
-    flashUntil = performance.now() + 500;
-    setStatus(prismAngle === 3 ? 'act3Ready' : 'act3Wrong');
-    renderResult();
-    draw();
-    window.cool?.track?.('shine_through_prism', { angle: prismAngle });
+['cmyC', 'cmyM', 'cmyY'].forEach((id) => {
+  $(id).addEventListener('input', (e) => {
+    if (demoActive) handoverDemo();
+    const key = id === 'cmyC' ? 'c' : id === 'cmyM' ? 'm' : 'y';
+    state = setCmy(state, { [key]: Number(e.target.value) });
+    audio.playPigmentDrop();
+    saveState();
+    renderAll();
   });
+});
 
-  el.hint.addEventListener('click', () => {
-    sound.click();
-    setStatus(MISSIONS[missionIndex].hint);
+// Prism controls
+document.querySelectorAll('[data-prism-mat]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state = setPrism(state, { material: btn.dataset.prismMat });
+    audio.playPrismShimmer();
+    saveState();
+    renderAll();
   });
-  el.check.addEventListener('click', checkMission);
-  el.next.addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    renderControls();
-    if (!sound.muted) sound.click();
-  });
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.playAgain.addEventListener('click', () => {
-    el.modal.hidden = true;
-    missionIndex = 0;
-    unlocked = 0;
-    completed.clear();
-    resetMissionState();
-    save();
-    statusMessage = { key: 'act1Ready', tone: '' };
-    window.cool?.stage?.('act-1');
-    render();
-  });
+});
 
-  window.addEventListener('resize', draw);
-  window.addEventListener('themechange', draw);
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang }) {
-      t = translate;
-      language = lang;
-      render();
+document.querySelectorAll('[data-prism-filter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state = setPrism(state, { filter: btn.dataset.prismFilter });
+    audio.playLightSwitch('b');
+    saveState();
+    renderAll();
+  });
+});
+
+$('prismAngle').addEventListener('input', (e) => {
+  if (demoActive) handoverDemo();
+  state = setPrism(state, { incidentDeg: Number(e.target.value) });
+  saveState();
+  renderAll();
+});
+
+// Camera views
+document.querySelectorAll('.view-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state.view = btn.dataset.view;
+    if (sceneCtrl) sceneCtrl.setCameraView(state.view);
+    saveState();
+    renderViews();
+  });
+});
+
+// Logbook
+$('snapshotBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = appendLog(state, buildSnapshotEntry(state));
+  audio.playPresetChord(state.mode);
+  saveState();
+  renderLogbook();
+});
+
+$('clearLogBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = clearLogs(state);
+  saveState();
+  renderLogbook();
+});
+
+// Initialize 3D WebGL Stage
+try {
+  sceneCtrl = createRainbowScene($('rainbowScene'), {
+    onUserCamera() {
+      if (demoActive) handoverDemo();
     },
   });
-})();
+  sceneCtrl.setCameraView(state.view, true);
+} catch {
+  $('nogl').hidden = false;
+}
+
+renderAll();

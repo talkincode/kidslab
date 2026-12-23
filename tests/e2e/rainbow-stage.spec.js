@@ -1,115 +1,167 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden]), input:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(16);
-}
-
-test.describe('rainbow stage', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
+async function openClean(page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__rainbow_e2e_init')) {
+      localStorage.clear();
       localStorage.setItem('kidslab.lang', 'zh');
       localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.rainbow-stage');
-    });
-    await page.goto('/courseware/rainbow-stage/');
+      sessionStorage.setItem('__rainbow_e2e_init', '1');
+    }
   });
-
-  test('recovers from wrong mixes and completes all three color experiments', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '把三束色光叠成白色' })).toBeVisible();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('还没有灯亮');
-    await page.locator('[data-light="red"]').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('还不是白色');
-    await page.locator('[data-light="green"]').click();
-    await page.locator('[data-light="blue"]').click();
-    await expect(page.locator('#resultName')).toHaveText('白光');
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('白光出现了');
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '从颜料里留下绿色' })).toBeVisible();
-    await page.locator('[data-pigment="magenta"]').click();
-    await page.locator('[data-pigment="yellow"]').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('没有留下绿色');
-    await page.locator('#clearPaintBtn').click();
-    await page.locator('[data-pigment="cyan"]').click();
-    await page.locator('[data-pigment="yellow"]').click();
-    await expect(page.locator('#resultName')).toHaveText('绿色');
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('绿色调好了');
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '把白光里的彩虹展开' })).toBeVisible();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('白光还没打开');
-    await page.locator('#shineBtn').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('彩带还没落进');
-    await page.locator('#prismSlider').fill('3');
-    await page.locator('#shineBtn').click();
-    await page.locator('#checkBtn').click();
-
-    await expect(page.getByRole('heading', { name: '青蛙音乐节亮起来了！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.rainbow-stage') || 'null')?.status)).toBe('completed');
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
   });
+  page.on('pageerror', (err) => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  await page.goto('/courseware/rainbow-stage/');
+  await expect(page.locator('#rainbowScene')).toBeVisible();
+  return errors;
+}
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+async function ensurePanelOpen(page, isMobile) {
+  if (isMobile) {
+    const panel = page.locator('#panel');
+    const isOpen = await panel.evaluate((el) => el.classList.contains('is-open'));
+    if (!isOpen) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(panel).toHaveClass(/is-open/);
+    }
+  }
+}
+
+test.describe('rainbow-stage 3D optical festival lab', () => {
+  test('loads cleanly, mixes RGB additive light, CMY subtractive paint, and disperses prism spectrum', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const errors = await openClean(page);
+
+    await expect(page.locator('#hudResult')).toContainText('纯白光');
+    await ensurePanelOpen(page, isMobile);
+
+    // 1. RGB Additive presets: Yellow, Cyan, Magenta
+    await page.locator('[data-rgb-preset="yellow"]').click();
+    await expect(page.locator('#hudResult')).toContainText('黄光');
+    await expect(page.locator('#rgbMixName')).toContainText('黄光');
+
+    await page.locator('[data-rgb-preset="cyan"]').click();
+    await expect(page.locator('#hudResult')).toContainText('青光');
+
+    await page.locator('[data-rgb-preset="magenta"]').click();
+    await expect(page.locator('#hudResult')).toContainText('品红');
+
+    // 2. Switch to CMY Subtractive Studio: Cyan + Yellow = Green
+    await page.locator('.mode-tab[data-mode="cmy"]').click();
+    await expect(page.locator('#paneCmy')).toBeVisible();
+    await page.locator('[data-cmy-preset="green"]').click();
+    await expect(page.locator('#cmyMixName')).toContainText('绿色');
+    await expect(page.locator('#cmyMixExplain')).toContainText('反射');
+
+    await page.locator('[data-cmy-preset="dark"]').click();
+    await expect(page.locator('#cmyMixName')).toContainText('深灰黑');
+
+    // 3. Switch to Prism Dispersion Bench: Crown vs Flint + Filters
+    await page.locator('.mode-tab[data-mode="prism"]').click();
+    await expect(page.locator('#panePrism')).toBeVisible();
+    const flintSpread = parseFloat((await page.locator('#prismSpreadVal').textContent()) || '0');
+    await page.locator('[data-prism-mat="crown"]').click();
+    const crownSpread = parseFloat((await page.locator('#prismSpreadVal').textContent()) || '0');
+    expect(flintSpread).toBeGreaterThan(crownSpread);
+
+    await page.locator('[data-prism-filter="rg"]').click();
+    await expect(page.locator('#prismBandsVal')).toHaveText('4 / 7');
+    await page.locator('[data-prism-filter="bv"]').click();
+    await expect(page.locator('#prismBandsVal')).toHaveText('3 / 7');
+    await page.locator('[data-prism-filter="white"]').click();
+    await expect(page.locator('#prismBandsVal')).toHaveText('7 / 7');
+
+    // Save snapshot
+    await page.locator('#snapshotBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    if (isMobile) {
+      await page.locator('#panelCloseBtn').click();
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    }
+
+    // Switch language, theme, and camera view
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#hudMode')).toContainText('Prism');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Overlap Three Beams into White' })).toBeVisible();
-    await expect(page.locator('#missionNav')).toHaveAttribute('aria-label', 'Stage missions');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await page.locator('.view-btn[data-view="top"]').click();
+    await expect(page.locator('.view-btn[data-view="top"]')).toHaveClass(/is-active/);
+
+    expect(errors).toEqual([]);
   });
 
-  test('keeps every act readable in Chinese and English', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.rainbow-stage', JSON.stringify({ unlocked: 2, completed: [0, 1] }));
-    });
-    await page.reload();
+  test('runs 5-step bilingual guided demo, handles handover, and restores state cleanly on exit', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const errors = await openClean(page);
 
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
+    // Pre-configure state to CMY Red before starting demo
+    await ensurePanelOpen(page, isMobile);
+    await page.locator('.mode-tab[data-mode="cmy"]').click();
+    await page.locator('[data-cmy-preset="red"]').click();
+    await expect(page.locator('#hudResult')).toContainText('红色');
+
+    if (isMobile) {
+      await page.locator('#panelCloseBtn').click();
     }
 
-    await page.locator('#langBtn').click();
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
+    // Start Guided Demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 1 / 5');
+    if (isMobile) {
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    } else {
+      // Desktop: verify demoCard does not overlap top HUD or right panel
+      const boxes = await page.evaluate(() => {
+        const card = document.getElementById('demoCard').getBoundingClientRect();
+        const hud = document.querySelector('.hud').getBoundingClientRect();
+        const panel = document.getElementById('panel').getBoundingClientRect();
+        const overlap = (a, b) =>
+          !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+        return {
+          hudOverlap: overlap(card, hud),
+          panelOverlap: overlap(card, panel),
+        };
+      });
+      expect(boxes.hudOverlap).toBe(false);
+      expect(boxes.panelOverlap).toBe(false);
     }
+
+    // Step through all 5 steps manually
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#hudResult')).toContainText('黄光');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#hudMode')).toContainText('颜料减色');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#hudMode')).toContainText('棱镜色散');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 5 / 5');
+
+    // Exit demo -> must restore CMY Red state and keep logbook at 0
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudMode')).toContainText('颜料减色');
+    await expect(page.locator('#hudResult')).toContainText('红色');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    // Verify smooth user handover when clicking a view button during demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('.view-btn[data-view="backdrop"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    expect(errors).toEqual([]);
   });
 });
