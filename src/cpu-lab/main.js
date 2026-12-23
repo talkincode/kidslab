@@ -55,6 +55,47 @@ const I18N = {
     viewOblique: '斜视',
     viewTop: '俯瞰',
     footTip: '拖动转视角 · 滚轮缩放 · 点芯片看它在干什么',
+    demoBtn: '完整演示',
+    demoStop: '退出演示',
+    demoWhat: '这是什么',
+    demoPlay: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoDone: '轮到我来玩',
+    demoStepOf: (i, n) => '步骤 ' + i + ' / ' + n,
+    demoClose: '结束演示',
+    demoSteps: [
+      {
+        title: '① 认识冯·诺依曼主板',
+        what: '这是一台微型电脑：🧠 RAM 内存、🧭 CU 控制单元、💊 ACC 寄存器、🔺 ALU 算术单元、📺 OUT 输出屏，由三条彩色总线连起来——蓝色地址总线、橙色数据总线、紫色控制线。',
+        play: '拖动可以转视角，滚轮缩放；演示会自己一步步往下走，也可以点「下一步」翻页，随时点 ✕ 退出。',
+      },
+      {
+        title: '② 内存里装着指令和数据',
+        what: '发光的 16 格就是内存。00–04 格存的是「加法小工厂」的指令（LOAD 13、ADD 14、STORE 15、OUT、HALT），13、14 格存着要加的两个数 5 和 3。',
+        play: '程序和数据住在同一块内存里——这就是冯·诺依曼结构。记住：CPU 只认地址，按格子编号去取东西。',
+      },
+      {
+        title: '③ 第一步：取指（Fetch）',
+        what: 'CPU 的每条指令都分三拍：取指 → 译码 → 执行。取指时，蓝色地址总线告诉内存「我要 00 格」，橙色数据总线把 00 格里的 LOAD 13 送进控制单元的 IR；PC 加 1，指向下一条 01 格。',
+        play: '看总线上看不见摸不着的「包裹」怎么飞。以后你自己按「微步」，每按一次就走一拍。',
+      },
+      {
+        title: '④ 译码与执行：把数读进寄存器',
+        what: '译码：控制单元读懂 LOAD 13，意思是「把 13 格的数搬进 ACC」，并通过紫色控制线通知内存和 ACC。执行：13 格里的 5 沿数据总线搬进 ACC，8 颗二进制灯珠亮成 0000 0101。',
+        play: '盯住 ACC 寄存器的灯珠：右边第 1、3 颗亮，就是二进制的 5。点任意芯片可以看它的详细说明。',
+      },
+      {
+        title: '⑤ ALU 算出 5 + 3 = 8',
+        what: '下一条指令是 ADD 14。取指、译码之后执行：ACC 里的 5 和 14 格里的 3 一起送进半透明的 ALU 棱镜，ALU 算出 8，再把结果送回 ACC（0000 1000）。',
+        play: 'ALU 只管算，算完交给 ACC 保管。看 ALU 棱镜上显示的算式，和 ACC 灯珠的变化。',
+      },
+      {
+        title: '⑥ 存回内存、输出到屏幕——轮到你动手！',
+        what: 'STORE 15 把 ACC 里的 8 写回 15 格（内存被改写了！），OUT 再把 8 送到 OUT 输出屏，最后 HALT 停机。5 + 3 就这样算完了。',
+        play: '轮到你：改「数 A / 数 B」再跑一遍；换成「🚀 火箭倒计时」或「✖️ 连加乘法器」，看 PC 怎么跳回去；点任意芯片看原理。每跑完一次会自动记进实验记录本，攒够 3 条不同的记录就解锁「观测小问题」。',
+      },
+    ],
     musicOn: '关闭背景音乐',
     musicOff: '打开背景音乐',
     sfxOn: '关闭音效',
@@ -173,6 +214,47 @@ const I18N = {
     viewOblique: 'Angle',
     viewTop: 'Top',
     footTip: 'Drag to orbit · scroll to zoom · tap a chip to see its job',
+    demoBtn: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    demoWhat: 'What it is',
+    demoPlay: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoDone: 'Let me try',
+    demoStepOf: (i, n) => 'Step ' + i + ' / ' + n,
+    demoClose: 'Close demo',
+    demoSteps: [
+      {
+        title: '① Meet the von Neumann motherboard',
+        what: 'This is a tiny computer: 🧠 RAM memory, 🧭 the CU control unit, 💊 the ACC register, 🔺 the ALU arithmetic unit and the 📺 OUT screen, joined by three coloured buses — blue address, orange data and purple control.',
+        play: 'Drag to turn the view, scroll to zoom. The demo moves on by itself; you can also tap “Next”, or ✕ to leave at any time.',
+      },
+      {
+        title: '② Memory holds both instructions and data',
+        what: 'The 16 glowing cells are memory. Cells 00–04 hold the “Adder” program (LOAD 13, ADD 14, STORE 15, OUT, HALT); cells 13 and 14 hold the two numbers to add, 5 and 3.',
+        play: 'Programs and data live in the same memory — that is the von Neumann idea. Remember: the CPU only knows addresses and fetches things by cell number.',
+      },
+      {
+        title: '③ Step one: Fetch',
+        what: 'Every instruction takes three ticks: fetch → decode → execute. During fetch the blue address bus tells memory “give me cell 00”, and the orange data bus carries LOAD 13 from cell 00 into the control unit’s IR. PC grows by 1 and points at the next cell, 01.',
+        play: 'Watch the little packets fly along the buses. Later, when you tap “Micro-step” yourself, each tap moves one tick.',
+      },
+      {
+        title: '④ Decode and execute: load a number into the register',
+        what: 'Decode: the control unit understands LOAD 13 — “copy the number in cell 13 into ACC” — and tells memory and ACC through the purple control lines. Execute: the 5 in cell 13 travels along the data bus into ACC, and its 8 binary lights show 0000 0101.',
+        play: 'Look at the ACC lights: the 1st and 3rd from the right are on, which is 5 in binary. Tap any chip to read what it does.',
+      },
+      {
+        title: '⑤ The ALU works out 5 + 3 = 8',
+        what: 'The next instruction is ADD 14. After fetch and decode, execute sends the 5 in ACC and the 3 in cell 14 into the see-through ALU prism. The ALU works out 8 and sends the result back to ACC (0000 1000).',
+        play: 'The ALU only calculates; ACC keeps the answer. Watch the sum on the ALU prism and how the ACC lights change.',
+      },
+      {
+        title: '⑥ Store it, show it — now it’s your turn!',
+        what: 'STORE 15 writes the 8 in ACC back into cell 15 (memory changed!), OUT sends 8 to the OUT screen, and HALT stops the program. That is how 5 + 3 gets computed.',
+        play: 'Your turn: change Number A / Number B and run again; switch to “🚀 Countdown” or “✖️ Repeat-Add” and watch PC jump back; tap any chip to learn how it works. Every finished run is saved in the lab notebook — collect 3 different records to unlock “Things to look for”.',
+      },
+    ],
     musicOn: 'Turn music off',
     musicOff: 'Turn music on',
     sfxOn: 'Turn sound effects off',
@@ -380,6 +462,7 @@ panelHandle.addEventListener('click', () => {
   panelOpen = !panelOpen;
   audio.click();
   applyPanel();
+  if (demoActive) requestAnimationFrame(placeDemoCard);
 });
 desktop.addEventListener?.('change', () => updateInset());
 
@@ -498,8 +581,197 @@ function renderChrome() {
   renderAll();
   scene3d?.setLabels(sceneLabels());
   scene3d?.setMachine(viewOf(state.machine, state.focus));
+  renderDemoCard();
   requestAnimationFrame(updateInset);
 }
+
+
+// ------------------------------------------------------------ guided demo
+// Six steps that replay the adder (5 + 3) on the 3D board. Each step owns a
+// target micro-step count; moving between steps replays the real CPU forward
+// (animated) or rewinds to the exact snapshot (backwards), so the board always
+// shows the true machine state for that step.
+const DEMO_STEPS = [
+  { ticks: 0, view: 'oblique', part: null },
+  { ticks: 0, view: 'top', part: 'ram' },
+  { ticks: 1, view: 'front', part: 'cu' },   // fetch LOAD 13
+  { ticks: 3, view: 'front', part: 'reg' },  // decode + execute LOAD 13 → ACC = 5
+  { ticks: 6, view: 'oblique', part: 'alu' }, // LOAD done… ADD 14 executed → ACC = 8
+  { ticks: 15, view: 'front', part: 'out' }, // STORE 15, OUT, HALT
+];
+const DEMO_INPUTS = { a: 5, b: 3 };
+const DEMO_HOLD_MS = 6500; // reading time after a step settles, before auto-advance
+let demoActive = false;
+let demoStep = 0;
+let demoToken = 0;
+let demoSaved = null;
+let demoHoldTimer = 0;
+let demoTicks = 0; // micro-steps the demo itself has reached
+let demoManual = false; // once the child flips a step by hand, auto-advance stays off
+
+function demoSnapshot(ticks) {
+  let m = createMachine('adder', DEMO_INPUTS);
+  let focus = null;
+  for (let i = 0; i < ticks && !m.halted; i += 1) {
+    const r = step(m);
+    focus = focusOf(r.event, focus);
+    m = r.machine;
+  }
+  return { machine: m, focus };
+}
+
+function renderDemoCard() {
+  const card = $('demoCard');
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demoActive));
+  btn.innerHTML = (demoActive ? '⏹ ' : '▶ ') + '<span>' + t(demoActive ? 'demoStop' : 'demoBtn') + '</span>';
+  card.hidden = !demoActive;
+  document.body.classList.toggle('is-demo', demoActive);
+  if (!demoActive) { card.style.removeProperty('--demo-bottom'); card.style.removeProperty('max-height'); return; }
+  placeDemoCard();
+  const steps = T().demoSteps;
+  const cur = steps[demoStep];
+  $('demoBadge').textContent = T().demoStepOf(demoStep + 1, steps.length);
+  $('demoTitle').textContent = cur.title;
+  $('demoWhatText').textContent = cur.what;
+  $('demoPlayText').textContent = cur.play;
+  $('demoCloseBtn').setAttribute('aria-label', t('demoClose'));
+  $('demoPrevBtn').textContent = t('demoPrev');
+  $('demoPrevBtn').disabled = demoStep === 0;
+  $('demoNextBtn').textContent = t(demoStep === steps.length - 1 ? 'demoDone' : 'demoNext');
+  $('demoSteps').innerHTML = steps.map((_, i) =>
+    '<li class="' + (i < demoStep ? 'is-done' : i === demoStep ? 'is-now' : '') + '"></li>'
+  ).join('');
+}
+
+// On phones the lab bench is a bottom drawer whose height changes when folded;
+// keep the card just above it.
+function placeDemoCard() {
+  if (desktop.matches) return;
+  const top = panel.getBoundingClientRect().top;
+  const card = $('demoCard');
+  card.style.setProperty('--demo-bottom', Math.max(12, Math.round(innerHeight - top + 10)) + 'px');
+  // an opened drawer leaves little room: let the card scroll instead of sliding under the top bar
+  const room = Math.round(top - 10 - ($('.bar')?.getBoundingClientRect().bottom ?? 56) - 8);
+  card.style.maxHeight = Math.max(150, room) + 'px';
+}
+
+function clearDemoHold() {
+  if (demoHoldTimer) { clearTimeout(demoHoldTimer); demoHoldTimer = 0; }
+}
+
+function scheduleDemoHold(token) {
+  clearDemoHold();
+  if (!demoActive || demoManual || demoStep >= DEMO_STEPS.length - 1) return;
+  demoHoldTimer = setTimeout(() => {
+    demoHoldTimer = 0;
+    if (demoActive && token === demoToken) applyDemoStep(demoStep + 1);
+  }, DEMO_HOLD_MS);
+}
+
+function showDemoMachine(snap) {
+  runToken += 1;
+  state.auto = false;
+  scene3d?.skip();
+  state.busy = false;
+  state.machine = snap.machine;
+  state.focus = snap.focus;
+  renderAll();
+  scene3d?.setMachine(viewOf(state.machine, state.focus));
+}
+
+async function applyDemoStep(idx) {
+  if (!demoActive) return;
+  const next = Math.max(0, Math.min(DEMO_STEPS.length - 1, idx));
+  const token = ++demoToken;
+  clearDemoHold();
+  demoStep = next;
+  const spec = DEMO_STEPS[next];
+  renderDemoCard();
+
+  // forward replay animates; going back (or restarting) snaps to the snapshot
+  const forward = spec.ticks > demoTicks;
+  if (!forward) showDemoMachine(demoSnapshot(spec.ticks));
+  demoTicks = spec.ticks;
+  scene3d?.setView(spec.view);
+  scene3d?.setSelected(spec.part ?? state.part);
+
+  while (demoActive && token === demoToken && state.machine.ticks < spec.ticks && !state.machine.halted) {
+    if (state.busy) { await wait(40); continue; }
+    const ok = await microStep();
+    if (!ok) break;
+    if (token !== demoToken) return;
+    await wait(260);
+  }
+  if (!demoActive || token !== demoToken) return;
+  scheduleDemoHold(token);
+}
+
+function startDemo() {
+  unlockAll();
+  audio.click();
+  if (state.auto) stopAuto();
+  demoSaved = { program: state.program, inputs: { ...state.inputs } };
+  demoActive = true;
+  demoTicks = 0;
+  demoManual = false;
+  state.program = 'adder';
+  state.inputs = { ...DEMO_INPUTS };
+  renderInputs();
+  showPart(null);
+  showDemoMachine(demoSnapshot(0));
+  applyDemoStep(0);
+  window.cool?.track?.('demo-start');
+}
+
+// reason: 'user' keeps whatever the board shows; otherwise the child's own setup comes back.
+function stopDemo() {
+  if (!demoActive) return;
+  demoActive = false;
+  demoToken += 1;
+  clearDemoHold();
+  renderDemoCard();
+  scene3d?.setSelected(state.part);
+}
+
+function exitDemoToSaved() {
+  if (!demoActive) return;
+  const saved = demoSaved;
+  stopDemo();
+  if (saved) {
+    state.program = saved.program;
+    state.inputs = { ...saved.inputs };
+    renderInputs();
+  }
+  resetMachine('tip0');
+}
+
+// the child touched a run control: hand over exactly where the demo is
+function takeOverDemo() {
+  if (!demoActive) return;
+  stopDemo();
+  // keep the demo's adder on the board, but don't overwrite the child's saved setup
+  persist();
+}
+
+$('demoBtn').addEventListener('click', () => {
+  if (demoActive) { audio.click(); exitDemoToSaved(); } else startDemo();
+});
+$('demoCloseBtn').addEventListener('click', () => { audio.click(); exitDemoToSaved(); });
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoStep === 0) return;
+  audio.click();
+  demoManual = true;
+  applyDemoStep(demoStep - 1);
+});
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  audio.click();
+  demoManual = true;
+  if (demoStep >= DEMO_STEPS.length - 1) exitDemoToSaved();
+  else applyDemoStep(demoStep + 1);
+});
+addEventListener('resize', () => { if (demoActive) placeDemoCard(); });
 
 // ------------------------------------------------------------ actions
 async function unlockAll() {
@@ -552,7 +824,7 @@ async function microStep() {
   state.machine = next;
   state.focus = focus;
   state.busy = false;
-  if (next.halted) onHalt(next, event);
+  if (next.halted && !demoActive) onHalt(next, event); // the guided demo never writes the notebook
   renderAll();
   return true;
 }
@@ -682,18 +954,20 @@ function showPart(part) {
   window.cool?.track?.('inspect-part', { part });
 }
 
-for (const b of document.querySelectorAll('button[data-program]')) b.addEventListener('click', () => { touch(); setProgram(b.dataset.program); });
-$('microBtn').addEventListener('click', () => { touch(); doMicro(); });
-$('instrBtn').addEventListener('click', () => { touch(); doInstruction(); });
+for (const b of document.querySelectorAll('button[data-program]')) b.addEventListener('click', () => { touch(); takeOverDemo(); setProgram(b.dataset.program); });
+$('microBtn').addEventListener('click', () => { touch(); takeOverDemo(); doMicro(); });
+$('instrBtn').addEventListener('click', () => { touch(); takeOverDemo(); doInstruction(); });
 $('autoBtn').addEventListener('click', () => {
   touch();
+  takeOverDemo();
   if (state.auto) { stopAuto(); setCoach('autoOff'); audio.click(); } else startAuto();
 });
-$('resetBtn').addEventListener('click', () => { touch(); audio.click(); resetMachine(); });
+$('resetBtn').addEventListener('click', () => { touch(); takeOverDemo(); audio.click(); resetMachine(); });
 $('inputs').addEventListener('click', (e) => {
   const btn = e.target instanceof Element ? e.target.closest('button[data-delta]') : null;
   if (!btn) return;
   touch();
+  takeOverDemo();
   const key = btn.dataset.key;
   setInput(key, state.inputs[key] + Number(btn.dataset.delta));
 });
@@ -701,6 +975,7 @@ $('inputs').addEventListener('input', (e) => {
   const el = e.target;
   if (!(el instanceof HTMLInputElement) || !el.dataset.key) return;
   touch();
+  takeOverDemo();
   setInput(el.dataset.key, Number(el.value));
 });
 $('speedRange').addEventListener('input', (e) => { touch(); setSpeed(e.target.value); });

@@ -243,4 +243,117 @@ test.describe('CPU lab 3D motherboard', () => {
     await expect(page.locator('#coach')).toContainText('取指');
     expect(errors).toEqual([]);
   });
+
+  test('guided demo walks six labelled steps that drive the real CPU, switches language and hands over', async ({ page }) => {
+    await setSpeed(page, 5);
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    // flip back by hand straight away: manual stepping switches the gentle auto-advance off
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 6');
+    await expect(page.locator('#demoSteps li')).toHaveCount(6);
+    await expect(page.locator('#demoCard .demo-card__tag').first()).toHaveText('这是什么');
+    await expect(page.locator('#demoCard .demo-card__tag--play')).toHaveText('怎么玩');
+    await expect(page.locator('#demoWhatText')).toContainText('RAM');
+    await expect(page.locator('#demoPlayText')).not.toBeEmpty();
+    await expect(page.locator('#demoPrevBtn')).toBeDisabled();
+    await expect(page.locator('button[data-program="adder"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__cpuScene.view)).toBe('oblique');
+
+    // the card sits above the view buttons and below the HUD, without covering either
+    const rect = (sel) => page.locator(sel).evaluate((el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; });
+    if ((page.viewportSize()?.width ?? 1280) > 760) {
+      const card = await rect('#demoCard');
+      const views = await rect('.views');
+      const hud = await rect('.hud');
+      const panel = await rect('#panel');
+      expect(card.b).toBeLessThanOrEqual(views.t);
+      expect(card.t).toBeGreaterThanOrEqual(hud.b);
+      expect(card.r).toBeLessThanOrEqual(panel.l);
+    }
+
+    // ② memory holds code and data
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 6');
+    await expect(page.locator('#demoTitle')).toContainText('内存');
+    await ensurePanelOpen(page);
+    await expect(page.locator('#memList li[data-addr="0"] .mem__txt')).toHaveText('LOAD 13');
+    await expect(page.locator('#memList li[data-addr="13"] .mem__txt')).toHaveText('5');
+    await expect(page.locator('#memList li[data-addr="14"] .mem__txt')).toHaveText('3');
+
+    // ③ fetch: one real micro-step, PC moves to 1
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 6');
+    await expect(page.locator('#pcVal')).toHaveText('1', { timeout: 60000 });
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'decode');
+    await expect(page.locator('#coach')).toContainText('LOAD 13');
+
+    // ④ decode + execute LOAD 13: ACC = 5
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 6');
+    await expect(page.locator('#cycleVal')).toHaveText('1', { timeout: 90000 });
+    await expect(page.locator('#coach')).toContainText('ACC');
+
+    // going back rewinds to the exact snapshot of that step
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 6');
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'decode');
+
+    // ⑤ ADD 14: ACC = 8
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 6');
+    await expect(page.locator('#cycleVal')).toHaveText('2', { timeout: 120000 });
+    await expect(page.locator('#coach')).toContainText('5 + 3 = 8');
+
+    // language switch updates the card live
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 5 / 6');
+    await expect(page.locator('#demoCard .demo-card__tag').first()).toHaveText('What it is');
+    await expect(page.locator('#demoCard .demo-card__tag--play')).toHaveText('How to play');
+    await expect(page.locator('#demoBtn')).toContainText('Exit Demo');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 6');
+
+    // ⑥ store, output, halt — the demo itself never writes the notebook
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 6 / 6');
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'halted', { timeout: 150000 });
+    await expect(page.locator('#cycleVal')).toHaveText('5');
+    await ensurePanelOpen(page);
+    await expect(page.locator('#memList li[data-addr="15"] .mem__txt')).toHaveText('8');
+    await expect(page.locator('#demoPlayText')).toContainText('轮到你');
+    await expect(page.locator('#demoNextBtn')).toHaveText('轮到我来玩');
+    await expect(page.locator('#logList')).toBeHidden();
+
+    // finishing returns the board to a fresh start, ready for the child
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#cycleVal')).toHaveText('0');
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'fetch');
+
+    // close button exits too
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    // manual takeover: pressing micro-step leaves the demo where it is and continues
+    await page.locator('#demoBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 6');
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'decode', { timeout: 60000 });
+    await micro(page);
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#phaseVal')).toHaveAttribute('data-phase', 'execute');
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#demoCard')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });

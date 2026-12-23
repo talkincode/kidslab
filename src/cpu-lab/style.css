@@ -514,3 +514,149 @@ ol.log li[data-program="multiply"] { border-left-color: var(--bus-ctrl); }
 @media (min-width: 761px) and (max-width: 1100px) {
   .foot-tip { display: none; }
 }
+
+/* ---------- Guided Demo 流程化标签引导 ---------- */
+.pill--demo {
+  background: var(--accent);
+  color: var(--ink-on-accent);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pill--demo[aria-pressed="true"] {
+  background: var(--accent-2);
+  color: var(--ink-on-accent);
+}
+.demo-card {
+  position: fixed;
+  left: clamp(12px, 3vw, 26px);
+  bottom: 68px; /* above the 正面 / 斜视 / 俯瞰 view buttons */
+  z-index: 25;
+  width: min(440px, calc(100vw - 400px));
+  padding: 12px 14px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--ink);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 4px 5px 0 var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.demo-card[hidden] { display: none; }
+.demo-card__head { display: flex; align-items: center; gap: 8px; }
+.demo-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ink-on-accent);
+  font: 800 13px/1.2 var(--font);
+  white-space: nowrap;
+}
+.demo-card__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+}
+.demo-card__steps li {
+  height: 7px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background-color var(--speed);
+}
+.demo-card__steps li.is-done { background: var(--accent-2); }
+.demo-card__steps li.is-now { background: var(--accent); }
+.demo-card__close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font: 800 13px/1 var(--font);
+  cursor: pointer;
+  flex: none;
+}
+.demo-card__title {
+  margin: 0;
+  font: 800 16px/1.25 var(--font);
+  color: var(--ink);
+}
+.demo-card__row {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font: 600 13.5px/1.42 var(--font);
+  color: var(--ink);
+}
+.demo-card__tag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--paper);
+  border: 1.5px solid var(--line-strong);
+  font: 800 12px/1.25 var(--font);
+  color: var(--ink);
+  white-space: nowrap;
+  margin-top: 1px;
+}
+.demo-card__tag--play {
+  background: var(--accent-2);
+  color: var(--ink-on-accent);
+}
+.demo-card__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.demo-card__btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font: 800 13.5px/1.1 var(--font);
+  cursor: pointer;
+}
+.demo-card__btn:disabled { opacity: 0.45; cursor: default; }
+.demo-card__btn--primary {
+  background: var(--accent);
+  color: var(--ink-on-accent);
+}
+@media (max-width: 760px) {
+  /* mobile: the lab bench is a bottom drawer; the card floats above it */
+  .demo-card {
+    left: 10px;
+    right: 10px;
+    bottom: calc(var(--demo-bottom, 150px) + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    padding: 10px 12px;
+    gap: 6px;
+    overflow-y: auto;
+    scroll-padding-bottom: 52px;
+  }
+  .demo-card__foot {
+    position: sticky;
+    bottom: -10px;
+    margin: 0 -12px -10px;
+    padding: 6px 12px 10px;
+    background: var(--glass);
+  }
+  .demo-card__title { font-size: 15px; }
+  .demo-card__row { font-size: 13px; }
+  .pill--demo { font-size: 13px; padding: 6px 9px; }
+}
+@media (max-width: 480px) {
+  .pill--demo span { display: none; }
+}

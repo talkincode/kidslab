@@ -36,6 +36,7 @@
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🖥️ <span data-t="title">电脑原理实验室</span></h1>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
       <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
@@ -50,6 +51,21 @@
   </section>
 
   <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">按「微步」，看 CPU 先去内存取指令</p>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 6</span>
+      <ol class="demo-card__steps" id="demoSteps" aria-hidden="true"></ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="结束演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <p class="demo-card__row"><span class="demo-card__tag" data-t="demoWhat">这是什么</span><span id="demoWhatText"></span></p>
+    <p class="demo-card__row"><span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span><span id="demoPlayText"></span></p>
+    <div class="demo-card__foot">
+      <button class="demo-card__btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="demo-card__btn demo-card__btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
 
   <aside class="panel" id="panel">
     <div class="panel__quick">
