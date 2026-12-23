@@ -4,72 +4,217 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🏗️ 小小金字塔 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=834d1eb9" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="style.css?v=15e97d0e" />
+  <meta name="description" content="全屏 3D 古埃及金字塔工地与简单机械实验台：对比滚木斜面、撬石杠杆与木架滑轮组的省力与距离取舍，验证功的原理 W = F · d。" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="mini-pyramid",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill pill--back" id="backBtn" href="../../index.html" aria-label="返回平台">← <span class="back-word" data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🏗️ <span data-t="title">小小金字塔</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+  <div id="pyramidScene" class="scene-stage" aria-label="3D 古埃及金字塔工地与简单机械实验台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可使用右侧控制面板体验斜面、杠杆与滑轮组的省力与功计算。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🏗️ <span data-t="title">小小金字塔</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="false">🔇</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🎛 <span data-t="controls">工地控制台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="mission-strip" aria-label="工程进度">
-      <div class="mission-intro">
-        <p class="eyebrow" data-t="eyebrow">法老的工程订单</p>
-        <p class="tip" id="tip">给石块选一件省力神器。</p>
+  <section class="hud" aria-label="实时力学与机械功数据">
+    <div class="hud__chip hud__chip--verdict is-bad" id="hudStatusChip">
+      <span class="hud__label" data-t="hudStatus">工地状态</span>
+      <strong class="hud__val" id="hudStatus">坡太陡 · 拉不动</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudForce">所需拉力 F</span>
+      <strong class="hud__val" id="hudForce">800 N</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudDistance">移动距离 d</span>
+      <strong class="hud__val" id="hudDistance">4.5 m</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudWork">总机械功 W</span>
+      <strong class="hud__val" id="hudWork">3600 J</strong>
+    </div>
+  </section>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <ol class="route" id="route" aria-label="工程关卡"></ol>
-    </section>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 古埃及金字塔工地！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <span class="demo-hint" id="demoAutoHint">自动播放中</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
 
-    <section class="game-shell">
-      <section class="stage-card" aria-labelledby="stageLabel">
-        <div class="stage-label" id="stageLabel">金字塔工地</div>
-        <canvas id="pyramidCanvas" aria-label="金字塔简单机械动画"></canvas>
-        <div class="scene-badge" id="sceneBadge" aria-live="polite"></div>
-      </section>
+  <nav class="view-bar" aria-label="视角预设">
+    <button class="view-pill is-active" type="button" data-view="overview" data-t="viewOverview">工地全景</button>
+    <button class="view-pill" type="button" data-view="mechanism" data-t="viewMechanism">机械特写</button>
+    <button class="view-pill" type="button" data-view="side" data-t="viewSide">侧面几何</button>
+    <button class="view-pill" type="button" data-view="top" data-t="viewTop">高台俯视</button>
+  </nav>
 
-      <section class="control-card" aria-labelledby="missionTitle">
-        <div class="mission-copy">
-          <p class="step-count" id="stepCount">订单 1 / 3</p>
-          <h2 id="missionTitle">让巨石走上斜坡</h2>
-          <p id="missionText">选一条够长的坡道，别让工人用力超过 4 格。</p>
+  <aside class="panel" id="controlPanel" aria-label="简单机械控制台">
+    <div class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="secMachine">简单机械工位</span>
+        <span class="limit-badge" id="limitBadge" data-t="workerLimit">人力上限 450 N</span>
+      </div>
+      <div class="seg-grid seg-grid--3">
+        <button class="seg-btn is-active" type="button" data-machine="ramp">📐 <span data-t="mRamp">滚木斜面</span></button>
+        <button class="seg-btn" type="button" data-machine="lever">⚖️ <span data-t="mLever">撬石杠杆</span></button>
+        <button class="seg-btn" type="button" data-machine="pulley">🪝 <span data-t="mPulley">滑轮组</span></button>
+      </div>
+    </div>
+
+    <div class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="secWeight">石灰岩巨石重量 G</span>
+        <strong class="section-val" id="weightReadout">1200 N</strong>
+      </div>
+      <div class="seg-grid seg-grid--3">
+        <button class="seg-btn" type="button" data-weight="600">600 N</button>
+        <button class="seg-btn is-active" type="button" data-weight="1200">1200 N</button>
+        <button class="seg-btn" type="button" data-weight="1800">1800 N</button>
+      </div>
+    </div>
+
+    <!-- Contextual Machine Parameters -->
+    <div class="panel__section" id="rampControls">
+      <div class="section-head">
+        <span class="section-title" data-t="secRampLen">斜坡长度 L（高台 h = 3.0 m）</span>
+        <strong class="section-val" id="rampVal">4.5 m</strong>
+      </div>
+      <input class="slider" id="rampSlider" type="range" min="4" max="12" step="0.5" value="4.5" aria-label="斜坡长度" />
+      <div class="param-meta">
+        <span id="rampAngleMeta">倾角 41.8°</span>
+        <span id="rampImaMeta">省力倍数 1.50×</span>
+      </div>
+    </div>
+
+    <div class="panel__section" id="leverControls" hidden>
+      <div class="section-head">
+        <span class="section-title" data-t="secLever">支点位置（总长 8.0 m，抬升 1.0 m）</span>
+        <span class="class-badge" id="leverClassBadge">省力杠杆</span>
+      </div>
+      <input class="slider" id="leverSlider" type="range" min="2" max="6.4" step="0.2" value="5.6" aria-label="动力臂长度" />
+      <div class="param-meta">
+        <span id="leverArmsMeta">动力臂 L₁ 5.6 m · 阻力臂 L₂ 2.4 m</span>
+        <span id="leverImaMeta">2.33×</span>
+      </div>
+    </div>
+
+    <div class="panel__section" id="pulleyControls" hidden>
+      <div class="section-head">
+        <span class="section-title" data-t="secPulley">承重绳股数（高台 h = 3.0 m）</span>
+        <strong class="section-val" id="pulleyVal">1 股（定滑轮）</strong>
+      </div>
+      <div class="seg-grid seg-grid--4">
+        <button class="seg-btn is-active" type="button" data-strands="1">1 股</button>
+        <button class="seg-btn" type="button" data-strands="2">2 股</button>
+        <button class="seg-btn" type="button" data-strands="3">3 股</button>
+        <button class="seg-btn" type="button" data-strands="4">4 股</button>
+      </div>
+    </div>
+
+    <div class="panel__section panel__actions">
+      <button class="action-btn action-btn--primary" id="liftBtn" type="button">▶ <span data-t="startLift">启动搬运</span></button>
+      <button class="action-btn" id="resetLiftBtn" type="button">↺ <span data-t="resetLift">复位</span></button>
+    </div>
+
+    <!-- Work Conservation Card -->
+    <div class="panel__section work-card">
+      <div class="section-head">
+        <span class="section-title" data-t="secConservation">省力—距离守恒条（W = F × d）</span>
+        <strong class="section-val" id="workFormula">3600 J</strong>
+      </div>
+      <div class="bar-row">
+        <div class="bar-row__meta">
+          <span data-t="barForce">施力 F</span>
+          <strong id="barForceVal">800 N / 450 N</strong>
         </div>
-
-        <div class="readout" id="readout" aria-label="机械读数">
-          <div><span data-t="forceLabel">需要的力量</span><strong id="forceValue">—</strong></div>
-          <div><span data-t="distanceLabel">要拉的距离</span><strong id="distanceValue">—</strong></div>
-          <div><span data-t="workLabel">搬运工作量</span><strong id="workValue">—</strong></div>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill--force" id="barForceFill"></div>
+          <div class="bar-limit" id="barForceLimit" title="人力上限 450 N"></div>
         </div>
-
-        <div class="control-zone" id="controlZone"></div>
-        <p class="feedback" id="status" role="status" aria-live="polite"></p>
-        <div class="control-foot">
-          <button class="text-btn" id="hintBtn" type="button" aria-expanded="false">💡 <span data-t="hint">给我一点提示</span></button>
-          <button class="text-btn" id="resetBtn" type="button">↻ <span data-t="reset">重新规划</span></button>
+      </div>
+      <div class="bar-row">
+        <div class="bar-row__meta">
+          <span data-t="barDist">距离 d</span>
+          <strong id="barDistVal">4.5 m</strong>
         </div>
-      </section>
-    </section>
-  </main>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill--dist" id="barDistFill"></div>
+        </div>
+      </div>
+      <div class="work-summary" id="workSummary">理想有用功 3600 J · 无摩擦完全守恒</div>
+      <p class="science-note" id="scienceNote"></p>
+    </div>
 
-  <div class="celebration" id="celebration" hidden>
-    <section class="certificate" role="dialog" aria-modal="true" aria-labelledby="certTitle">
-      <div class="seal" aria-hidden="true">△</div>
-      <p class="eyebrow" data-t="certEyebrow">工程总监认证</p>
-      <h2 id="certTitle" data-t="certTitle">金字塔竣工啦！</h2>
-      <p data-t="certText">你让石块变得省力，却没有把工作量变没：路和绳子替你变长了。</p>
-      <button class="primary" id="againBtn" type="button" data-t="again">再盖一座</button>
-    </section>
-  </div>
+    <div class="panel__section toggles">
+      <label class="toggle-row">
+        <input type="checkbox" id="toggleForces" checked />
+        <span data-t="toggleForces">力学与功透视（F / G / d 箭头）</span>
+      </label>
+      <label class="toggle-row">
+        <input type="checkbox" id="toggleFriction" />
+        <span data-t="toggleFriction">考虑轻度摩擦阻力（真实额外功）</span>
+      </label>
+    </div>
 
-  <script type="module" src="main.js?v=356bb1e9"></script>
+    <div class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="secLogs">实验对比记录</span>
+        <div class="log-actions">
+          <button class="mini-btn mini-btn--accent" id="recordBtn" type="button" data-t="recordBtn">+ 记录</button>
+          <button class="mini-btn" id="clearLogsBtn" type="button" data-t="clearLogs">清空</button>
+        </div>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js?v=c952d9be"></script>
 </body>
 </html>

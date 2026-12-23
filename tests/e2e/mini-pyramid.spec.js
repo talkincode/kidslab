@@ -1,107 +1,179 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    missionFont: Number.parseFloat(getComputedStyle(document.querySelector('#missionText')).fontSize),
-  }));
+const URL = '/courseware/mini-pyramid/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.missionFont).toBeGreaterThanOrEqual(16);
+function attachErrorCollector(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  return errors;
 }
 
-test.describe('mini pyramid', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.mini-pyramid');
-      localStorage.removeItem('kidslab.progress.mini-pyramid');
-    });
-    await page.goto('/courseware/mini-pyramid/');
+async function clearStorageOnce(page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('kidslab.e2e.mini-pyramid.cleared')) {
+      localStorage.clear();
+      sessionStorage.setItem('kidslab.e2e.mini-pyramid.cleared', '1');
+    }
   });
+}
 
-  test('a bad machine plan leaves the stone ready for retry, then three sound plans finish the pyramid', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '让巨石走上斜坡' })).toBeVisible();
-    await page.locator('#moveBtn').click();
-    await expect(page.locator('#status')).toContainText('太重了');
-    await expect(page.getByRole('heading', { name: '让巨石走上斜坡' })).toBeVisible();
+test.describe('Mini Pyramid 3D Simple Machines Lab', () => {
+  test('desktop: ramp, lever, pulley physics, friction, logs, theme/lang/views & 5-step guided demo', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await clearStorageOnce(page);
+    const errors = attachErrorCollector(page);
 
-    await page.locator('[data-choice="6"]').click();
-    await page.locator('#moveBtn').click();
-    await expect(page.getByRole('heading', { name: '把支点挪近巨石' })).toBeVisible();
-    await expect(page.locator('#forceValue')).toContainText('10');
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#pyramidScene canvas')).toBeVisible({ timeout: 20000 });
 
-    await page.locator('#leverArm').fill('3');
-    await page.locator('#moveBtn').click();
-    await expect(page.getByRole('heading', { name: '给吊车多挂几轮' })).toBeVisible();
-    await expect(page.locator('#forceValue')).toContainText('6');
+    // 1. Default steep ramp (4.5 m, 1200 N): 800 N > 450 N -> too steep
+    await expect(page.locator('#hudForce')).toHaveText('800 N');
+    await expect(page.locator('#hudDistance')).toHaveText('4.5 m');
+    await expect(page.locator('#hudWork')).toHaveText('3600 J');
+    await expect(page.locator('#hudStatus')).toContainText('坡太陡');
 
-    await page.locator('[data-choice="4"]').click();
-    await page.locator('#moveBtn').click();
-    await expect(page.getByRole('heading', { name: '金字塔竣工啦！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.mini-pyramid') || 'null')?.status)).toBe('completed');
-    await expect(page.locator('#againBtn')).toBeFocused();
-  });
+    // Lengthen ramp to 10.0 m -> 360 N <= 450 N, ideal work still 3600 J!
+    await page.locator('#rampSlider').fill('10');
+    await page.locator('#rampSlider').dispatchEvent('input');
+    await expect(page.locator('#hudForce')).toHaveText('360 N');
+    await expect(page.locator('#hudDistance')).toHaveText('10 m');
+    await expect(page.locator('#hudWork')).toHaveText('3600 J');
+    await expect(page.locator('#hudStatus')).toContainText('可以搬运');
 
-  test('restores a partially completed worksite and can reset it safely', async ({ page }) => {
-    await page.locator('[data-choice="6"]').click();
-    await page.locator('#moveBtn').click();
-    await expect(page.getByRole('heading', { name: '把支点挪近巨石' })).toBeVisible();
+    // Start hauling
+    await page.locator('#liftBtn').click();
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.mini-pyramid'));
-    expect(saved).toBeTruthy();
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.mini-pyramid', payload);
-    }, saved);
-    await page.reload();
-    await expect(page.getByRole('heading', { name: '把支点挪近巨石' })).toBeVisible();
-    await expect(page.locator('[data-route="0"]')).toHaveClass(/is-cleared/);
+    // 2. Lever station: move fulcrum close to worker (2.0 m) -> high-force lever, cannot lift
+    await page.locator('[data-machine="lever"]').click();
+    await page.locator('#leverSlider').fill('2');
+    await page.locator('#leverSlider').dispatchEvent('input');
+    await expect(page.locator('#leverClassBadge')).toContainText('费力杠杆');
+    await expect(page.locator('#hudStatus')).toContainText('费力杠杆');
 
-    await page.evaluate(() => {
-      localStorage.setItem('kidslab.progress.mini-pyramid', JSON.stringify({ status: 'played' }));
-    });
-    await page.locator('#resetBtn').click();
-    await expect(page.getByRole('heading', { name: '让巨石走上斜坡' })).toBeVisible();
-    await expect(page.locator('[data-route="0"]')).not.toHaveClass(/is-cleared/);
-    await expect(page.locator('#celebration')).toBeHidden();
-    await expect.poll(() => page.evaluate(() =>
-      localStorage.getItem('kidslab.progress.mini-pyramid'))).toBeNull();
-  });
+    // Move fulcrum close to stone (6.0 m) -> force-saving lever, 400 N <= 450 N, d = 3 m
+    await page.locator('#leverSlider').fill('6');
+    await page.locator('#leverSlider').dispatchEvent('input');
+    await expect(page.locator('#leverClassBadge')).toContainText('省力杠杆');
+    await expect(page.locator('#hudForce')).toHaveText('400 N');
+    await expect(page.locator('#hudDistance')).toHaveText('3 m');
+    await expect(page.locator('#hudStatus')).toContainText('可以搬运');
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // 3. Pulley station: 1 strand (fixed) vs 4 strands -> 4x less force, 4x more rope
+    await page.locator('[data-machine="pulley"]').click();
+    await page.locator('[data-strands="1"]').click();
+    await expect(page.locator('#hudForce')).toHaveText('1200 N');
+    await expect(page.locator('#hudDistance')).toHaveText('3 m');
+    await expect(page.locator('#hudStatus')).toContainText('定滑轮不省力');
+
+    await page.locator('[data-strands="4"]').click();
+    await expect(page.locator('#hudForce')).toHaveText('300 N');
+    await expect(page.locator('#hudDistance')).toHaveText('12 m');
+    await expect(page.locator('#hudWork')).toHaveText('3600 J');
+    await expect(page.locator('#hudStatus')).toContainText('可以搬运');
+
+    // 4. Friction toggle increases real work above 3600 J
+    await page.locator('#toggleFriction').check();
+    const frictionWork = parseInt((await page.locator('#hudWork').textContent()) || '0', 10);
+    expect(frictionWork).toBeGreaterThan(3600);
+    await page.locator('#toggleFriction').uncheck();
+    await expect(page.locator('#hudWork')).toHaveText('3600 J');
+
+    // 5. Experiment log record, reload persistence, and clear
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#logList .log-item')).toHaveCount(1);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#logList .log-item')).toHaveCount(1);
+    await page.locator('#clearLogsBtn').click();
+    await expect(page.locator('#logList .log-item')).toHaveCount(0);
+
+    // 6. Camera presets, Force X-Ray toggle, theme & language switch
+    await page.locator('[data-view="side"]').click();
+    await expect(page.locator('[data-view="side"]')).toHaveClass(/is-active/);
+    await page.locator('#toggleForces').uncheck();
+    await expect(page.locator('#toggleForces')).not.toBeChecked();
+    await page.locator('#toggleForces').check();
+
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Walk the stone up a ramp' })).toBeVisible();
-    await expect(page.locator('#route')).toHaveAttribute('aria-label', 'Build missions');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expect(page.locator('#backBtn')).toHaveAttribute('aria-label', 'Back to platform');
-    await expect(page.locator('#pyramidCanvas')).toHaveAttribute('aria-label', 'Pyramid building animation');
-    await expect(page.locator('#readout')).toHaveAttribute('aria-label', 'Machine readings');
-    await expectFitsViewport(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+
+    // 7. 5-step Guided Demo: step through, check no overlap with control panel, clean restore on exit
+    // Pre-demo state: pulley, 4 strands, 1200 N, 0 logs
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('1 / 5');
+    await expect(page.locator('#hudForce')).toHaveText('800 N'); // step 1 ramp 4.5 m
+
+    // Verify demoCard does not overlap controlPanel on desktop
+    const [cardBox, panelBox] = await Promise.all([
+      page.locator('#demoCard').boundingBox(),
+      page.locator('#controlPanel').boundingBox(),
+    ]);
+    expect(cardBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(cardBox.x + cardBox.width).toBeLessThan(panelBox.x);
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('2 / 5');
+    await expect(page.locator('#hudForce')).toHaveText('360 N');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('3 / 5');
+    await expect(page.locator('#hudForce')).toHaveText('400 N');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('4 / 5');
+    await expect(page.locator('#hudForce')).toHaveText('300 N');
+
+    // Exit demo -> restores exact pre-demo state cleanly without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-machine="pulley"]')).toHaveClass(/is-active/);
+    await expect(page.locator('[data-strands="4"]')).toHaveClass(/is-active/);
+    await expect(page.locator('#logList .log-item')).toHaveCount(0);
+
+    // 8. Smooth user handover during demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('[data-weight="600"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#weightReadout')).toHaveText('600 N');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('mobile: drawer opens/closes and auto-collapses when guided demo starts', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await clearStorageOnce(page);
+    const errors = attachErrorCollector(page);
+
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#pyramidScene canvas')).toBeVisible({ timeout: 20000 });
+
+    // Open mobile drawer
+    await expect(page.locator('#panelToggleBtn')).toBeVisible();
+    await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
+
+    // Starting guided demo auto-collapses drawer & shows demoCard cleanly
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('1 / 5');
+
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    expect(errors).toEqual([]);
   });
 });

@@ -1,61 +1,126 @@
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import test from 'node:test';
-
 import {
-  applyChoice,
-  createSite,
-  leverPlan,
-  pulleyPlan,
-  rampPlan,
-} from '../../src/mini-pyramid/pyramid-model.js';
+  LEVER_LIFT_HEIGHT,
+  LEVER_TOTAL_LENGTH,
+  MAX_LOG_ENTRIES,
+  TARGET_HEIGHT,
+  WORKER_MAX_FORCE,
+  appendLogEntry,
+  computeLeverMetrics,
+  computeMetrics,
+  computePulleyMetrics,
+  computeRampMetrics,
+  createDefaultState,
+  createLogEntry,
+  deserializeState,
+  sanitizeState,
+  serializeState,
+} from '../../src/mini-pyramid/model.mjs';
 
-test('a gentler ramp lowers the required force but makes the pull longer', () => {
-  const steep = rampPlan({ load: 12, rise: 2, length: 3 });
-  const gentle = rampPlan({ load: 12, rise: 2, length: 6 });
+describe('mini-pyramid physics model', () => {
+  it('conserves ideal work on inclined ramp while trading force for distance', () => {
+    const steep = computeRampMetrics(1200, 4.5, false);
+    const gentle = computeRampMetrics(1200, 10.0, false);
 
-  assert.equal(steep.effort, 8);
-  assert.equal(gentle.effort, 4);
-  assert.equal(gentle.distance, 6);
-  assert.equal(gentle.work, 24);
-  assert.equal(gentle.effort * gentle.distance, gentle.work);
-});
+    assert.equal(steep.actualForce, 800);
+    assert.equal(steep.canLift, false);
+    assert.equal(steep.verdictKey, 'ramp-steep');
+    assert.equal(steep.idealWork, 3600);
+    assert.equal(steep.actualWork, 3600);
 
-test('a failed ramp plan leaves the block at the start so the engineer can retry', () => {
-  const site = createSite();
-  const failed = applyChoice(site, { kind: 'ramp', length: 3 });
+    assert.equal(gentle.actualForce, 360);
+    assert.equal(gentle.distance, 10);
+    assert.equal(gentle.canLift, true);
+    assert.equal(gentle.idealWork, 3600);
+    assert.equal(gentle.actualWork, 3600);
+    assert.ok(gentle.angleDeg < steep.angleDeg);
+  });
 
-  assert.equal(failed.error, 'too-heavy');
-  assert.equal(failed.site.mission, 0);
-  assert.equal(failed.site.complete, false);
+  it('increases real force and work when ramp friction is enabled', () => {
+    const ideal = computeRampMetrics(1200, 10.0, false);
+    const real = computeRampMetrics(1200, 10.0, true);
+    assert.ok(real.actualForce > ideal.actualForce);
+    assert.ok(real.actualWork > ideal.idealWork);
+    assert.ok(real.extraWork > 0);
+    assert.ok(real.efficiency < 1);
+  });
 
-  const recovered = applyChoice(failed.site, { kind: 'ramp', length: 6 });
-  assert.equal(recovered.error, null);
-  assert.equal(recovered.site.mission, 1);
-  assert.equal(recovered.site.complete, false);
-});
+  it('classifies lever types and conserves ideal work across fulcrum positions', () => {
+    const forceSaving = computeLeverMetrics(1200, 6.0, false);
+    assert.equal(forceSaving.loadArm, 2.0);
+    assert.equal(forceSaving.leverClass, 'force-saving');
+    assert.equal(forceSaving.actualForce, 400);
+    assert.equal(forceSaving.distance, 3.0);
+    assert.equal(forceSaving.idealWork, 1200 * LEVER_LIFT_HEIGHT);
+    assert.equal(forceSaving.actualWork, 1200);
+    assert.equal(forceSaving.canLift, true);
 
-test('moving a lever fulcrum farther from the load trades pulling distance for force', () => {
-  const shortArm = leverPlan({ load: 10, loadArm: 1, effortArm: 1 });
-  const longArm = leverPlan({ load: 10, loadArm: 1, effortArm: 3 });
+    const equalArm = computeLeverMetrics(1200, LEVER_TOTAL_LENGTH / 2, false);
+    assert.equal(equalArm.leverClass, 'equal');
+    assert.equal(equalArm.actualForce, 1200);
+    assert.equal(equalArm.canLift, false);
 
-  assert.equal(shortArm.effort, 10);
-  assert.equal(longArm.effort, 10 / 3);
-  assert.equal(longArm.effortDistance, 3);
-  assert.equal(longArm.work, 10);
-});
+    const highForce = computeLeverMetrics(1200, 2.0, false);
+    assert.equal(highForce.leverClass, 'distance-saving');
+    assert.equal(highForce.actualForce, 3600);
+    assert.equal(highForce.canLift, false);
+    assert.equal(highForce.verdictKey, 'lever-effort-short');
+  });
 
-test('an invalid pulley cannot progress, while four supporting ropes finish the site', () => {
-  const site = { ...createSite(), mission: 2, cleared: ['ramp', 'lever'] };
-  const invalid = pulleyPlan({ load: 12, rise: 2, supports: 0 });
-  assert.equal(invalid.error, 'invalid-pulley');
+  it('scales pulley force by 1/n and rope distance by n while conserving ideal work', () => {
+    const fixed = computePulleyMetrics(1200, 1, false);
+    assert.equal(fixed.isFixedOnly, true);
+    assert.equal(fixed.actualForce, 1200);
+    assert.equal(fixed.distance, TARGET_HEIGHT);
+    assert.equal(fixed.canLift, false);
+    assert.equal(fixed.verdictKey, 'pulley-fixed-only');
 
-  const miss = applyChoice(site, { kind: 'pulley', supports: 2 });
-  assert.equal(miss.error, 'too-heavy');
-  assert.equal(miss.site.mission, 2);
+    const fourStrand = computePulleyMetrics(1200, 4, false);
+    assert.equal(fourStrand.actualForce, 300);
+    assert.equal(fourStrand.distance, TARGET_HEIGHT * 4);
+    assert.equal(fourStrand.idealWork, 3600);
+    assert.equal(fourStrand.actualWork, 3600);
+    assert.equal(fourStrand.canLift, true);
+    assert.ok(fourStrand.actualForce <= WORKER_MAX_FORCE);
 
-  const won = applyChoice(miss.site, { kind: 'pulley', supports: 4 });
-  assert.equal(won.error, null);
-  assert.equal(won.site.mission, 3);
-  assert.equal(won.site.complete, true);
-  assert.deepEqual(won.site.cleared, ['ramp', 'lever', 'pulley']);
+    const fourFriction = computePulleyMetrics(1200, 4, true);
+    assert.ok(fourFriction.actualWork > fourStrand.actualWork);
+  });
+
+  it('sanitizes, serializes, deserializes state and caps log entries', () => {
+    const defaults = createDefaultState();
+    assert.equal(defaults.machine, 'ramp');
+    assert.equal(defaults.stoneWeight, 1200);
+
+    const weird = sanitizeState({
+      machine: 'unknown',
+      stoneWeight: 9999,
+      rampLength: 99,
+      effortArm: 0.1,
+      pulleyStrands: 10,
+      frictionEnabled: 1,
+      showForces: false,
+    });
+    assert.equal(weird.machine, 'ramp');
+    assert.equal(weird.stoneWeight, 1200);
+    assert.equal(weird.rampLength, 12);
+    assert.equal(weird.effortArm, 2);
+    assert.equal(weird.pulleyStrands, 4);
+    assert.equal(weird.frictionEnabled, true);
+    assert.equal(weird.showForces, false);
+
+    let logs = [];
+    for (let i = 0; i < MAX_LOG_ENTRIES + 4; i += 1) {
+      const entry = createLogEntry(defaults, computeMetrics(defaults));
+      logs = appendLogEntry(logs, entry);
+    }
+    assert.equal(logs.length, MAX_LOG_ENTRIES);
+
+    const roundTrip = deserializeState(serializeState({ ...defaults, machine: 'pulley', pulleyStrands: 4, logs }));
+    assert.equal(roundTrip.machine, 'pulley');
+    assert.equal(roundTrip.pulleyStrands, 4);
+    assert.equal(roundTrip.logs.length, MAX_LOG_ENTRIES);
+    assert.equal(deserializeState('invalid-json').machine, 'ramp');
+  });
 });
