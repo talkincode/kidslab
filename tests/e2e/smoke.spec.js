@@ -41,6 +41,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'wolf-calendar',
   'electric-mouse',
   'earth-dj',
+  'body-rafting',
 ]);
 
 async function storedValue(page, key) {

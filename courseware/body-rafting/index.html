@@ -1,240 +1,216 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#351225" />
+  <meta name="description" content="全屏 3D 透明人体消化系统与食物小船漂流实验室：口腔、食道、胃、肝胆胰、小肠、大肠与五大营养吸收。" />
+  <meta name="color-scheme" content="light dark" />
   <title>消化道漂流记 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=aa08f8b9" />
+  <link rel="stylesheet" href="style.css?v=4e410214" />
   <script>
     (() => {
       try {
-        const theme = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        const lang = localStorage.getItem('kidslab.lang')
-          || (navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      } catch {}
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+      } catch {
+        document.documentElement.dataset.theme = 'light';
+      }
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="body-rafting",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="topbar__button back-button" href="../../index.html">
+  <div id="digestiveScene" class="scene-stage" aria-label="3D 人体消化系统与食物漂流实验室"></div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill-btn back-btn" href="../../index.html" id="backLink" aria-label="返回平台">
         <span aria-hidden="true">←</span>
-        <span class="back-label" data-t="back">返回星图</span>
       </a>
-
-      <div class="brand" aria-label="KidsLab">
-        <span class="brand__mark" aria-hidden="true">🚣</span>
-        <span class="brand__copy">
-          <small data-t="series">人体微缩探险 · 06</small>
-          <strong data-t="title">消化道漂流记</strong>
-        </span>
+      <div class="brand">
+        <span class="brand__icon" aria-hidden="true">🚣</span>
+        <div class="brand__text">
+          <h1 id="appTitle">消化道漂流记</h1>
+          <span class="brand__sub" id="appSub">3D 人体消化实验室</span>
+        </div>
       </div>
+    </div>
 
-      <div class="topbar__actions">
-        <button class="topbar__button codex-button" id="codexBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
-          <span aria-hidden="true">◫</span>
-          <span data-t="codex">航行图鉴</span>
-          <b id="codexCount">0/6</b>
-        </button>
-        <button class="topbar__button icon-only" id="themeBtn" type="button" aria-label="切换主题">☀</button>
-        <button class="topbar__button lang-button" id="langBtn" type="button" aria-label="切换语言">EN</button>
+    <div class="topbar__actions">
+      <button class="pill-btn pill-btn--accent" id="demoBtn" type="button">▶ 完整演示</button>
+      <button class="pill-btn" id="soundBtn" type="button" aria-pressed="false" title="音效开关">🔇</button>
+      <button class="pill-btn" id="themeBtn" type="button" title="切换绘本/X光主题">🌙</button>
+      <button class="pill-btn" id="langBtn" type="button" title="Switch Language">EN</button>
+      <button class="pill-btn panel-toggle" id="panelToggleBtn" type="button" aria-expanded="false" aria-controls="controlPanel">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Guided Demo Card (above view bar on desktop, top-anchored on mobile) -->
+  <section id="demoCard" class="demo-card" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span id="demoBadge" class="demo-badge">步骤 1 / 5</span>
+      <div id="demoDots" class="demo-card__dots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-    </header>
+      <button id="demoCloseBtn" class="demo-card__close" type="button" aria-label="退出演示">✕</button>
+    </div>
+    <h2 id="demoTitle" class="demo-card__title"></h2>
+    <div class="demo-card__row">
+      <span id="demoWhatTag" class="demo-tag demo-tag--what">这是什么</span>
+      <p id="demoWhat" class="demo-card__text"></p>
+    </div>
+    <div class="demo-card__row">
+      <span id="demoPlayTag" class="demo-tag demo-tag--play">怎么玩</span>
+      <p id="demoPlay" class="demo-card__text"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button id="demoPrevBtn" class="demo-nav" type="button">← 上一步</button>
+      <span id="demoHint" class="demo-hint"></span>
+      <button id="demoNextBtn" class="demo-nav demo-nav--primary" type="button">下一步 →</button>
+    </div>
+  </section>
 
-    <main class="voyage">
-      <section class="stage-shell is-idle" id="playCard" aria-label="消化道漂流场景">
-        <canvas id="scene" aria-label="消化道三维漂流场景"></canvas>
-        <div class="scene-wash" aria-hidden="true"></div>
-        <div class="scene-grain" aria-hidden="true"></div>
-        <div class="scene-depth" aria-hidden="true"></div>
-        <div class="nogl" id="nogl" hidden>
-          <strong data-t="noglTitle">这艘艇暂时下不了水</strong>
-          <span data-t="nogl">浏览器没有开启 WebGL，你仍可以打开航行图鉴学习。</span>
+  <!-- Bottom-left Live HUD + 4 Camera View Presets -->
+  <div class="bottom-left">
+    <div class="hud-strip" id="hudStrip">
+      <span class="hud-pill hud-pill--station"><strong id="hudStation">口腔</strong></span>
+      <span class="hud-pill hud-pill--ph" id="hudPhPill">pH <strong id="hudPh">7.0</strong></span>
+      <span class="hud-pill"><span id="hudTimeLabel">耗时</span> <strong id="hudTime">0.0 h</strong></span>
+      <span class="hud-pill"><span id="hudAbsorbLabel">已吸收</span> <strong id="hudAbsorbed">0%</strong></span>
+    </div>
+    <div class="view-bar" role="group" aria-label="视角预设">
+      <button class="view-btn is-active" type="button" data-view="overview" id="viewOverview">全身全景</button>
+      <button class="view-btn" type="button" data-view="raft" id="viewRaft">跟随小船</button>
+      <button class="view-btn" type="button" data-view="stomach_helpers" id="viewStomach">胃与肝胆胰</button>
+      <button class="view-btn" type="button" data-view="intestine" id="viewIntestine">小肠吸收</button>
+    </div>
+  </div>
+
+  <!-- Right Control & Nutrition Dashboard -->
+  <aside id="controlPanel" class="panel" aria-label="消化实验控制台">
+    <div class="panel__scroll">
+      <!-- 1. Food Selector -->
+      <section class="card">
+        <div class="card__title" id="foodCardTitle">1. 选择漂流食物</div>
+        <div class="food-grid">
+          <button class="food-btn" type="button" data-food="apple" id="foodApple">🍎 脆苹果</button>
+          <button class="food-btn" type="button" data-food="rice" id="foodRice">🍚 香米饭</button>
+          <button class="food-btn is-active" type="button" data-food="burger" id="foodBurger">🍔 芝士汉堡</button>
+          <button class="food-btn" type="button" data-food="broccoli" id="foodBroccoli">🥦 绿西兰花</button>
         </div>
+        <p class="food-desc" id="foodDesc"></p>
+      </section>
 
-        <div class="scene-toolbar">
-          <button class="glass-button" id="steadyBtn" type="button" aria-pressed="false">
-            <span aria-hidden="true">⌁</span>
-            <span data-t="steady">平稳镜头</span>
-          </button>
-          <button class="glass-button" id="soundBtn" type="button" aria-pressed="false">
-            <span id="soundIcon" aria-hidden="true">♪</span>
-            <span id="soundLabel" data-t="soundOn">声音开启</span>
-          </button>
+      <!-- 2. Raft Progress & 6 Stations -->
+      <section class="card">
+        <div class="card__row">
+          <div class="card__title" id="voyageTitle">2. 漂流进度与 6 大站点</div>
+          <span class="progress-readout" id="progressReadout">4% · 0.0 h</span>
         </div>
-
-        <div class="location-panel">
-          <div class="location-panel__index" id="sectionIndex">1 / 6</div>
-          <div>
-            <span class="micro-label" data-t="nowAt">当前河段</span>
-            <strong id="organName">口腔</strong>
-          </div>
+        <div class="voyage-controls">
+          <button class="action-btn action-btn--primary" type="button" id="playBtn">▶ 自动漂流</button>
+          <input class="range-slider" id="progressSlider" type="range" min="0" max="100" step="1" value="4" aria-label="漂流进度" />
         </div>
-
-        <div class="score-panel" aria-label="航行得分">
-          <div>
-            <span class="score-panel__icon coin-icon" aria-hidden="true">●</span>
-            <span class="score-panel__label" data-t="nutrients">营养</span>
-            <b id="coinCount">0</b>
-          </div>
-          <div>
-            <span class="score-panel__icon star-icon" aria-hidden="true">✦</span>
-            <span class="score-panel__label" data-t="stars">任务星</span>
-            <b><span id="starCount">0</span>/18</b>
-          </div>
+        <div class="station-grid" id="stationGrid">
+          <button class="station-btn is-active" type="button" data-station="mouth">① 口腔</button>
+          <button class="station-btn" type="button" data-station="esophagus">② 食道</button>
+          <button class="station-btn" type="button" data-station="stomach">③ 胃</button>
+          <button class="station-btn" type="button" data-station="small_intestine">④ 小肠</button>
+          <button class="station-btn" type="button" data-station="large_intestine">⑤ 大肠</button>
+          <button class="station-btn" type="button" data-station="rectum">⑥ 直肠</button>
         </div>
+        <div class="toggle-row">
+          <label class="toggle-check">
+            <input type="checkbox" id="xrayToggle" checked />
+            <span id="xrayLabel">🔬 消化液与吸收透视</span>
+          </label>
+          <label class="toggle-check">
+            <input type="checkbox" id="torsoToggle" checked />
+            <span id="torsoLabel">🧬 透明人体罩</span>
+          </label>
+        </div>
+      </section>
 
-        <article class="mission-panel" id="missionPanel">
-          <div class="mission-panel__top">
-            <span class="micro-label" data-t="mission">本段任务</span>
-            <span class="mission-panel__badge" id="missionBadge">牙齿 + 唾液</span>
-            <b id="missionValue">0/10</b>
-          </div>
-          <h2 id="missionTitle">把食物嚼成小块</h2>
-          <p id="missionText">点击“咀嚼”，让牙齿和唾液一起开工。</p>
-          <div class="mission-panel__progress">
-            <div class="mission-meter" aria-hidden="true">
-              <span id="missionFill"></span>
+      <!-- 3. Real-time Nutrient Breakdown Dashboard -->
+      <section class="card">
+        <div class="card__row">
+          <div class="card__title" id="nutrientTitle">3. 营养分解仪表盘</div>
+          <span class="absorb-pill" id="totalAbsorbPill">已吸收入血 0%</span>
+        </div>
+        <div class="total-bar-track">
+          <div class="total-bar-fill" id="totalAbsorbBar" style="width: 0%"></div>
+        </div>
+        <div class="nutrient-list" id="nutrientList">
+          <div class="nutrient-row" data-nutrient="starch">
+            <div class="nutrient-row__head">
+              <span class="nutrient-name" id="labelStarch">🌾 淀粉</span>
+              <span class="nutrient-stat" id="statStarch">余 34 / 吸 0%</span>
             </div>
-            <span class="mission-panel__status" id="missionStatus">进行中</span>
+            <div class="nutrient-track"><div class="nutrient-fill nutrient-fill--starch" id="barStarch"></div></div>
           </div>
-        </article>
-
-        <div class="labels" id="labels" aria-hidden="true"></div>
-
-        <button class="steer-zone steer-zone--left" id="steerLeft" type="button" aria-label="向左划">
-          <span aria-hidden="true">‹</span>
-          <small data-t="steerLeft">向左划</small>
-        </button>
-        <button class="steer-zone steer-zone--right" id="steerRight" type="button" aria-label="向右划">
-          <span aria-hidden="true">›</span>
-          <small data-t="steerRight">向右划</small>
-        </button>
-
-        <div class="action-dock" id="controls">
-          <button class="action-button" id="actionBtn" type="button">
-            <span class="action-button__icon" id="actionIcon" aria-hidden="true">🦷</span>
-            <span data-t="chewBtn">咀嚼！</span>
-          </button>
-        </div>
-
-        <nav class="route-map" id="map" aria-label="消化道航线">
-          <div class="route-map__track" aria-hidden="true">
-            <span id="routeFill"></span>
-          </div>
-          <div class="route-map__stop is-active" data-seg="0">
-            <span>🦷</span><small data-t="mapMouth">口腔</small>
-          </div>
-          <div class="route-map__stop" data-seg="1">
-            <span>〰</span><small data-t="mapEsophagus">食道</small>
-          </div>
-          <div class="route-map__stop" data-seg="2">
-            <span>◉</span><small data-t="mapStomach">胃</small>
-          </div>
-          <div class="route-map__stop" data-seg="3">
-            <span>✣</span><small data-t="mapSmall">小肠</small>
-          </div>
-          <div class="route-map__stop" data-seg="4">
-            <span>◌</span><small data-t="mapLarge">大肠</small>
-          </div>
-          <div class="route-map__stop" data-seg="5">
-            <span>✓</span><small data-t="mapExit">终点</small>
-          </div>
-        </nav>
-
-        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
-        <div class="chapter-reveal" id="chapterReveal" role="status" aria-live="polite" hidden>
-          <span class="chapter-reveal__count" id="chapterCount">01 / 06</span>
-          <span class="chapter-reveal__icon" id="chapterIcon" aria-hidden="true">🦷</span>
-          <span class="chapter-reveal__copy">
-            <small data-t="entering">正在进入</small>
-            <strong id="chapterName">口腔</strong>
-            <i id="chapterClue">牙齿切碎，唾液接力</i>
-          </span>
-        </div>
-
-        <div class="launch" id="launch">
-          <div class="launch__panel">
-            <div class="launch__story">
-              <span class="launch__kicker" data-t="launchKicker">MICRO VOYAGE · 人体航线</span>
-              <h2 data-t="heroTitle">缩小到一粒芝麻大，跟着一口饭出发。</h2>
-              <p data-t="heroCopy">你会穿过六段消化道。完成器官任务，看看食物怎样变成身体能用的营养。</p>
-              <div class="launch__steps" aria-label="玩法说明">
-                <span><b aria-hidden="true">◈</b><i data-t="stepChoose">选择同行食物</i></span>
-                <span><b aria-hidden="true">✦</b><i data-t="stepAct">完成器官任务</i></span>
-                <span><b aria-hidden="true">↔</b><i data-t="stepSteer">左右划艇收营养</i></span>
-              </div>
+          <div class="nutrient-row" data-nutrient="protein">
+            <div class="nutrient-row__head">
+              <span class="nutrient-name" id="labelProtein">🥩 蛋白质</span>
+              <span class="nutrient-stat" id="statProtein">余 28 / 吸 0%</span>
             </div>
-
-            <div class="cargo-card">
-              <div class="cargo-card__head">
-                <span class="micro-label" data-t="chooseFood">选择同行食物</span>
-                <span class="cargo-card__hint" data-t="chooseHint">每一种都会触发不同知识彩蛋</span>
-              </div>
-              <div class="food-picker" role="group" aria-label="选择食物">
-                <button class="food is-active" data-food="rice" type="button" aria-pressed="true">
-                  <span class="food__icon" aria-hidden="true">🍚</span>
-                  <span><b data-t="foodRice">米饭号</b><small data-t="foodRiceTag">淀粉先在口腔开工</small></span>
-                </button>
-                <button class="food" data-food="candy" type="button" aria-pressed="false">
-                  <span class="food__icon" aria-hidden="true">🍬</span>
-                  <span><b data-t="foodCandy">糖果号</b><small data-t="foodCandyTag">糖主要在小肠吸收</small></span>
-                </button>
-                <button class="food" data-food="fat" type="button" aria-pressed="false">
-                  <span class="food__icon" aria-hidden="true">🥑</span>
-                  <span><b data-t="foodFat">脂肪号</b><small data-t="foodFatTag">小肠入口遇见胆汁</small></span>
-                </button>
-              </div>
-              <p class="food-insight" id="foodInsight">米饭里的淀粉，会先在口腔遇见唾液淀粉酶。</p>
-              <button class="launch-button" id="startBtn" type="button" aria-busy="true" disabled>
-                <span data-t="start">登艇，开始漂流</span>
-                <b aria-hidden="true">→</b>
-              </button>
-            </div>
+            <div class="nutrient-track"><div class="nutrient-fill nutrient-fill--protein" id="barProtein"></div></div>
           </div>
-        </div>
-
-        <div class="finish" id="finish" role="dialog" aria-modal="true" aria-labelledby="finishTitle" hidden>
-          <div class="finish__box">
-            <span class="finish__seal" aria-hidden="true">✓</span>
-            <span class="micro-label" data-t="logComplete">航行日志已完成</span>
-            <h2 id="finishTitle">全程漂流完成！</h2>
-            <p id="finishDesc"></p>
-            <div class="finish__actions">
-              <button class="secondary-button" id="finishCodexBtn" type="button" data-t="openCodex" aria-haspopup="dialog">查看完整图鉴</button>
-              <button class="launch-button" id="restartBtn" type="button" data-t="restart">换种食物再来</button>
+          <div class="nutrient-row" data-nutrient="fat">
+            <div class="nutrient-row__head">
+              <span class="nutrient-name" id="labelFat">🧈 脂肪</span>
+              <span class="nutrient-stat" id="statFat">余 24 / 吸 0%</span>
             </div>
+            <div class="nutrient-track"><div class="nutrient-fill nutrient-fill--fat" id="barFat"></div></div>
+          </div>
+          <div class="nutrient-row" data-nutrient="water">
+            <div class="nutrient-row__head">
+              <span class="nutrient-name" id="labelWater">💧 水分</span>
+              <span class="nutrient-stat" id="statWater">余 10 / 吸 0%</span>
+            </div>
+            <div class="nutrient-track"><div class="nutrient-fill nutrient-fill--water" id="barWater"></div></div>
+          </div>
+          <div class="nutrient-row" data-nutrient="fiber">
+            <div class="nutrient-row__head">
+              <span class="nutrient-name" id="labelFiber">🥬 膳食纤维</span>
+              <span class="nutrient-stat" id="statFiber">余 4 / 不吸收</span>
+            </div>
+            <div class="nutrient-track"><div class="nutrient-fill nutrient-fill--fiber" id="barFiber"></div></div>
           </div>
         </div>
       </section>
-    </main>
-  </div>
 
-  <div class="drawer-layer" id="drawerLayer" hidden>
-    <button class="drawer-scrim" id="drawerScrim" type="button" aria-label="关闭图鉴"></button>
-    <aside class="codex-drawer" id="codexDrawer" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
-      <header class="codex-drawer__head">
-        <div>
-          <span class="micro-label" data-t="fieldNotes">FIELD NOTES · 航行记录</span>
-          <h2 id="codexTitle" data-t="codexTitle">消化道图鉴</h2>
-          <p data-t="codexHint">每完成一段任务，就点亮一张器官记录。</p>
+      <!-- 4. Station Science Card -->
+      <section class="card card--science">
+        <div class="card__row">
+          <div class="card__title" id="stationCardTitle">为什么需要这一站？</div>
+          <span class="enzyme-pill" id="stationEnzyme">唾液淀粉酶</span>
         </div>
-        <button class="close-button" id="codexClose" type="button" aria-label="关闭图鉴">×</button>
-      </header>
-      <div class="codex-grid" id="codexCards"></div>
-    </aside>
-  </div>
+        <p class="science-action" id="stationAction"></p>
+        <p class="science-why" id="stationWhy"></p>
+      </section>
 
-  <script type="module" src="main.js?v=075ebc7f"></script>
+      <!-- 5. Observation Log -->
+      <section class="card">
+        <div class="card__row">
+          <div class="card__title" id="logTitle">4. 漂流观测记录</div>
+          <div class="log-actions">
+            <button class="mini-btn" type="button" id="recordLogBtn">📝 记录本站</button>
+            <button class="mini-link" type="button" id="clearLogBtn">清空</button>
+          </div>
+        </div>
+        <ul class="log-list" id="logList">
+          <li class="log-empty" id="logEmpty">点击「记录本站」保存食物在不同器官的 pH 与吸收率。</li>
+        </ul>
+      </section>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js?v=6c160ddd"></script>
 </body>
 </html>
