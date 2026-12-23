@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T23:38:22.145Z",
+  "generatedAt": "2026-12-23T23:55:26.650Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -3505,8 +3505,8 @@
         "en": "Star Sailor"
       },
       "description": {
-        "zh": "无罗盘的古代大海上，你是领航员：连星成图认出大熊座，从北斗勺口延伸五倍找到北极星——全天唯一不动的星。开启星轨快进，满天星辰绕它画出同心圆弧！",
-        "en": "On an ancient compass-less sea, you are the navigator: connect stars into the Great Bear, extend the Dipper's edge five times to find Polaris — the one star that never moves. Fast-forward the night and watch every star arc around it!"
+        "zh": "全屏 3D 月夜星空航海与天球穹顶实验台：登上木质双桅帆船，用北斗七星 5 倍指极连线锁定北极星、用 3D 六分仪测量仰角推算地理纬度，跨越赤道改用南十字座找正南，并开启长曝光星轨见证四季斗柄指向！",
+        "en": "Full-screen 3D celestial navigation & star-dome lab: sail a wooden brigantine under the night sky, extend the Big Dipper 5× to find Polaris, measure latitude with a 3D sextant, cross the equator to navigate by the Southern Cross, and toggle star trails across all four seasons!"
       },
       "category": "science",
       "levels": [
