@@ -3,105 +3,199 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Three.js 3D 气象水循环与造云实验台：调节日照温度、海面湿度、高空冷空气、海风地形抬升与海盐凝结核，观察淡积云、层云、卷云、积雨云以及雨雪冰雹与闪电。" />
+  <meta name="color-scheme" content="light dark" />
   <title>☁️ 云朵工厂 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=7ba65761" />
+  <link rel="stylesheet" href="style.css?v=ba669c5e" />
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="cloud-factory",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="cloudScene" aria-label="3D 气象水循环与云朵生成实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 气象实验台，请换一个支持 WebGL 的浏览器再试。</p>
+
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">☁️ <span data-t="title">云朵工厂</span></h1>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="false" aria-label="sound">🔇</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">☰ <span data-t="panelBtn">实验台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">天空运营公司 · 粒子模拟</p>
-        <h2 data-t="heroTitle">把一滴水送去旅行</h2>
-        <p class="tip" id="tip" data-t="tip0">调太阳蒸发湖水，开上升气流造云，再按降水按钮完成订单。</p>
+  <section class="hud" aria-live="polite">
+    <div class="hud__row">
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudCloud">主要云型</span>
+        <b class="hud__val" id="hudCloud">淡积云</b>
       </div>
-      <div class="score-strip" aria-live="polite">
-        <span id="stars">☆☆☆</span>
-        <b id="orderNum">1/8</b>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudPrecip">降水形态</span>
+        <b class="hud__val" id="hudPrecip">无降水</b>
       </div>
-    </section>
-
-    <section class="game-grid">
-      <section class="card stage-card">
-        <div class="stage-top">
-          <div>
-            <p class="eyebrow" data-t="currentOrder">当前订单</p>
-            <h3 id="orderTitle">—</h3>
-            <p id="orderDesc" class="order-desc">—</p>
-          </div>
-          <div class="meters">
-            <div><span data-t="water">湖水</span><meter id="waterMeter" min="0" max="100" low="30" high="65" optimum="100" value="100"></meter></div>
-            <div><span data-t="cloudWeight">云重</span><meter id="cloudMeter" min="0" max="100" low="25" high="45" optimum="100" value="0"></meter></div>
-            <div><span data-t="budget">能量</span><meter id="budgetMeter" min="0" max="100" low="30" high="65" optimum="100" value="100"></meter></div>
-          </div>
-        </div>
-        <canvas id="sky" width="960" height="540" aria-label="Cloud factory canvas"></canvas>
-        <div class="legend">
-          <span data-t="legendVapor">水汽=淡点</span>
-          <span data-t="legendCloud">云滴=团块</span>
-          <span data-t="legendRain">降水=雨/雪/雹</span>
-          <span data-t="legendTemp">蓝虚线=凝结高度 · 右侧=温度尺</span>
-        </div>
-      </section>
-
-      <aside class="card panel">
-        <h3 data-t="console">天气操作台</h3>
-        <label class="control"><span data-t="sun">☀️ 太阳强度</span><output id="sunOut">55%</output><input id="sun" type="range" min="0" max="100" value="55" /></label>
-        <label class="control"><span data-t="lift">🌬️ 上升气流</span><output id="liftOut">50%</output><input id="lift" type="range" min="0" max="100" value="50" /></label>
-        <label class="control"><span data-t="cold">🧊 冷锋高度</span><output id="coldOut">中层</output><input id="cold" type="range" min="0" max="100" value="58" /></label>
-        <p id="forecast" class="forecast" aria-live="polite">现在会下：🌧️ 雨</p>
-        <div class="button-row">
-          <button id="precipBtn" class="btn" type="button" disabled data-t="precip">🌧️ 降水！</button>
-          <button id="trackBtn" class="btn btn--ghost" type="button" data-t="track">🔎 跟踪一滴水</button>
-        </div>
-        <div class="button-row">
-          <button id="resetBtn" class="btn btn--ghost" type="button" data-t="reset">重开订单</button>
-          <button id="nextBtn" class="btn" type="button" hidden data-t="next">下一单</button>
-        </div>
-        <article class="science-note">
-          <b data-t="termsTitle">术语卡</b>
-          <p id="terms" data-t="termsHint">先让粒子跑起来，术语会在循环完成后出现。</p>
-        </article>
-        <ol id="orders" class="orders"></ol>
-      </aside>
-    </section>
-  </main>
-
-  <div id="toast" class="toast" hidden></div>
-  <div id="win" class="win" hidden>
-    <div class="win__card">
-      <p class="win__emoji">🌈</p>
-      <h2 id="winTitle">—</h2>
-      <p id="winDesc">—</p>
-      <button id="againBtn" class="btn" type="button" data-t="again">再开一轮</button>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudLcl">成云高度 LCL</span>
+        <b class="hud__val" id="hudLcl">1.2 km</b>
+      </div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudFreeze">0°C 冻结层</span>
+        <b class="hud__val" id="hudFreeze">3.5 km</b>
+      </div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudDew">露点温度</span>
+        <b class="hud__val" id="hudDew">17.7 °C</b>
+      </div>
     </div>
-  </div>
+    <p class="hud__coach" id="coach">调节太阳、海面湿度、高空冷空气与海盐凝结核，亲手造出不同云朵与降水。</p>
+  </section>
 
-  <script src="main.js?v=0b7ad7c8"></script>
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">1. 认识 3D 水循环微缩沙盘</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="tagWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="tagPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <span class="demo-card__status" id="demoStatus">自动推进中</span>
+      <div class="demo-card__nav">
+        <button class="btn-mini" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+        <button class="btn-mini btn-mini--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="view-bar" aria-label="Camera views">
+    <button class="view-pill is-active" type="button" data-view="overview" data-t="viewOverview">全景视角</button>
+    <button class="view-pill" type="button" data-view="coast" data-t="viewCoast">海岸水汽</button>
+    <button class="view-pill" type="button" data-view="cloud" data-t="viewCloud">云层剖面</button>
+    <button class="view-pill" type="button" data-view="mountain" data-t="viewMountain">山坡抬升</button>
+  </nav>
+
+  <aside class="panel" id="panel" aria-label="气象控制实验台">
+    <section class="panel__sec">
+      <h2 data-t="secPresets">1. 天气场景预设</h2>
+      <div class="preset-grid">
+        <button class="chip-btn" type="button" data-preset="sunnyCumulus" data-t="preCumulus">☀️ 淡积云</button>
+        <button class="chip-btn" type="button" data-preset="coastalStratus" data-t="preStratus">🌫️ 海岸层云</button>
+        <button class="chip-btn" type="button" data-preset="highCirrus" data-t="preCirrus">🌬️ 高空卷云</button>
+        <button class="chip-btn" type="button" data-preset="thunderstorm" data-t="preStorm">⛈️ 积雨云雷暴</button>
+        <button class="chip-btn" type="button" data-preset="snowMountain" data-t="preSnow">❄️ 山地暴雪</button>
+      </div>
+    </section>
+
+    <section class="panel__sec">
+      <h2 data-t="secControls">2. 气象参数调节</h2>
+
+      <label class="slider-row">
+        <span class="slider-row__head">
+          <span data-t="lblTemp">地表温度 / 日照</span>
+          <b id="tempVal">24 °C</b>
+        </span>
+        <input id="tempRange" type="range" min="-5" max="40" step="1" value="24" />
+      </label>
+
+      <label class="slider-row">
+        <span class="slider-row__head">
+          <span data-t="lblHumidity">海面湿度 / 水汽</span>
+          <b id="humidityVal">68%</b>
+        </span>
+        <input id="humidityRange" type="range" min="20" max="100" step="1" value="68" />
+      </label>
+
+      <label class="slider-row">
+        <span class="slider-row__head">
+          <span data-t="lblAloft">5 km 高空温度</span>
+          <b id="aloftVal">-10 °C</b>
+        </span>
+        <input id="aloftRange" type="range" min="-35" max="5" step="1" value="-10" />
+      </label>
+
+      <label class="slider-row">
+        <span class="slider-row__head">
+          <span data-t="lblWind">海风与山坡抬升</span>
+          <b id="windVal">42%</b>
+        </span>
+        <input id="windRange" type="range" min="0" max="100" step="1" value="42" />
+      </label>
+
+      <div class="nuclei-box">
+        <div class="nuclei-box__head">
+          <span data-t="lblNuclei">海盐 / 尘埃凝结核</span>
+          <button class="toggle-pill is-on" id="nucleiBtn" type="button" aria-pressed="true" data-t="nucleiOn">已开启</button>
+        </div>
+        <p class="nuclei-box__hint" id="nucleiHint">水汽附着在微小海盐与尘埃微粒上，迅速凝结成云滴。</p>
+      </div>
+    </section>
+
+    <section class="panel__sec">
+      <h2 data-t="secTelemetry">3. 水循环实时读数</h2>
+      <div class="meter-list">
+        <div class="meter-row">
+          <span data-t="mEvap">蒸发速率</span>
+          <div class="meter-track"><div class="meter-fill meter-fill--sun" id="evapBar"></div></div>
+          <b id="evapVal">58%</b>
+        </div>
+        <div class="meter-row">
+          <span data-t="mConv">对流强度</span>
+          <div class="meter-track"><div class="meter-fill meter-fill--conv" id="convBar"></div></div>
+          <b id="convVal">59%</b>
+        </div>
+        <div class="meter-row">
+          <span data-t="mCov">天空云量</span>
+          <div class="meter-track"><div class="meter-fill meter-fill--cloud" id="covBar"></div></div>
+          <b id="covVal">65%</b>
+        </div>
+      </div>
+      <div class="mini-stats">
+        <span><span data-t="mBaseTemp">云底温度</span>: <b id="cloudBaseTempVal">15.8 °C</b></span>
+        <span><span data-t="mLapse">降温梯度</span>: <b id="lapseVal">6.8 °C/km</b></span>
+      </div>
+    </section>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2><span data-t="secLog">4. 气象实验记录</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="btn-mini btn-mini--primary" id="recordBtn" type="button" data-t="recordBtn">记录快照</button>
+          <button class="btn-mini" id="clearLogBtn" type="button" data-t="clearBtn">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js?v=208a0434"></script>
 </body>
 </html>
