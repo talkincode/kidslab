@@ -1,96 +1,188 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Three.js 3D 分子迪斯科：调控温度与液压活塞，观察水、乙醇与干冰三维分子的固液气三态相变、晶格振动与气体撞壁升压。">
+  <meta name="color-scheme" content="light dark">
   <title>🪩 分子迪斯科 · KidsLab</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
     })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
   </script>
 </head>
 <body>
+  <canvas id="moleculeScene" aria-label="3D 分子恒温恒压实验舱"></canvas>
+  <div id="nogl" class="nogl" hidden>
+    <p id="noglText">当前浏览器暂不支持 WebGL，无法显示 3D 实验舱，但仍可通过右侧控制台进行相变与气压计算。</p>
+  </div>
+
+  <!-- Top Bar -->
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🪩 <span data-t="title">分子迪斯科</span></h1>
+    <div class="bar__left">
+      <a class="pill" href="../../" id="homeLink">🏠 <span data-i18n="home">首页</span></a>
+      <h1 class="bar__title" id="courseTitle">🪩 分子迪斯科</h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button type="button" class="pill pill--demo" id="demoBtn" aria-pressed="false">
+        <span aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-i18n="demoStart">完整演示</span>
+      </button>
+      <button type="button" class="pill pill--icon" id="langBtn" aria-label="切换语言">EN</button>
+      <button type="button" class="pill pill--icon" id="themeBtn" aria-label="切换主题">🌙</button>
+      <button type="button" class="pill pill--mobile" id="panelToggle" aria-expanded="false" aria-controls="panel">
+        ⚙️ <span data-i18n="controls">控制台</span>
+      </button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">DJ 温度台 · 微观/宏观同步</p>
-        <h2 data-t="heroTitle">把分子舞客调成固、液、气</h2>
-        <p class="tip" id="tip" data-t="tip0">拖动唱片滑杆：慢歌排方阵，快歌流动，拉满就飞成气体。</p>
-      </div>
-      <div class="status-stack" aria-live="polite">
-        <b id="tempRead">20°C</b>
-        <span id="stateBadge">液态</span>
-      </div>
-    </section>
-
-    <section class="game-grid">
-      <section class="card stage-card">
-        <div class="stage-top">
-          <div>
-            <p class="eyebrow" data-t="challenge">当前挑战</p>
-            <h3 id="challengeTitle">—</h3>
-            <p id="challengeDesc" class="order-desc">—</p>
-          </div>
-          <div class="meters">
-            <div><span data-t="energy">平均动能</span><meter id="energyMeter" min="0" max="100" value="40"></meter></div>
-            <div><span data-t="plateau">相变平台</span><meter id="plateauMeter" min="0" max="100" value="0"></meter></div>
-          </div>
-        </div>
-        <canvas id="disco" width="960" height="540" aria-label="Molecule disco canvas"></canvas>
-        <div class="legend">
-          <span data-t="micro">左：微观舞池</span>
-          <span data-t="macro">右：宏观观众席</span>
-          <span data-t="sync">同一个温度驱动两屏</span>
-        </div>
-      </section>
-
-      <aside class="card panel">
-        <h3 data-t="dj">DJ 台</h3>
-        <label class="control material"><span data-t="material">物质</span><select id="material"></select></label>
-        <label class="control temp-control"><span data-t="temperature">🎚️ 温度</span><output id="rangeOut">-20°C — 120°C</output><input id="temp" type="range" min="-20" max="120" step="1" value="20" /></label>
-        <button id="pressureBtn" class="btn btn--ghost pressure" type="button" data-t="pressure">🫧 按住加压包间</button>
-        <div class="button-row">
-          <button id="prevBtn" class="btn btn--ghost" type="button" data-t="prev">上一题</button>
-          <button id="nextBtn" class="btn" type="button" data-t="next">下一题</button>
-        </div>
-        <article class="science-note">
-          <b data-t="scienceTitle">观察提示</b>
-          <p id="scienceText">—</p>
-        </article>
-        <ol id="challenges" class="orders"></ol>
-      </aside>
-    </section>
-  </main>
-
-  <div id="toast" class="toast" hidden></div>
-  <div id="win" class="win" hidden>
-    <div class="win__card">
-      <p class="win__emoji">🧪</p>
-      <h2 id="winTitle">—</h2>
-      <p id="winDesc">—</p>
-      <button id="againBtn" class="btn" type="button" data-t="again">再挑战</button>
+  <!-- Compact Top HUD -->
+  <section class="hud" id="hud" aria-label="实时热力学参数">
+    <div class="hud__item">
+      <span class="hud__label" data-i18n="hudTemp">温度</span>
+      <strong class="hud__value" id="hudTemp">-30 °C</strong>
+      <span class="hud__sub" id="hudKelvin">243.15 K</span>
     </div>
-  </div>
+    <div class="hud__item">
+      <span class="hud__label" data-i18n="hudPhase">当前相态</span>
+      <strong class="hud__badge" id="hudPhase" data-phase="solid">固态</strong>
+      <span class="hud__sub" id="hudOrder">晶格度 91%</span>
+    </div>
+    <div class="hud__item">
+      <span class="hud__label" data-i18n="hudKinetic">分子动能</span>
+      <strong class="hud__value" id="hudKinetic">44 / 100</strong>
+      <span class="hud__sub" id="hudSpeed">速率 75</span>
+    </div>
+    <div class="hud__item">
+      <span class="hud__label" data-i18n="hudPressure">容器气压</span>
+      <strong class="hud__value" id="hudPressure">0.06 atm</strong>
+      <div class="hud__bar" aria-hidden="true">
+        <div class="hud__bar-fill" id="hudEnergyFill"></div>
+      </div>
+    </div>
+  </section>
 
-  <script src="main.js"></script>
+  <!-- Guided Demo Card (bottom-left, above view buttons, never overlapping right panel) -->
+  <aside class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoStepBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button type="button" class="demo-card__close" id="demoCloseBtn" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoStepTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-i18n="tagWhat">这是什么</span>
+      <p class="demo-card__text" id="demoStepWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-i18n="tagPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoStepPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button type="button" class="demo-nav" id="demoPrevBtn" data-i18n="demoPrev">上一步</button>
+      <span class="demo-card__hint" id="demoAutoHint" data-i18n="demoAuto">自动推进中</span>
+      <button type="button" class="demo-nav demo-nav--next" id="demoNextBtn" data-i18n="demoNext">下一步</button>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Camera View Pills -->
+  <nav class="views" id="viewsNav" aria-label="3D 视图切换">
+    <button type="button" class="view-btn is-active" data-view="overview" data-i18n="viewOverview">立体</button>
+    <button type="button" class="view-btn" data-view="lattice" data-i18n="viewLattice">晶格微距</button>
+    <button type="button" class="view-btn" data-view="piston" data-i18n="viewPiston">活塞气压</button>
+    <button type="button" class="view-btn" data-view="top" data-i18n="viewTop">俯视</button>
+  </nav>
+
+  <!-- Right Control Panel -->
+  <aside class="panel" id="panel" aria-label="实验控制台">
+    <div class="panel__section">
+      <div class="section-head">
+        <h2 class="section-title" data-i18n="secSubstance">实验物质</h2>
+        <span class="section-note" id="phasePointNote">熔点 0°C · 沸点 100°C</span>
+      </div>
+      <div class="substance-grid" id="substanceGroup" role="group" aria-label="选择物质">
+        <button type="button" class="sub-btn is-active" data-substance="water">
+          <span class="sub-btn__formula">H₂O</span>
+          <span class="sub-btn__name" data-i18n="subWater">水</span>
+        </button>
+        <button type="button" class="sub-btn" data-substance="ethanol">
+          <span class="sub-btn__formula">C₂H₅OH</span>
+          <span class="sub-btn__name" data-i18n="subEthanol">乙醇</span>
+        </button>
+        <button type="button" class="sub-btn" data-substance="co2">
+          <span class="sub-btn__formula">CO₂</span>
+          <span class="sub-btn__name" data-i18n="subCo2">干冰</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel__section">
+      <div class="section-head">
+        <label class="section-title" for="tempRange" data-i18n="secTemp">温控板温度</label>
+        <output class="section-val" id="tempVal">-30 °C</output>
+      </div>
+      <input type="range" id="tempRange" class="slider slider--temp" min="-150" max="160" step="1" value="-30">
+      <div class="preset-row" id="thermalPresets">
+        <button type="button" class="preset-btn" data-preset="cool">❄️ <span data-i18n="presetCool">制冷</span></button>
+        <button type="button" class="preset-btn" data-preset="room">🌡️ <span data-i18n="presetRoom">室温</span></button>
+        <button type="button" class="preset-btn" data-preset="heat">🔥 <span data-i18n="presetHeat">加热</span></button>
+      </div>
+    </div>
+
+    <div class="panel__section">
+      <div class="section-head">
+        <label class="section-title" for="volRange" data-i18n="secVolume">液压活塞容积</label>
+        <output class="section-val" id="volVal">100%</output>
+      </div>
+      <input type="range" id="volRange" class="slider" min="40" max="100" step="1" value="100">
+      <div class="toggle-row">
+        <button type="button" class="toggle-btn" id="slowBtn" aria-pressed="false">
+          🐢 <span data-i18n="slowMotion">慢动作观察</span>
+        </button>
+        <span class="mini-metric" id="spacingNote">分子间距 1.0×</span>
+      </div>
+    </div>
+
+    <div class="panel__section">
+      <div class="section-head">
+        <h2 class="section-title" data-i18n="secChart">温度-动能与相态曲线</h2>
+        <span class="section-note" data-i18n="chartAxis">1 atm</span>
+      </div>
+      <canvas id="energyChart" class="chart-canvas" width="288" height="104" aria-label="温度与分子动能曲线"></canvas>
+    </div>
+
+    <div class="panel__section">
+      <div class="section-head">
+        <h2 class="section-title" data-i18n="secLog">对照实验记录</h2>
+        <div class="log-actions">
+          <button type="button" class="mini-btn mini-btn--primary" id="recordBtn" data-i18n="btnRecord">+ 记录</button>
+          <button type="button" class="mini-btn" id="clearLogBtn" data-i18n="btnClear">清空</button>
+        </div>
+      </div>
+      <ul class="obs-list" id="obsList"></ul>
+      <p class="obs-empty" id="obsEmpty" data-i18n="obsEmpty">调节温度或活塞后点击「+ 记录」保存对照数据</p>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

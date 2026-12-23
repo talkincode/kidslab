@@ -5,8 +5,8 @@
     "en": "Molecule Disco"
   },
   "description": {
-    "zh": "物质是一间迪斯科舞厅，分子是舞客，你是掌管温度的 DJ：慢歌固态方阵摇摆，快歌液态滑动，拉满全场乱飞变气态！微观舞池与宏观视图左右分屏、永远同步。",
-    "en": "Matter is a disco, molecules are dancers, and you're the DJ of temperature: slow songs for a solid lattice, faster for liquid flow, max it out and dancers fly off as gas! Micro dance floor and macro view stay in sync, side by side."
+    "zh": "全屏 3D 分子热运动与固液气三态相变实验舱：调控温度与液压活塞，观察水、乙醇、干冰 108 颗三维分子从晶格振动、液态滑移到高速气态撞壁升压的微观奥秘，内置 5 步流程引导演示。",
+    "en": "Full-screen 3D molecular motion & phase-change lab: adjust temperature and a hydraulic piston to watch 108 3D water, ethanol, or dry-ice molecules shift from vibrating crystal lattices to flowing liquids and high-pressure gas collisions, with a 5-step guided demo."
   },
   "category": "science",
   "levels": [
@@ -20,7 +20,8 @@
   "tags": [
     "物质三态",
     "分子运动",
-    "实验"
+    "实验",
+    "3D"
   ],
   "icon": "🪩",
   "order": 62
