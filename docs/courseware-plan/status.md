@@ -279,8 +279,8 @@ Agent 每次完成计划项后必须同步更新：
 | `ph-lab` 酸碱魔法水 | chemistry | junior/senior · `g8-g10` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量化学；3D 观测壳已完成，L3 稀释/中和/滴定仍待做 |
 | `ice-maker-lab` 制冰实验室 | physics | primary/junior | 已升级为全屏 three.js 观测实验：灌水/压缩机/开门对照，热账本 Q_h=Q_c+W；不计入小学 82 项规划 ID |
 | `cpu-lab` 电脑原理实验室 | programming | primary/junior · `g4-g9` | 计算机组成/冯·诺依曼与取指-译码-执行扩展，不计入小学 82 项规划 ID；2026-12 已升级为全屏 Three.js 3D 微型电脑主板（16 格 RAM、CU+PC/IR+时钟晶振、ALU 棱镜、ACC/Z 寄存器胶囊、OUT 屏与地址/数据/控制三色总线光包），8 位示教指令集（LOAD/ADD/SUB/STORE/JMP/JZ/OUT/HALT），加法/倒计时循环/连加乘法 3 个程序可改内存输入，微步/整条指令/自动运行，实验记录本 3 条闭环；`facts.md` 已补齐 |
-| `neural-net-lab` 神经网络游乐场 | programming | primary/junior/senior · `g5-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 决策地形，亲手训练 0–2 层隐藏层的小神经网络，对比 0 层与 1 层能否解开环岛/螺旋；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
-| `llm-next-word-lab` 大模型接龙实验室 | programming | primary/junior/senior · `g4-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 概率发射台，带温度 Softmax、Top-K 截断、香农熵、按真实概率采样接龙（太空/森林/侦探三场景各 4 步分支）、幽灵对照快照与实验记录本；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
+| `neural-net-lab` 神经网络游乐场 | programming | primary/junior/senior · `g5-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 决策地形，亲手训练 0–2 层隐藏层的小神经网络，对比 0 层与 1 层能否解开环岛/螺旋；2026-12 已补齐 5 步中英双语流程化引导演示（含「这是什么 / 怎么玩」标签、自动推进/手动暂停、交互平滑接管与退出无痕恢复）；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
+| `llm-next-word-lab` 大模型接龙实验室 | programming | primary/junior/senior · `g4-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 概率发射台，带温度 Softmax、Top-K 截断、香农熵、按真实概率采样接龙（太空/森林/侦探三场景各 4 步分支）、幽灵对照快照与实验记录本；2026-12 已补齐 5 步中英双语流程化引导演示（含「这是什么 / 怎么玩」标签、低温幽灵对照演示、自动推进/手动暂停、交互平滑接管与退出无痕恢复）；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
 
 ## 方向与意图
 

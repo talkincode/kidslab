@@ -28,7 +28,7 @@ function canvasTexture(width, height, draw) {
   return { canvas, ctx, texture };
 }
 
-export function createNeuralScene({ canvas, cssVar, onFirstInteract, onPlace }) {
+export function createNeuralScene({ canvas, cssVar, onFirstInteract, onPlace, onInteract }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -852,6 +852,7 @@ export function createNeuralScene({ canvas, cssVar, onFirstInteract, onPlace }) 
   let pinch = 0;
   canvas.addEventListener('pointerdown', (event) => {
     onFirstInteract?.();
+    onInteract?.();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture?.(event.pointerId);
     if (pointers.size === 1) {
@@ -913,6 +914,7 @@ export function createNeuralScene({ canvas, cssVar, onFirstInteract, onPlace }) 
   canvas.addEventListener('pointerleave', () => { ghost.visible = false; ghostRing.visible = false; });
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
+    onInteract?.();
     zoom = Math.min(1.6, Math.max(0.55, zoom * (1 + event.deltaY * 0.0012)));
     goal = null;
   }, { passive: false });

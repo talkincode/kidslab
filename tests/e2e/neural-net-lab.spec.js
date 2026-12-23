@@ -199,4 +199,82 @@ test.describe('neural network lab', () => {
     await page.locator('#viewReset').click();
     expect(errors).toEqual([]);
   });
+
+  test('5-step bilingual guided demo steps cleanly, supports handover, and restores state on close', async ({ page }) => {
+    const vp = page.viewportSize();
+    const mobile = vp.width < 761;
+    await expect(page).toHaveTitle(/神经网络游乐场/);
+
+    // Record initial pre-demo state (linear, 0 hidden layers, epoch 0)
+    await expect(page.locator('#epochVal')).toHaveText('0');
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'false');
+
+    // Start guided demo and immediately step to pause auto-advance (avoids SwiftShader timer race)
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoPrevBtn')).toBeDisabled();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoDots span')).toHaveCount(5);
+    await expect(page.locator('.demo-tag--what')).toHaveText('这是什么');
+    await expect(page.locator('.demo-tag--play')).toHaveText('怎么玩');
+
+    // Mobile auto-collapses drawer; desktop demo card never overlaps right panel or views
+    if (mobile) {
+      await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      const viewsBox = await page.locator('.views').boundingBox();
+      expect(overlaps(cardBox, panelBox), 'demoCard vs panel').toBe(false);
+      expect(overlaps(cardBox, viewsBox), 'demoCard vs views').toBe(false);
+    }
+    await expect(page.locator('#demoAutoHint')).toContainText('暂停');
+    await expect(page.locator('#trainBtn')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#shapeVal')).toHaveText('2→6→1');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('#shapeVal')).toHaveText('2→6→6→1');
+
+    // Bilingual switch mid-demo
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Neural Network Lab/);
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 5 / 5');
+    await expect(page.locator('.demo-tag--what')).toHaveText('What it is');
+    await expect(page.locator('.demo-tag--play')).toHaveText('How to play');
+    await expect(page.locator('#demoBtnLabel')).toHaveText('Exit Demo');
+
+    // Step back & switch back to zh
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 4 / 5');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+
+    // Close demo restores pre-demo state cleanly with zero record pollution
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#epochVal')).toHaveText('0');
+    await expect(page.locator('#shapeVal')).toHaveText('2→1');
+    await expect(page.locator('#trainBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#logBody tr')).toHaveCount(0);
+
+    // Smooth manual handover: starting demo and clicking Step exits demo keeping live demo state
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#stepBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#shapeVal')).toHaveText('2→4→1');
+    expect(errors).toEqual([]);
+  });
 });

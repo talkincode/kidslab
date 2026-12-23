@@ -276,4 +276,82 @@ test.describe('LLM next-word lab 3D stage', () => {
     }
     expect(errors).toEqual([]);
   });
+
+  test('5-step bilingual guided demo steps cleanly, supports handover, and restores state on close', async ({ page }) => {
+    const vp = page.viewportSize();
+    const mobile = vp.width < 761;
+    await expect(page).toHaveTitle(/大模型接龙实验室/);
+
+    await expect(page.locator('#tVal')).toHaveText('0.8');
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'false');
+
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoDots span')).toHaveCount(5);
+    await expect(page.locator('.demo-tag--what')).toHaveText('这是什么');
+    await expect(page.locator('.demo-tag--play')).toHaveText('怎么玩');
+    await expect(page.locator('#demoPrevBtn')).toBeDisabled();
+
+    if (mobile) {
+      await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      const viewsBox = await page.locator('.views').boundingBox();
+      expect(overlaps(cardBox, panelBox), 'demoCard vs panel').toBe(false);
+      expect(overlaps(cardBox, viewsBox), 'demoCard vs views').toBe(false);
+    }
+
+    // Step 1 -> 2 -> 3 -> 4 -> 5
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoAutoHint')).toContainText('暂停');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#kOut')).toHaveText('4');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#tVal')).toHaveText('1.8');
+    await expect(page.locator('#ghostBtn')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('#tVal')).toHaveText('0.9');
+
+    // Bilingual switch mid-demo
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/LLM Next-Word Lab/);
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 5 / 5');
+    await expect(page.locator('.demo-tag--what')).toHaveText('What it is');
+    await expect(page.locator('.demo-tag--play')).toHaveText('How to play');
+    await expect(page.locator('#demoBtnLabel')).toHaveText('Exit Demo');
+
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('Step 4 / 5');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoStepBadge')).toHaveText('步骤 4 / 5');
+
+    // Close demo restores pre-demo state cleanly without polluting persisted settings/records
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#tVal')).toHaveText('0.8');
+    await expect(page.locator('#kOut')).toHaveText('6');
+    await expect(page.locator('#ghostBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#logList li')).toHaveCount(0);
+
+    // Manual handover: starting demo and clicking a scenario exits demo smoothly
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('[data-scenario="forest"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-scenario="forest"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+  });
 });

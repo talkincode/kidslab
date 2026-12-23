@@ -90,6 +90,44 @@ const I18N = {
     slow: '还差一点。多加几个神经元、换个学习步子，或换个新大脑试试',
     diverged: '步子太大，大脑晕了！已换新大脑，把学习步子调小一点吧',
     recorded: '记下来了！换个隐藏层数再训练，对比一下',
+    demoStart: '完整演示',
+    demoExit: '退出演示',
+    demoCloseAria: '关闭演示',
+    demoStepBadge: (n, total) => '步骤 ' + n + ' / ' + total,
+    tagWhat: '这是什么',
+    tagPlay: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '完成演示',
+    demoAuto: '自动推进中',
+    demoPaused: '已手动暂停自动推进',
+    demoSteps: [
+      {
+        title: '1. 认识 3D 多层神经网络',
+        what: '上方悬浮的是 3D 多层神经网络：左侧输入层接收坐标 (x, y)，中间隐藏层提取特征，右侧输出层判定阵营，连线就是突触权重。',
+        play: '拖动画面旋转视角，在右侧「隐藏层」切换 0 / 1 / 2 层并增减神经元，观察结构与小方块变化。',
+      },
+      {
+        title: '2. 输入信号与前向传播脉冲',
+        what: '地形上的红蓝数据球就是输入信号；发光脉冲从输入层穿过隐藏层奔向输出层，这就是「前向传播」。',
+        play: '切换 A 队 / B 队画笔，直接点 3D 格子地形投放新数据球，或点「走一轮」逐帧看信号流过。',
+      },
+      {
+        title: '3. 突触权重与神经元的“弯法”',
+        what: '连线越粗代表权重越大、不同颜色代表正负影响；激活函数（tanh / ReLU）决定神经元怎么“折弯”地形。',
+        play: '切换「tanh / ReLU」或拖动「学习步子」滑块，对比正负权重连线粗细与上方隐藏神经元特征图。',
+      },
+      {
+        title: '4. 训练优化与 3D 决策边界演化',
+        what: '训练会计算「误差 Loss」并反向微调权重。看 3D 地形像布一样折叠，慢慢把护城河与青色小岛精准分开。',
+        play: '观察顶部「训练轮数 / 分对了 / 误差 Loss」实时跳动，达标后点「记下这次」存入实验记录表。',
+      },
+      {
+        title: '5. 切换学习任务，挑战高准确率',
+        what: '面对「棋盘对角」或「双旋星系」等高难地图，需要更深的 2 层隐藏网络才能卷出复杂螺旋决策面。',
+        play: '现在交给你！切换 4 张谜题地图，自由组合隐藏层、激活函数与学习步子，挑战 95%+ 准确率。',
+      },
+    ],
   },
   en: {
     doc: '🧠 Neural Network Lab · KidsLab',
@@ -162,6 +200,44 @@ const I18N = {
     slow: 'Almost. Try more neurons, another learning step, or a new brain',
     diverged: 'Step too big, the brain got dizzy! New brain loaded; try a smaller step',
     recorded: 'Saved! Change the hidden layers, train again and compare',
+    demoStart: 'Guided Demo',
+    demoExit: 'Exit Demo',
+    demoCloseAria: 'Close guided demo',
+    demoStepBadge: (n, total) => 'Step ' + n + ' / ' + total,
+    tagWhat: 'What it is',
+    tagPlay: 'How to play',
+    demoPrev: 'Previous',
+    demoNext: 'Next',
+    demoFinish: 'Finish',
+    demoAuto: 'Auto-advancing',
+    demoPaused: 'Manual step mode',
+    demoSteps: [
+      {
+        title: '1. Meet the 3D Neural Network',
+        what: 'Floating above the stage is a 3D multilayer network: input (x, y) on the left, hidden feature neurons in the middle, and output on the right, linked by weighted synapses.',
+        play: 'Drag to orbit the 3D view, and switch 0 / 1 / 2 Hidden Layers or adjust neuron counts on the right to see the architecture change.',
+      },
+      {
+        title: '2. Input Signals & Forward Pulses',
+        what: 'The coral and cyan balls on the terrain are input data. Glowing pulses travel from input through the hidden layer to output — that is forward propagation.',
+        play: 'Pick Team A or Team B brush and tap the grid floor to drop new balls, or click One Epoch to watch signals step forward.',
+      },
+      {
+        title: '3. Weights, Bias & Activation Bending',
+        what: 'Thicker synapse lines mean stronger weights, colors mark positive vs negative signs, and tanh / ReLU decides how each neuron bends the terrain.',
+        play: 'Toggle tanh / ReLU or slide Learning Step to compare weight thickness and the little feature tiles above the hidden layer.',
+      },
+      {
+        title: '4. Training & 3D Decision Boundary',
+        what: 'Training measures Loss and nudges every weight to reduce mistakes. Watch the 3D terrain fold like cloth to separate the island from the moat.',
+        play: 'Track Epochs, Correct %, and Loss in the top HUD, then click Record once you pass 95% to compare runs in the notebook.',
+      },
+      {
+        title: '5. Switch Puzzles & Challenge 95%+',
+        what: 'Harder maps like Checker Corners or Twin Spiral need a deeper 2-hidden-layer network to wind a curved decision boundary.',
+        play: 'Your turn! Switch among the 4 puzzle maps, tune layers, activation, and learning step, and aim for 95%+ accuracy.',
+      },
+    ],
   },
 };
 
@@ -309,7 +385,7 @@ function afterTrain(res) {
     scene3d?.celebrate();
     setCoach('solved');
     window.cool?.track?.('solved', { dataset: state.dataset, shape: shapeText(), epoch: lab.epoch });
-    if (!completed && state.dataset !== 'linear' && state.layers > 0) {
+    if (!demoActive && !completed && state.dataset !== 'linear' && state.layers > 0) {
       completed = true;
       window.cool?.complete?.();
     }
@@ -376,6 +452,207 @@ function renderLog() {
   }).join('');
 }
 
+// ------------------------------------------------------------ guided demo
+const DEMO_AUTO_MS = 7500;
+const DEMO_CONFIGS = [
+  { dataset: 'ring', layers: 1, widths: [4, 4], activation: 'tanh', lrIndex: 3, speed: 4, brush: 0, seed: 8, preTrain: 0, training: false, view: 'reset' },
+  { dataset: 'ring', layers: 1, widths: [4, 4], activation: 'tanh', lrIndex: 3, speed: 4, brush: 1, seed: 8, preTrain: 0, training: true, view: 'side' },
+  { dataset: 'ring', layers: 1, widths: [6, 4], activation: 'relu', lrIndex: 4, speed: 4, brush: 0, seed: 11, preTrain: 180, training: false, view: 'reset' },
+  { dataset: 'ring', layers: 1, widths: [6, 4], activation: 'tanh', lrIndex: 3, speed: 12, brush: 0, seed: 8, preTrain: 20, training: true, view: 'top' },
+  { dataset: 'spiral', layers: 2, widths: [6, 6], activation: 'tanh', lrIndex: 3, speed: 12, brush: 0, seed: 14, preTrain: 120, training: true, view: 'reset' },
+];
+
+let demoActive = false;
+let demoIndex = 0;
+let demoAutoPaused = false;
+let demoTimer = null;
+let demoRaf = 0;
+let preDemoSnapshot = null;
+
+function cloneLab(src) {
+  if (!src) return null;
+  return {
+    dataset: src.dataset,
+    points: src.points.map((p) => ({ ...p })),
+    net: {
+      sizes: [...src.net.sizes],
+      activation: src.net.activation,
+      seed: src.net.seed,
+      layers: src.net.layers.map((l) => ({
+        nIn: l.nIn,
+        nOut: l.nOut,
+        W: new Float64Array(l.W),
+        b: new Float64Array(l.b),
+      })),
+    },
+    lr: src.lr,
+    epoch: src.epoch,
+    rng: src.rng,
+  };
+}
+
+function clearDemoTimer() {
+  if (demoRaf) {
+    cancelAnimationFrame(demoRaf);
+    demoRaf = 0;
+  }
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
+  }
+}
+
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || demoAutoPaused) return;
+  demoRaf = requestAnimationFrame(() => {
+    demoRaf = requestAnimationFrame(() => {
+      demoRaf = 0;
+      if (!demoActive || demoAutoPaused) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || demoAutoPaused) return;
+        if (demoIndex < DEMO_CONFIGS.length - 1) {
+          applyDemoStep(demoIndex + 1);
+        } else {
+          demoAutoPaused = true;
+          renderDemoCard();
+        }
+      }, DEMO_AUTO_MS);
+    });
+  });
+}
+
+function renderDemoCard() {
+  const btn = $('demoBtn');
+  const card = $('demoCard');
+  if (!btn || !card) return;
+  btn.setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = t(demoActive ? 'demoExit' : 'demoStart');
+  $('demoCloseBtn').setAttribute('aria-label', t('demoCloseAria'));
+  document.body.classList.toggle('is-demo', demoActive);
+  card.hidden = !demoActive;
+  if (!demoActive) return;
+
+  const steps = t('demoSteps');
+  const step = steps[demoIndex] || steps[0];
+  $('demoStepBadge').textContent = t('demoStepBadge', demoIndex + 1, DEMO_CONFIGS.length);
+  $('demoStepTitle').textContent = step.title;
+  $('demoStepWhat').textContent = step.what;
+  $('demoStepPlay').textContent = step.play;
+  $('demoPrevBtn').disabled = demoIndex === 0;
+  $('demoNextBtn').textContent = demoIndex === DEMO_CONFIGS.length - 1 ? t('demoFinish') : t('demoNext');
+  $('demoAutoHint').textContent = t(demoAutoPaused ? 'demoPaused' : 'demoAuto');
+  const dots = $('demoDots').querySelectorAll('span');
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === demoIndex);
+    dot.classList.toggle('is-done', i < demoIndex);
+  });
+}
+
+function applyDemoStep(index) {
+  demoIndex = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, index));
+  const cfg = DEMO_CONFIGS[demoIndex];
+  state.dataset = cfg.dataset;
+  state.layers = cfg.layers;
+  state.widths = [...cfg.widths];
+  state.activation = cfg.activation;
+  state.lrIndex = cfg.lrIndex;
+  state.speed = cfg.speed;
+  state.brush = cfg.brush;
+  state.seed = cfg.seed;
+  state.training = false;
+  scene3d?.setTraining(false);
+  scene3d?.setBrush(cfg.brush);
+  rebuild({ keepPoints: false });
+  if (cfg.preTrain > 0 && lab) {
+    afterTrain(trainLab(lab, cfg.preTrain));
+    paint(true);
+  }
+  state.training = cfg.training;
+  scene3d?.setTraining(cfg.training);
+  scene3d?.setView(cfg.view);
+  renderControls();
+  renderDemoCard();
+  scheduleDemoAdvance();
+}
+
+function startDemo() {
+  if (demoActive) return;
+  preDemoSnapshot = {
+    dataset: state.dataset,
+    layers: state.layers,
+    widths: [...state.widths],
+    activation: state.activation,
+    lrIndex: state.lrIndex,
+    speed: state.speed,
+    brush: state.brush,
+    seed: state.seed,
+    training: state.training,
+    lab: cloneLab(lab),
+    stats: { accuracy: stats.accuracy, loss: stats.loss, wrong: [...stats.wrong] },
+    solvedThisRun,
+    stuckShown,
+    slowShown,
+    coachKey,
+    coachArgs: [...coachArgs],
+    panelOpen,
+  };
+  demoActive = true;
+  demoAutoPaused = false;
+  if (!desktop.matches && panelOpen) {
+    panelOpen = false;
+    applyPanel();
+  }
+  applyDemoStep(0);
+}
+
+function exitDemo({ restore = true } = {}) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  demoAutoPaused = false;
+  const snap = preDemoSnapshot;
+  preDemoSnapshot = null;
+
+  if (restore && snap) {
+    state.dataset = snap.dataset;
+    state.layers = snap.layers;
+    state.widths = [...snap.widths];
+    state.activation = snap.activation;
+    state.lrIndex = snap.lrIndex;
+    state.speed = snap.speed;
+    state.brush = snap.brush;
+    state.seed = snap.seed;
+    state.training = snap.training;
+    lab = snap.lab;
+    stats = snap.stats;
+    solvedThisRun = snap.solvedThisRun;
+    stuckShown = snap.stuckShown;
+    slowShown = snap.slowShown;
+    coachKey = snap.coachKey;
+    coachArgs = snap.coachArgs;
+    panelOpen = snap.panelOpen;
+    if (lab) {
+      scene3d?.setTraining(state.training);
+      scene3d?.setBrush(state.brush);
+      scene3d?.setNetwork(lab.net);
+      scene3d?.setPoints(lab.points, new Set(stats.wrong));
+      pushSurface(true);
+    }
+    scene3d?.setView('reset');
+    $('coach').textContent = t(coachKey, ...coachArgs);
+    applyPanel();
+    renderControls();
+    paint(true);
+  }
+  renderDemoCard();
+}
+
+function handoverDemo() {
+  if (demoActive) exitDemo({ restore: false });
+}
+
 function renderChrome() {
   document.title = t('doc');
   $('langBtn').textContent = document.documentElement.lang.startsWith('zh') ? 'EN' : '中';
@@ -396,6 +673,7 @@ function renderChrome() {
   scene3d?.setLabels({ input: t('netInput'), hidden: (n) => t('netHidden', n), output: t('netOutput') });
   renderControls();
   renderLog();
+  renderDemoCard();
   paint(true);
 }
 
@@ -421,12 +699,43 @@ function setTraining(on) {
   renderControls();
 }
 
+$('demoBtn').addEventListener('click', async () => {
+  await unlockAll();
+  audio.click();
+  if (demoActive) exitDemo({ restore: true });
+  else startDemo();
+});
+$('demoCloseBtn').addEventListener('click', () => {
+  audio.click();
+  exitDemo({ restore: true });
+});
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoIndex <= 0) return;
+  audio.click();
+  demoAutoPaused = true;
+  clearDemoTimer();
+  applyDemoStep(demoIndex - 1);
+});
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  audio.click();
+  if (demoIndex >= DEMO_CONFIGS.length - 1) {
+    exitDemo({ restore: true });
+    return;
+  }
+  demoAutoPaused = true;
+  clearDemoTimer();
+  applyDemoStep(demoIndex + 1);
+});
+
 $('trainBtn').addEventListener('click', async () => {
+  handoverDemo();
   await unlockAll();
   setTraining(!state.training);
 });
 
 $('stepBtn').addEventListener('click', async () => {
+  handoverDemo();
   await unlockAll();
   audio.click();
   afterTrain(trainLab(lab, 1));
@@ -434,6 +743,7 @@ $('stepBtn').addEventListener('click', async () => {
 });
 
 $('resetBtn').addEventListener('click', async () => {
+  handoverDemo();
   await unlockAll();
   state.seed += 1;
   rebuild();
@@ -444,6 +754,7 @@ $('resetBtn').addEventListener('click', async () => {
 
 for (const [id, label] of [['brushA', 0], ['brushB', 1]]) {
   $(id).addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     state.brush = label;
     scene3d?.setBrush(label);
@@ -454,6 +765,7 @@ for (const [id, label] of [['brushA', 0], ['brushB', 1]]) {
 
 for (const b of document.querySelectorAll('[data-dataset]')) {
   b.addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     state.dataset = b.dataset.dataset;
     rebuild({ keepPoints: false });
@@ -466,6 +778,7 @@ for (const b of document.querySelectorAll('[data-dataset]')) {
 
 for (const b of document.querySelectorAll('[data-layers]')) {
   b.addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     const n = Number(b.dataset.layers);
     if (n === state.layers) return;
@@ -480,6 +793,7 @@ for (const b of document.querySelectorAll('[data-layers]')) {
 
 for (const b of document.querySelectorAll('.stepper__btn')) {
   b.addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     const layer = Number(b.dataset.layer);
     const next = state.widths[layer] + Number(b.dataset.delta);
@@ -494,6 +808,7 @@ for (const b of document.querySelectorAll('.stepper__btn')) {
 
 for (const b of document.querySelectorAll('[data-act]')) {
   b.addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     if (b.dataset.act === state.activation) return;
     state.activation = b.dataset.act;
@@ -507,6 +822,7 @@ for (const b of document.querySelectorAll('[data-act]')) {
 
 for (const b of document.querySelectorAll('[data-speed]')) {
   b.addEventListener('click', async () => {
+    handoverDemo();
     await unlockAll();
     state.speed = Number(b.dataset.speed);
     audio.click();
@@ -515,6 +831,7 @@ for (const b of document.querySelectorAll('[data-speed]')) {
 }
 
 $('lrRange').addEventListener('input', async () => {
+  handoverDemo();
   await unlockAll();
   state.lrIndex = Math.max(0, Math.min(LEARNING_RATES.length - 1, Number($('lrRange').value) | 0));
   setLearningRate(lab, LEARNING_RATES[state.lrIndex]);
@@ -523,6 +840,7 @@ $('lrRange').addEventListener('input', async () => {
 });
 
 $('recordBtn').addEventListener('click', async () => {
+  handoverDemo();
   await unlockAll();
   const res = recordRun(records, lab);
   if (!res.ok) { audio.nope(); return; }
@@ -544,6 +862,7 @@ $('lessonBtn').addEventListener('click', () => {
 
 for (const b of document.querySelectorAll('[data-view]')) {
   b.addEventListener('click', () => {
+    handoverDemo();
     scene3d?.setView(b.dataset.view);
     audio.click();
   });
@@ -588,7 +907,8 @@ try {
     canvas: $('scene'),
     cssVar,
     onFirstInteract: unlockAll,
-    onPlace: placeBall,
+    onPlace: (hit) => { handoverDemo(); placeBall(hit); },
+    onInteract: handoverDemo,
   });
 } catch {
   scene3d = null;

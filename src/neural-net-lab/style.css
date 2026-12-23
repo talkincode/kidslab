@@ -346,3 +346,180 @@ input[type="range"]::-moz-range-thumb {
   .panel:not(.is-collapsed) ~ .views { display: none; }
   .foot-tip { display: none; }
 }
+
+
+/* ---------- guided demo ---------- */
+.pill--demo {
+  background: var(--accent);
+  color: var(--ink-on-accent);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pill--demo[aria-pressed="true"] {
+  background: var(--accent-2);
+  color: var(--ink-on-accent);
+}
+
+.demo-card {
+  position: fixed;
+  z-index: 25;
+  left: clamp(12px, 3vw, 26px);
+  bottom: 74px;
+  width: min(392px, calc(100vw - 404px));
+  padding: 14px 16px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 2.5px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 4px 5px 0 var(--line-strong);
+}
+.demo-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.demo-card__badge {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--accent-2);
+  color: var(--ink-on-accent);
+  border: 1.5px solid var(--line-strong);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.demo-card__dots {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+}
+.demo-card__dots span {
+  height: 5px;
+  flex: 1;
+  border-radius: 99px;
+  background: var(--line);
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+.demo-card__dots span.is-done {
+  background: var(--accent);
+  opacity: 0.45;
+}
+.demo-card__dots span.is-active {
+  background: var(--accent);
+}
+.demo-card__close {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  border: 2px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.demo-card__title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.demo-card__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.demo-tag {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-strong);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.demo-tag--what {
+  background: var(--team-b);
+  color: var(--ink-on-accent);
+}
+.demo-tag--play {
+  background: var(--accent-2);
+  color: var(--ink-on-accent);
+}
+.demo-card__text {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.48;
+  color: var(--ink);
+}
+.demo-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1.5px solid var(--line);
+}
+.demo-card__hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.demo-nav {
+  min-height: 34px;
+  padding: 4px 13px;
+  border-radius: 99px;
+  border: 2px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--line-strong);
+  cursor: pointer;
+}
+.demo-nav:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.demo-nav--next {
+  background: var(--accent);
+  color: var(--ink-on-accent);
+}
+
+@media (min-width: 761px) {
+  .views { flex-direction: row; }
+  .foot-tip { left: auto; right: 376px; transform: none; bottom: 18px; max-width: 360px; font-size: 15px; }
+  body.is-demo .foot-tip { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .foot-tip { display: none; }
+}
+@media (max-width: 760px) {
+  .bar__actions { gap: 5px; }
+  .pill--demo { padding: 6px 9px; font-size: 13px; min-height: 40px; }
+  .demo-card {
+    left: 10px;
+    right: 10px;
+    top: 124px;
+    bottom: auto;
+    width: auto;
+    padding: 11px 12px;
+  }
+  .demo-card__title { font-size: 14.5px; margin-bottom: 6px; }
+  .demo-card__text { font-size: 12.5px; line-height: 1.42; }
+  body.is-demo .coach { display: none; }
+  body.is-demo .views { display: none; }
+}

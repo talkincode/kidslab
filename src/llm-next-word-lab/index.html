@@ -36,6 +36,10 @@
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🔮 <span data-t="title">大模型接龙实验室</span></h1>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
       <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
@@ -115,6 +119,30 @@
           <p class="lesson__note" data-t="lessonNote">提醒：概率高只说明「这样接很常见」，不保证是真的。大模型说得很顺，也可能说错。</p>
         </div>
       </section>
+    </div>
+  </aside>
+
+  <aside class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoStepBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoStepTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="tagWhat">这是什么</span>
+      <p class="demo-card__text" id="demoStepWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="tagPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoStepPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <span class="demo-card__hint" id="demoAutoHint" data-t="demoAuto">自动推进中</span>
+      <button class="demo-nav demo-nav--next" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
     </div>
   </aside>
 

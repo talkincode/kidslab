@@ -74,7 +74,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export function createLLMScene({ canvas, cssVar, onFirstInteract, onPick }) {
+export function createLLMScene({ canvas, cssVar, onFirstInteract, onPick, onInteract }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -866,6 +866,7 @@ export function createLLMScene({ canvas, cssVar, onFirstInteract, onPick }) {
   // ------------------------------------------------------------ camera, OrbitControls, picking
   const look = new THREE.Vector3(0, 2.2, -1.0);
   const controls = new OrbitControls(camera, canvas);
+  controls.addEventListener('start', () => { onInteract?.(); });
   controls.enableDamping = true;
   controls.dampingFactor = 0.09;
   controls.enablePan = false;
@@ -1017,6 +1018,7 @@ export function createLLMScene({ canvas, cssVar, onFirstInteract, onPick }) {
   canvas.addEventListener('pointerdown', (e) => {
     wake();
     onFirstInteract?.();
+    onInteract?.();
     down = { x: e.clientX, y: e.clientY, id: e.pointerId };
   });
   canvas.addEventListener('pointerup', (e) => {

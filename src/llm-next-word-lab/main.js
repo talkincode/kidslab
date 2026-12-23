@@ -69,6 +69,44 @@ const I18N = {
     logEmpty: '还没有记录。接完一句或调好温度，按「记下这次」；换个温度再记一条比一比。',
     lessonTitle: '观测小问题',
     lessonNote: '提醒：概率高只说明「这样接很常见」，不保证是真的。大模型说得很顺，也可能说错。',
+    demoStart: '完整演示',
+    demoExit: '退出演示',
+    demoCloseAria: '关闭演示',
+    demoStepBadge: (n, total) => '步骤 ' + n + ' / ' + total,
+    tagWhat: '这是什么',
+    tagPlay: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '完成演示',
+    demoAuto: '自动推进中',
+    demoPaused: '已手动暂停自动推进',
+    demoSteps: [
+      {
+        title: '1. 认识 3D 大模型“文字接龙”流水线',
+        what: '后方玻璃轨道把提示句切成词块（Token）送入模型，前方 6 根发光水晶光柱就是大模型为「下一个词」排出的候选舞台。',
+        play: '拖动旋转 3D 舞台，看看上文词块怎么接成故事；右侧顶部可随时切换 3 个主题提示句。',
+      },
+      {
+        title: '2. 上文语境与注意力关联',
+        what: '模型通过注意力（Attention）把当前空位与上文关键词相连：前面选的词不同，后面 6 个候选词和原始得分会立刻改写。',
+        play: '点任意一根 3D 光柱或右侧候选词，查看它的原始得分与概率，也可点「退一步」观察上文变化的影响。',
+      },
+      {
+        title: '3. 下一个词的概率分布柱状图',
+        what: '大模型不是死记硬背唯一答案，而是算每个候选词的概率分布；Top-K 会把排名靠后的冷门柱子降到门外（0%）。',
+        play: '拖动「Top-K 候选数」滑块从 6 降到 2，看被截断的柱子变灰、其余柱子的概率重新分配。',
+      },
+      {
+        title: '4. 温度（Temperature）：稳妥还是脑洞',
+        what: '紫色幽灵圈是低温（T=0.2）时的稳妥分布，冠军一枝独秀；把温度升到 1.8 后柱子变平，冷门词也有机会登场、更有创意。',
+        play: '点「锁定对照」再左右拖动「温度 T」，对比顶部「发散度」和「冠军占比」的实时变化。',
+      },
+      {
+        title: '5. 动手切换提示句，逐词采样接龙',
+        what: '每次点「采样接龙」，小光球会按当前概率掷骰子落到一根光柱上，把词接进故事轨道，一步步生成完整句子。',
+        play: '现在交给你！切换故事、调节温度和 Top-K，点「采样接龙」或亲手选词，再点「记下这次」留存对比。',
+      },
+    ],
     viewFront: '正面',
     viewOblique: '斜视',
     viewTop: '俯瞰',
@@ -156,6 +194,44 @@ const I18N = {
     logEmpty: 'Nothing yet. Finish a sentence or set a temperature, then tap “Jot it down”. Change the temperature and jot another to compare.',
     lessonTitle: 'Things to look for',
     lessonNote: 'Remember: a high probability only means “this is a common way to continue” — not that it is true. A model can sound smooth and still be wrong.',
+    demoStart: 'Guided Demo',
+    demoExit: 'Exit Demo',
+    demoCloseAria: 'Close guided demo',
+    demoStepBadge: (n, total) => 'Step ' + n + ' / ' + total,
+    tagWhat: 'What it is',
+    tagPlay: 'How to play',
+    demoPrev: 'Previous',
+    demoNext: 'Next',
+    demoFinish: 'Finish',
+    demoAuto: 'Auto-advancing',
+    demoPaused: 'Manual step mode',
+    demoSteps: [
+      {
+        title: '1. Meet the 3D Next-Word Pipeline',
+        what: 'The floating glass rail splits the sentence into Token blocks fed into the model, while the 6 crystal pillars show the candidate next words.',
+        play: 'Drag to orbit the 3D stage and inspect the token rail, or switch among the 3 story prompts at the top right.',
+      },
+      {
+        title: '2. Context & Attention Links',
+        what: 'Attention links the current blank back to earlier keywords: choosing a different previous word immediately rewrites the next 6 candidates and scores.',
+        play: 'Click any 3D crystal pillar or candidate row to inspect its raw logit score and probability, or click Step Back to see context shift.',
+      },
+      {
+        title: '3. Next-Word Probability Distribution',
+        what: 'An LLM does not memorize one fixed answer — it scores every candidate into a probability distribution. Top-K cuts off lower-ranked words to 0%.',
+        play: 'Drag the Top-K slider down from 6 to 2 and watch cut-off pillars dim while probability redistributes across the survivors.',
+      },
+      {
+        title: '4. Temperature: Safe vs. Creative',
+        what: 'The violet ghost rings show low-temperature (T=0.2) safety where #1 dominates; raising T to 1.8 flattens the pillars so surprising words can win.',
+        play: 'Click Lock Ghost and slide Temperature T left and right to compare Spread and Top Word % in the top HUD.',
+      },
+      {
+        title: '5. Sample Word by Word Yourself',
+        what: 'Each click of Sample Next rolls the glowing orb according to the live probabilities, appending the winning token to continue the story.',
+        play: 'Your turn! Switch prompts, tune Temperature and Top-K, sample or pick words, and click Record to compare runs.',
+      },
+    ],
     viewFront: 'Front',
     viewOblique: 'Angle',
     viewTop: 'Top',
@@ -432,6 +508,148 @@ function renderAll() {
   renderLesson();
 }
 
+// ------------------------------------------------------------ guided demo
+const DEMO_AUTO_MS = 7500;
+const DEMO_CONFIGS = [
+  { scenario: 'space', path: [0], T: 0.8, K: 6, inspect: null, ghostT: null, view: 'front' },
+  { scenario: 'space', path: [0, 1], T: 0.8, K: 6, inspect: 0, ghostT: null, view: 'oblique' },
+  { scenario: 'forest', path: [], T: 0.8, K: 4, inspect: 0, ghostT: null, view: 'front' },
+  { scenario: 'space', path: [], T: 1.8, K: 6, inspect: null, ghostT: 0.2, view: 'oblique' },
+  { scenario: 'detective', path: [0, 0], T: 0.9, K: 5, inspect: null, ghostT: null, view: 'front' },
+];
+
+let demoActive = false;
+let demoIndex = 0;
+let demoAutoPaused = false;
+let demoTimer = null;
+let demoRaf = 0;
+let preDemoSnapshot = null;
+
+function clearDemoTimer() {
+  if (demoRaf) {
+    cancelAnimationFrame(demoRaf);
+    demoRaf = 0;
+  }
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
+  }
+}
+
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || demoAutoPaused) return;
+  demoRaf = requestAnimationFrame(() => {
+    demoRaf = requestAnimationFrame(() => {
+      demoRaf = 0;
+      if (!demoActive || demoAutoPaused) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || demoAutoPaused) return;
+        if (demoIndex < DEMO_CONFIGS.length - 1) {
+          applyDemoStep(demoIndex + 1);
+        } else {
+          demoAutoPaused = true;
+          renderDemoCard();
+        }
+      }, DEMO_AUTO_MS);
+    });
+  });
+}
+
+function renderDemoCard() {
+  const btn = $('demoBtn');
+  const card = $('demoCard');
+  if (!btn || !card) return;
+  btn.setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = t(demoActive ? 'demoExit' : 'demoStart');
+  $('demoCloseBtn').setAttribute('aria-label', t('demoCloseAria'));
+  document.body.classList.toggle('is-demo', demoActive);
+  card.hidden = !demoActive;
+  if (!demoActive) return;
+
+  const steps = t('demoSteps');
+  const step = steps[demoIndex] || steps[0];
+  $('demoStepBadge').textContent = t('demoStepBadge', demoIndex + 1, DEMO_CONFIGS.length);
+  $('demoStepTitle').textContent = step.title;
+  $('demoStepWhat').textContent = step.what;
+  $('demoStepPlay').textContent = step.play;
+  $('demoPrevBtn').disabled = demoIndex === 0;
+  $('demoNextBtn').textContent = demoIndex === DEMO_CONFIGS.length - 1 ? t('demoFinish') : t('demoNext');
+  $('demoAutoHint').textContent = t(demoAutoPaused ? 'demoPaused' : 'demoAuto');
+  const dots = $('demoDots').querySelectorAll('span');
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === demoIndex);
+    dot.classList.toggle('is-done', i < demoIndex);
+  });
+}
+
+function applyDemoStep(index) {
+  demoIndex = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, index));
+  const cfg = DEMO_CONFIGS[demoIndex];
+  state.story = restoreStory({ scenario: cfg.scenario, path: cfg.path });
+  state.T = cfg.T;
+  state.K = cfg.K;
+  state.inspect = cfg.inspect;
+  state.ghost = cfg.ghostT !== null ? takeSnapshot(state.story, { T: cfg.ghostT, K: cfg.K }) : null;
+  renderAll();
+  pushScene();
+  scene3d?.setView(cfg.view);
+  renderDemoCard();
+  scheduleDemoAdvance();
+}
+
+function startDemo() {
+  if (demoActive || state.busy) return;
+  preDemoSnapshot = {
+    story: structuredClone(state.story),
+    T: state.T,
+    K: state.K,
+    inspect: state.inspect,
+    ghost: state.ghost ? structuredClone(state.ghost) : null,
+    coachKey,
+    coachArgs: [...coachArgs],
+    panelOpen,
+  };
+  demoActive = true;
+  demoAutoPaused = false;
+  if (!desktop.matches && panelOpen) {
+    panelOpen = false;
+    applyPanel();
+  }
+  applyDemoStep(0);
+}
+
+function exitDemo({ restore = true } = {}) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  demoAutoPaused = false;
+  const snap = preDemoSnapshot;
+  preDemoSnapshot = null;
+
+  if (restore && snap) {
+    state.story = snap.story;
+    state.T = snap.T;
+    state.K = snap.K;
+    state.inspect = snap.inspect;
+    state.ghost = snap.ghost;
+    coachKey = snap.coachKey;
+    coachArgs = snap.coachArgs;
+    panelOpen = snap.panelOpen;
+    $('coach').textContent = t(coachKey, ...coachArgs);
+    applyPanel();
+    renderAll();
+    pushScene();
+    scene3d?.setView('front');
+  }
+  renderDemoCard();
+}
+
+function handoverDemo() {
+  if (demoActive) exitDemo({ restore: false });
+}
+
 function renderChrome() {
   document.title = t('doc');
   $('langBtn').textContent = lang() === 'zh' ? 'EN' : '中';
@@ -448,6 +666,7 @@ function renderChrome() {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-label', b.textContent.trim());
   $('coach').textContent = t(coachKey, ...coachArgs);
   renderAll();
+  renderDemoCard();
   pushScene();
   requestAnimationFrame(updateInset);
 }
@@ -484,9 +703,10 @@ async function unlockAll() {
   window.cool?.stage?.('observe');
   await audio.unlock();
 }
-const touch = () => { lastInteract = performance.now(); unlockAll(); };
+const touch = () => { handoverDemo(); lastInteract = performance.now(); unlockAll(); };
 
 function persist() {
+  if (demoActive) return;
   store.set('settings', { scenario: state.story.scenario, T: state.T, K: state.K });
   store.set('story', { scenario: state.story.scenario, path: state.story.path });
 }
@@ -688,6 +908,35 @@ function record() {
   renderLesson();
 }
 
+$('demoBtn').addEventListener('click', async () => {
+  await unlockAll();
+  audio.click();
+  if (demoActive) exitDemo({ restore: true });
+  else startDemo();
+});
+$('demoCloseBtn').addEventListener('click', () => {
+  audio.click();
+  exitDemo({ restore: true });
+});
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoIndex <= 0) return;
+  audio.click();
+  demoAutoPaused = true;
+  clearDemoTimer();
+  applyDemoStep(demoIndex - 1);
+});
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  audio.click();
+  if (demoIndex >= DEMO_CONFIGS.length - 1) {
+    exitDemo({ restore: true });
+    return;
+  }
+  demoAutoPaused = true;
+  clearDemoTimer();
+  applyDemoStep(demoIndex + 1);
+});
+
 for (const b of document.querySelectorAll('button[data-scenario]')) {
   b.addEventListener('click', () => { touch(); setScenario(b.dataset.scenario); });
 }
@@ -759,7 +1008,7 @@ function onPick(index) {
 
 // ------------------------------------------------------------ boot
 try {
-  scene3d = createLLMScene({ canvas: $('scene'), cssVar, onFirstInteract: unlockAll, onPick });
+  scene3d = createLLMScene({ canvas: $('scene'), cssVar, onFirstInteract: unlockAll, onPick, onInteract: handoverDemo });
 } catch {
   scene3d = null;
 }
