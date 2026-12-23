@@ -1,82 +1,196 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🌕 月相狼历 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="全屏 3D 日地月星空轨道与小狼观月实验台：拖动 29.53 天朔望月时间轴，同步对照地球视角月相窗、海洋朔望大潮与 5.14° 白道倾角，一眼看懂月相圆缺与红月亮月食。" />
+  <meta name="color-scheme" content="dark light" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang') || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch {}
+        const theme = localStorage.getItem('kidslab.theme') || 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🌕 <span data-t="title">月相狼历</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+  <div id="wolfScene" class="scene-stage" aria-label="3D 日地月轨道与小狼观月实验台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可使用右侧地球视角月相窗与时间轴探索月相圆缺、潮汐与月食。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🌕 <span data-t="title">月相狼历</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="false">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🎛 <span data-t="controls">观月控制台</span></button>
     </div>
   </header>
 
-  <main class="wrap wolf-wrap">
-    <section class="card intro-card">
-      <p class="tip" id="tip" data-t="tip0">拖动月球绕地球走，右侧圆窗会显示地球上看到的月相。</p>
-    </section>
-    <section class="game-shell">
-      <div class="sky-card">
-        <canvas id="scene" aria-label="moon orbit scene"></canvas>
-        <div id="nogl" class="nogl" hidden data-t="nogl">你的浏览器暂不支持 WebGL。</div>
-        <div id="labels" class="labels"></div>
-        <div id="magic" class="magic" hidden>
-          <strong data-t="magicTitle">圆缺是位置魔术！</strong>
-          <span data-t="magicText">月球到日地之间时，朝向我们的半面是暗的，所以看到新月。</span>
-        </div>
-      </div>
-      <aside class="panel">
-        <div class="phase-window">
-          <canvas id="phaseCanvas" width="180" height="180"></canvas>
-          <strong id="phaseName">新月</strong>
-          <span id="lunarName">农历初一附近</span>
-        </div>
-        <div class="wolf-box">
-          <div id="wolf" class="wolf">🐺</div>
-          <div class="speech" id="speech">今晚想开嚎叫音乐会，要满月！</div>
-        </div>
-        <div class="controls">
-          <button class="btn" id="checkBtn" type="button" data-t="check">让狼人查看</button>
-          <button class="btn btn--ghost" id="nextBtn" type="button" data-t="next">下一单</button>
-          <button class="btn btn--ghost" id="tiltBtn" type="button" data-t="tiltOff">轨道倾角：关</button>
-        </div>
-        <div class="stickers" id="stickers" aria-live="polite"></div>
-        <button class="btn calendar-open" id="calendarOpen" type="button" data-t="calendarOpen">进入月历终极关</button>
-      </aside>
-    </section>
-    <section class="card lesson-card">
-      <h2 data-t="whyTitle">为什么不是每月都有日食/月食？</h2>
-      <p id="tiltExplain" data-t="tiltExplainOff">打开“轨道倾角”，会看到月球通常从太阳视线的上方或下方经过；只有节点附近排成直线才可能日食或月食。</p>
-    </section>
-  </main>
-
-  <div class="modal" id="calendarModal" hidden>
-    <div class="modal-card">
-      <button class="pill close" id="closeCalendar" type="button">×</button>
-      <h2 data-t="calendarTitle">月历排程终极关</h2>
-      <p data-t="calendarTip">把 4 张活动卡拖到合适农历日期；拖动时月球会自动演示当天月相。</p>
-      <div class="calendar-game">
-        <div class="cards" id="activityCards"></div>
-        <div class="month" id="monthGrid"></div>
-      </div>
-      <div class="calendar-feedback" id="calendarFeedback"></div>
+  <section class="hud" aria-label="实时天文观测数据">
+    <div class="hud__chip hud__chip--phase" id="hudPhaseChip">
+      <span class="hud__label" data-t="hudPhase">当前月相</span>
+      <strong class="hud__val" id="hudPhase">🌕 满月（望）</strong>
     </div>
-  </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudIllum">亮面比例</span>
+      <strong class="hud__val" id="hudIllum">100%</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudLunar">农历 / 朔望日</span>
+      <strong class="hud__val" id="hudLunar">农历十五 · Day 14.8</strong>
+    </div>
+    <div class="hud__chip" id="hudTideChip">
+      <span class="hud__label" data-t="hudTide">海洋潮汐</span>
+      <strong class="hud__val" id="hudTide">朔望大潮</strong>
+    </div>
+    <div class="hud__chip hud__chip--eclipse" id="hudEclipseChip" hidden>
+      <span class="hud__label" data-t="hudEclipse">天象警报</span>
+      <strong class="hud__val" id="hudEclipse">月全食 · 铜红血月！</strong>
+    </div>
+  </section>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 日地月星空观测台！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoHint">自动播放中 · 点击画面可自由探索</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="viewbar" aria-label="3D 观测视角">
+    <button class="view-pill is-active" type="button" data-view="oblique" data-t="viewOblique">🌌 斜侧全景</button>
+    <button class="view-pill" type="button" data-view="top" data-t="viewTop">🛰 轨道俯视</button>
+    <button class="view-pill" type="button" data-view="moon" data-t="viewMoon">🌔 月球特写</button>
+    <button class="view-pill" type="button" data-view="wolf" data-t="viewWolf">🐺 小狼仰望</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="月相与轨道控制面板">
+    <!-- Earth-View Phase Window -->
+    <section class="panel__section phase-window-card">
+      <div class="section-head">
+        <span class="section-title" data-t="earthWindowTitle">🌲 小狼抬头看月亮 · 地球视角窗</span>
+        <span class="badge badge--accent" id="windowIllumBadge">100%</span>
+      </div>
+      <div class="phase-canvas-wrap">
+        <canvas id="phaseCanvas" width="300" height="148" aria-label="地球视角实时月相渲染"></canvas>
+      </div>
+      <p class="wolf-speech" id="wolfSpeech">嗷呜——！100% 满月之夜，森林嚎叫音乐会开场！🎵</p>
+      <div class="transit-row">
+        <span><em data-t="riseLabel">月出</em> <strong id="timeRise">18:00</strong></span>
+        <span><em data-t="transitLabel">中天</em> <strong id="timeTransit">00:00</strong></span>
+        <span><em data-t="setLabel">月落</em> <strong id="timeSet">06:00</strong></span>
+      </div>
+    </section>
+
+    <!-- Synodic Timeline & 8 Phases -->
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="timelineTitle">朔望月时间轴（29.53 天）</span>
+        <div class="inline-actions">
+          <button class="mini-btn" id="playBtn" type="button" aria-pressed="false">▶ <span data-t="play">公转</span></button>
+          <button class="mini-btn" id="speedBtn" type="button">1×</button>
+        </div>
+      </div>
+      <div class="slider-wrap">
+        <input id="daySlider" type="range" min="0" max="29.53" step="0.05" value="14.77" aria-label="朔望月天数" />
+        <div class="slider-marks">
+          <span data-t="markNew">初一 新月</span>
+          <span data-t="markFull">十五 满月</span>
+          <span data-t="markEnd">三十 朔</span>
+        </div>
+      </div>
+      <div class="phase-grid" id="phaseGrid">
+        <button class="phase-btn" type="button" data-phase="new">🌑 <span data-t="p_new">新月</span></button>
+        <button class="phase-btn" type="button" data-phase="waxing-crescent">🌒 <span data-t="p_waxing_crescent">峨眉月</span></button>
+        <button class="phase-btn" type="button" data-phase="first-quarter">🌓 <span data-t="p_first_quarter">上弦月</span></button>
+        <button class="phase-btn" type="button" data-phase="waxing-gibbous">🌔 <span data-t="p_waxing_gibbous">盈凸月</span></button>
+        <button class="phase-btn is-active" type="button" data-phase="full">🌕 <span data-t="p_full">满月</span></button>
+        <button class="phase-btn" type="button" data-phase="waning-gibbous">🌖 <span data-t="p_waning_gibbous">亏凸月</span></button>
+        <button class="phase-btn" type="button" data-phase="last-quarter">🌗 <span data-t="p_last_quarter">下弦月</span></button>
+        <button class="phase-btn" type="button" data-phase="waning-crescent">🌘 <span data-t="p_waning_crescent">残月</span></button>
+      </div>
+    </section>
+
+    <!-- Astronomical Toggles -->
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="scienceTools">天文透视与轨道倾角</span>
+      </div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <input type="checkbox" id="raysToggle" checked />
+          <span data-t="toggleRays">☀️ 平行阳光射线与地球本影锥</span>
+        </label>
+        <label class="toggle-row toggle-row--highlight">
+          <input type="checkbox" id="alignToggle" />
+          <span data-t="toggleAlign">🔴 对齐黄白道（0° 演示月食/日食）</span>
+        </label>
+        <label class="toggle-row">
+          <input type="checkbox" id="tideToggle" checked />
+          <span data-t="toggleTide">🌊 海洋潮汐椭球壳</span>
+        </label>
+      </div>
+      <p class="science-note" id="eclipseNote"></p>
+    </section>
+
+    <!-- Moon Phase Challenge -->
+    <section class="panel__section" id="challengeSection">
+      <div class="section-head">
+        <span class="section-title" data-t="challengeTitle">🎯 月相猜猜看挑战</span>
+        <span class="badge" id="challengeScore">0 / 0</span>
+      </div>
+      <p class="challenge-prompt" id="challengePrompt" data-t="challengeIdle">点击开始，帮小狼把月球拖到指定月相位置！</p>
+      <div class="btn-row">
+        <button class="action-btn action-btn--primary" id="challengeBtn" type="button" data-t="challengeStart">开始挑战</button>
+        <button class="action-btn" id="checkChallengeBtn" type="button" hidden data-t="challengeCheck">让小狼检验</button>
+      </div>
+      <p class="challenge-feedback" id="challengeFeedback" aria-live="polite"></p>
+    </section>
+
+    <!-- Observation Log -->
+    <section class="panel__section" id="logSection">
+      <div class="section-head">
+        <span class="section-title" data-t="logTitle">📒 小狼观月日历</span>
+        <div class="inline-actions">
+          <button class="mini-btn mini-btn--accent" id="recordLogBtn" type="button" data-t="recordLog">+ 记录今晚</button>
+          <button class="mini-btn" id="clearLogsBtn" type="button" data-t="clearLogs">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+      <p class="log-empty" id="logEmpty" data-t="logEmpty">还没有观测记录，切到喜欢的月相点「记录今晚」吧。</p>
+    </section>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>
