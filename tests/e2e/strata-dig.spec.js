@@ -1,138 +1,176 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
-}
-
-async function useTool(page, id) {
-  await page.locator(`[data-tool="${id}"]`).click();
-}
-
-async function matchBeds(page, left, right) {
-  await page.locator(`.band[data-side="left"][data-id="${left}"]`).click();
-  await page.locator(`.band[data-side="right"][data-id="${right}"]`).click();
-}
-
-test.describe('strata dig', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
+async function openClean(page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__strata_e2e_init')) {
+      localStorage.clear();
       localStorage.setItem('kidslab.lang', 'zh');
       localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.strata-dig');
-    });
-    await page.goto('/courseware/strata-dig/');
-  });
-
-  test('recovers from buried grabs, smashed pots, wrong bones and a bad fault, then finishes', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '一层层往下刷，越深越古老' })).toBeVisible();
-    await expect(page.locator('#findsValue')).toHaveText('0/4');
-
-    await useTool(page, 'collect');
-    await expect(page.locator('#status')).toContainText('还埋在土里');
-
-    await useTool(page, 'brush');
-    await useTool(page, 'collect');
-    await expect(page.locator('#findsValue')).toHaveText('1/4');
-    await expect(page.locator('#depthValue')).toHaveText('1');
-
-    await useTool(page, 'hammer');
-    await expect(page.locator('#status')).toContainText('陶罐裂了');
-    await useTool(page, 'collect');
-    await expect(page.locator('#findsValue')).toHaveText('2/4');
-
-    await useTool(page, 'brush');
-    await expect(page.locator('#status')).toContainText('太硬');
-    await useTool(page, 'hammer');
-    await useTool(page, 'collect');
-    await useTool(page, 'hammer');
-    await useTool(page, 'collect');
-    await expect(page.locator('#findsValue')).toHaveText('4/4');
-    await expect(page.getByRole('heading', { name: '把散架的骨头拼回一只恐龙' })).toBeVisible();
-
-    await page.locator('[data-bone="skull"]').click();
-    await page.locator('[data-slot="tail"]').click();
-    await expect(page.locator('#status')).toContainText('对不上');
-
-    for (const id of ['skull', 'ribs', 'hips', 'legs', 'tail']) {
-      await page.locator(`[data-bone="${id}"]`).click();
-      await page.locator(`[data-slot="${id}"]`).click();
+      sessionStorage.setItem('__strata_e2e_init', '1');
     }
-    await expect(page.getByRole('heading', { name: '两口坑错位了，找出同一时代' })).toBeVisible();
-
-    await matchBeds(page, 'pottery', 'dino');
-    await expect(page.locator('#status')).toContainText('不是同一时代');
-
-    await matchBeds(page, 'pottery', 'pottery');
-    await matchBeds(page, 'ash', 'ash');
-    await matchBeds(page, 'tusk', 'tusk');
-    await page.locator('[data-older="pottery"]').click();
-    await expect(page.locator('#status')).toContainText('更年轻');
-
-    await page.locator('[data-older="dino"]').click();
-    await expect(page.getByRole('heading', { name: '化石站起来跑了两步！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.strata-dig') || 'null')?.status)).toBe('completed');
   });
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  await page.goto('/courseware/strata-dig/');
+  await expect(page.locator('#strataScene')).toBeVisible();
+  return errors;
+}
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+async function ensurePanelOpen(page, isMobile) {
+  if (isMobile) {
+    const panel = page.locator('#panel');
+    const isOpen = await panel.evaluate((el) => el.classList.contains('is-open'));
+    if (!isOpen) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(panel).toHaveClass(/is-open/);
+    }
+  }
+}
+
+test.describe('strata-dig 3D geological lab', () => {
+  test('loads cleanly, digs through strata to uncover fossils, and switches language/theme/views', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const errors = await openClean(page);
+
+    await expect(page.locator('#hudDepth')).toHaveText('0 m');
+    await expect(page.locator('#hudFinds')).toHaveText('0 / 5');
+
+    await ensurePanelOpen(page, isMobile);
+
+    // Dig 4 layers down to Jurassic Sandstone (40 m)
+    for (let i = 0; i < 4; i += 1) {
+      await page.locator('#digNextBtn').click();
+    }
+    await expect(page.locator('#hudDepth')).toHaveText('40 m');
+    await expect(page.locator('#hudFinds')).toHaveText('4 / 5');
+    await expect(page.locator('#fossilName')).toContainText('恐龙');
+
+    // Dig 5th layer to Cambrian Limestone (70 m)
+    await page.locator('#digNextBtn').click();
+    await expect(page.locator('#hudDepth')).toHaveText('70 m');
+    await expect(page.locator('#hudFinds')).toHaveText('5 / 5');
+    await expect(page.locator('#fossilName')).toContainText('三叶虫');
+    await expect(page.locator('#digNextBtn')).toBeDisabled();
+
+    // Record a field logbook snapshot
+    await page.locator('#snapshotBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    // Close drawer on mobile to test top-bar controls and camera views
+    if (isMobile) {
+      await page.locator('#panelCloseBtn').click();
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    }
+
+    // Switch camera view
+    await page.locator('[data-view="section"]').click();
+    await expect(page.locator('[data-view="section"]')).toHaveClass(/is-active/);
+
+    // Switch theme & language
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Brush down layer by layer. Deeper is older' })).toBeVisible();
-    await expect(page.locator('#campNav')).toHaveAttribute('aria-label', 'Dig camps');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#demoBtnLabel')).toHaveText('Guided Demo');
+
+    expect(errors).toEqual([]);
   });
 
-  test('restores progress after reload and stays readable across camps', async ({ page }) => {
-    await useTool(page, 'brush');
-    await useTool(page, 'collect');
-    await expect(page.locator('#findsValue')).toHaveText('1/4');
+  test('3D fault mode aligns volcanic ash marker bed via slip slider', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const errors = await openClean(page);
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.strata-dig'));
-    expect(saved).toBeTruthy();
+    await ensurePanelOpen(page, isMobile);
 
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.strata-dig', payload);
-    }, saved);
+    // Switch to Fault Alignment tab
+    await page.locator('#tabFault').click();
+    await expect(page.locator('#paneFault')).toBeVisible();
+    await expect(page.locator('#faultStatusBox')).not.toHaveClass(/is-aligned/);
 
-    await page.reload();
-    await expect(page.locator('#findsValue')).toHaveText('1/4');
-    await expect(page.locator('#depthValue')).toHaveText('1');
-    await expectFitsViewport(page);
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Brush down layer by layer. Deeper is older' })).toBeVisible();
-    await expectFitsViewport(page);
+    // Drag/set fault slider to +1.4 to realign normal fault (-1.4 + 1.4 = 0)
+    await page.locator('#faultSlider').fill('1.4');
+    await page.locator('#faultSlider').dispatchEvent('input');
+    await expect(page.locator('#faultStatusBox')).toHaveClass(/is-aligned/);
+    await expect(page.locator('#hudFault')).toContainText('已对齐');
+
+    // Switch to Reverse Fault (+1.2) -> becomes unaligned again, then align with -1.2
+    await page.locator('[data-fault="reverse"]').click();
+    await expect(page.locator('#faultStatusBox')).not.toHaveClass(/is-aligned/);
+    await page.locator('#faultSlider').fill('-1.2');
+    await page.locator('#faultSlider').dispatchEvent('input');
+    await expect(page.locator('#faultStatusBox')).toHaveClass(/is-aligned/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('5-step guided demo steps cleanly, avoids overlap, supports handover, and restores state without polluting logs', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const errors = await openClean(page);
+
+    // Set a recognizable pre-demo state: dig 1 layer (2 m)
+    await ensurePanelOpen(page, isMobile);
+    await page.locator('#digNextBtn').click();
+    await expect(page.locator('#hudDepth')).toHaveText('2 m');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    if (isMobile) {
+      await page.locator('#panelCloseBtn').click();
+    }
+
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#hudDepth')).toHaveText('0 m');
+
+    if (isMobile) {
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    } else {
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(panelBox).not.toBeNull();
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(panelBox.x + 2);
+    }
+
+    // Step 2: Excavate shallow layers (depth 6 m, pit view)
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoStatus')).toContainText('暂停');
+    await expect(page.locator('#hudDepth')).toHaveText('6 m');
+    await expect(page.locator('[data-view="pit"]')).toHaveClass(/is-active/);
+
+    // Step 3: Deep dig (depth 70 m, section view)
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#hudDepth')).toHaveText('70 m');
+
+    // Step 4: 3D Fault mode
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#hudFault')).toContainText('错位');
+    await expect(page.locator('[data-view="fault"]')).toHaveClass(/is-active/);
+
+    // Close demo -> cleanly restores pre-demo state (2 m) and 0 logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudDepth')).toHaveText('2 m');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    // Re-enter demo and test smooth handover (clicking a camera view keeps demo state & exits demo)
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoNextBtn').click(); // Step 2 (6 m)
+    await page.locator('[data-view="section"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudDepth')).toHaveText('6 m');
+
+    expect(errors).toEqual([]);
   });
 });

@@ -1,849 +1,790 @@
 import {
-  BONE_IDS,
-  FAULT_LEFT,
-  FAULT_RIGHT,
-  LAYERS,
-  LAYER_IDS,
-  bonesComplete,
-  brush,
-  campComplete,
-  collect,
-  confirmFault,
-  createSite,
-  currentDepth,
-  hammer,
-  pickOlder,
-  placeBone,
-  selectFault,
-} from './dig-model.js';
+  FAULT_PRESETS,
+  STRATA,
+  STRATUM_IDS,
+  appendLog,
+  buildSnapshotEntry,
+  clearLogs,
+  cloneState,
+  createInitialState,
+  digNextLayer,
+  digToLayer,
+  getActiveStratum,
+  getCurrentDepthMeters,
+  getFaultNetOffset,
+  getStratumById,
+  isFaultAligned,
+  moveTimelineItem,
+  resetPit,
+  resetTimelineOrder,
+  selectStratum,
+  setFaultCorrection,
+  setFaultPreset,
+  setMode,
+  verifyTimeline,
+} from './model.mjs';
+import { createAudioEngine } from './audio.js';
+import { createStrataScene } from './scene.js';
 
-const SOUND_KEY = 'kidslab.sound.muted';
-const SAVE_KEY = 'kidslab.strata-dig';
+const STORAGE_KEY = 'kidslab.strata-dig.v3';
+const DEMO_STEP_MS = 7500;
 
-const FIND_ICON = {
-  surface: '🧸',
-  pottery: '🏺',
-  ice: '🦣',
-  dino: '🦴',
-};
-
-const BONE_ICON = {
-  skull: '💀',
-  ribs: '🦴',
-  hips: '🥩',
-  legs: '🦵',
-  tail: '🌀',
-};
-
-const ERA_STATE = {
-  surface: 'now',
-  pottery: 'ancient',
-  ice: 'ice',
-  dino: 'dino',
-};
-
-const I18N = {
+const TEXT = {
   zh: {
-    doc: '地层挖掘队 · KidsLab',
+    docTitle: '🦖 地层挖掘队 · KidsLab',
     back: '返回平台',
     title: '地层挖掘队',
-    soundOff: '关闭声音',
-    soundOn: '打开声音',
-    themeLabel: '切换主题',
-    campLabel: '营地',
-    depth: '深度',
-    finds: '出土',
-    sceneLabel: '发掘现场',
-    sceneTitle: '探方剖面',
-    hint: '轻提示',
-    toolsLabel: '工具箱',
-    toolsTitle: '动手发掘',
-    restart: '重新开坑',
-    campNav: '挖掘营地',
-    lockedCamp: '先完成前一营',
-    west: '西坑',
-    east: '东坑',
-    lesson: '先沉下去的土层在下面。越深，通常越古老。',
-    finalKicker: '三营发掘完成',
-    finalTitle: '化石站起来跑了两步！',
-    finalText: '越深越古老。同一层被断层错开后，对上颜色和化石，仍是同一个时代。',
-    playAgain: '再挖一座坑',
-    eras: {
-      surface: '今天',
-      pottery: '古代',
-      ice: '冰期',
-      dino: '恐龙',
+    demoStart: '完整演示',
+    demoExit: '退出演示',
+    panelBtn: '实验台',
+    panelTitle: '地质考古实验台',
+    nogl: '浏览器暂时跑不了 3D 地层挖掘队，请换一个支持 WebGL 的浏览器再试。',
+    hudDepth: '⛏️ 挖掘深度',
+    hudFinds: '🦴 出土化石',
+    hudEra: '⏳ 地质年代',
+    hudFault: '⚡ 地层状态',
+    surfaceEra: '地表草皮',
+    faultIntact: '完整连续',
+    faultAlignedShort: '✅ 已对齐',
+    faultOffsetShort: (v) => `错位 ${v > 0 ? '+' : ''}${v.toFixed(1)} 格`,
+    modeDig: '⛏️ 逐层挖掘',
+    modeTimeline: '⏳ 年代排序',
+    modeFault: '⚡ 断层对齐',
+    digNext: '向下挖掘一层',
+    digDone: '已挖至寒武纪底',
+    resetPit: '重置探坑',
+    strataLayers: '五层沉积剖面（点击查看档案）',
+    locked: '未挖掘',
+    dug: '已出土',
+    fossilEmpty: '点击「向下挖掘一层」或直接点击 3D 岩层，开启你的地质时光机。',
+    badgeFossil: '古生物化石',
+    badgeArtifact: '人类遗物',
+    metaAge: '地质年代',
+    metaEnv: '古环境',
+    timelineTip: '根据叠覆律：把最浅、最年轻的地层排在最上面，把最深、最古老的排在最下面！',
+    rulerShallow: '⬆ 浅层 · 更年轻 (0 m)',
+    rulerDeep: '⬇ 深层 · 更古老 (70 m)',
+    verifyOrder: '验证年代排序',
+    shuffleOrder: '重新打乱',
+    timelineOk: '🎉 完全正确！这就是叠覆律：未倒转的沉积地层越深越古老。',
+    timelinePartial: (n) => `目前已排对 ${n} / 5 层，再按「表层现代土 → 寒武纪石灰岩」调整试试！`,
+    faultTip: '地壳运动把整块岩层沿断层面错开了！观察亮白色的「火山灰标志层」，拖动滑块让左右两侧严丝合缝重新对齐。',
+    faultNormal: '正断层',
+    faultReverse: '逆断层',
+    faultDeep: '深切大断层',
+    faultSliderLabel: '断层滑移校正',
+    faultAlignedMsg: '✅ 火山灰标志层已完美对齐！错位岩块恢复了同一地质年代对照。',
+    faultUnalignedMsg: '⚡ 尚未对齐：请拖动滑块把右侧火山灰层与左侧对齐',
+    logTitle: '📋 考古记录本',
+    snapshot: '＋ 记录',
+    clearLog: '清空',
+    viewOverview: '🏔️ 全景考古',
+    viewPit: '⛏️ 探坑俯视',
+    viewSection: '🪨 地层剖面',
+    viewFault: '⚡ 断层特写',
+    demoWhatTag: '这是什么',
+    demoHowTag: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '完成演示',
+    demoStepBadge: (i, n) => `步骤 ${i} / ${n}`,
+    demoAuto: '自动播放中 · 操作任意控件即可接管',
+    demoPaused: '已暂停 · 点击下一步继续',
+    coachDigStart: '深度就是时光机：从表层现代土一路向下发掘到 5 亿年前的寒武纪海洋！',
+    coachDigging: (s) => `已发掘「${s.zh.name}」：出土${s.zh.artifact}（${s.zh.age}），古环境为${s.zh.env}。`,
+    coachTimeline: '根据叠覆律，先沉积的岩层压在下面，后沉积的在上面——试试把 5 个地层按从年轻到古老排序。',
+    coachFault: (aligned) =>
+      aligned
+        ? '太棒了！火山灰标志层已经重新接通，即使发生地壳断层，也能靠标志层识别同一时代。'
+        : '右侧岩块沿断层面发生了错位！拖动「断层滑移校正」滑块，让亮白色的火山灰标志层严丝合缝对齐。',
+    logFormat: (entry) => {
+      if (entry.mode === 'fault') {
+        const p = FAULT_PRESETS[entry.faultPreset]?.zh.name || entry.faultPreset;
+        return `⚡ ${p} · ${entry.faultAligned ? '已对齐' : `错位 ${entry.faultOffset.toFixed(1)}`}`;
+      }
+      if (entry.mode === 'timeline') {
+        return `⏳ 年代排序 · ${entry.timelineCorrect ? '叠覆律验证通过' : '待校准'}`;
+      }
+      return `⛏️ 深度 ${entry.depthMeters} m · 出土 ${entry.dugDepth}/5 层`;
     },
-    ruler: ['今', '古', '冰', '龙'],
-    layers: {
-      surface: { name: '表土', hint: '现代垃圾' },
-      pottery: { name: '陶土层', hint: '小心轻刷' },
-      ice: { name: '冰碛层', hint: '先敲硬壳' },
-      dino: { name: '砂岩层', hint: '最深最老' },
-    },
-    bands: {
-      soil: '表土',
-      pottery: '陶土',
-      ash: '火山灰',
-      tusk: '猛犸层',
-      dino: '恐龙层',
-    },
-    bones: {
-      skull: { name: '头骨', hint: '安到头顶' },
-      ribs: { name: '肋骨', hint: '安到胸腔' },
-      hips: { name: '髋骨', hint: '安到腰上' },
-      legs: { name: '腿骨', hint: '安到脚下' },
-      tail: { name: '尾椎', hint: '安到尾巴' },
-    },
-    older: {
-      pottery: { name: '陶罐更老', hint: '它埋得浅' },
-      dino: { name: '恐龙更老', hint: '它埋得深' },
-    },
-    camps: [
+    demoSteps: [
       {
-        kicker: '第一营 · 下挖',
-        title: '一层层往下刷，越深越古老',
-        ready: '先用毛刷扫开表层土。',
-        hint: '软土用刷，硬壳用锤。陶罐别直接砸。',
-        done: '四件都出土了。越深越古老，去帐篷拼骨头。',
+        title: '认识 3D 地质剖面与叠覆律',
+        what: '这是一座切开 70 米深的 3D 沉积岩考古沙盘：从顶面草皮到底部深灰石灰岩，一共叠压着 5 个地质时代。',
+        how: '拖动画面可 360° 观察岩层纹理与左侧深度标尺；越深的地层通常越古老，这就是地质学「叠覆律」。',
       },
       {
-        kicker: '第二营 · 拼装',
-        title: '把散架的骨头拼回一只恐龙',
-        ready: '点一块骨头，再点它该去的位置。',
-        hint: '头骨在上，尾巴在后。放错会弹回来。',
-        done: '最后一块对上了！化石抖了抖，跑起来了。',
+        title: '向下挖掘浅层人类遗迹',
+        what: '我们刚挖开了表层现代土（0–2 m）与古代黏土层（2–6 m），出土了塑料玩具、现代硬币与 3000 年前的彩陶罐。',
+        how: '点击右侧「向下挖掘一层」或直接点击 3D 探坑里的文物，就能打开对应的地质年代与古环境档案。',
       },
       {
-        kicker: '第三营 · 断层',
-        title: '两口坑错位了，找出同一时代',
-        ready: '先点西坑一层，再点东坑同一时代的那层。',
-        hint: '颜色和化石对得上，就是同一层。对完再问谁更老。',
-        done: '同一层对上了，更深的恐龙更古老。',
+        title: '深探冰河期、侏罗纪与远古海洋',
+        what: '继续下挖到 70 米深，依次露出了猛犸象牙、1.5 亿年前的 3D 恐龙骨架，以及 5 亿年前寒武纪浅海的三叶虫与菊石！',
+        how: '切到「年代排序」标签还能亲手验证叠覆律：把 5 个岩层从最浅最年轻一路排到最深最古老。',
+      },
+      {
+        title: '3D 断层错位与标志层对齐',
+        what: '地壳运动沿断层面把右侧岩块向下错开了 1.4 格！注意那条亮白色的「火山灰标志层」，它原本是左右连续的。',
+        how: '拖动右侧「断层滑移校正」滑块（也可切换正断层/逆断层），亲手把左右两半火山灰标志层重新对齐！',
+      },
+      {
+        title: '地质考古队交给你',
+        what: '现在你已经掌握了叠覆律、古环境化石档案与断层标志层对比法，整座 3D 考古探方交给你自由探索。',
+        how: '可以继续深挖寒武纪海洋、挑战年代排序，或在「考古记录本」中随时保存你的实验快照。',
       },
     ],
-    tools: {
-      brush: { name: '毛刷', hint: '轻轻扫开浮土' },
-      hammer: { name: '小锤', hint: '敲开硬壳' },
-      collect: { name: '收进托盘', hint: '露出才能拿' },
-    },
-    say: {
-      brushed: '土被刷开了，东西露出来了。',
-      needHammer: '这层太硬，毛刷啃不动，先用小锤。',
-      hammered: '硬壳裂开了！下面有东西。',
-      cracked: '咔——陶罐裂了！下次先用毛刷。',
-      alreadyOut: '这层已经清理过了。',
-      buried: '还埋在土里，先刷开或敲开。',
-      pickedSide: '一边选好了，再点另一边同一时代的层。',
-      collected: (name) => `${name}收进托盘了。往下还有更老的层。`,
-      allDug: '坑挖到底了。深度就是时光机。',
-      wrongBone: '这块对不上这个位置，弹回来了。',
-      boneIn: (name) => `${name}卡进骨架了。`,
-      awake: '拼上最后一块，化石站起来跑了两步！',
-      wrongPair: '这两层不是同一时代，再比比颜色。',
-      pairOk: (name) => `${name}对上了，是同一层。`,
-      needBoth: '左右各点一层再配对。',
-      wrongOlder: '埋得浅的反而更年轻。再看看深度。',
-      olderOk: '对！更深的恐龙层更古老。',
-    },
   },
   en: {
-    doc: 'Strata Dig Team · KidsLab',
-    back: 'Back to platform',
+    docTitle: '🦖 Strata Dig Team · KidsLab',
+    back: 'Back',
     title: 'Strata Dig Team',
-    soundOff: 'Turn sound off',
-    soundOn: 'Turn sound on',
-    themeLabel: 'Switch theme',
-    campLabel: 'Camp',
-    depth: 'Depth',
-    finds: 'Finds',
-    sceneLabel: 'Dig site',
-    sceneTitle: 'Pit section',
-    hint: 'Hint',
-    toolsLabel: 'Toolkit',
-    toolsTitle: 'Start digging',
-    restart: 'New pit',
-    campNav: 'Dig camps',
-    lockedCamp: 'Finish the previous camp first',
-    west: 'West pit',
-    east: 'East pit',
-    lesson: 'The first layers to settle sit below. Deeper usually means older.',
-    finalKicker: 'All three camps done',
-    finalTitle: 'The fossil stood up and ran!',
-    finalText: 'Deeper is older. After a fault shifts a bed, matching color and fossils still marks the same time.',
-    playAgain: 'Dig another pit',
-    eras: {
-      surface: 'Now',
-      pottery: 'Ancient',
-      ice: 'Ice age',
-      dino: 'Dino',
+    demoStart: 'Guided Demo',
+    demoExit: 'Exit Demo',
+    panelBtn: 'Lab Panel',
+    panelTitle: 'Geology Dig Lab',
+    nogl: 'WebGL is unavailable in this browser. Please switch to a WebGL-enabled browser.',
+    hudDepth: '⛏️ Depth',
+    hudFinds: '🦴 Finds',
+    hudEra: '⏳ Era',
+    hudFault: '⚡ Strata',
+    surfaceEra: 'Grass Surface',
+    faultIntact: 'Intact Beds',
+    faultAlignedShort: '✅ Aligned',
+    faultOffsetShort: (v) => `Offset ${v > 0 ? '+' : ''}${v.toFixed(1)}`,
+    modeDig: '⛏️ Excavate',
+    modeTimeline: '⏳ Timeline',
+    modeFault: '⚡ Fault Lab',
+    digNext: 'Dig Down 1 Layer',
+    digDone: 'Reached Cambrian Bed',
+    resetPit: 'Reset Pit',
+    strataLayers: '5 Sedimentary Beds (click for archive)',
+    locked: 'Buried',
+    dug: 'Uncovered',
+    fossilEmpty: 'Click "Dig Down 1 Layer" or tap any 3D rock bed to start your geological time machine.',
+    badgeFossil: 'Fossil',
+    badgeArtifact: 'Artifact',
+    metaAge: 'Geological Age',
+    metaEnv: 'Ancient Env',
+    timelineTip: 'By the Law of Superposition, order the youngest shallow layer at the top and oldest deep bed at the bottom!',
+    rulerShallow: '⬆ Shallow · Younger (0 m)',
+    rulerDeep: '⬇ Deep · Older (70 m)',
+    verifyOrder: 'Verify Order',
+    shuffleOrder: 'Shuffle',
+    timelineOk: '🎉 Spot on! In undeformed sedimentary rocks, deeper layers are older.',
+    timelinePartial: (n) => `${n} / 5 layers in the right spot—adjust from Modern Topsoil down to Cambrian Limestone!`,
+    faultTip: 'Tectonic movement offset the right block along a fault! Watch the bright volcanic ash marker bed and slide to realign both sides.',
+    faultNormal: 'Normal',
+    faultReverse: 'Reverse',
+    faultDeep: 'Deep Fault',
+    faultSliderLabel: 'Fault Slip Correction',
+    faultAlignedMsg: '✅ Volcanic ash marker bed aligned! Both sides now match their original geological era.',
+    faultUnalignedMsg: '⚡ Misaligned: drag the slider to line up the volcanic ash band across the fault',
+    logTitle: '📋 Field Logbook',
+    snapshot: '+ Log',
+    clearLog: 'Clear',
+    viewOverview: '🏔️ Overview',
+    viewPit: '⛏️ Pit Top',
+    viewSection: '🪨 Cutaway',
+    viewFault: '⚡ Fault View',
+    demoWhatTag: 'What this is',
+    demoHowTag: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Finish',
+    demoStepBadge: (i, n) => `Step ${i} / ${n}`,
+    demoAuto: 'Auto-advancing · interact anywhere to take over',
+    demoPaused: 'Paused · click Next to continue',
+    coachDigStart: 'Depth is a time machine: dig from modern topsoil down to a 500M-year-old Cambrian sea!',
+    coachDigging: (s) => `Uncovered ${s.en.name}: ${s.en.artifact} (${s.en.age}) — ${s.en.env}.`,
+    coachTimeline: 'Older sediments settle first at the bottom. Order all 5 strata from youngest (top) to oldest (bottom).',
+    coachFault: (aligned) =>
+      aligned
+        ? 'Awesome! The volcanic ash marker bed is reconnected—geologists match marker beds across faults to date rock layers.'
+        : 'The right block slipped along the fault plane! Drag the slip slider to align the pale volcanic ash marker bed.',
+    logFormat: (entry) => {
+      if (entry.mode === 'fault') {
+        const p = FAULT_PRESETS[entry.faultPreset]?.en.name || entry.faultPreset;
+        return `⚡ ${p} · ${entry.faultAligned ? 'Aligned' : `Offset ${entry.faultOffset.toFixed(1)}`}`;
+      }
+      if (entry.mode === 'timeline') {
+        return `⏳ Timeline · ${entry.timelineCorrect ? 'Verified' : 'In progress'}`;
+      }
+      return `⛏️ Depth ${entry.depthMeters} m · ${entry.dugDepth}/5 uncovered`;
     },
-    ruler: ['Now', 'Old', 'Ice', 'Dino'],
-    layers: {
-      surface: { name: 'Topsoil', hint: 'Modern trash' },
-      pottery: { name: 'Pottery bed', hint: 'Brush gently' },
-      ice: { name: 'Till', hint: 'Crack the cap first' },
-      dino: { name: 'Sandstone', hint: 'Deepest, oldest' },
-    },
-    bands: {
-      soil: 'Soil',
-      pottery: 'Pottery',
-      ash: 'Ash',
-      tusk: 'Mammoth',
-      dino: 'Dinosaur',
-    },
-    bones: {
-      skull: { name: 'Skull', hint: 'Fits the head' },
-      ribs: { name: 'Ribs', hint: 'Fits the chest' },
-      hips: { name: 'Hips', hint: 'Fits the waist' },
-      legs: { name: 'Legs', hint: 'Fits the feet' },
-      tail: { name: 'Tail', hint: 'Fits the back' },
-    },
-    older: {
-      pottery: { name: 'Pottery is older', hint: 'It sits higher' },
-      dino: { name: 'Dinosaur is older', hint: 'It sits deeper' },
-    },
-    camps: [
+    demoSteps: [
       {
-        kicker: 'Camp 1 · Dig',
-        title: 'Brush down layer by layer. Deeper is older',
-        ready: 'Start by brushing the topsoil.',
-        hint: 'Soft dirt takes a brush. Hard caps need a hammer. Don’t smash pottery.',
-        done: 'All four finds are out. Deeper is older — go rebuild the bones.',
+        title: 'Explore the 3D Cutaway & Superposition',
+        what: 'This 70-meter 3D geological block stacks 5 sedimentary eras from modern grass down to deep marine limestone.',
+        how: 'Drag to orbit the rock textures and depth ruler. Deeper layers are older—the Law of Superposition.',
       },
       {
-        kicker: 'Camp 2 · Assemble',
-        title: 'Put the scattered bones back into a dinosaur',
-        ready: 'Tap a bone, then tap the socket it belongs in.',
-        hint: 'Skull on top, tail at the back. Wrong slots bounce back.',
-        done: 'The last piece clicked. The fossil shook and started to run.',
+        title: 'Excavate Shallow Human Layers',
+        what: 'We dug through Modern Topsoil (0–2 m) and Ancient Clay (2–6 m), uncovering a plastic toy, coin, and 3,000-year-old pottery.',
+        how: 'Click "Dig Down 1 Layer" or tap any uncovered 3D find to inspect its geological age and environment archive.',
       },
       {
-        kicker: 'Camp 3 · Fault',
-        title: 'Two pits shifted. Find the same-age beds',
-        ready: 'Tap a west-pit bed, then the same-age east-pit bed.',
-        hint: 'Matching color and fossils means the same layer. Then say who is older.',
-        done: 'The beds match. The deeper dinosaur layer is older.',
+        title: 'Reach Ice Age, Jurassic & Ancient Sea',
+        what: 'Digging to 70 m reveals a curved mammoth tusk, a 150M-year-old 3D dinosaur skeleton, and 500M-year-old marine trilobites!',
+        how: 'Switch to the Timeline tab to test superposition by ordering all 5 beds from youngest to oldest.',
+      },
+      {
+        title: '3D Fault Offset & Marker-Bed Alignment',
+        what: 'A tectonic fault dropped the right rock block by 1.4 units! Notice how the bright pale volcanic ash band is broken apart.',
+        how: 'Drag the "Fault Slip Correction" slider (or try Reverse/Deep presets) to snap the volcanic ash band back together.',
+      },
+      {
+        title: 'Your Turn to Lead the Dig',
+        what: 'You now know superposition, fossil paleoenvironments, and fault marker-bed correlation.',
+        how: 'Dig freely, test the timeline challenge, or record field snapshots in your Field Logbook.',
       },
     ],
-    tools: {
-      brush: { name: 'Brush', hint: 'Sweep the loose dirt' },
-      hammer: { name: 'Hammer', hint: 'Crack a hard cap' },
-      collect: { name: 'Collect', hint: 'Only if it shows' },
-    },
-    say: {
-      brushed: 'The dirt is gone. Something is showing.',
-      needHammer: 'Too hard for a brush. Use the hammer first.',
-      hammered: 'The hard cap split! Something is underneath.',
-      cracked: 'Crack! The pot broke. Brush next time.',
-      alreadyOut: 'This layer is already cleared.',
-      buried: 'Still buried. Brush or hammer first.',
-      pickedSide: 'One side is picked. Now tap the same-age bed on the other side.',
-      collected: (name) => `${name} is on the tray. Older beds wait below.`,
-      allDug: 'The pit is at the bottom. Depth is a time machine.',
-      wrongBone: 'That piece does not fit here. It bounced back.',
-      boneIn: (name) => `${name} locked into the skeleton.`,
-      awake: 'Last piece in! The fossil stood up and ran.',
-      wrongPair: 'Those beds are not the same age. Compare the colors.',
-      pairOk: (name) => `${name} matches. Same layer.`,
-      needBoth: 'Pick one bed on each side first.',
-      wrongOlder: 'Shallower beds are younger. Check the depth.',
-      olderOk: 'Yes! The deeper dinosaur bed is older.',
-    },
   },
 };
 
-const DIG_TOOLS = ['brush', 'hammer', 'collect'];
-const TOOL_ICON = { brush: '🧹', hammer: '🔨', collect: '🧺' };
+const DEMO_CONFIGS = [
+  { mode: 'dig', dugDepth: 0, selectedStratumId: null, view: 'overview' },
+  { mode: 'dig', dugDepth: 2, selectedStratumId: 'clay', view: 'pit' },
+  { mode: 'dig', dugDepth: 5, selectedStratumId: 'sandstone', view: 'section' },
+  { mode: 'fault', faultPreset: 'normal', faultCorrection: 0, view: 'fault' },
+  { mode: 'dig', dugDepth: 3, selectedStratumId: 'loess', view: 'overview' },
+];
 
-const els = {
-  soundBtn: document.getElementById('soundBtn'),
-  themeBtn: document.getElementById('themeBtn'),
-  langBtn: document.getElementById('langBtn'),
-  campNumber: document.getElementById('campNumber'),
-  campKicker: document.getElementById('campKicker'),
-  campTitle: document.getElementById('campTitle'),
-  status: document.getElementById('status'),
-  depthValue: document.getElementById('depthValue'),
-  findsValue: document.getElementById('findsValue'),
-  eraLamp: document.getElementById('eraLamp'),
-  eraText: document.getElementById('eraText'),
-  campNav: document.getElementById('campNav'),
-  hintBtn: document.getElementById('hintBtn'),
-  stage: document.getElementById('stage'),
-  digYard: document.getElementById('digYard'),
-  assembleYard: document.getElementById('assembleYard'),
-  faultYard: document.getElementById('faultYard'),
-  ruler: document.getElementById('ruler'),
-  pit: document.getElementById('pit'),
-  dust: document.getElementById('dust'),
-  silhouette: document.getElementById('silhouette'),
-  dinoRun: document.getElementById('dinoRun'),
-  westLabel: document.getElementById('westLabel'),
-  eastLabel: document.getElementById('eastLabel'),
-  westStack: document.getElementById('westStack'),
-  eastStack: document.getElementById('eastStack'),
-  lessonText: document.getElementById('lessonText'),
-  toolGrid: document.getElementById('toolGrid'),
-  tray: document.getElementById('tray'),
-  restartBtn: document.getElementById('restartBtn'),
-  completeModal: document.getElementById('completeModal'),
-  playAgainBtn: document.getElementById('playAgainBtn'),
-};
+const $ = (id) => document.getElementById(id);
 
-let t = (key) => key;
-let audioContext = null;
-let muted = false;
-let idleTimer = 0;
-let selectedBone = null;
-let dragBone = null;
-
-const state = {
-  camp: 0,
-  unlocked: 0,
-  completed: [],
-  site: createSite(),
-  finished: false,
-  showLesson: false,
-};
-
-function ensureAudio() {
-  if (muted) return null;
+let lang = (() => {
   try {
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return null;
-    if (!audioContext) audioContext = new AudioCtor();
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-    return audioContext;
-  } catch {
-    return null;
-  }
-}
+    const saved = localStorage.getItem('kidslab.lang');
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch { /* ignore */ }
+  return navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en';
+})();
 
-function tone(freq, duration, type, gainValue, delay = 0) {
-  const ctx = ensureAudio();
-  if (!ctx || muted) return;
-  const now = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainValue, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
-}
+let theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+let state = loadState();
+let demoActive = false;
+let demoStep = 0;
+let demoAuto = true;
+let demoTimer = null;
+let demoSnapshot = null;
 
-function playSound(kind) {
-  if (muted) return;
-  if (kind === 'tap') tone(480, 0.08, 'triangle', 0.03);
-  else if (kind === 'brush') {
-    tone(640, 0.1, 'sine', 0.025);
-    tone(420, 0.12, 'triangle', 0.02, 0.05);
-  } else if (kind === 'good') {
-    tone(523, 0.1, 'sine', 0.045);
-    tone(659, 0.12, 'sine', 0.04, 0.07);
-  } else if (kind === 'bad') {
-    tone(210, 0.14, 'sawtooth', 0.03);
-    tone(160, 0.16, 'triangle', 0.025, 0.05);
-  } else if (kind === 'win') {
-    [523, 659, 784, 1046].forEach((freq, index) => tone(freq, 0.18, 'sine', 0.045, index * 0.09));
-  }
-}
+const audio = createAudioEngine();
+let sceneCtrl = null;
 
-function setMuted(next) {
-  muted = next;
+function loadState() {
   try {
-    localStorage.setItem(SOUND_KEY, muted ? '1' : '0');
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialState();
+    const parsed = JSON.parse(raw);
+    const base = createInitialState();
+    return {
+      ...base,
+      mode: ['dig', 'timeline', 'fault'].includes(parsed.mode) ? parsed.mode : base.mode,
+      dugDepth: Number.isInteger(parsed.dugDepth) ? Math.max(0, Math.min(5, parsed.dugDepth)) : 0,
+      selectedStratumId: getStratumById(parsed.selectedStratumId) ? parsed.selectedStratumId : null,
+      timelineOrder: Array.isArray(parsed.timelineOrder) && parsed.timelineOrder.length === 5
+        ? parsed.timelineOrder
+        : base.timelineOrder,
+      timelineChecked: Boolean(parsed.timelineChecked),
+      timelineCorrect: Boolean(parsed.timelineCorrect),
+      timelineCorrectCount: Number(parsed.timelineCorrectCount) || 0,
+      faultPreset: FAULT_PRESETS[parsed.faultPreset] ? parsed.faultPreset : 'normal',
+      faultCorrection: Number.isFinite(parsed.faultCorrection) ? parsed.faultCorrection : 0,
+      faultAligned: Boolean(parsed.faultAligned),
+      view: ['overview', 'pit', 'section', 'fault'].includes(parsed.view) ? parsed.view : 'overview',
+      logs: Array.isArray(parsed.logs) ? parsed.logs.slice(0, 12) : [],
+    };
   } catch {
-    /* ignore */
+    return createInitialState();
   }
-  syncSoundButton();
 }
 
-function syncSoundButton() {
-  if (!els.soundBtn) return;
-  els.soundBtn.textContent = muted ? '🔇' : '🔊';
-  els.soundBtn.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-  els.soundBtn.setAttribute('aria-pressed', String(muted));
-}
-
-function track(name) {
-  try { window.cool?.track?.(name); } catch { /* ignore */ }
-}
-
-function stageMark(name) {
-  try { window.cool?.stage?.(name); } catch { /* ignore */ }
-}
-
-function save() {
+function saveState() {
+  if (demoActive) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
-      camp: state.camp,
-      unlocked: state.unlocked,
-      completed: state.completed,
-      site: state.site,
-      finished: state.finished,
-      showLesson: state.showLesson,
-    }));
-  } catch {
-    /* ignore */
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch { /* ignore */ }
+}
+
+function t() {
+  return TEXT[lang] || TEXT.zh;
+}
+
+function applyStaticI18n() {
+  const dict = t();
+  document.title = dict.docTitle;
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('soundBtn').textContent = audio.isEnabled() ? '🔊' : '🔇';
+  $('soundBtn').setAttribute('aria-pressed', String(audio.isEnabled()));
+
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.dataset.t;
+    if (typeof dict[key] === 'string') {
+      el.textContent = dict[key];
+    }
+  });
+}
+
+function renderHud() {
+  const dict = t();
+  const depthM = getCurrentDepthMeters(state);
+  $('hudDepth').textContent = `${depthM} m`;
+  $('hudFinds').textContent = `${state.dugDepth} / ${STRATA.length}`;
+
+  const active = getActiveStratum(state);
+  $('hudEra').textContent = active ? active[lang].era : dict.surfaceEra;
+
+  const faultEl = $('hudFault');
+  if (state.mode !== 'fault') {
+    faultEl.textContent = dict.faultIntact;
+    faultEl.classList.remove('is-aligned');
+  } else if (isFaultAligned(state)) {
+    faultEl.textContent = dict.faultAlignedShort;
+    faultEl.classList.add('is-aligned');
+  } else {
+    faultEl.textContent = dict.faultOffsetShort(getFaultNetOffset(state));
+    faultEl.classList.remove('is-aligned');
+  }
+
+  if (state.mode === 'fault') {
+    $('coach').textContent = dict.coachFault(isFaultAligned(state));
+  } else if (state.mode === 'timeline') {
+    $('coach').textContent = dict.coachTimeline;
+  } else if (active) {
+    $('coach').textContent = dict.coachDigging(active);
+  } else {
+    $('coach').textContent = dict.coachDigStart;
   }
 }
 
-function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object') return;
-    if (Number.isInteger(data.camp)) state.camp = Math.max(0, Math.min(2, data.camp));
-    if (Number.isInteger(data.unlocked)) state.unlocked = Math.max(0, Math.min(2, data.unlocked));
-    if (Array.isArray(data.completed)) {
-      state.completed = data.completed.filter((n) => n >= 0 && n <= 2);
-    }
-    if (data.site && typeof data.site === 'object') {
-      const fresh = createSite();
-      state.site = {
-        ...fresh,
-        ...data.site,
-        layers: Array.isArray(data.site.layers) ? data.site.layers.map((layer, i) => ({
-          ...fresh.layers[i],
-          ...layer,
-        })) : fresh.layers,
-        tray: Array.isArray(data.site.tray) ? data.site.tray : [],
-        bones: data.site.bones && typeof data.site.bones === 'object' ? data.site.bones : {},
-        fault: {
-          ...fresh.fault,
-          ...(data.site.fault || {}),
-          matched: Array.isArray(data.site.fault?.matched) ? data.site.fault.matched : [],
-        },
-      };
-    }
-    state.finished = Boolean(data.finished);
-    state.showLesson = Boolean(data.showLesson);
-  } catch {
-    /* ignore */
-  }
+function renderModeTabs() {
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  $('paneDig').hidden = state.mode !== 'dig';
+  $('paneTimeline').hidden = state.mode !== 'timeline';
+  $('paneFault').hidden = state.mode !== 'fault';
 }
 
-function setStatus(text) {
-  els.status.textContent = text;
-}
+function renderDigPane() {
+  const dict = t();
+  const digBtn = $('digNextBtn');
+  const done = state.dugDepth >= STRATA.length;
+  digBtn.disabled = done;
+  digBtn.querySelector('[data-t]').textContent = done ? dict.digDone : dict.digNext;
 
-function campCopy() {
-  return t('camps')[state.camp];
-}
-
-function applySite(next, okSound = 'good') {
-  const error = next.error;
-  delete next.error;
-  state.site = next;
-  playSound(error ? 'bad' : okSound);
-  afterChange();
-  return error;
-}
-
-function unlockIfNeeded() {
-  for (let camp = 0; camp <= 2; camp += 1) {
-    if (campComplete(state.site, camp) && !state.completed.includes(camp)) {
-      state.completed.push(camp);
-      if (camp < 2) state.unlocked = Math.max(state.unlocked, camp + 1);
-      stageMark(camp === 0 ? 'dug' : camp === 1 ? 'assembled' : 'faulted');
-    }
-  }
-}
-
-function finishIfNeeded() {
-  if (!campComplete(state.site, 2) || state.finished) return;
-  state.finished = true;
-  state.completed = [0, 1, 2];
-  state.unlocked = 2;
-  playSound('win');
-  try { window.cool?.complete?.(); } catch { /* ignore */ }
-  track('fossil-awake');
-}
-
-function afterChange() {
-  unlockIfNeeded();
-  finishIfNeeded();
-  save();
-  render();
-  bumpIdle();
-}
-
-function bumpIdle() {
-  window.clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(() => {
-    if (!state.showLesson && !state.finished) {
-      state.showLesson = true;
-      setStatus(campCopy().hint);
-      render();
-    }
-  }, 30000);
-}
-
-function puff() {
-  els.dust.hidden = false;
-  window.setTimeout(() => { els.dust.hidden = true; }, 420);
-}
-
-function goCamp(index) {
-  if (index > state.unlocked) return;
-  state.camp = index;
-  selectedBone = null;
-  playSound('tap');
-  setStatus(campCopy().ready);
-  save();
-  render();
-}
-
-function renderNav() {
-  els.campNav.innerHTML = '';
-  t('camps').forEach((camp, index) => {
+  const list = $('strataList');
+  list.innerHTML = '';
+  STRATA.forEach((s, idx) => {
+    const isDug = idx < state.dugDepth;
+    const isSel = state.selectedStratumId === s.id;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = camp.kicker;
-    btn.disabled = index > state.unlocked;
-    if (index === state.camp) btn.setAttribute('aria-current', 'true');
-    if (btn.disabled) btn.title = t('lockedCamp');
-    btn.addEventListener('click', () => goCamp(index));
-    els.campNav.append(btn);
-  });
-  els.campNav.setAttribute('aria-label', t('campNav'));
-}
-
-function renderPit() {
-  els.ruler.innerHTML = '';
-  t('ruler').forEach((label) => {
-    const mark = document.createElement('span');
-    mark.textContent = label;
-    els.ruler.append(mark);
-  });
-  els.pit.innerHTML = '';
-  state.site.layers.forEach((layer, index) => {
-    const spec = LAYERS[index];
-    const copy = t('layers')[layer.id];
-    const row = document.createElement('div');
-    row.className = 'stratum';
-    row.dataset.id = layer.id;
-    row.dataset.current = String(index === state.site.currentIndex && !layer.collected);
-    row.dataset.collected = String(layer.collected);
-    const find = layer.exposed && !layer.collected
-      ? (layer.cracked ? '💔' : FIND_ICON[layer.id])
-      : (layer.collected ? '✅' : (spec.hard ? '🪨' : '░'));
-    row.innerHTML = `<span class="stratum__mark" aria-hidden="true">${index + 1}</span><span class="stratum__copy">${copy.name}<small>${copy.hint}</small></span><span class="stratum__find" aria-hidden="true">${find}</span>`;
-    els.pit.append(row);
-  });
-}
-
-function renderAssemble() {
-  els.silhouette.dataset.awake = String(state.site.awoken);
-  els.dinoRun.hidden = !state.site.awoken;
-  els.assembleYard.querySelectorAll('.slot').forEach((slot) => {
-    const id = slot.dataset.slot;
-    const filled = Boolean(state.site.bones[id]);
-    slot.dataset.filled = String(filled);
-    slot.dataset.hot = String(selectedBone === id);
-    slot.textContent = filled ? BONE_ICON[id] : '◌';
-    slot.setAttribute('aria-label', t('bones')[id].name);
-  });
-}
-
-function renderFault() {
-  els.westLabel.textContent = t('west');
-  els.eastLabel.textContent = t('east');
-  const paint = (host, list, side) => {
-    host.innerHTML = '';
-    list.forEach((id) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'band';
-      btn.dataset.side = side;
-      btn.dataset.id = id;
-      btn.textContent = t('bands')[id];
-      btn.setAttribute('aria-pressed', String(state.site.fault[side] === id));
-      btn.dataset.matched = String(state.site.fault.matched.includes(id) && (side === 'left' || FAULT_LEFT.includes(id)));
-      if (side === 'right') {
-        btn.dataset.matched = String(state.site.fault.matched.includes(id));
-      }
-      btn.addEventListener('click', () => onFault(side, id));
-      host.append(btn);
+    btn.className = `stratum-row${isSel ? ' is-selected' : ''}${isDug ? '' : ' is-locked'}`;
+    btn.dataset.stratum = s.id;
+    btn.innerHTML = `
+      <span class="stratum-swatch" style="background:${s.colorHex}"></span>
+      <span class="stratum-info">
+        <strong>${s.icon} ${s[lang].name}</strong>
+        <small>${s.depthStart}–${s.depthEnd} m · ${s[lang].age}</small>
+      </span>
+      <span class="stratum-status">${isDug ? dict.dug : dict.locked}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (demoActive) handoverDemo();
+      const prevDug = state.dugDepth;
+      state = selectStratum(state, s.id);
+      if (state.dugDepth > prevDug) audio.playDig(s.index);
+      else audio.playFossilChime();
+      saveState();
+      renderAll();
     });
-  };
-  paint(els.westStack, FAULT_LEFT, 'left');
-  paint(els.eastStack, FAULT_RIGHT, 'right');
+    list.appendChild(btn);
+  });
+
+  const active = getActiveStratum(state);
+  if (!active) {
+    $('fossilEmpty').hidden = false;
+    $('fossilBody').hidden = true;
+  } else {
+    $('fossilEmpty').hidden = true;
+    $('fossilBody').hidden = false;
+    $('fossilIcon').textContent = active.icon;
+    $('fossilName').textContent = active[lang].artifact;
+    $('fossilSub').textContent = `${active[lang].name} · ${active.depthStart}–${active.depthEnd} m`;
+    $('fossilTypeBadge').textContent = active.isFossil ? dict.badgeFossil : dict.badgeArtifact;
+    $('fossilAge').textContent = active[lang].age;
+    $('fossilEnv').textContent = active[lang].env;
+    $('fossilNote').textContent = active[lang].note;
+  }
 }
 
-function renderTools() {
-  els.toolGrid.innerHTML = '';
-  if (state.camp === 0) {
-    DIG_TOOLS.forEach((id) => {
-      const copy = t('tools')[id];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'tool';
-      btn.dataset.tool = id;
-      btn.innerHTML = `<span class="tool__icon" aria-hidden="true">${TOOL_ICON[id]}</span><span class="tool__copy"><strong>${copy.name}</strong><small>${copy.hint}</small></span>`;
-      btn.addEventListener('click', () => useTool(id));
-      els.toolGrid.append(btn);
+function renderTimelinePane() {
+  const dict = t();
+  const list = $('timelineList');
+  list.innerHTML = '';
+
+  state.timelineOrder.forEach((id, idx) => {
+    const s = getStratumById(id);
+    if (!s) return;
+    const li = document.createElement('li');
+    let cls = 'timeline-item';
+    if (state.timelineChecked) {
+      cls += STRATUM_IDS[idx] === id ? ' is-correct' : ' is-wrong';
+    }
+    li.className = cls;
+    li.dataset.timelineId = id;
+    li.innerHTML = `
+      <span class="timeline-rank">${idx + 1}</span>
+      <span class="stratum-swatch" style="background:${s.colorHex};height:20px;"></span>
+      <span class="timeline-label">${s.icon} ${s[lang].name}</span>
+      <span class="timeline-moves">
+        <button class="move-btn" type="button" data-move="-1" aria-label="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+        <button class="move-btn" type="button" data-move="1" aria-label="down" ${idx === state.timelineOrder.length - 1 ? 'disabled' : ''}>↓</button>
+      </span>
+    `;
+    li.querySelectorAll('.move-btn').forEach((mBtn) => {
+      mBtn.addEventListener('click', () => {
+        if (demoActive) handoverDemo();
+        state = moveTimelineItem(state, id, Number(mBtn.dataset.move));
+        saveState();
+        renderAll();
+      });
     });
-    return;
+    list.appendChild(li);
+  });
+
+  const fb = $('timelineFeedback');
+  if (!state.timelineChecked) {
+    fb.hidden = true;
+  } else {
+    fb.hidden = false;
+    fb.classList.toggle('is-ok', state.timelineCorrect);
+    fb.textContent = state.timelineCorrect
+      ? dict.timelineOk
+      : dict.timelinePartial(state.timelineCorrectCount);
   }
-  if (state.camp === 1) {
-    BONE_IDS.forEach((id) => {
-      const copy = t('bones')[id];
-      const placed = Boolean(state.site.bones[id]);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'tool';
-      btn.dataset.bone = id;
-      btn.disabled = placed;
-      btn.setAttribute('aria-pressed', String(selectedBone === id));
-      btn.innerHTML = `<span class="tool__icon" aria-hidden="true">${BONE_ICON[id]}</span><span class="tool__copy"><strong>${copy.name}</strong><small>${copy.hint}</small></span>`;
-      btn.addEventListener('click', () => selectBone(id));
-      btn.addEventListener('pointerdown', (event) => startBoneDrag(event, id));
-      els.toolGrid.append(btn);
-    });
-    return;
-  }
-  if (state.site.fault.matched.length < 3) {
-    const note = document.createElement('p');
-    note.className = 'lesson';
-    note.style.display = 'block';
-    note.textContent = campCopy().ready;
-    els.toolGrid.append(note);
-    return;
-  }
-  ['pottery', 'dino'].forEach((id) => {
-    const copy = t('older')[id];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'choice';
-    btn.dataset.older = id;
-    btn.setAttribute('aria-pressed', String(state.site.olderPick === id));
-    btn.innerHTML = `<span class="choice__icon" aria-hidden="true">${id === 'dino' ? '🦖' : '🏺'}</span><span class="choice__copy"><strong>${copy.name}</strong><small>${copy.hint}</small></span>`;
-    btn.addEventListener('click', () => onOlder(id));
-    els.toolGrid.append(btn);
+}
+
+function renderFaultPane() {
+  const dict = t();
+  document.querySelectorAll('[data-fault]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.fault === state.faultPreset);
+  });
+
+  const slider = $('faultSlider');
+  slider.value = String(state.faultCorrection);
+  const net = getFaultNetOffset(state);
+  const aligned = isFaultAligned(state);
+
+  $('faultOffsetVal').textContent = aligned ? dict.faultAlignedShort : dict.faultOffsetShort(net);
+  const box = $('faultStatusBox');
+  box.classList.toggle('is-aligned', aligned);
+  $('faultStatusBadge').textContent = aligned ? dict.faultAlignedMsg : dict.faultUnalignedMsg;
+}
+
+function renderLogbook() {
+  const dict = t();
+  $('logCount').textContent = String(state.logs.length);
+  const ul = $('logList');
+  ul.innerHTML = '';
+  state.logs.forEach((entry) => {
+    const li = document.createElement('li');
+    li.textContent = dict.logFormat(entry);
+    ul.appendChild(li);
   });
 }
 
-function renderTray() {
-  els.tray.innerHTML = '';
-  state.site.tray.forEach((id) => {
-    const chip = document.createElement('span');
-    chip.textContent = FIND_ICON[id];
-    chip.title = t('layers')[id].name;
-    els.tray.append(chip);
+function renderViews() {
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === state.view);
   });
 }
 
-function render() {
-  const copy = campCopy();
-  const eraId = LAYER_IDS[Math.min(state.site.currentIndex, LAYER_IDS.length - 1)];
-  els.campNumber.textContent = String(state.camp + 1).padStart(2, '0');
-  els.campKicker.textContent = copy.kicker;
-  els.campTitle.textContent = copy.title;
-  els.depthValue.textContent = String(currentDepth(state.site));
-  els.findsValue.textContent = `${state.site.tray.length}/4`;
-  els.eraLamp.dataset.state = ERA_STATE[eraId];
-  els.eraText.textContent = t('eras')[eraId];
-  els.stage.dataset.camp = String(state.camp);
-  els.digYard.hidden = state.camp !== 0;
-  els.assembleYard.hidden = state.camp !== 1;
-  els.faultYard.hidden = state.camp !== 2;
-  els.lessonText.hidden = !state.showLesson;
-  els.lessonText.textContent = t('lesson');
-  els.completeModal.hidden = !state.finished;
-  renderNav();
-  renderPit();
-  renderAssemble();
-  renderFault();
-  renderTools();
-  renderTray();
-  syncSoundButton();
-  if (els.themeBtn) els.themeBtn.setAttribute('aria-label', t('themeLabel'));
+function renderDemoCard() {
+  const dict = t();
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demoActive));
+  $('demoBtnIcon').textContent = demoActive ? '⏹' : '▶';
+  $('demoBtnLabel').textContent = demoActive ? dict.demoExit : dict.demoStart;
+
+  const card = $('demoCard');
+  card.hidden = !demoActive;
+  if (!demoActive) return;
+
+  const steps = dict.demoSteps;
+  const current = steps[demoStep];
+  $('demoBadge').textContent = dict.demoStepBadge(demoStep + 1, steps.length);
+  $('demoTitle').textContent = current.title;
+  $('demoWhat').textContent = current.what;
+  $('demoHow').textContent = current.how;
+  $('demoStatus').textContent = demoAuto ? dict.demoAuto : dict.demoPaused;
+
+  $('demoPrevBtn').disabled = demoStep === 0;
+  $('demoNextBtn').textContent = demoStep === steps.length - 1 ? dict.demoFinish : dict.demoNext;
+
+  const dots = $('demoDots').querySelectorAll('span');
+  dots.forEach((dot, idx) => {
+    dot.classList.toggle('is-done', idx < demoStep);
+    dot.classList.toggle('is-active', idx === demoStep);
+  });
 }
 
-function useTool(id) {
-  const say = t('say');
-  track(id);
-  if (id === 'brush') {
-    puff();
-    const error = applySite(brush(state.site), 'brush');
-    if (error === 'need-hammer') setStatus(say.needHammer);
-    else if (error) setStatus(say.alreadyOut);
-    else setStatus(say.brushed);
-    return;
-  }
-  if (id === 'hammer') {
-    puff();
-    const error = applySite(hammer(state.site));
-    if (error === 'cracked') setStatus(say.cracked);
-    else if (error) setStatus(say.alreadyOut);
-    else setStatus(say.hammered);
-    return;
-  }
-  if (id === 'collect') {
-    const before = state.site.layers[state.site.currentIndex];
-    const error = applySite(collect(state.site));
-    if (error === 'still-buried') {
-      setStatus(say.buried);
-      return;
-    }
-    if (error) {
-      setStatus(say.alreadyOut);
-      return;
-    }
-    const name = t('layers')[before.id].name;
-    if (campComplete(state.site, 0)) {
-      setStatus(campCopy().done);
-      state.camp = 1;
-      save();
-      render();
-    } else {
-      setStatus(say.collected(name));
-    }
+function renderAll() {
+  applyStaticI18n();
+  renderHud();
+  renderModeTabs();
+  renderDigPane();
+  renderTimelinePane();
+  renderFaultPane();
+  renderLogbook();
+  renderViews();
+  renderDemoCard();
+  if (sceneCtrl) sceneCtrl.syncState(state);
+}
+
+// Guided Demo Engine (strict double-rAF + handover + clean snapshot restore)
+function clearDemoTimer() {
+  if (demoTimer !== null) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
   }
 }
 
-function selectBone(id) {
-  if (state.site.bones[id]) return;
-  selectedBone = id;
-  playSound('tap');
-  track('pick-bone');
-  render();
+function scheduleDemoAdvance() {
+  clearDemoTimer();
+  if (!demoActive || !demoAuto) return;
+  if (demoStep >= DEMO_CONFIGS.length - 1) return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!demoActive || !demoAuto) return;
+      demoTimer = setTimeout(() => {
+        if (!demoActive || !demoAuto) return;
+        applyDemoStep(demoStep + 1, true);
+      }, DEMO_STEP_MS);
+    });
+  });
 }
 
-function tryPlace(slotId) {
-  if (!selectedBone) return;
-  const bone = selectedBone;
-  const say = t('say');
-  const error = applySite(placeBone(state.site, bone, slotId));
-  selectedBone = error ? bone : null;
-  if (error === 'wrong-slot') {
-    setStatus(say.wrongBone);
-    return;
+function closeMobileDrawer() {
+  $('panel').classList.remove('is-open');
+  $('panelToggleBtn').setAttribute('aria-expanded', 'false');
+}
+
+function applyDemoStep(stepIdx, keepAuto) {
+  demoStep = Math.max(0, Math.min(DEMO_CONFIGS.length - 1, stepIdx));
+  demoAuto = Boolean(keepAuto);
+  clearDemoTimer();
+  closeMobileDrawer();
+
+  const cfg = DEMO_CONFIGS[demoStep];
+  const next = cloneState(state);
+  next.mode = cfg.mode;
+  if (typeof cfg.dugDepth === 'number') next.dugDepth = cfg.dugDepth;
+  if ('selectedStratumId' in cfg) next.selectedStratumId = cfg.selectedStratumId;
+  if (cfg.faultPreset) next.faultPreset = cfg.faultPreset;
+  if (typeof cfg.faultCorrection === 'number') next.faultCorrection = cfg.faultCorrection;
+  next.faultAligned = isFaultAligned(next);
+  next.view = cfg.view;
+  state = next;
+
+  renderAll();
+  if (sceneCtrl) sceneCtrl.setCameraView(cfg.view);
+  if (demoAuto) scheduleDemoAdvance();
+}
+
+function startDemo() {
+  if (demoActive) return;
+  demoSnapshot = cloneState(state);
+  demoActive = true;
+  applyDemoStep(0, true);
+}
+
+function stopDemo(restoreSnapshot) {
+  if (!demoActive) return;
+  clearDemoTimer();
+  demoActive = false;
+  if (restoreSnapshot && demoSnapshot) {
+    state = cloneState(demoSnapshot);
+    if (sceneCtrl) sceneCtrl.setCameraView(state.view);
   }
-  if (state.site.awoken) {
-    setStatus(say.awake);
-    state.camp = 2;
-    save();
-    render();
-    return;
-  }
-  setStatus(say.boneIn(t('bones')[bone].name));
+  demoSnapshot = null;
+  renderAll();
+  if (!restoreSnapshot) saveState();
 }
 
-function startBoneDrag(event, id) {
-  if (state.site.bones[id] || event.button) return;
-  selectedBone = id;
-  dragBone = id;
-  event.currentTarget.setPointerCapture?.(event.pointerId);
+function handoverDemo() {
+  if (!demoActive) return;
+  stopDemo(false);
 }
 
-function onFault(side, id) {
-  track('match-layer');
-  const say = t('say');
-  let next = selectFault(state.site, side, id);
-  if (next.fault.left && next.fault.right) {
-    next = confirmFault(next);
-    const error = applySite(next);
-    if (error === 'wrong-pair') {
-      setStatus(say.wrongPair);
-      return;
-    }
-    setStatus(say.pairOk(t('bands')[id]));
-    return;
-  }
-  applySite(next, 'tap');
-  setStatus(say.pickedSide);
-}
-
-function onOlder(id) {
-  const say = t('say');
-  const error = applySite(pickOlder(state.site, id));
-  if (error === 'wrong-older') {
-    setStatus(say.wrongOlder);
-    return;
-  }
-  setStatus(say.olderOk);
-  if (state.finished) els.playAgainBtn?.focus();
-}
-
-function restart() {
-  state.camp = 0;
-  state.unlocked = 0;
-  state.completed = [];
-  state.site = createSite();
-  state.finished = false;
-  state.showLesson = false;
-  selectedBone = null;
-  playSound('tap');
-  setStatus(campCopy().ready);
-  save();
-  render();
-  bumpIdle();
-}
-
-els.assembleYard.addEventListener('click', (event) => {
-  const slot = event.target.closest('[data-slot]');
-  if (!slot) return;
-  tryPlace(slot.dataset.slot);
+// Event Wiring
+$('demoBtn').addEventListener('click', () => {
+  if (demoActive) stopDemo(true);
+  else startDemo();
 });
 
-els.assembleYard.addEventListener('pointerup', (event) => {
-  if (!dragBone) return;
-  const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-slot]');
-  const bone = dragBone;
-  dragBone = null;
-  if (!slot) return;
-  selectedBone = bone;
-  tryPlace(slot.dataset.slot);
+$('demoCloseBtn').addEventListener('click', () => stopDemo(true));
+
+$('demoPrevBtn').addEventListener('click', () => {
+  if (!demoActive || demoStep <= 0) return;
+  applyDemoStep(demoStep - 1, false);
 });
 
-els.soundBtn?.addEventListener('click', () => setMuted(!muted));
-els.themeBtn?.addEventListener('click', () => window.cool.preferences.toggleTheme());
-els.langBtn?.addEventListener('click', () => window.cool.preferences.toggleLang());
-els.hintBtn?.addEventListener('click', () => {
-  state.showLesson = true;
-  playSound('tap');
-  setStatus(campCopy().hint);
-  save();
-  render();
-});
-els.restartBtn?.addEventListener('click', restart);
-els.playAgainBtn?.addEventListener('click', restart);
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && audioContext && audioContext.state === 'running') {
-    audioContext.suspend().catch(() => {});
+$('demoNextBtn').addEventListener('click', () => {
+  if (!demoActive) return;
+  if (demoStep >= DEMO_CONFIGS.length - 1) {
+    stopDemo(true);
+    return;
   }
+  applyDemoStep(demoStep + 1, false);
 });
 
+$('soundBtn').addEventListener('click', () => {
+  audio.setEnabled(!audio.isEnabled());
+  applyStaticI18n();
+});
+
+$('themeBtn').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('kidslab.theme', theme); } catch { /* ignore */ }
+  if (sceneCtrl) sceneCtrl.applyTheme(theme);
+  applyStaticI18n();
+});
+
+$('langBtn').addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  try { localStorage.setItem('kidslab.lang', lang); } catch { /* ignore */ }
+  renderAll();
+});
+
+$('panelToggleBtn').addEventListener('click', () => {
+  const open = !$('panel').classList.contains('is-open');
+  $('panel').classList.toggle('is-open', open);
+  $('panelToggleBtn').setAttribute('aria-expanded', String(open));
+});
+
+$('panelCloseBtn').addEventListener('click', closeMobileDrawer);
+
+document.querySelectorAll('.mode-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    const nextMode = btn.dataset.mode;
+    state = setMode(state, nextMode);
+    if (nextMode === 'fault') {
+      state.view = 'fault';
+      if (sceneCtrl) sceneCtrl.setCameraView('fault');
+    } else if (state.view === 'fault') {
+      state.view = 'overview';
+      if (sceneCtrl) sceneCtrl.setCameraView('overview');
+    }
+    saveState();
+    renderAll();
+  });
+});
+
+$('digNextBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  const prev = state.dugDepth;
+  state = digNextLayer(state);
+  if (state.dugDepth > prev) audio.playDig(state.dugDepth - 1);
+  saveState();
+  renderAll();
+});
+
+$('resetPitBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = resetPit(state);
+  saveState();
+  renderAll();
+});
+
+$('verifyTimelineBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = verifyTimeline(state);
+  audio.playVerify(state.timelineCorrect);
+  saveState();
+  renderAll();
+});
+
+$('resetTimelineBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = resetTimelineOrder(state);
+  saveState();
+  renderAll();
+});
+
+document.querySelectorAll('[data-fault]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state = setFaultPreset(state, btn.dataset.fault);
+    audio.playFaultSlide(false);
+    saveState();
+    renderAll();
+  });
+});
+
+$('faultSlider').addEventListener('input', (e) => {
+  if (demoActive) handoverDemo();
+  const wasAligned = isFaultAligned(state);
+  state = setFaultCorrection(state, e.target.value);
+  const nowAligned = isFaultAligned(state);
+  if (nowAligned && !wasAligned) audio.playFaultSlide(true);
+  else audio.playFaultSlide(false);
+  saveState();
+  renderAll();
+});
+
+document.querySelectorAll('.view-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (demoActive) handoverDemo();
+    state.view = btn.dataset.view;
+    if (sceneCtrl) sceneCtrl.setCameraView(state.view);
+    saveState();
+    renderViews();
+  });
+});
+
+$('snapshotBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = appendLog(state, buildSnapshotEntry(state));
+  audio.playFossilChime();
+  saveState();
+  renderLogbook();
+});
+
+$('clearLogBtn').addEventListener('click', () => {
+  if (demoActive) handoverDemo();
+  state = clearLogs(state);
+  saveState();
+  renderLogbook();
+});
+
+// Initialize WebGL Scene
 try {
-  muted = localStorage.getItem(SOUND_KEY) === '1';
+  sceneCtrl = createStrataScene($('strataScene'), {
+    onSelectStratum(id) {
+      if (demoActive) handoverDemo();
+      if (state.mode === 'fault') return;
+      const prevDug = state.dugDepth;
+      state = selectStratum(state, id);
+      if (state.dugDepth > prevDug) audio.playDig(state.dugDepth - 1);
+      else audio.playFossilChime();
+      saveState();
+      renderAll();
+    },
+    onUserCamera() {
+      if (demoActive) handoverDemo();
+    },
+  });
+  sceneCtrl.setCameraView(state.view, true);
 } catch {
-  muted = false;
+  $('nogl').hidden = false;
 }
 
-load();
-window.cool.bindI18n(I18N, {
-  onChange({ t: translate, lang, theme }) {
-    t = translate;
-    document.title = t('doc');
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    if (els.langBtn) els.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    if (els.themeBtn) els.themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    if (!els.status.textContent) setStatus(campCopy().ready);
-    render();
-  },
-});
-
-if (!state.finished) setStatus(campCopy().ready);
-render();
-bumpIdle();
-stageMark('play');
+renderAll();

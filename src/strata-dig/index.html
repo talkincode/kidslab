@@ -3,124 +3,199 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>地层挖掘队 · KidsLab</title>
+  <meta name="description" content="Three.js 3D 地层挖掘队：逐层考古挖掘、叠覆律年代排序与 3D 断层错位对齐实验台。" />
+  <meta name="color-scheme" content="light dark" />
+  <title>🦖 地层挖掘队 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="site-bg" aria-hidden="true">
-    <i class="dune"></i>
-    <i class="dune dune--2"></i>
-    <i class="sun"></i>
-  </div>
+  <canvas id="strataScene" aria-label="3D 地质剖面、化石考古与断层对齐实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 地层挖掘队，请换一个支持 WebGL 的浏览器再试。</p>
 
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🦖</span> <span data-t="title">地层挖掘队</span></h1>
+    <h1 class="bar__title">🦖 <span data-t="title">地层挖掘队</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="false" aria-label="sound">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">☰ <span data-t="panelBtn">实验台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__camp">
-        <small data-t="campLabel">营地</small>
-        <strong id="campNumber">01</strong>
+  <section class="hud" aria-live="polite">
+    <div class="hud__row">
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudDepth">⛏️ 挖掘深度</span>
+        <b class="hud__val hud__val--depth" id="hudDepth">0 m</b>
       </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="campKicker">第一营 · 下挖</p>
-        <h2 id="campTitle">一层层往下刷，越深越古老</h2>
-        <p id="status" role="status" aria-live="polite">先用毛刷扫开表层土。</p>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudFinds">🦴 出土化石</span>
+        <b class="hud__val hud__val--finds" id="hudFinds">0 / 5</b>
       </div>
-      <div class="meters" aria-label="挖掘仪表">
-        <div class="meter">
-          <span data-t="depth">深度</span>
-          <strong id="depthValue">0</strong>
-        </div>
-        <div class="meter">
-          <span data-t="finds">出土</span>
-          <strong id="findsValue">0/4</strong>
-        </div>
-        <div class="lamp" id="eraLamp" data-state="now">
-          <span class="lamp__dot" aria-hidden="true"></span>
-          <strong id="eraText">今天</strong>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudEra">⏳ 地质年代</span>
+        <b class="hud__val hud__val--era" id="hudEra">地表草皮</b>
+      </div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudFault">⚡ 地层状态</span>
+        <b class="hud__val hud__val--fault" id="hudFault">完整连续</b>
+      </div>
+    </div>
+    <p class="hud__coach" id="coach">深度就是时光机：从表层现代土一路向下发掘到 5 亿年前的寒武纪海洋，再试试亲手对齐错位断层！</p>
+  </section>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="close">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识 3D 地质剖面与叠覆律</h2>
+    <div class="demo-card__grid">
+      <div class="demo-card__box">
+        <span class="demo-card__tag" data-t="demoWhatTag">这是什么</span>
+        <p id="demoWhat"></p>
+      </div>
+      <div class="demo-card__box">
+        <span class="demo-card__tag demo-card__tag--play" data-t="demoHowTag">怎么玩</span>
+        <p id="demoHow"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <span class="demo-card__status" id="demoStatus">自动播放中</span>
+      <div class="demo-card__nav">
+        <button class="demo-btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+        <button class="demo-btn demo-btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="camera views">
+    <button class="view-btn is-active" data-view="overview" type="button" data-t="viewOverview">🏔️ 全景考古</button>
+    <button class="view-btn" data-view="pit" type="button" data-t="viewPit">⛏️ 探坑俯视</button>
+    <button class="view-btn" data-view="section" type="button" data-t="viewSection">🪨 地层剖面</button>
+    <button class="view-btn" data-view="fault" type="button" data-t="viewFault">⚡ 断层特写</button>
+  </nav>
+
+  <aside class="panel" id="panel" aria-label="geology lab controls">
+    <div class="panel__head">
+      <span class="panel__kicker" data-t="panelTitle">地质考古实验台</span>
+      <button class="panel__close" id="panelCloseBtn" type="button" aria-label="close">✕</button>
+    </div>
+
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab is-active" id="tabDig" data-mode="dig" role="tab" aria-selected="true" type="button" data-t="modeDig">⛏️ 逐层挖掘</button>
+      <button class="mode-tab" id="tabTimeline" data-mode="timeline" role="tab" aria-selected="false" type="button" data-t="modeTimeline">⏳ 年代排序</button>
+      <button class="mode-tab" id="tabFault" data-mode="fault" role="tab" aria-selected="false" type="button" data-t="modeFault">⚡ 断层对齐</button>
+    </div>
+
+    <!-- Mode 1: Excavation -->
+    <section class="mode-pane" id="paneDig">
+      <div class="action-row">
+        <button class="btn btn--primary" id="digNextBtn" type="button">⛏️ <span data-t="digNext">向下挖掘一层</span></button>
+        <button class="btn" id="resetPitBtn" type="button">↺ <span data-t="resetPit">重置探坑</span></button>
+      </div>
+
+      <div class="section-head">
+        <span data-t="strataLayers">五层沉积剖面（点击查看档案）</span>
+      </div>
+      <div class="strata-list" id="strataList"></div>
+
+      <div class="fossil-card" id="fossilCard">
+        <div class="fossil-card__empty" id="fossilEmpty" data-t="fossilEmpty">点击「向下挖掘一层」或直接点击 3D 岩层，开启你的地质时光机。</div>
+        <div class="fossil-card__body" id="fossilBody" hidden>
+          <div class="fossil-card__top">
+            <span class="fossil-card__icon" id="fossilIcon">🦖</span>
+            <div>
+              <h3 class="fossil-card__name" id="fossilName">恐龙骨架化石</h3>
+              <p class="fossil-card__sub" id="fossilSub">侏罗纪砂岩层 · 15–40 m</p>
+            </div>
+            <span class="fossil-card__badge" id="fossilTypeBadge">古生物化石</span>
+          </div>
+          <dl class="fossil-meta">
+            <div><dt data-t="metaAge">地质年代</dt><dd id="fossilAge">约 1.5 亿年前</dd></div>
+            <div><dt data-t="metaEnv">古环境</dt><dd id="fossilEnv">温暖河岸与蕨类森林</dd></div>
+          </dl>
+          <p class="fossil-card__note" id="fossilNote"></p>
         </div>
       </div>
     </section>
 
-    <nav class="camp-nav" id="campNav" aria-label="挖掘营地"></nav>
-
-    <section class="workspace">
-      <section class="scene card" aria-labelledby="sceneTitle">
-        <div class="scene__head">
-          <div>
-            <p class="section-label" data-t="sceneLabel">发掘现场</p>
-            <h2 id="sceneTitle" data-t="sceneTitle">探方剖面</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-        </div>
-
-        <div class="stage" id="stage" data-camp="0">
-          <div class="pit-wrap" id="digYard">
-            <div class="ruler" id="ruler" aria-hidden="true"></div>
-            <div class="pit" id="pit"></div>
-            <div class="dust" id="dust" hidden></div>
-          </div>
-
-          <div class="assemble" id="assembleYard" hidden>
-            <div class="silhouette" id="silhouette" data-awake="false">
-              <button class="slot" data-slot="skull" type="button">🦴</button>
-              <button class="slot" data-slot="ribs" type="button">🦴</button>
-              <button class="slot" data-slot="hips" type="button">🦴</button>
-              <button class="slot" data-slot="legs" type="button">🦴</button>
-              <button class="slot" data-slot="tail" type="button">🦴</button>
-              <div class="dino-run" id="dinoRun" hidden>
-                <span aria-hidden="true">🦖</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="fault" id="faultYard" hidden>
-            <div class="fault__col">
-              <p class="fault__name" id="westLabel">西坑</p>
-              <div class="fault__stack" id="westStack"></div>
-            </div>
-            <div class="fault__col">
-              <p class="fault__name" id="eastLabel">东坑</p>
-              <div class="fault__stack" id="eastStack"></div>
-            </div>
-          </div>
-        </div>
-
-        <p class="lesson" id="lessonText" hidden>先沉下去的土层在下面。越深，通常越古老。</p>
-      </section>
-
-      <aside class="tools card">
-        <div class="tools__head">
-          <div>
-            <p class="section-label" data-t="toolsLabel">工具箱</p>
-            <h2 id="toolsTitle" data-t="toolsTitle">动手发掘</h2>
-          </div>
-          <button class="ghost-btn" id="restartBtn" type="button" data-t="restart">重新开坑</button>
-        </div>
-        <div class="tool-grid" id="toolGrid"></div>
-        <div class="tray" id="tray" aria-label="出土托盘"></div>
-      </aside>
+    <!-- Mode 2: Superposition Timeline -->
+    <section class="mode-pane" id="paneTimeline" hidden>
+      <p class="pane-tip" data-t="timelineTip">根据叠覆律：把最浅、最年轻的地层排在最上面，把最深、最古老的排在最下面！</p>
+      <div class="timeline-ruler">
+        <span data-t="rulerShallow">⬆ 浅层 · 更年轻 (0 m)</span>
+        <span data-t="rulerDeep">⬇ 深层 · 更古老 (70 m)</span>
+      </div>
+      <ol class="timeline-list" id="timelineList"></ol>
+      <div class="action-row">
+        <button class="btn btn--primary" id="verifyTimelineBtn" type="button">✓ <span data-t="verifyOrder">验证年代排序</span></button>
+        <button class="btn" id="resetTimelineBtn" type="button">↺ <span data-t="shuffleOrder">重新打乱</span></button>
+      </div>
+      <p class="feedback" id="timelineFeedback" hidden></p>
     </section>
-  </main>
 
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">🦴⏳🦖</div>
-      <p class="modal__kicker" data-t="finalKicker">三营发掘完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">化石站起来跑了两步！</h2>
-      <p data-t="finalText">越深越古老。同一层被断层错开后，对上颜色和化石，仍是同一个时代。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再挖一座坑</button>
+    <!-- Mode 3: 3D Fault Alignment -->
+    <section class="mode-pane" id="paneFault" hidden>
+      <p class="pane-tip" data-t="faultTip">地壳运动把整块岩层沿断层面错开了！观察亮白色的「火山灰标志层」，拖动滑块让左右两侧严丝合缝重新对齐。</p>
+      <div class="preset-row" id="faultPresetRow">
+        <button class="chip-btn is-active" data-fault="normal" type="button" data-t="faultNormal">正断层</button>
+        <button class="chip-btn" data-fault="reverse" type="button" data-t="faultReverse">逆断层</button>
+        <button class="chip-btn" data-fault="deep" type="button" data-t="faultDeep">深切大断层</button>
+      </div>
+
+      <div class="slider-box">
+        <div class="slider-box__head">
+          <label for="faultSlider" data-t="faultSliderLabel">断层滑移校正</label>
+          <strong id="faultOffsetVal">错位 -1.4 格</strong>
+        </div>
+        <input id="faultSlider" type="range" min="-2.5" max="2.5" step="0.1" value="0" />
+        <div class="slider-box__scale">
+          <span>-2.5</span>
+          <span>0</span>
+          <span>+2.5</span>
+        </div>
+      </div>
+
+      <div class="fault-status" id="faultStatusBox">
+        <span id="faultStatusBadge">⚡ 尚未对齐：请把右侧火山灰层与左侧对齐</span>
+      </div>
     </section>
-  </div>
+
+    <!-- Shared Experiment Logbook -->
+    <section class="logbook">
+      <div class="logbook__head">
+        <span><span data-t="logTitle">📋 考古记录本</span> (<b id="logCount">0</b>)</span>
+        <div class="logbook__btns">
+          <button class="mini-btn" id="snapshotBtn" type="button" data-t="snapshot">＋ 记录</button>
+          <button class="mini-btn" id="clearLogBtn" type="button" data-t="clearLog">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>

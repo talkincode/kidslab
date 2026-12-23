@@ -2,110 +2,127 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  bonesComplete,
-  brush,
-  campComplete,
-  collect,
-  confirmFault,
-  createSite,
-  currentDepth,
-  faultComplete,
-  hammer,
-  pickOlder,
-  placeBone,
-  selectFault,
-} from '../../src/strata-dig/dig-model.js';
+  FAULT_PRESETS,
+  STRATA,
+  STRATUM_IDS,
+  appendLog,
+  autoSortTimeline,
+  buildSnapshotEntry,
+  clearLogs,
+  cloneState,
+  createInitialState,
+  digNextLayer,
+  digToLayer,
+  getActiveStratum,
+  getCurrentDepthMeters,
+  getFaultNetOffset,
+  isFaultAligned,
+  moveTimelineItem,
+  resetPit,
+  resetTimelineOrder,
+  selectStratum,
+  setFaultCorrection,
+  setFaultPreset,
+  setMode,
+  verifyTimeline,
+} from '../../src/strata-dig/model.mjs';
 
-function dugSite() {
-  let site = createSite();
-  site = collect(brush(site));
-  site = collect(hammer(site));
-  site = collect(hammer(site));
-  site = collect(hammer(site));
-  return site;
-}
-
-function assembledSite() {
-  let site = dugSite();
-  for (const id of ['skull', 'ribs', 'hips', 'legs', 'tail']) {
-    site = placeBone(site, id, id);
+test('strata definitions follow strictly increasing depth from topsoil to Cambrian limestone', () => {
+  assert.equal(STRATA.length, 5);
+  assert.deepEqual(STRATUM_IDS, ['topsoil', 'clay', 'loess', 'sandstone', 'limestone']);
+  for (let i = 1; i < STRATA.length; i += 1) {
+    assert.equal(STRATA[i].depthStart, STRATA[i - 1].depthEnd);
+    assert.ok(STRATA[i].depthEnd > STRATA[i].depthStart);
   }
-  return site;
-}
-
-test('brushing topsoil exposes the modern toy and collecting it goes deeper', () => {
-  const buried = collect(createSite());
-  assert.equal(buried.error, 'still-buried');
-  assert.equal(buried.tray.length, 0);
-
-  const exposed = brush(createSite());
-  assert.equal(exposed.error, null);
-  assert.equal(exposed.layers[0].exposed, true);
-  assert.equal(currentDepth(exposed), 0);
-
-  const taken = collect(exposed);
-  assert.equal(taken.error, null);
-  assert.deepEqual(taken.tray, ['surface']);
-  assert.equal(currentDepth(taken), 1);
+  assert.equal(STRATA[0].isFossil, false);
+  assert.equal(STRATA[4].isFossil, true);
 });
 
-test('a hard ice layer needs a hammer, and pottery cracks if smashed first', () => {
-  const pottery = collect(brush(createSite()));
-  const cracked = hammer(pottery);
-  assert.equal(cracked.error, 'cracked');
-  assert.equal(cracked.layers[1].cracked, true);
-  assert.equal(cracked.layers[1].exposed, true);
+test('progressive digging uncovers layers one by one and clamps at 5', () => {
+  let state = createInitialState();
+  assert.equal(getCurrentDepthMeters(state), 0);
+  assert.equal(getActiveStratum(state), null);
 
-  const ice = collect(cracked);
-  const brushedHard = brush(ice);
-  assert.equal(brushedHard.error, 'need-hammer');
-  assert.equal(brushedHard.layers[2].exposed, false);
+  state = digNextLayer(state);
+  assert.equal(state.dugDepth, 1);
+  assert.equal(getCurrentDepthMeters(state), 2);
+  assert.equal(getActiveStratum(state).id, 'topsoil');
 
-  const opened = hammer(ice);
-  assert.equal(opened.error, null);
-  assert.equal(opened.layers[2].exposed, true);
-  assert.equal(collect(opened).tray.at(-1), 'ice');
+  state = digToLayer(state, 5);
+  assert.equal(state.dugDepth, 5);
+  assert.equal(getCurrentDepthMeters(state), 70);
+  assert.equal(getActiveStratum(state).id, 'limestone');
+
+  // Clamped at 5
+  const extra = digNextLayer(state);
+  assert.equal(extra.dugDepth, 5);
+
+  const reset = resetPit(extra);
+  assert.equal(reset.dugDepth, 0);
+  assert.equal(reset.selectedStratumId, null);
 });
 
-test('four finds complete the dig camp and deeper layers come later', () => {
-  const site = dugSite();
-  assert.deepEqual(site.tray, ['surface', 'pottery', 'ice', 'dino']);
-  assert.equal(campComplete(site, 0), true);
-  assert.equal(site.layers[0].id, 'surface');
-  assert.equal(site.layers[3].id, 'dino');
+test('selecting a buried stratum digs down to expose it and focuses its archive', () => {
+  const initial = createInitialState();
+  const selected = selectStratum(initial, 'sandstone');
+  assert.equal(selected.dugDepth, 4);
+  assert.equal(selected.selectedStratumId, 'sandstone');
+  assert.equal(getCurrentDepthMeters(selected), 40);
+  assert.equal(initial.dugDepth, 0); // original state untouched
 });
 
-test('wrong bone slots bounce back and the last piece wakes the fossil', () => {
-  let site = dugSite();
-  const miss = placeBone(site, 'skull', 'tail');
-  assert.equal(miss.error, 'wrong-slot');
-  assert.equal(miss.bones.skull, undefined);
-  assert.equal(miss.awoken, false);
+test('timeline ordering moves items and verifies superposition order', () => {
+  let state = createInitialState();
+  state = verifyTimeline(state);
+  assert.equal(state.timelineChecked, true);
+  assert.equal(state.timelineCorrect, false);
 
-  site = assembledSite();
-  assert.equal(bonesComplete(site), true);
-  assert.equal(site.awoken, true);
-  assert.equal(campComplete(site, 1), true);
+  const moved = moveTimelineItem(state, state.timelineOrder[1], -1);
+  assert.equal(moved.timelineOrder[0], state.timelineOrder[1]);
+  assert.equal(moved.timelineChecked, false);
+
+  const sorted = autoSortTimeline(moved);
+  assert.deepEqual(sorted.timelineOrder, STRATUM_IDS);
+  assert.equal(sorted.timelineCorrect, true);
+  assert.equal(sorted.timelineCorrectCount, 5);
+
+  const reset = resetTimelineOrder(sorted);
+  assert.equal(reset.timelineChecked, false);
+  assert.equal(reset.timelineCorrect, false);
 });
 
-test('fault matching needs the same-age beds, then the deeper dinosaur is older', () => {
-  let site = assembledSite();
-  site = selectFault(site, 'left', 'pottery');
-  site = selectFault(site, 'right', 'dino');
-  const miss = confirmFault(site);
-  assert.equal(miss.error, 'wrong-pair');
-  assert.equal(miss.fault.matched.length, 0);
+test('fault presets and slip correction detect alignment within tolerance', () => {
+  let state = setMode(createInitialState(), 'fault');
+  assert.equal(state.faultPreset, 'normal');
+  assert.equal(getFaultNetOffset(state), FAULT_PRESETS.normal.initialOffset);
+  assert.equal(isFaultAligned(state), false);
 
-  site = confirmFault(selectFault(selectFault(assembledSite(), 'left', 'pottery'), 'right', 'pottery'));
-  site = confirmFault(selectFault(selectFault(site, 'left', 'ash'), 'right', 'ash'));
-  site = confirmFault(selectFault(selectFault(site, 'left', 'tusk'), 'right', 'tusk'));
-  assert.deepEqual(site.fault.matched, ['pottery', 'ash', 'tusk']);
+  // Align normal fault (-1.4 + 1.4 = 0)
+  state = setFaultCorrection(state, 1.4);
+  assert.equal(getFaultNetOffset(state), 0);
+  assert.equal(isFaultAligned(state), true);
+  assert.equal(state.faultAligned, true);
 
-  const young = pickOlder(site, 'pottery');
-  assert.equal(young.error, 'wrong-older');
-  assert.equal(faultComplete(young), false);
+  // Switch to reverse fault (+1.2) -> resets correction to 0
+  state = setFaultPreset(state, 'reverse');
+  assert.equal(state.faultCorrection, 0);
+  assert.equal(getFaultNetOffset(state), 1.2);
+  assert.equal(isFaultAligned(state), false);
 
-  const old = pickOlder(site, 'dino');
-  assert.equal(old.error, null);
-  assert.equal(campComplete(old, 2), true);
+  state = setFaultCorrection(state, -1.2);
+  assert.equal(isFaultAligned(state), true);
+});
+
+test('logbook snapshots and cloneState preserve immutability', () => {
+  let state = digToLayer(createInitialState(), 3);
+  const snap = buildSnapshotEntry(state);
+  state = appendLog(state, snap);
+  assert.equal(state.logs.length, 1);
+
+  const copy = cloneState(state);
+  copy.logs.push({ fake: true });
+  assert.equal(state.logs.length, 1);
+
+  const cleared = clearLogs(state);
+  assert.equal(cleared.logs.length, 0);
 });

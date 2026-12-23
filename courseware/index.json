@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T19:29:53.126Z",
+  "generatedAt": "2026-12-23T19:44:38.815Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -3913,8 +3913,8 @@
         "en": "Strata Dig Team"
       },
       "description": {
-        "zh": "一层层往下挖：塑料玩具、陶罐、猛犸牙、恐龙骨。深度就是时光机，再把骨头拼活，对齐错位的断层。",
-        "en": "Dig down through toys, pottery, a mammoth tusk, and dinosaur bone. Depth is a time machine — then rebuild the fossil and match a faulted pit."
+        "zh": "全屏 3D 地质剖面、化石考古与断层对齐实验台：逐层下挖现代土到寒武纪石灰岩，出土陶罐、猛犸牙、恐龙骨架与三叶虫，验证叠覆律并亲手对齐错位断层。",
+        "en": "Full-screen 3D geological cutaway, fossil dig, and fault-alignment lab: excavate from topsoil to Cambrian limestone, uncover pottery, mammoth tusk, dinosaur bones, and trilobites, test superposition, and realign offset fault blocks."
       },
       "category": "science",
       "levels": [
@@ -3922,11 +3922,13 @@
       ],
       "grades": [
         "g3",
-        "g4"
+        "g4",
+        "g5"
       ],
       "tags": [
         "化石",
         "地层",
+        "3D",
         "观察",
         "实验"
       ],
@@ -3950,6 +3952,10 @@
         "fault",
         "岩石层",
         "地质",
+        "3D",
+        "3d",
+        "三维",
+        "three.js",
         "Observation",
         "observation",
         "五感",
