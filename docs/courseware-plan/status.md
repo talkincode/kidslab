@@ -186,7 +186,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 地层挖掘队 `strata-dig`
 - [x] 植物透视园 `plant-xray`（已重做为 Three.js 3D 植物解剖与微循环透视实验室 + 5 步双语引导演示）
 - [x] 造兽工坊 `creature-workshop`
-- [x] 生态小岛 `eco-island`
+- [x] 生态小岛 `eco-island`（已升级 Three.js 全屏 3D 生态孤岛食物链与种群平衡实验台 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 小小金字塔 `mini-pyramid`（`g5,g6`；斜面、杠杆、滑轮组的省力—距离取舍）
 - [x] 空气车库 `air-garage`（`g3,g4`；杯子占位、气球天平和气球赛车证明空气占空间、有质量、压缩后能产生推力）
 

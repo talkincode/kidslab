@@ -1,82 +1,72 @@
-import assert from 'node:assert/strict';
 import test from 'node:test';
+import assert from 'node:assert/strict';
 
 import {
-  emptyState,
-  inBand,
-  MISSIONS,
-  missionStart,
-  progress,
-  snapshot,
-  step,
-} from '../../src/eco-island/eco-model.js';
+  PRESETS,
+  applyIntervention,
+  classifyEcosystem,
+  computeCarryingCapacity,
+  createPresetState,
+  formatSnapshotSummary,
+  stepEco,
+} from '../../src/eco-island/model.mjs';
 
-/* 跑仿真直到通关或到最大帧数，返回是否通关 */
-function play(mission, actions = {}) {
-  const s = missionStart(mission);
-  for (const [key, value] of Object.entries(actions)) s[key] = value;
-  let p = { done: false };
-  for (let i = 0; i < 3000; i += 1) {
-    p = progress(step(s), mission);
-    if (p.done) break;
-  }
-  return { p, s };
-}
-
-test('empty island stays barren without a producer', () => {
-  const s = emptyState();
-  for (let i = 0; i < 500; i += 1) step(s);
-  const snap = snapshot(s);
-  assert.equal(snap.grass, 0);
-  assert.equal(snap.rabbit, 0);
-  assert.equal(play(MISSIONS[0]).p.done, false);
+test('balanced ecosystem sustains all trophic levels with natural oscillation', () => {
+  const start = createPresetState('balanced');
+  const after = stepEco(start, 60);
+  assert.equal(after.tick, 60);
+  assert.ok(after.grass > 60 && after.grass <= 300, 'grass stays viable');
+  assert.ok(after.rabbit >= 8 && after.rabbit <= 70, 'rabbits stay in viable band');
+  assert.ok(after.fox >= 1 && after.fox <= 16, 'foxes stay in viable band');
+  assert.ok(after.decomposer >= 3, 'decomposers remain active');
+  assert.equal(after.history.length, 61);
 });
 
-test('mission 1 needs a producer — grass alone revives rabbits, rabbits alone starve', () => {
-  assert.equal(play(MISSIONS[0], { rabbit: 30 }).p.done, false, 'rabbits without grass starve');
-  const won = play(MISSIONS[0], { grass: 20 });
-  assert.equal(won.p.done, true, 'planting grass lets the island bloom');
-  assert.ok(inBand(won.s.grass, MISSIONS[0].goal.grass));
-  assert.ok(inBand(won.s.rabbit, MISSIONS[0].goal.rabbit));
+test('removing foxes triggers rabbit boom and heavy overgrazing', () => {
+  const noFox = createPresetState('noFox');
+  const mid = stepEco(noFox, 14);
+  assert.equal(mid.fox, 0);
+  assert.ok(mid.rabbit > 45, 'rabbits surge without predators');
+  assert.ok(mid.grass < noFox.grass * 0.72, 'grass drops noticeably under overgrazing');
+  assert.equal(classifyEcosystem(mid).id, 'overgrazed');
 });
 
-test('mission 2 needs a decomposer — bodies stack up and the soil stays poor without one', () => {
-  assert.equal(play(MISSIONS[1]).p.done, false, 'no decomposer means carcasses pile up');
-  assert.equal(play(MISSIONS[1], { mushroom: 4 }).p.done, true, 'mushrooms decompose carcasses');
-  assert.equal(play(MISSIONS[1], { worm: 4 }).p.done, true, 'earthworms also decompose carcasses');
-});
-
-test('mission 3 needs a consumer to rein in rabbits', () => {
-  assert.equal(play(MISSIONS[2]).p.done, false, 'rabbit boom without a fox eats the grass bare');
-  const won = play(MISSIONS[2], { fox: 2 });
-  assert.equal(won.p.done, true, 'a fox brings rabbits back into the target band');
-  assert.ok(inBand(won.s.rabbit, MISSIONS[2].goal.rabbit));
-});
-
-test('mission 4 needs the full web — missing any role never reaches stability', () => {
-  assert.equal(play(MISSIONS[3]).p.done, false, 'barren with nothing added');
-  assert.equal(
-    play(MISSIONS[3], { grass: 20, rabbit: 5, mushroom: 4, worm: 4 }).p.done,
-    false,
-    'without a fox the web stays unbalanced',
+test('drought shock lowers carrying capacity and stresses the food web', () => {
+  const lush = createPresetState('balanced');
+  const dry = createPresetState('drought');
+  assert.ok(
+    computeCarryingCapacity(dry) < computeCarryingCapacity(lush) * 0.55,
+    'low rainfall dramatically reduces carrying capacity',
   );
-  const won = play(MISSIONS[3], { grass: 20, rabbit: 5, fox: 2, mushroom: 4, worm: 4 });
-  assert.equal(won.p.done, true, 'producer + consumer + decomposer makes the whole island thrive');
-  assert.ok(inBand(won.s.grass, MISSIONS[3].goal.grass));
-  assert.ok(inBand(won.s.rabbit, MISSIONS[3].goal.rabbit));
-  assert.ok(inBand(won.s.fox, MISSIONS[3].goal.fox));
-  assert.ok(inBand(won.s.carcasses, MISSIONS[3].goal.carcasses));
+  const afterDry = stepEco(dry, 24);
+  assert.ok(afterDry.grass < 95, 'grass declines sharply during drought');
+  assert.ok(['drought', 'starving', 'collapsed'].includes(classifyEcosystem(afterDry).id));
 });
 
-test('progress counts consecutive in-band frames and resets on a miss', () => {
-  const s = missionStart(MISSIONS[0]);
-  s.grass = 150; s.rabbit = 30;
-  const p1 = progress(s, MISSIONS[0]);
-  assert.equal(p1.ok, true);
-  assert.equal(p1.stable, 1);
-  assert.equal(p1.pct, Math.round((1 / MISSIONS[0].needed) * 100));
-  s.rabbit = 0; // 掉出区间
-  const p2 = progress(s, MISSIONS[0]);
-  assert.equal(p2.ok, false);
-  assert.equal(p2.stable, 0, 'a miss resets the consecutive counter');
+test('missing decomposers locks soil nutrients and piles up carcasses', () => {
+  const noDec = createPresetState('noDecomposer');
+  const after = stepEco(noDec, 25);
+  assert.equal(after.decomposer, 0);
+  assert.ok(after.carcasses > 35, 'carcasses remain piled up without decomposers');
+  assert.equal(classifyEcosystem(after).id, 'locked');
+
+  const restored = applyIntervention(after, { type: 'deltaSpecies', species: 'decomposer', delta: 12 });
+  const recovered = stepEco(restored, 25);
+  assert.ok(recovered.carcasses < after.carcasses * 0.45, 'adding decomposers clears carcasses');
+  assert.ok(recovered.nutrients > after.nutrients, 'soil nutrients recover');
+});
+
+test('interventions clamp values within safe ecological bounds and format snapshots', () => {
+  let s = createPresetState('rewild');
+  s = applyIntervention(s, { type: 'deltaSpecies', species: 'fox', delta: 99 });
+  assert.equal(s.fox, 18);
+  s = applyIntervention(s, { type: 'setClimate', sunlight: 2.5, rainfall: 0.05 });
+  assert.equal(s.sunlight, 1.5);
+  assert.equal(s.rainfall, 0.2);
+
+  const zhSummary = formatSnapshotSummary(s, 'zh');
+  const enSummary = formatSnapshotSummary(s, 'en');
+  assert.match(zhSummary, /第0月.*草.*兔.*狐/);
+  assert.match(enSummary, /M0.*Grass.*Rabbit.*Fox/);
+  assert.ok(Object.keys(PRESETS).length === 5);
 });

@@ -1,162 +1,142 @@
 import { test, expect } from '@playwright/test';
 
-const CRITICAL_CONTROL_SELECTORS = ['#soundBtn', '#themeBtn', '#langBtn'];
+const URL = '/courseware/eco-island/';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate((controlSelectors) => {
-    const getFontSize = (selector) => {
-      const element = document.querySelector(selector);
-      if (!element) return 0;
-      return Number.parseFloat(getComputedStyle(element).fontSize);
-    };
-
-    return {
-      width: document.documentElement.scrollWidth,
-      viewportWidth: window.innerWidth,
-      controls: controlSelectors.map((selector) => {
-        const element = document.querySelector(selector);
-        if (!element) {
-          return { selector, exists: false, visible: false, width: 0, height: 0, font: 0 };
-        }
-
-        const style = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        const visible = !element.hidden
-          && style.display !== 'none'
-          && style.visibility !== 'hidden'
-          && rect.width > 0
-          && rect.height > 0;
-        const width = visible ? rect.width : 0;
-        const height = visible ? rect.height : 0;
-        return {
-          selector,
-          exists: true,
-          visible,
-          width,
-          height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      }),
-      interactiveControls: [...document.querySelectorAll(
-        'button:not([hidden]), a:not([hidden]), input:not([type="hidden"]), select, textarea, [role="button"]:not([hidden])',
-      )]
-        .map((element) => {
-          const rect = element.getBoundingClientRect();
-          return {
-            width: rect.width,
-            height: rect.height,
-            font: Number.parseFloat(getComputedStyle(element).fontSize),
-          };
-        })
-        .filter(({ width, height }) => width > 0 && height > 0),
-      statusFont: getFontSize('#status'),
-      lessonFont: getFontSize('#lessonText'),
-    };
-  }, CRITICAL_CONTROL_SELECTORS);
-
-  const visibleControls = layout.controls.filter(({ visible }) => visible);
-  const controlsBySelector = new Map(layout.controls.map((control) => [control.selector, control]));
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  for (const selector of CRITICAL_CONTROL_SELECTORS) {
-    const control = controlsBySelector.get(selector);
-    expect(control, `${selector} should exist`).toBeTruthy();
-    expect(control?.visible, `${selector} should be visible`).toBe(true);
-  }
-  expect(visibleControls.length).toBeGreaterThan(0);
-  expect(visibleControls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(visibleControls.filter(({ height }) => height < 44)).toEqual([]);
-  for (const control of visibleControls) {
-    expect(control.font).toBeGreaterThanOrEqual(16);
-  }
-  expect(layout.interactiveControls.filter(({ width }) => width < 30)).toEqual([]);
-  expect(layout.interactiveControls.filter(({ height }) => height < 30)).toEqual([]);
-  expect(layout.interactiveControls.filter(({ font }) => font < 12)).toEqual([]);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
+function watchErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push('console: ' + msg.text());
+  });
+  page.on('pageerror', (err) => {
+    errors.push('pageerror: ' + err.message);
+  });
+  return errors;
 }
 
-async function addSpecies(page, key, times = 1) {
-  const card = page.locator(`.species-card[data-species="${key}"]`);
-  for (let i = 0; i < times; i += 1) await card.getByRole('button', { name: '+' }).click();
-}
-
-test.describe('eco island', () => {
+test.describe('eco-island 3D food-web lab', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.eco-island');
+      if (!sessionStorage.getItem('__ei_init')) {
+        sessionStorage.setItem('__ei_init', '1');
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+      }
     });
-    await page.goto('/courseware/eco-island/');
   });
 
-  test('a barren island cannot recover, but planting grass brings it alive', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '这座岛怎么没有草？' })).toBeVisible();
-    await expect(page.locator('#mGrass')).toHaveText('0');
-    await expect(page.locator('#mRabbit')).toHaveText('0');
+  test('loads cleanly, steps population curves, supports interventions, presets, views, logs & bilingual/theme switch', async ({ page, isMobile }) => {
+    const errors = watchErrors(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
-    // 什么都不做会一直荒芜，无法通关
-    await page.waitForTimeout(2500);
-    await expect(page.locator('#completeModal')).toBeHidden();
+    await expect(page.locator('#ecoScene')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudStatus')).toBeVisible();
 
-    // 种下草 + 放点兔子 → 草长出来、兔子回归
-    await addSpecies(page, 'grass', 4);
-    await addSpecies(page, 'rabbit', 2);
-    await expect(page.locator('#mGrass')).not.toHaveText('0', { timeout: 15000 });
-    await expect(page.locator('#mRabbit')).not.toHaveText('0', { timeout: 15000 });
+    if (isMobile) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(page.locator('#panel')).toHaveClass(/is-open/);
+    }
 
-    // 保持到所需稳定帧数即通关
-    await expect(page.locator('#completeModal')).toBeVisible({ timeout: 30000 });
-    await expect(page.getByRole('heading', { name: '小岛绿了，动物回来了！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.eco-island') || 'null')?.status)).toBe('completed');
-    await expect(page.locator('#nextBtn')).toBeFocused();
-  });
+    // Pause and manually step +1 month twice -> tick advances and SVG polyline updates
+    await page.locator('#playBtn').click();
+    const tickBefore = Number(await page.locator('#tickVal').textContent());
+    const curveBefore = await page.locator('#curveGrass').getAttribute('points');
+    await page.locator('#stepBtn').click();
+    await page.locator('#stepBtn').click();
+    const tickAfter = Number(await page.locator('#tickVal').textContent());
+    const curveAfter = await page.locator('#curveGrass').getAttribute('points');
+    expect(tickAfter).toBe(tickBefore + 2);
+    expect(curveAfter).not.toBe(curveBefore);
 
-  test('missing decomposers keeps the island stuck in crisis until they show up', async ({ page }) => {
-    // 第二岛：尸横遍地
-    await page.locator('[data-mission="decomposer"]').click();
-    await expect(page.getByRole('heading', { name: '满地的尸体怎么变回土？' })).toBeVisible();
-    await expect(page.locator('#mCarcass')).not.toHaveText('0');
-    await page.waitForTimeout(2500);
-    await expect(page.locator('#completeModal')).toBeHidden();
+    // Switch to No Foxes preset -> foxes become 0
+    await page.locator('[data-preset="noFox"]').click();
+    await expect(page.locator('#hudFox')).toHaveText('0');
 
-    await addSpecies(page, 'mushroom', 4);
-    await expect(page.locator('#completeModal')).toBeVisible({ timeout: 30000 });
-  });
+    // Add foxes via species intervention button -> foxes increase to 2
+    await page.locator('[data-species="fox"][data-delta="2"]').click();
+    await expect(page.locator('#hudFox')).toHaveText('2');
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // Switch to Drought preset -> rainfall drops to 25%
+    await page.locator('[data-preset="drought"]').click();
+    await expect(page.locator('#rainVal')).toHaveText('25%');
+
+    // Save snapshot and verify persistence across reload
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (isMobile) await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    // Camera view button
+    if (isMobile) await page.locator('#panelToggleBtn').click();
+    await page.locator('[data-view="bay"]').click();
+    await expect(page.locator('[data-view="bay"]')).toHaveClass(/is-active/);
+
+    // Bilingual switch & dark theme toggle
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBtnLabel')).toHaveText('Guided Demo');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Why is this island bare?' })).toBeVisible();
-    await expect(page.locator('#campNav')).toHaveAttribute('aria-label', 'Island levels');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+
+    expect(errors).toEqual([]);
   });
 
-  test('restores mission after reload and navigates across islands', async ({ page }) => {
-    await page.locator('[data-mission="balance"]').click();
-    await expect(page.getByRole('heading', { name: '兔子太多，草会被吃光！' })).toBeVisible();
+  test('5-step guided demo steps through ecological lessons, supports handover, and restores cleanly on exit', async ({ page, isMobile }) => {
+    const errors = watchErrors(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.eco-island'));
-    expect(saved).toBeTruthy();
+    // Customize non-default state (drought) before starting demo
+    if (isMobile) await page.locator('#panelToggleBtn').click();
+    await page.locator('[data-preset="drought"]').click();
+    await expect(page.locator('#rainVal')).toHaveText('25%');
 
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.eco-island', payload);
-    }, saved);
+    // Start guided demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
 
-    await page.reload();
-    await expect(page.getByRole('heading', { name: '兔子太多，草会被吃光！' })).toBeVisible();
-    await expect(page.locator('[data-mission="balance"]')).toHaveAttribute('aria-current', 'true');
+    if (isMobile) {
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    } else {
+      const cardBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#panel').boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(panelBox).not.toBeNull();
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(panelBox.x + 2);
+    }
 
-    await page.locator('[data-mission="web"]').click();
-    await expect(page.getByRole('heading', { name: '建一座完整的生态网！' })).toBeVisible();
-    await expectFitsViewport(page);
+    // Step 2: Boosted sunlight & rainfall (135%), meadow close-up
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoStatus')).toContainText('暂停');
+    await expect(page.locator('[data-view="meadow"]')).toHaveClass(/is-active/);
+
+    // Step 3: 4x oscillations, bay view
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('[data-view="bay"]')).toHaveClass(/is-active/);
+
+    // Step 4: Remove foxes -> fox count 0
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('#hudFox')).toHaveText('0');
+
+    // Exit demo -> restores pre-demo drought (25% rain) without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#rainVal')).toHaveText('25%');
+    await expect(page.locator('#logCount')).toHaveText('0');
+
+    // Re-enter demo and test user handover (clicking camera view keeps demo state & exits demo)
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoNextBtn').click(); // Step 2 (135% rain)
+    await page.locator('[data-view="section"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#rainVal')).toHaveText('135%');
+
+    expect(errors).toEqual([]);
   });
 });

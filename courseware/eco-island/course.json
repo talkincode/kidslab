@@ -5,14 +5,14 @@
     "en": "Eco Island"
   },
   "description": {
-    "zh": "在上帝视角的小岛上投放草、兔、狐、蘑菇和蚯蚓，看种群曲线实时起伏。移走一种动物，让整座岛在连锁反应里复苏或崩溃——食物链，一环都别断。",
-    "en": "Stock a tiny island with grass, rabbits, foxes, mushrooms, and earthworms, then watch the population curves swing in real time. Remove one species and the whole island blooms or collapses — every link in the food web matters."
+    "zh": "全屏 3D 生态孤岛食物链与种群平衡实验台：投放牧草、兔群、红狐与分解者，调节阳光与降水，实时观察种群周期曲线、干旱冲击与生态崩溃/复苏。",
+    "en": "Full-screen 3D miniature island food-web lab: introduce grass, hopping rabbits, prowling foxes, and decomposers, tune sunlight and rainfall, and watch live population oscillations, drought shocks, and ecological recovery."
   },
   "category": "science",
   "levels": ["primary"],
   "grades": ["g3", "g4", "g5"],
-  "tags": ["生态", "观察", "实验", "植物"],
-  "icon": "🌿",
+  "tags": ["生态", "3D", "观察", "实验", "植物"],
+  "icon": "🏝️",
   "order": 72,
   "badge": "new"
 }

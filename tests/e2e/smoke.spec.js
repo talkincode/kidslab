@@ -28,6 +28,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'wave-band',
   'molecule-disco',
   'cloud-factory',
+  'eco-island',
 ]);
 
 async function storedValue(page, key) {

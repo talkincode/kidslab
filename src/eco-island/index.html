@@ -3,115 +3,217 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>生态小岛 · KidsLab</title>
+  <meta name="description" content="Three.js 3D 生态小岛食物链与种群平衡实验台：观察牧草、兔群、红狐与分解者在阳光降水变化下的动态震荡、干旱冲击与生态复苏。" />
+  <meta name="color-scheme" content="light dark" />
+  <title>🏝️ 生态小岛 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="site-bg" aria-hidden="true">
-    <i class="sun"></i>
-    <i class="cloud cloud--1"></i>
-    <i class="cloud cloud--2"></i>
-    <i class="sea"></i>
-  </div>
+  <canvas id="ecoScene" aria-label="3D 生态孤岛食物链与种群平衡实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="nogl">浏览器暂时跑不了 3D 生态小岛，请换一个支持 WebGL 的浏览器再试。</p>
 
   <header class="bar">
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🌿</span> <span data-t="title">生态小岛</span></h1>
+    <h1 class="bar__title">🏝️ <span data-t="title">生态小岛</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="false" aria-label="sound">🔇</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">☰ <span data-t="panelBtn">实验台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__camp">
-        <small data-t="islandLabel">岛</small>
-        <strong id="islandNumber">01</strong>
+  <section class="hud" aria-live="polite">
+    <div class="hud__row">
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudGrass">🌿 牧草</span>
+        <b class="hud__val hud__val--grass" id="hudGrass">185</b>
       </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="islandKicker">第一岛 · 光秃秃</p>
-        <h2 id="islandTitle">这座岛怎么没有草？</h2>
-        <p id="status" role="status" aria-live="polite">从台子上把草种到岛上，看看会发生什么。</p>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudRabbit">🐇 兔群</span>
+        <b class="hud__val hud__val--rabbit" id="hudRabbit">30</b>
       </div>
-      <div class="health" aria-label="生态环境健康度">
-        <span class="health__ring" id="healthRing" data-pct="0">
-          <strong id="healthValue">0%</strong>
-        </span>
-        <div class="health__goals" id="goalList" aria-label="康复目标"></div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudFox">🦊 狐群</span>
+        <b class="hud__val hud__val--fox" id="hudFox">5</b>
+      </div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudDecomposer">🍄 分解者</span>
+        <b class="hud__val" id="hudDecomposer">12</b>
+      </div>
+      <div class="hud__chip">
+        <span class="hud__label" data-t="hudStatus">💚 生态状态</span>
+        <b class="hud__val" id="hudStatus">蓬勃平衡</b>
+      </div>
+    </div>
+    <p class="hud__coach" id="coach">草 → 兔 → 狐与分解者构成闭合循环；试试投放物种或改变降水，观察整座孤岛的连锁反应。</p>
+  </section>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="close">✕</button>
+    </div>
+    <h3 class="demo-card__title" id="demoTitle">认识 3D 生态孤岛与三级食物链</h3>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--what" data-t="demoWhatLabel">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--how" data-t="demoHowLabel">怎么玩</span>
+      <p id="demoHow"></p>
+    </div>
+    <div class="demo-card__foot">
+      <span class="demo-card__status" id="demoStatus">自动推进中</span>
+      <div class="demo-card__nav">
+        <button class="btn-mini" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+        <button class="btn-mini btn-mini--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="view-bar" aria-label="Camera views">
+    <button class="view-pill is-active" type="button" data-view="overview" data-t="viewOverview">全景鸟瞰</button>
+    <button class="view-pill" type="button" data-view="meadow" data-t="viewMeadow">草地近景</button>
+    <button class="view-pill" type="button" data-view="bay" data-t="viewBay">海湾俯视</button>
+    <button class="view-pill" type="button" data-view="section" data-t="viewSection">生态剖面</button>
+  </nav>
+
+  <aside class="panel" id="panel" aria-label="生态小岛实验控制台">
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2 data-t="secSim">1. 演化与种群曲线</h2>
+        <span class="tick-badge"><span data-t="monthLabel">第</span> <b id="tickVal">0</b> <span data-t="monthUnit">月</span></span>
+      </div>
+      <div class="sim-controls">
+        <button class="btn-mini btn-mini--primary" id="playBtn" type="button" aria-pressed="true" data-t="pauseBtn">⏸ 暂停</button>
+        <button class="btn-mini" id="stepBtn" type="button" data-t="stepBtn">+1月</button>
+        <div class="speed-group" role="group" aria-label="Speed">
+          <button class="speed-pill is-active" type="button" data-speed="1">1×</button>
+          <button class="speed-pill" type="button" data-speed="2">2×</button>
+          <button class="speed-pill" type="button" data-speed="4">4×</button>
+        </div>
+        <button class="btn-mini" id="resetBtn" type="button" data-t="resetBtn">重置</button>
+      </div>
+      <div class="chart-box">
+        <svg id="ecoChart" viewBox="0 0 300 105" preserveAspectRatio="none" role="img" aria-label="三物种种群演化折线图">
+          <line class="chart-grid" x1="0" y1="26" x2="300" y2="26"></line>
+          <line class="chart-grid" x1="0" y1="53" x2="300" y2="53"></line>
+          <line class="chart-grid" x1="0" y1="80" x2="300" y2="80"></line>
+          <polyline id="curveGrass" class="chart-line chart-line--grass" points="0,40 300,40"></polyline>
+          <polyline id="curveRabbit" class="chart-line chart-line--rabbit" points="0,78 300,78"></polyline>
+          <polyline id="curveFox" class="chart-line chart-line--fox" points="0,74 300,74"></polyline>
+        </svg>
+        <div class="chart-legend">
+          <span class="leg leg--grass"><i aria-hidden="true"></i><span data-t="legGrass">牧草 (0–300)</span></span>
+          <span class="leg leg--rabbit"><i aria-hidden="true"></i><span data-t="legRabbit">兔群 (0–120)</span></span>
+          <span class="leg leg--fox"><i aria-hidden="true"></i><span data-t="legFox">狐群 (0–18)</span></span>
+        </div>
       </div>
     </section>
 
-    <nav class="camp-nav" id="campNav" aria-label="小岛关卡"></nav>
-
-    <section class="workspace">
-      <section class="scene card" aria-labelledby="sceneTitle">
-        <div class="scene__head">
-          <div>
-            <p class="section-label" data-t="sceneLabel">小岛</p>
-            <h2 id="sceneTitle" data-t="sceneTitle">上帝视角</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-        </div>
-
-        <div class="stage" id="stage">
-          <canvas id="island" aria-label="生态小岛画布"></canvas>
-          <div class="legend" id="legend" aria-hidden="true"></div>
-          <p class="lesson" id="lessonText" hidden>植物先长出来，动物才有东西吃。</p>
-        </div>
-
-        <div class="meters" aria-label="种群仪表">
-          <div class="meter" data-species="grass">
-            <span class="meter__dot dot--grass">🌱</span>
-            <strong id="mGrass">0</strong>
-            <small data-t="grass">草</small>
-          </div>
-          <div class="meter" data-species="rabbit">
-            <span class="meter__dot">🐇</span>
-            <strong id="mRabbit">0</strong>
-            <small data-t="rabbit">兔</small>
-          </div>
-          <div class="meter" data-species="fox">
-            <span class="meter__dot">🦊</span>
-            <strong id="mFox">0</strong>
-            <small data-t="fox">狐</small>
-          </div>
-          <div class="meter" data-species="carcasses">
-            <span class="meter__dot">🦴</span>
-            <strong id="mCarcass">0</strong>
-            <small data-t="carcass">尸体</small>
-          </div>
-        </div>
-      </section>
-
-      <aside class="tools card">
-        <div class="tools__head">
-          <div>
-            <p class="section-label" data-t="toolsLabel">投放台</p>
-            <h2 id="toolsTitle" data-t="toolsTitle">放谁上岛</h2>
-          </div>
-          <button class="ghost-btn" id="restartBtn" type="button" data-t="restart">重新放</button>
-        </div>
-        <div class="species-grid" id="speciesGrid" aria-label="可投放的物种"></div>
-        <p class="nutrient-line">
-          <span class="nutrient-bar" id="nutrientBar" aria-hidden="true"></span>
-          <span id="nutrientLabel" data-t="nutrient">土壤养分</span>
-        </p>
-      </aside>
+    <section class="panel__sec">
+      <h2 data-t="secPresets">2. 典型生态情景</h2>
+      <div class="preset-grid">
+        <button class="preset-btn is-active" type="button" data-preset="balanced" data-t="pBalanced">🌿 平衡生态</button>
+        <button class="preset-btn" type="button" data-preset="noFox" data-t="pNoFox">🐇 移除红狐</button>
+        <button class="preset-btn" type="button" data-preset="drought" data-t="pDrought">☀️ 干旱冲击</button>
+        <button class="preset-btn" type="button" data-preset="noDecomposer" data-t="pNoDecomp">🍄 缺分解者</button>
+        <button class="preset-btn preset-btn--wide" type="button" data-preset="rewild" data-t="pRewild">🌱 荒岛物种重建</button>
+      </div>
     </section>
-  </main>
 
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">🌿🐇🦊🍄</div>
-      <p class="modal__kicker" data-t="finalKicker">全岛复苏完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">小岛绿了，动物回来了！</h2>
-      <p data-t="finalText">生产者、消费者、分解者各司其职，食物链一环不缺，整座岛才站得稳。</p>
-      <button class="action" id="nextBtn" type="button" data-t="nextIsland">下一座岛</button>
+    <section class="panel__sec">
+      <h2 data-t="secIntervene">3. 物种投放与气候条件</h2>
+      <div class="species-grid">
+        <div class="sp-row">
+          <span class="sp-name" data-t="spGrass">🌱 牧草</span>
+          <b class="sp-val" id="spGrassVal">185</b>
+          <div class="sp-btns">
+            <button class="btn-step" type="button" data-species="grass" data-delta="-30" aria-label="remove grass">−</button>
+            <button class="btn-step btn-step--add" type="button" data-species="grass" data-delta="30" aria-label="add grass">+</button>
+          </div>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name" data-t="spRabbit">🐇 兔群</span>
+          <b class="sp-val" id="spRabbitVal">30</b>
+          <div class="sp-btns">
+            <button class="btn-step" type="button" data-species="rabbit" data-delta="-8" aria-label="remove rabbit">−</button>
+            <button class="btn-step btn-step--add" type="button" data-species="rabbit" data-delta="8" aria-label="add rabbit">+</button>
+          </div>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name" data-t="spFox">🦊 狐群</span>
+          <b class="sp-val" id="spFoxVal">5</b>
+          <div class="sp-btns">
+            <button class="btn-step" type="button" data-species="fox" data-delta="-2" aria-label="remove fox">−</button>
+            <button class="btn-step btn-step--add" type="button" data-species="fox" data-delta="2" aria-label="add fox">+</button>
+          </div>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name" data-t="spDecomp">🍄 分解者</span>
+          <b class="sp-val" id="spDecompVal">12</b>
+          <div class="sp-btns">
+            <button class="btn-step" type="button" data-species="decomposer" data-delta="-4" aria-label="remove decomposer">−</button>
+            <button class="btn-step btn-step--add" type="button" data-species="decomposer" data-delta="4" aria-label="add decomposer">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-row__head">
+          <label for="sunRange" data-t="lblSun">☀️ 阳光日照</label>
+          <b id="sunVal">100%</b>
+        </div>
+        <input id="sunRange" type="range" min="40" max="150" step="5" value="100" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-row__head">
+          <label for="rainRange" data-t="lblRain">🌧️ 岛屿降水</label>
+          <b id="rainVal">100%</b>
+        </div>
+        <input id="rainRange" type="range" min="20" max="150" step="5" value="100" />
+      </div>
+
+      <div class="mini-stats">
+        <span><span data-t="mCap">草地承载力</span>: <b id="capVal">240</b></span>
+        <span><span data-t="mNutrients">土壤养分</span>: <b id="nutrientVal">92</b></span>
+      </div>
     </section>
-  </div>
+
+    <section class="panel__sec">
+      <div class="panel__head">
+        <h2><span data-t="secLog">4. 对照实验记录</span> (<span id="logCount">0</span>)</h2>
+        <div class="log-actions">
+          <button class="btn-mini btn-mini--primary" id="recordBtn" type="button" data-t="recordBtn">记录快照</button>
+          <button class="btn-mini" id="clearLogBtn" type="button" data-t="clearBtn">清空</button>
+        </div>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </aside>
 
   <script type="module" src="main.js"></script>
 </body>
