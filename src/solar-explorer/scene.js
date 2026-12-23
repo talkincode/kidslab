@@ -968,6 +968,23 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     },
     setView,
     focus,
+    // camera snapshot for the guided demo (restore the exact pre-demo framing)
+    getCamera() {
+      return { position: camera.position.toArray(), target: controls.target.toArray(), focusId, viewName, minDistance: controls.minDistance };
+    },
+    setCamera(snap) {
+      if (!snap) return;
+      goal = null;
+      focusId = snap.focusId && bodies.has(snap.focusId) ? snap.focusId : null;
+      viewName = snap.viewName || 'overview';
+      controls.minDistance = snap.minDistance ?? 3;
+      camera.position.fromArray(snap.position);
+      controls.target.fromArray(snap.target);
+      if (focusId) prevFocusPos.copy(bodies.get(focusId).holder.position);
+      refreshOrbits();
+      controls.update();
+      wake();
+    },
     applyTheme,
     setInset,
     get view() { return viewName; },

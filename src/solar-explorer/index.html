@@ -41,6 +41,7 @@
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🪐 <span data-t="title">太阳系漫游</span></h1>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoStart">完整演示</span></button>
       <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
@@ -119,6 +120,33 @@
     <p class="mini__text"><b id="miniName">—</b><span id="miniFacts">—</span></p>
     <button class="btn btn--sm" id="miniOpen" type="button" data-t="openArchive">看档案</button>
   </div>
+
+  <!-- 5-step guided demo card (bottom-left, above the view bar) -->
+  <aside class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__progress" id="demoProgress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-card__grid">
+      <div class="demo-card__box">
+        <span class="demo-card__tag demo-card__tag--what" data-t="demoWhatTag">这是什么</span>
+        <p id="demoWhat"></p>
+      </div>
+      <div class="demo-card__box">
+        <span class="demo-card__tag demo-card__tag--how" data-t="demoHowTag">怎么玩</span>
+        <p id="demoHow"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <span class="demo-card__hint" id="demoHint"></span>
+      <div class="demo-card__nav">
+        <button class="demo-nav" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+        <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+      </div>
+    </div>
+  </aside>
 
   <nav class="views" aria-label="camera">
     <button class="pill pill--view" type="button" data-view="overview" aria-pressed="true"><b aria-hidden="true">🌌</b><span data-t="viewOverview">全景斜视</span></button>

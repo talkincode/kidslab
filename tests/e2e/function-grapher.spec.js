@@ -219,4 +219,105 @@ test.describe('function grapher 3D observatory', () => {
     }
     expect(errors).toEqual([]);
   });
+
+
+  test('5-step bilingual guided demo: stepping, pause, mobile drawer, handover and clean restore', async ({ page, isMobile }) => {
+    const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    const rects = () => page.evaluate(() => {
+      const r = (sel) => { const el = document.querySelector(sel); if (!el || el.hidden || getComputedStyle(el).display === 'none') return null; const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+      return { card: r('#demoCard'), hud: r('.hud'), coach: r('.coach'), views: r('.views'), panel: r('#panel'), bar: r('.bar') };
+    });
+    const noOverlap = async () => {
+      const b = await rects();
+      for (const k of ['hud', 'coach', 'views', 'panel', 'bar']) {
+        if (b[k]) expect(overlaps(b.card, b[k]), 'demoCard overlaps ' + k).toBe(false);
+      }
+      expect(b.card.left).toBeGreaterThanOrEqual(0);
+      expect(b.card.right).toBeLessThanOrEqual(page.viewportSize().width);
+    };
+
+    // pre-demo state: sine family
+    await ensurePanelOpen(page);
+    await page.locator('[data-family="sine"]').click();
+    await expect(page.locator('[data-family="sine"]')).toHaveAttribute('aria-pressed', 'true');
+    const eqBefore = await page.locator('#eqText').textContent();
+    const stored = () => page.evaluate(() => JSON.stringify(['params', 'family', 'records'].map((k) => localStorage.getItem('kidslab.function-grapher.' + k)).concat([localStorage.getItem('kidslab.progress.function-grapher')])));
+    const before = await stored();
+    if (isMobile) await ensurePanelClosed(page);
+
+    await expect(page.locator('#demoBtn')).toContainText('完整演示');
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBtn')).toContainText('退出演示');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#eqText')).toHaveText('y = 0.5x + 1');
+    if (isMobile) await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'false');
+    await page.waitForTimeout(1800);
+    await noOverlap();
+
+    // pause auto-advance (tap the demo card) so slow software rendering cannot race the manual steps
+    await page.locator('#demoTitle').click();
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 1 / 5');
+    await expect(page.locator('#demoBtn')).toContainText('Exit Demo');
+    await expect(page.locator('#demoWhat')).toContainText('observatory');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#eqText')).toHaveText('y = 2x + 1');
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#eqText')).toHaveText('y = 0.5x + 1');
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#eqText')).toHaveText('y = 2x − 2');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('[data-family="quadratic"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('[data-family="sine"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#demoNextBtn')).toContainText('开始探索');
+    await page.waitForTimeout(8500);
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toContainText('完整演示');
+    await expect(page.locator('[data-family="sine"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#eqText')).toHaveText(eqBefore ?? '');
+    expect(await stored()).toBe(before);
+
+    // auto-advance
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5', { timeout: 12000 });
+
+    // handover: switching family pauses but keeps the card and the user's choice
+    if (isMobile) {
+      // on phones the open bottom drawer sits under the demo card; use a view preset as the handover action
+      await page.locator('[data-view="top"]').click();
+    } else {
+      await ensurePanelOpen(page);
+      await page.locator('[data-family="quadratic"]').click();
+      await expect(page.locator('[data-family="quadratic"]')).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+    await page.waitForTimeout(8500);
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    if (!isMobile) await expect(page.locator('[data-family="quadratic"]')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-family="sine"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#eqText')).toHaveText(eqBefore ?? '');
+    expect(await stored()).toBe(before);
+    expect(errors).toEqual([]);
+  });
 });

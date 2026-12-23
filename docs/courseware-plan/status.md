@@ -170,7 +170,7 @@ Agent 每次完成计划项后必须同步更新：
 
 - [x] 神秘盒子 `mystery-box`
 - [x] 变形旅馆 `metamorph-hotel`
-- [x] 太阳系漫游 `solar-explorer`（2026-12 升级为全屏 Three.js 3D 太阳系仪：程序化纹理太阳/八大行星/月球、土星与天王星光环、小行星带与银河星空；开普勒第三定律公转、观赏/真实大小比例、行星聚焦跟随与科学档案、探索记录本 3 颗闭环；`facts.md` 已按 NASA 事实表重写）
+- [x] 太阳系漫游 `solar-explorer`（2026-12 升级为全屏 Three.js 3D 太阳系仪：程序化纹理太阳/八大行星/月球、土星与天王星光环、小行星带与银河星空；开普勒第三定律公转、观赏/真实大小比例、行星聚焦跟随与科学档案、探索记录本 3 颗闭环；`facts.md` 已按 NASA 事实表重写；2026-12-24 补齐顶部「▶ 完整演示」与 5 步中英双语引导演示卡：全景认识八大行星 → 近探地球 → 飞往土星光环 → 真实大小与俯瞰轨道 → 交给你驾驶，双帧绘制后 7.5s 自动推进、手动/交互即暂停接管、退出无痕恢复且不写入记录本与设置）
 - [x] 小小港湾 `tiny-harbor`（2026-12 升级为全屏 Three.js 3D 阳光海岸港湾与透明浮力水槽：18 t 实心钢块 vs 窄底快艇 vs 宽体货轮对比、左/中/右集装箱配平与横倾稳性、淡水/海水载重线、力学透视箭头与排开水体积盒 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 云朵工厂 `cloud-factory`
 - [x] 分子迪斯科 `molecule-disco`（已升级 Three.js 3D 分子恒温恒压实验舱 + 5 步流程引导演示 + `facts.md` + 单测/E2E）
@@ -272,7 +272,7 @@ Agent 每次完成计划项后必须同步更新：
 | `magic-cube` 魔方小达人 | logic | primary/junior/senior | 作为逻辑扩展课件，若纳入规划需补条目 |
 | `pyramid-cube` 金属金字塔魔方 | logic | primary/junior/senior | 魔方小达人姊妹篇：三阶 Pyraminx，金属材质，三档难度，一步提示与还原演示 |
 | `huarong-dao` 华容道 · 木关智局 | logic | primary/junior/senior | 作为空间规划与滑块算法扩展课件；含经典阵、十二步练习与求解演示 |
-| `function-grapher` 函数变形记 | math | junior/senior · `g8-g11` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量数学；2026-12 已升级为全屏 Three.js 3D 函数观测台（一次/二次/正弦三族、幽灵对照轨、探针滚珠读坐标与坡度、观测记录本），已补齐 `facts.md` 与单测/E2E；反比例函数下线。第二轮一次/二次函数是专题加深，不替换它 |
+| `function-grapher` 函数变形记 | math | junior/senior · `g8-g11` | 已归属 [`secondary-labs.md`](./secondary-labs.md) 存量数学；2026-12 已升级为全屏 Three.js 3D 函数观测台（一次/二次/正弦三族、幽灵对照轨、探针滚珠读坐标与坡度、观测记录本），已补齐 `facts.md` 与单测/E2E；2026-12-24 补齐顶部「▶ 完整演示」与 5 步中英双语引导演示卡：认识 3D 观测台 → 调大斜率 k 与幽灵对照 → 改 b 平移 → 喷泉抛物线 → 海浪正弦交给你，双帧绘制后 7.5s 自动推进、手动/交互即暂停接管、退出无痕恢复且不写入参数与记录；反比例函数下线。第二轮一次/二次函数是专题加深，不替换它 |
 | `square-root-lab` 平方根建筑师 | math | junior/senior | 已纳入初高中实验规划；按实验合同复核 |
 | `pendulum-lab` 单摆实验室 | physics | junior/senior · `g8,g11` | 已归属 [`junior-physics.md`](./junior-physics.md) 试点第 1 课 + 第一轮存量；`grades` 已补。升级债：重复测量与拟合 |
 | `optics-lab` 光学实验室 | physics | junior/senior | 已纳入初高中实验规划与初中物理路径；补记录与归纳闭环 |

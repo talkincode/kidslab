@@ -208,4 +208,114 @@ test.describe('Solar System orrery (Three.js)', () => {
     await chip(page, 'neptune').click();
     await expect(page.locator('#nbProgress')).toHaveText('1/3');
   });
+
+
+  test('5-step bilingual guided demo: stepping, pause, mobile drawer, handover and clean restore', async ({ page, isMobile }) => {
+    const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    const rects = () => page.evaluate(() => {
+      const r = (sel) => { const el = document.querySelector(sel); if (!el || el.hidden || getComputedStyle(el).display === 'none') return null; const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+      return { card: r('#demoCard'), hud: r('.hud'), coach: r('.coach'), views: r('.views'), panel: r('#panel'), bar: r('.bar') };
+    });
+    const noOverlap = async () => {
+      const b = await rects();
+      for (const k of ['hud', 'coach', 'views', 'panel', 'bar']) {
+        if (b[k]) expect(overlaps(b.card, b[k]), 'demoCard overlaps ' + k).toBe(false);
+      }
+      expect(b.card.left).toBeGreaterThanOrEqual(0);
+      expect(b.card.right).toBeLessThanOrEqual(page.viewportSize().width);
+    };
+
+    // pre-demo state: focus Mars, fast time, true sizes, orbits off
+    await chip(page, 'mars').click();
+    await ensurePanelOpen(page);
+    await page.locator('#speedRange').fill('3');
+    await page.locator('[data-scale="true"]').click();
+    await page.locator('#orbitsBtn').click();
+    await expect(page.locator('#nbProgress')).toHaveText('1/3');
+    const stored = () => page.evaluate((key) => JSON.stringify([localStorage.getItem(key + 'settings'), localStorage.getItem(key + 'notebook'), localStorage.getItem('kidslab.progress.solar-explorer')]), KEY);
+    const before = await stored();
+    if (isMobile) await ensurePanelClosed(page);
+
+    await expect(page.locator('#demoBtn')).toContainText('完整演示');
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBtn')).toContainText('退出演示');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#focusVal')).toHaveText('全景');
+    await expect(page.locator('[data-scale="view"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#orbitsBtn')).toHaveAttribute('aria-pressed', 'true');
+    if (isMobile) await expect(page.locator('#panelHandle')).toHaveAttribute('aria-expanded', 'false');
+    await page.waitForTimeout(1800);
+    await noOverlap();
+
+    // pause auto-advance (tap the demo card) so slow software rendering cannot race the manual steps
+    await page.locator('#demoTitle').click();
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+
+    // bilingual switch updates badge and card
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('Step 1 / 5');
+    await expect(page.locator('#demoBtn')).toContainText('Exit Demo');
+    await expect(page.locator('#demoWhat')).toContainText('orrery');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+
+    // manual next pauses auto-advance
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#focusVal')).toHaveText('地球');
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+    await expect(page.locator('#focusVal')).toHaveText('土星');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+    await expect(page.locator('[data-scale="true"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-view="top"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('#demoNextBtn')).toContainText('开始探索');
+    await expect(page.locator('#focusVal')).toHaveText('全景');
+    // demo visits never touch the notebook
+    await expect(page.locator('#nbProgress')).toHaveText('1/3');
+    await page.waitForTimeout(8500);
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+
+    // finish restores the pre-demo state without polluting storage
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#demoBtn')).toContainText('完整演示');
+    await expect(page.locator('#focusVal')).toHaveText('火星');
+    await expect(page.locator('#speedOut')).toHaveText('每秒 100 天');
+    await expect(page.locator('[data-scale="true"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#orbitsBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#nbProgress')).toHaveText('1/3');
+    expect(await stored()).toBe(before);
+
+    // auto-advance after the painted frames
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5', { timeout: 12000 });
+
+    // user interaction takes over: pauses auto-advance but keeps the card
+    await ensurePanelOpen(page);
+    await chip(page, 'jupiter').click();
+    await expect(page.locator('#focusVal')).toHaveText('木星');
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoHint')).toContainText('已暂停');
+    await page.waitForTimeout(8500);
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#focusVal')).toHaveText('木星');
+
+    // exit restores again
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#focusVal')).toHaveText('火星');
+    await expect(page.locator('#speedOut')).toHaveText('每秒 100 天');
+    await expect(page.locator('#nbProgress')).toHaveText('1/3');
+    expect(await stored()).toBe(before);
+  });
 });

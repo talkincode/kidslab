@@ -32,6 +32,15 @@ const I18N = {
     doc: '📈 函数变形记 · KidsLab',
     back: '返回平台',
     title: '函数变形记',
+    demoStart: '完整演示',
+    demoStop: '退出演示',
+    demoWhatTag: '这是什么',
+    demoHowTag: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '开始探索 ✓',
+    demoAutoHint: '自动演示中 · 拖动或点击任意控件即接管',
+    demoPausedHint: '已暂停自动推进 · 点“下一步”继续',
     nogl: '浏览器暂时跑不了 3D 观测台，换一个新一点的浏览器再来玩吧。',
     hudX: '探针 x',
     hudY: '高度 y',
@@ -143,6 +152,15 @@ const I18N = {
     doc: '📈 Function Shapeshifter · KidsLab',
     back: 'Back',
     title: 'Function Shapeshifter',
+    demoStart: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    demoWhatTag: 'What is this?',
+    demoHowTag: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Explore ✓',
+    demoAutoHint: 'Auto-playing · drag or tap any control to take over',
+    demoPausedHint: 'Paused · tap “Next” to continue',
     nogl: 'This browser cannot run the 3D observatory yet. Try a newer browser.',
     hudX: 'Probe x',
     hudY: 'Height y',
@@ -258,6 +276,7 @@ let t = (key, ...args) => {
 };
 const $ = (id) => document.getElementById(id);
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const lang = () => (document.documentElement.lang.startsWith('zh') ? 'zh' : 'en');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const audio = createAudio('kidslab.' + ID);
@@ -605,6 +624,7 @@ async function unlockAll() {
 const touch = () => { lastInteract = performance.now(); unlockAll(); };
 
 function persist() {
+  if (demo.active) return; // guided demo never writes params/family to localStorage
   store.set('params', state.params);
   store.set('family', state.family);
 }
@@ -675,7 +695,7 @@ function record() {
     return;
   }
   records = res.records;
-  store.set('records', records.map((r) => ({ family: r.family, params: r.params })));
+  if (!demo.active) store.set('records', records.map((r) => ({ family: r.family, params: r.params })));
   audio.record();
   window.cool?.track?.('record', { family: state.family });
   if (!completed && familyCount(records, state.family) >= 3) {
@@ -683,7 +703,7 @@ function record() {
     audio.cheer();
     scene3d?.celebrate();
     setCoach('done', t('famShort')[state.family]);
-    window.cool?.complete?.();
+    if (!demo.active) window.cool?.complete?.();
     lessonOpen = true;
   } else {
     setCoach('recorded');
@@ -720,7 +740,7 @@ $('recordBtn').addEventListener('click', () => { touch(); record(); });
 $('clearBtn').addEventListener('click', () => {
   touch();
   records = [];
-  store.set('records', []);
+  if (!demo.active) store.set('records', []);
   audio.click();
   setCoach('cleared');
   renderLog();
@@ -779,9 +799,227 @@ function onProbe(ev) {
   }
 }
 
+
+// ------------------------------------------------------------ 5-step guided demo
+const DEMO_STEP_MS = 7500;
+const DEMO_STEPS = [
+  {
+    title: { zh: '1. 认识 3D 函数曲面与曲线实验室', en: '1. Meet the 3D Function Curve Lab' },
+    what: {
+      zh: '这是一座 3D 函数观测台：发光轨道就是函数图像，每个输入 x 都对应轨道上的一个高度 y。现在是滑梯直线 y = 0.5x + 1。',
+      en: 'A 3D function observatory: the glowing track is the graph, where every input x gives a height y. Right now it is the slide line y = 0.5x + 1.',
+    },
+    how: {
+      zh: '拖动空白处旋转 3D 坐标系，滚轮缩放；拖住发光滚珠（探针）沿轨道走，顶部就能读出 x、y 和坡度。',
+      en: 'Drag empty space to orbit the 3D axes, scroll to zoom; grab the glowing bead (probe) and slide it to read x, y and slope at the top.',
+    },
+    apply() { demoFamily('linear', { k: 0.5, b: 1 }); demoView('oblique'); },
+  },
+  {
+    title: { zh: '2. 调大核心系数：看滑梯变陡', en: '2. Turn Up the Key Knob: The Slide Gets Steeper' },
+    what: {
+      zh: '把斜率旋钮 k 从 0.5 调到 2：直线明显变陡，坡度读数变大。灰色虚线是刚才锁定的对照轨，方便前后比较。',
+      en: 'The slope knob k goes from 0.5 to 2: the line gets much steeper and the slope reading grows. The grey dashed ghost keeps the old track for comparison.',
+    },
+    how: {
+      zh: '拖动右侧 k 旋钮，从正数拖到负数，滑梯会从“上坡”翻成“下坡”；k 越大越陡，k = 0 时变成水平线。',
+      en: 'Drag the k knob on the right from positive to negative and the slide flips from uphill to downhill; bigger |k| means steeper, k = 0 is flat.',
+    },
+    apply() { demoFamily('linear', { k: 0.5, b: 1 }, { lockGhost: true }); demoTune({ k: 2 }); demoView('front'); },
+  },
+  {
+    title: { zh: '3. 平移变换：整条轨道上下滑动', en: '3. Translation: The Whole Track Slides Up' },
+    what: {
+      zh: '保持 k = 2，把起点高度 b 从 1 改成 −2：直线斜率不变，整条轨道向下平移，和 y 轴的交点、穿过 x 轴的零点也跟着移动。',
+      en: 'Keep k = 2 and change the start height b from 1 to −2: the slope stays the same, the whole line shifts down, and the y-intercept and zero move with it.',
+    },
+    how: {
+      zh: '试试拖动 b 旋钮，观察发光浮标（y 轴交点、零点）怎样沿坐标轴迁移；对照轨能看出平移了多少。',
+      en: 'Drag the b knob and watch the glowing buoys (y-intercept, zero) migrate; the ghost shows how far the track moved.',
+    },
+    apply() { demoFamily('linear', { k: 2, b: 1 }, { lockGhost: true }); demoTune({ b: -2 }); demoView('front'); },
+  },
+  {
+    title: { zh: '4. 换一族函数：喷泉抛物线', en: '4. Switch Family: The Fountain Parabola' },
+    what: {
+      zh: '切换到二次函数 y = a(x − h)² + k：轨道弯成喷泉一样的抛物线，金色菱形标出最高点（顶点）。a 为负时开口向下。',
+      en: 'Switch to the quadratic y = a(x − h)² + k: the track bends into a fountain-like parabola, and the gold diamond marks the highest point (vertex). Negative a opens downward.',
+    },
+    how: {
+      zh: '点右侧“喷泉抛物线”或“海浪正弦”换家族；调 a 改变开口方向和宽窄，调 h、k 让顶点左右、上下移动。',
+      en: 'Tap “Fountain arc” or “Sea wave” to change family; tune a for opening and width, h and k to move the vertex left–right and up–down.',
+    },
+    apply() { demoFamily('quadratic', { a: -0.6, h: 1.5, k: 3 }); demoView('oblique'); },
+  },
+  {
+    title: { zh: '5. 数学造物主模式交给你！', en: '5. Math Creator Mode Is Yours!' },
+    what: {
+      zh: '最后来到海浪正弦 y = A·sin(ωx + φ)：波峰、波谷像海浪一样起伏，A 控制浪高，ω 控制疏密，φ 让波浪左右移动。',
+      en: 'Finally the sea wave y = A·sin(ωx + φ): crests and troughs roll like waves; A sets the height, ω the spacing, φ shifts the wave sideways.',
+    },
+    how: {
+      zh: '自由拖动旋钮、切换函数家族、旋转 3D 坐标系，按“锁定对照轨”比较变化，再按“记下这组”把发现写进观测记录本。',
+      en: 'Drag knobs freely, switch families, rotate the 3D axes, use “Lock a ghost” to compare, and “Jot it down” to save discoveries in your notebook.',
+    },
+    apply() { demoFamily('sine', { A: 2, w: 1, phi: 0 }); demoView('oblique'); },
+  },
+];
+
+const demo = { active: false, paused: false, step: 0, timer: 0, raf1: 0, raf2: 0, snapshot: null };
+
+function demoClearGhosts() {
+  for (const f of Object.keys(ghosts)) ghosts[f] = null;
+}
+function demoFamily(fam, params, { lockGhost = false } = {}) {
+  demoClearGhosts();
+  state.family = fam;
+  state.params[fam] = { ...params };
+  shown = { ...params };
+  if (lockGhost) ghosts[fam] = takeSnapshot(fam, params);
+  curveDirty = true;
+  pushGhost();
+  pushScene();
+  renderAll();
+}
+function demoTune(changes) {
+  Object.assign(current(), changes);
+  curveDirty = true;
+  renderAll();
+}
+function demoView(name) {
+  scene3d?.setView(name);
+}
+
+function clearDemoTimers() {
+  if (demo.timer) { clearTimeout(demo.timer); demo.timer = 0; }
+  if (demo.raf1) { cancelAnimationFrame(demo.raf1); demo.raf1 = 0; }
+  if (demo.raf2) { cancelAnimationFrame(demo.raf2); demo.raf2 = 0; }
+}
+
+function renderDemo() {
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demo.active));
+  btn.innerHTML = demo.active
+    ? '⏹ <span data-t="demoStop">' + t('demoStop') + '</span>'
+    : '▶ <span data-t="demoStart">' + t('demoStart') + '</span>';
+  document.body.classList.toggle('demo-on', demo.active);
+  $('demoCard').hidden = !demo.active;
+  if (!demo.active) return;
+  const step = DEMO_STEPS[demo.step];
+  const lg = lang();
+  $('demoBadge').textContent = (lg === 'en' ? 'Step ' : '步骤 ') + (demo.step + 1) + ' / ' + DEMO_STEPS.length;
+  $('demoTitle').textContent = step.title[lg];
+  $('demoWhat').textContent = step.what[lg];
+  $('demoHow').textContent = step.how[lg];
+  $('demoHint').textContent = demo.paused ? t('demoPausedHint') : t('demoAutoHint');
+  $('demoCloseBtn').setAttribute('aria-label', lg === 'en' ? 'Close demo' : '关闭演示');
+  $('demoPrevBtn').disabled = demo.step === 0;
+  const last = demo.step === DEMO_STEPS.length - 1;
+  $('demoNextBtn').innerHTML = last
+    ? '<span data-t="demoFinish">' + t('demoFinish') + '</span>'
+    : '<span data-t="demoNext">' + t('demoNext') + '</span> →';
+  $('demoProgress').querySelectorAll('span').forEach((seg, i) => {
+    seg.classList.toggle('is-done', i <= demo.step);
+  });
+}
+
+function applyDemoStep(index, { manual = false } = {}) {
+  clearDemoTimers();
+  demo.step = Math.max(0, Math.min(DEMO_STEPS.length - 1, index));
+  if (manual) demo.paused = true;
+  DEMO_STEPS[demo.step].apply();
+  renderDemo();
+  if (!demo.paused && demo.step < DEMO_STEPS.length - 1) {
+    demo.raf1 = requestAnimationFrame(() => {
+      demo.raf2 = requestAnimationFrame(() => {
+        if (!demo.active || demo.paused) return;
+        demo.timer = setTimeout(() => {
+          if (demo.active && !demo.paused) applyDemoStep(demo.step + 1);
+        }, DEMO_STEP_MS);
+      });
+    });
+  }
+}
+
+function startDemo() {
+  demo.snapshot = {
+    family: state.family,
+    params: structuredClone(state.params),
+    expanded: state.expanded,
+    probeX: state.probeX,
+    gliding: state.gliding,
+    ghosts: { linear: ghosts.linear, quadratic: ghosts.quadratic, sine: ghosts.sine },
+    records: records.slice(),
+    completed, lessonOpen,
+    coach: { key: coachKey, args: coachArgs.slice() },
+    panelOpen,
+    camera: scene3d?.getCamera?.() ?? null,
+  };
+  demo.active = true;
+  demo.paused = false;
+  if (state.gliding) { state.gliding = false; }
+  if (!desktop.matches && panelOpen) { panelOpen = false; applyPanel(); }
+  applyDemoStep(0);
+}
+
+function exitDemo() {
+  clearDemoTimers();
+  const snap = demo.snapshot;
+  demo.active = false;
+  demo.paused = false;
+  demo.snapshot = null;
+  if (snap) {
+    state.family = snap.family;
+    state.params = snap.params;
+    state.expanded = snap.expanded;
+    shown = { ...current() };
+    state.probeX = snap.probeX;
+    state.gliding = snap.gliding;
+    ghosts.linear = snap.ghosts.linear;
+    ghosts.quadratic = snap.ghosts.quadratic;
+    ghosts.sine = snap.ghosts.sine;
+    records = snap.records;
+    completed = snap.completed;
+    lessonOpen = snap.lessonOpen;
+    coachKey = snap.coach.key;
+    coachArgs = snap.coach.args;
+    curveDirty = true;
+    if (snap.camera && scene3d?.setCamera) scene3d.setCamera(snap.camera);
+    if (panelOpen !== snap.panelOpen) { panelOpen = snap.panelOpen; applyPanel(); }
+    pushGhost();
+    pushScene();
+  }
+  renderChrome();
+  renderDemo();
+}
+
+function takeoverDemo() {
+  if (!demo.active || demo.paused) return;
+  demo.paused = true;
+  clearDemoTimers();
+  renderDemo();
+}
+
+$('demoBtn').addEventListener('click', () => { if (demo.active) exitDemo(); else startDemo(); });
+$('demoCloseBtn').addEventListener('click', () => exitDemo());
+$('demoCard').addEventListener('click', (e) => { if (!(e.target instanceof Element) || !e.target.closest('button')) takeoverDemo(); });
+$('demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1, { manual: true }); });
+$('demoNextBtn').addEventListener('click', () => {
+  if (demo.step < DEMO_STEPS.length - 1) applyDemoStep(demo.step + 1, { manual: true });
+  else exitDemo();
+});
+for (const type of ['pointerdown', 'wheel', 'input', 'keydown']) {
+  document.addEventListener(type, (e) => {
+    if (!demo.active || demo.paused) return;
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el || el.closest('#demoCard, #demoBtn, #langBtn, #themeBtn, #musicBtn, #soundBtn, .bar > a')) return;
+    takeoverDemo();
+  }, { capture: true, passive: true });
+}
+
 // ------------------------------------------------------------ boot
 try {
-  scene3d = createGrapherScene({ canvas: $('scene'), cssVar, onFirstInteract: unlockAll, onProbe });
+  scene3d = createGrapherScene({ canvas: $('scene'), cssVar, onFirstInteract: () => { unlockAll(); takeoverDemo(); }, onProbe });
 } catch {
   scene3d = null;
 }
@@ -833,5 +1071,7 @@ window.cool.bindI18n(I18N, {
       pushScene();
     }
     renderChrome();
+    renderDemo();
   },
 });
+renderDemo();

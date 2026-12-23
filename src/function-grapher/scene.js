@@ -778,6 +778,16 @@ export function createGrapherScene({ canvas, cssVar, onFirstInteract, onProbe })
     pulseMarker,
     setProbe,
     setView,
+    // camera snapshot for the guided demo (restore the exact pre-demo framing)
+    getCamera() { return { yaw, pitch, zoom }; },
+    setCamera(snap) {
+      if (!snap) return;
+      goal = null;
+      yaw = snap.yaw;
+      pitch = snap.pitch;
+      zoom = snap.zoom;
+      wake();
+    },
     setInset,
     celebrate,
     applyTheme,

@@ -66,6 +66,15 @@ const I18N = {
     doc: '🪐 太阳系漫游 · KidsLab',
     back: '返回平台',
     title: '太阳系漫游',
+    demoStart: '完整演示',
+    demoStop: '退出演示',
+    demoWhatTag: '这是什么',
+    demoHowTag: '怎么玩',
+    demoPrev: '上一步',
+    demoNext: '下一步',
+    demoFinish: '开始探索 ✓',
+    demoAutoHint: '自动演示中 · 拖动或点击任意控件即接管',
+    demoPausedHint: '已暂停自动推进 · 点“下一步”继续',
     nogl: '这台设备暂时显示不了 3D 星空，换一个支持 WebGL 的新浏览器再来吧。',
     loading: '正在点亮太阳…',
     hudDate: '日期',
@@ -134,6 +143,15 @@ const I18N = {
     doc: '🪐 Solar System Tour · KidsLab',
     back: 'Back',
     title: 'Solar System Tour',
+    demoStart: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    demoWhatTag: 'What is this?',
+    demoHowTag: 'How to play',
+    demoPrev: 'Prev',
+    demoNext: 'Next',
+    demoFinish: 'Explore ✓',
+    demoAutoHint: 'Auto-playing · drag or tap any control to take over',
+    demoPausedHint: 'Paused · tap “Next” to continue',
     nogl: 'This device cannot show the 3D sky right now. Try a newer browser with WebGL.',
     loading: 'Lighting up the Sun…',
     hudDate: 'Date',
@@ -238,7 +256,8 @@ let lessonOpen = false;
 let touched = false;
 let nudged = false;
 let scene3d = null;
-const saveSettings = () => store.set('settings', { speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels });
+// while the guided demo runs, its temporary settings never reach localStorage
+const saveSettings = () => { if (demo.active) return; store.set('settings', { speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels }); };
 
 const panel = $('panel');
 const panelBody = $('panelBody');
@@ -287,7 +306,7 @@ function selectBody(id) {
     const { list, added } = visitPlanet(state.notebook, id);
     if (added) {
       state.notebook = list;
-      store.set('notebook', list);
+      if (!demo.active) store.set('notebook', list);
       audio.record();
       if (!completed && notebookDone(list)) {
         completed = true;
@@ -295,7 +314,7 @@ function selectBody(id) {
         audio.cheer();
         lessonOpen = true;
         window.cool?.track?.('notebook-complete');
-        window.cool?.complete?.();
+        if (!demo.active) window.cool?.complete?.();
       } else setCoach('coachNb', notebookProgress(list));
     }
   }
@@ -497,7 +516,7 @@ $('todayBtn').addEventListener('click', () => {
 $('nbClear').addEventListener('click', () => {
   touch(); audio.click();
   state.notebook = [];
-  store.set('notebook', []);
+  if (!demo.active) store.set('notebook', []);
   completed = false;
   lessonOpen = false;
   setCoach('coachCleared');
@@ -513,13 +532,219 @@ $('themeBtn').addEventListener('click', () => {
 });
 document.addEventListener('pointerdown', () => { if (!unlocked) unlockAll(); }, { once: true, capture: true });
 
+
+// ------------------------------------------------------------ 5-step guided demo
+const DEMO_STEP_MS = 7500;
+const DEMO_STEPS = [
+  {
+    title: { zh: '1. 认识 3D 太阳系与八大行星', en: '1. Meet the 3D Solar System & Eight Planets' },
+    what: {
+      zh: '这是一座会动的 3D 太阳系仪：太阳在中央发光，水星到海王星沿着各自的轨道绕太阳公转，同时也在自转。',
+      en: 'A living 3D orrery: the Sun glows at the centre while Mercury to Neptune orbit it, each also spinning on its axis.',
+    },
+    how: {
+      zh: '拖动可以转动太阳系，滚轮或双指缩放；左下角可切换“全景 / 俯瞰 / 侧视”，右侧“时间流速”能让时间变快、变慢或暂停。',
+      en: 'Drag to turn the system, scroll or pinch to zoom; switch Overview / Top / Side at the bottom-left, and change time speed on the right.',
+    },
+    apply() { demoOverview('overview'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); },
+  },
+  {
+    title: { zh: '2. 近距离探访地球与内行星', en: '2. Fly Close to Earth & the Inner Planets' },
+    what: {
+      zh: '镜头飞到地球：蓝色海洋、白色云层和旁边的灰色月球。地球自转轴倾斜 23.4°，这正是四季变化的原因。',
+      en: 'The camera flies to Earth: blue oceans, white clouds and the grey Moon beside it. Earth’s 23.4° axial tilt is why we have seasons.',
+    },
+    how: {
+      zh: '点右侧行星按钮或直接点 3D 行星就能飞过去；右侧档案列出日距、公转周期和自转周期，内行星离太阳近、跑得快。',
+      en: 'Tap a planet button or a 3D planet to fly there; the archive lists distance, year length and day length — inner planets are closer and faster.',
+    },
+    apply() { demoSet({ speed: 1, scale: 'view', orbits: true, labels: true }); demoFocus('earth'); },
+  },
+  {
+    title: { zh: '3. 飞往气态巨行星土星与光环', en: '3. Visit Saturn, the Ringed Gas Giant' },
+    what: {
+      zh: '土星是巨大的气态行星，周围环绕着由冰块和岩石组成的光环。它离太阳很远，绕太阳一圈要约 29.4 年。',
+      en: 'Saturn is a huge gas giant circled by rings of ice and rock. Far from the Sun, one orbit takes about 29.4 Earth years.',
+    },
+    how: {
+      zh: '对比档案里的公转周期：水星约 88 天，地球约 365 天，土星约 29 年——离太阳越远，一圈越久（开普勒第三定律）。',
+      en: 'Compare orbital periods in the archive: Mercury ≈ 88 days, Earth ≈ 365 days, Saturn ≈ 29 years — farther planets take longer (Kepler’s third law).',
+    },
+    apply() { demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); demoFocus('saturn'); },
+  },
+  {
+    title: { zh: '4. 比例尺与轨道透视', en: '4. Scale & Orbit Perspective' },
+    what: {
+      zh: '切到“真实大小”后，行星一下子变得像小点：观赏比例把小行星放大了，真实宇宙里行星比它们的轨道间距小得多。',
+      en: 'In “True sizes” the planets shrink to specks: the easy view enlarges them, but in reality planets are tiny compared with the gaps between orbits.',
+    },
+    how: {
+      zh: '在右侧“大小比例”里切换“观赏比例 / 真实大小”，再用“俯瞰轨道”看看八条轨道一层套一层的样子。',
+      en: 'Toggle “Easy view / True sizes” under Size scale, then use “Top view” to see the eight nested orbits.',
+    },
+    apply() { demoOverview('top'); demoSet({ speed: 2, scale: 'true', orbits: true, labels: true }); },
+  },
+  {
+    title: { zh: '5. 宇宙飞船交给你驾驶！', en: '5. The Spaceship Is Yours to Fly!' },
+    what: {
+      zh: '回到全景与观赏比例。现在你可以自由探索：飞往任何一颗行星，读它的科学档案，收集探索记录本。',
+      en: 'Back to the overview in easy view. Now explore freely: fly to any planet, read its archive and fill your explorer notebook.',
+    },
+    how: {
+      zh: '点行星飞过去、拖动“时间流速”、切换比例或视角；飞到 3 颗不同的行星就能解锁“观测小问题”。',
+      en: 'Tap planets to fly there, drag Time speed, switch scale or views; visit 3 different planets to unlock “Things to observe”.',
+    },
+    apply() { demoOverview('overview'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); },
+  },
+];
+
+const demo = { active: false, paused: false, step: 0, timer: 0, raf1: 0, raf2: 0, snapshot: null };
+
+function demoSet({ speed, scale, orbits, labels }) {
+  if (speed !== undefined) { state.speed = speed; scene3d?.setSpeed(speed); }
+  if (scale !== undefined && scale !== state.scale) { state.scale = scale; scene3d?.setScale(scale); }
+  if (orbits !== undefined) { state.orbits = orbits; scene3d?.setOrbits(orbits); }
+  if (labels !== undefined) { state.labels = labels; scene3d?.setLabels(labels); }
+}
+// demo focus: moves the camera and archive, but never writes the explorer notebook
+function demoFocus(id) {
+  state.focus = id;
+  scene3d?.focus(id);
+}
+function demoOverview(view) {
+  state.focus = null;
+  state.view = view;
+  scene3d?.setView(view);
+}
+
+function clearDemoTimers() {
+  if (demo.timer) { clearTimeout(demo.timer); demo.timer = 0; }
+  if (demo.raf1) { cancelAnimationFrame(demo.raf1); demo.raf1 = 0; }
+  if (demo.raf2) { cancelAnimationFrame(demo.raf2); demo.raf2 = 0; }
+}
+
+function renderDemo() {
+  const L = T();
+  const btn = $('demoBtn');
+  btn.setAttribute('aria-pressed', String(demo.active));
+  btn.innerHTML = demo.active
+    ? '⏹ <span data-t="demoStop">' + L.demoStop + '</span>'
+    : '▶ <span data-t="demoStart">' + L.demoStart + '</span>';
+  document.body.classList.toggle('demo-on', demo.active);
+  $('demoCard').hidden = !demo.active;
+  if (!demo.active) return;
+  const step = DEMO_STEPS[demo.step];
+  const lg = lang();
+  $('demoBadge').textContent = (lg === 'en' ? 'Step ' : '步骤 ') + (demo.step + 1) + ' / ' + DEMO_STEPS.length;
+  $('demoTitle').textContent = step.title[lg];
+  $('demoWhat').textContent = step.what[lg];
+  $('demoHow').textContent = step.how[lg];
+  $('demoHint').textContent = demo.paused ? L.demoPausedHint : L.demoAutoHint;
+  $('demoCloseBtn').setAttribute('aria-label', lg === 'en' ? 'Close demo' : '关闭演示');
+  $('demoPrevBtn').disabled = demo.step === 0;
+  const last = demo.step === DEMO_STEPS.length - 1;
+  $('demoNextBtn').innerHTML = last
+    ? '<span data-t="demoFinish">' + L.demoFinish + '</span>'
+    : '<span data-t="demoNext">' + L.demoNext + '</span> →';
+  $('demoProgress').querySelectorAll('span').forEach((seg, i) => {
+    seg.classList.toggle('is-done', i <= demo.step);
+    seg.classList.toggle('is-current', i === demo.step);
+  });
+}
+
+function applyDemoStep(index, { manual = false } = {}) {
+  clearDemoTimers();
+  demo.step = Math.max(0, Math.min(DEMO_STEPS.length - 1, index));
+  if (manual) demo.paused = true;
+  DEMO_STEPS[demo.step].apply();
+  render();
+  renderDemo();
+  // only schedule auto-advance after two frames have been painted (no race with rendering)
+  if (!demo.paused && demo.step < DEMO_STEPS.length - 1) {
+    demo.raf1 = requestAnimationFrame(() => {
+      demo.raf2 = requestAnimationFrame(() => {
+        if (!demo.active || demo.paused) return;
+        demo.timer = setTimeout(() => {
+          if (demo.active && !demo.paused) applyDemoStep(demo.step + 1);
+        }, DEMO_STEP_MS);
+      });
+    });
+  }
+}
+
+function startDemo() {
+  demo.snapshot = {
+    speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels,
+    focus: state.focus, view: state.view,
+    notebook: state.notebook.slice(), completed, lessonOpen,
+    coach: { key: coach.key, args: coach.args.slice() },
+    panelOpen,
+    camera: scene3d?.getCamera?.() ?? null,
+  };
+  demo.active = true;
+  demo.paused = false;
+  if (!desktop.matches && panelOpen) { panelOpen = false; applyPanel(); }
+  applyDemoStep(0);
+}
+
+function exitDemo() {
+  clearDemoTimers();
+  const snap = demo.snapshot;
+  demo.active = false;
+  demo.paused = false;
+  demo.snapshot = null;
+  if (snap) {
+    state.speed = snap.speed; scene3d?.setSpeed(snap.speed);
+    if (state.scale !== snap.scale) { state.scale = snap.scale; scene3d?.setScale(snap.scale); }
+    state.orbits = snap.orbits; scene3d?.setOrbits(snap.orbits);
+    state.labels = snap.labels; scene3d?.setLabels(snap.labels);
+    state.focus = snap.focus;
+    state.view = snap.view;
+    state.notebook = snap.notebook;
+    completed = snap.completed;
+    lessonOpen = snap.lessonOpen;
+    coach = snap.coach;
+    if (snap.camera && scene3d?.setCamera) scene3d.setCamera(snap.camera);
+    else if (snap.focus) scene3d?.focus(snap.focus);
+    else scene3d?.setView(snap.view);
+    if (panelOpen !== snap.panelOpen) { panelOpen = snap.panelOpen; applyPanel(); }
+  }
+  render();
+  renderDemo();
+}
+
+// user touched an original control: pause auto-advance, keep the card and the user's action
+function takeoverDemo() {
+  if (!demo.active || demo.paused) return;
+  demo.paused = true;
+  clearDemoTimers();
+  renderDemo();
+}
+
+$('demoBtn').addEventListener('click', () => { if (demo.active) exitDemo(); else startDemo(); });
+$('demoCloseBtn').addEventListener('click', () => exitDemo());
+$('demoCard').addEventListener('click', (e) => { if (!(e.target instanceof Element) || !e.target.closest('button')) takeoverDemo(); });
+$('demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1, { manual: true }); });
+$('demoNextBtn').addEventListener('click', () => {
+  if (demo.step < DEMO_STEPS.length - 1) applyDemoStep(demo.step + 1, { manual: true });
+  else exitDemo();
+});
+for (const type of ['pointerdown', 'wheel', 'input', 'keydown']) {
+  document.addEventListener(type, (e) => {
+    if (!demo.active || demo.paused) return;
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el || el.closest('#demoCard, #demoBtn, #langBtn, #themeBtn, #musicBtn, #soundBtn, .bar > a')) return;
+    takeoverDemo();
+  }, { capture: true, passive: true });
+}
+
 // ------------------------------------------------------------ boot
 state.days0 = daysSinceJ2000(Date.now());
 try {
   scene3d = createSolarScene({
     canvas: $('scene'),
     labelsEl: $('labels'),
-    onFirstInteract: () => { touch(); },
+    onFirstInteract: () => { touch(); takeoverDemo(); },
     onPick: (id) => { touch(); selectBody(id); },
     onTick: (days) => renderHud(days),
   });
@@ -546,11 +771,13 @@ window.cool.bindI18n(I18N, {
     t = translate;
     if (kind === 'theme') scene3d?.applyTheme();
     render();
+    renderDemo();
   },
 });
 window.cool?.stage?.('level2');
 render();
 applyPanel();
+renderDemo();
 
 setInterval(() => {
   if (!nudged && !touched && document.visibilityState === 'visible') {
