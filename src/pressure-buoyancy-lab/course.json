@@ -1,0 +1,27 @@
+{
+  "id": "pressure-buoyancy-lab",
+  "title": {
+    "zh": "压强与浮力实验室",
+    "en": "Pressure & Buoyancy Lab"
+  },
+  "description": {
+    "zh": "在 3D 实验台上把木块、冰块、铝块、铁块或金块放进清水、食用油、浓盐水或水银：弹簧测力计、溢水杯和电子秤一起读数，验证 F_浮 = G − F_拉 = G_排；松手看它浮起或沉底，再拖动压强探头看 P = ρgh。",
+    "en": "On a 3D bench, lower wood, ice, aluminium, iron or gold into water, oil, brine or mercury: read the spring scale, overflow can and electronic balance to check F_b = G − F_pull = G_displaced; let go to see it float or sink, and drag the pressure probe to see P = ρgh."
+  },
+  "category": "physics",
+  "levels": [
+    "junior"
+  ],
+  "grades": [
+    "g8"
+  ],
+  "tags": [
+    "密度",
+    "重力",
+    "实验",
+    "3D"
+  ],
+  "icon": "🫧",
+  "order": 177,
+  "badge": "new"
+}

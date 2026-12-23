@@ -1,0 +1,27 @@
+{
+  "id": "induction-lab",
+  "title": {
+    "zh": "电磁感应实验室",
+    "en": "Electromagnetic Induction Lab"
+  },
+  "description": {
+    "zh": "在 3D 实验台上推拉条形磁铁穿过铜绕组螺线管，看检流计左右偏转、灯泡闪亮，读磁通量 Φ 与感应电动势 ε 曲线，亲手验证 ε = −N·ΔΦ/Δt 与楞次定律。",
+    "en": "Push a bar magnet through a copper solenoid on a 3D bench, watch the galvanometer swing and the bulb flash, read flux Φ and emf ε curves, and test ε = −N·ΔΦ/Δt and Lenz's law."
+  },
+  "category": "physics",
+  "levels": [
+    "senior"
+  ],
+  "grades": [
+    "g11"
+  ],
+  "tags": [
+    "磁铁",
+    "电路",
+    "实验",
+    "3D"
+  ],
+  "icon": "🧲",
+  "order": 176,
+  "badge": "new"
+}

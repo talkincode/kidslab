@@ -21,6 +21,8 @@ const HEAVY_WEBGL_COURSES = new Set([
   'function-grapher',
   'llm-next-word-lab',
   'cpu-lab',
+  'induction-lab',
+  'pressure-buoyancy-lab',
 ]);
 
 async function storedValue(page, key) {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T11:46:34.275Z",
+  "generatedAt": "2026-12-23T12:22:11.600Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -260,6 +260,10 @@
     "益智游戏": {
       "en": "Puzzle Game",
       "kind": "form"
+    },
+    "磁铁": {
+      "en": "Magnets",
+      "kind": "knowledge"
     },
     "空气": {
       "en": "Air",
@@ -5660,6 +5664,63 @@
       "path": "courseware/mass-conservation-lab/index.html"
     },
     {
+      "id": "induction-lab",
+      "title": {
+        "zh": "电磁感应实验室",
+        "en": "Electromagnetic Induction Lab"
+      },
+      "description": {
+        "zh": "在 3D 实验台上推拉条形磁铁穿过铜绕组螺线管，看检流计左右偏转、灯泡闪亮，读磁通量 Φ 与感应电动势 ε 曲线，亲手验证 ε = −N·ΔΦ/Δt 与楞次定律。",
+        "en": "Push a bar magnet through a copper solenoid on a 3D bench, watch the galvanometer swing and the bulb flash, read flux Φ and emf ε curves, and test ε = −N·ΔΦ/Δt and Lenz's law."
+      },
+      "category": "physics",
+      "levels": [
+        "senior"
+      ],
+      "grades": [
+        "g11"
+      ],
+      "tags": [
+        "磁铁",
+        "电路",
+        "实验",
+        "3D"
+      ],
+      "icon": "🧲",
+      "order": 176,
+      "badge": "new",
+      "keywords": [
+        "Magnets",
+        "magnets",
+        "磁极",
+        "磁场",
+        "magnetic field",
+        "同极相斥",
+        "异极相吸",
+        "Circuits",
+        "circuits",
+        "串联",
+        "series",
+        "并联",
+        "parallel",
+        "短路",
+        "导体",
+        "conductors",
+        "绝缘体",
+        "insulators",
+        "Experiment",
+        "experiment",
+        "simulation",
+        "lab",
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
+      ],
+      "path": "courseware/induction-lab/index.html"
+    },
+    {
       "id": "microscope-cell-lab",
       "title": {
         "zh": "显微细胞实验室",
@@ -5738,6 +5799,56 @@
         "three.js"
       ],
       "path": "courseware/microscope-cell-lab/index.html"
+    },
+    {
+      "id": "pressure-buoyancy-lab",
+      "title": {
+        "zh": "压强与浮力实验室",
+        "en": "Pressure & Buoyancy Lab"
+      },
+      "description": {
+        "zh": "在 3D 实验台上把木块、冰块、铝块、铁块或金块放进清水、食用油、浓盐水或水银：弹簧测力计、溢水杯和电子秤一起读数，验证 F_浮 = G − F_拉 = G_排；松手看它浮起或沉底，再拖动压强探头看 P = ρgh。",
+        "en": "On a 3D bench, lower wood, ice, aluminium, iron or gold into water, oil, brine or mercury: read the spring scale, overflow can and electronic balance to check F_b = G − F_pull = G_displaced; let go to see it float or sink, and drag the pressure probe to see P = ρgh."
+      },
+      "category": "physics",
+      "levels": [
+        "junior"
+      ],
+      "grades": [
+        "g8"
+      ],
+      "tags": [
+        "密度",
+        "重力",
+        "实验",
+        "3D"
+      ],
+      "icon": "🫧",
+      "order": 177,
+      "badge": "new",
+      "keywords": [
+        "Density",
+        "density",
+        "密度公式",
+        "rho",
+        "ρ",
+        "m/v",
+        "质量体积比",
+        "g/cm³",
+        "g/cm3",
+        "Gravity",
+        "gravity",
+        "Experiment",
+        "experiment",
+        "simulation",
+        "lab",
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
+      ],
+      "path": "courseware/pressure-buoyancy-lab/index.html"
     }
   ]
 }

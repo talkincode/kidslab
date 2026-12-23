@@ -81,16 +81,16 @@ Agent 每次完成计划项后必须同步更新：
 | 初高中实验规划 | 目标数 | 源码已存在 | 新增待实现 | 备注 |
 | --- | ---: | ---: | ---: | --- |
 | 第一轮数学 | 4 | 3 | 1 | 函数变形记、平方根、抽样统计已完成；余动态几何 |
-| 第一轮物理 | 12 | 6 | 6 | `electric-mouse` 当前分类为 `science`，但纳入初中物理学习路径；`density-detective-lab`、`motion-tracker-lab`、`ohms-law-lab`、`projectile-motion-lab` 已完成 |
+| 第一轮物理 | 12 | 8 | 4 | `electric-mouse` 当前分类为 `science`，但纳入初中物理学习路径；`density-detective-lab`、`motion-tracker-lab`、`ohms-law-lab`、`projectile-motion-lab` 已完成 |
 | 第一轮化学 | 7 | 2 | 5 | `mass-conservation-lab` 已完成；`ph-lab` 已完成全屏 3D 观测壳，L3 稀释/中和/滴定仍待做 |
 | 第一轮生物/科学 | 3 | 2 | 1 | 暂沿用 `science` 分类；`microscope-cell-lab` 已完成 |
-| 第一轮小计 | 26 | 13 | 13 | 存量存在不等于已通过新实验合同复核 |
+| 第一轮小计 | 26 | 15 | 11 | 存量存在不等于已通过新实验合同复核 |
 | 第二轮数学 | 6 | 0 | 6 | 一次函数、二次函数、单位圆、相似测高、数列、导数 |
 | 第二轮物理 | 5 | 1 | 4 | `circular-orbit-lab` 已上线；余比热容、动量、变压器、光电效应 |
 | 第二轮化学 | 4 | 1 | 3 | `organic-builder-lab` 已上线；余原子周期律、反应热、氧化还原账本 |
 | 第二轮生物/科学 | 5 | 1 | 4 | `dna-replication-lab` 已上线；余光合、孟德尔、细胞呼吸、生态能量；满 6 个生物课时升 `biology` 分类 |
 | 第二轮小计 | 20 | 3 | 17 | 不替换第一轮 ID；已上线三项均为 three.js 3D 课件 |
-| 合计 | 46 | 16 | 30 | 两轮独立勾选 |
+| 合计 | 46 | 18 | 28 | 两轮独立勾选 |
 
 ## 已完成（规划内）
 
@@ -202,6 +202,8 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 显微细胞实验室 `microscope-cell-lab`（科学 · `g7` · 第一轮 P0；three.js 复式显微镜，粗细准焦与物镜切换，视野直径随放大倍数反比缩小，洋葱表皮与口腔上皮对照构成 L3 闭环）
 - [x] 抛体运动实验室 `projectile-motion-lab`（物理 · `g10` · 第一轮 P0；three.js 大炮靶场，平抛红球与同高自由落体黄球共用落地时钟，无阻力解析解对照数值轨迹，30°/8 m/s 穿过铁环构成 L4）
 - [x] 抽样统计实验室 `statistics-sampling-lab`（数学 · `g10-g12` · 第一轮 P0；three.js 星河城四区，简单随机/分层/整群/便利抽样对照，便利样本稳定偏倚，普查线与 ±2 分钟分层命中构成 L3/L4）
+- [x] 电磁感应实验室 `induction-lab`（物理 · `g11` · 第一轮 P0；three.js 铜绕组螺线管实验台，手动推拉/快速插入拔出、往复振荡与旋转磁铁交流发电机三种模式，磁感线与磁通管随磁铁移动和翻面变化，检流计与灯泡显示感应电流，Φ(t)/ε(t) 微型示波器；楞次定律方向与 ε = −N·ΔΦ/Δt 由模型单测验证）
+- [x] 压强与浮力实验室 `pressure-buoyancy-lab`（物理 · `g8` · 第一轮 P1；three.js 溢水杯、弹簧测力计、接水烧杯与电子秤，5 种物块 × 4 种液体，悬挂升降验证 F_浮 = G − F_拉 = G_排，松手自由浮沉呈现漂浮/沉底，可拖动压强探头读 P = ρgh）
 
 ## 未实现（规划内）
 
@@ -225,11 +227,9 @@ Agent 每次完成计划项后必须同步更新：
 
 清单与实验合同见 [`secondary-labs.md`](./secondary-labs.md)。存量六课已上线，不在此重复；下表只列尚未建 `src/<id>/` 的新增项。
 
-- [ ] 电磁感应实验室 `induction-lab`
 - [ ] 反应速率与平衡实验室 `reaction-rate-equilibrium-lab`
 - [ ] 滴定分析实验室 `titration-lab`
 - [ ] 力与摩擦实验室 `force-friction-lab`
-- [ ] 压强与浮力实验室 `pressure-buoyancy-lab`
 - [ ] 气体制备实验室 `gas-preparation-lab`
 - [ ] 溶解与结晶实验室 `solubility-crystallization-lab`
 - [ ] 动态几何实验室 `dynamic-geometry-lab`

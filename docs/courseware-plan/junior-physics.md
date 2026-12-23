@@ -50,7 +50,7 @@
 | 3 | `optics-lab` | `g8-g11` | 物距变了，像去哪？ | 第一轮存量 | 已有 |
 | 4 | `motion-tracker-lab` | `g8,g10` | 打点之后，`s-t` / `v-t` 怎么长出来？ | 第一轮 P0 | 已有 |
 | 5 | `ohms-law-lab` | `g9,g11` | 电压、电流、电阻怎么排成一条线？ | 第一轮 P0 | 已有 |
-| 6 | `pressure-buoyancy-lab` | `g8` | 越深越疼？浮起来是因为排水吗？ | 第一轮 P1 | 未实现 |
+| 6 | `pressure-buoyancy-lab` | `g8` | 越深越疼？浮起来是因为排水吗？ | 第一轮 P1 | 已有 |
 | 7 | `force-friction-lab` | `g8,g10` | 拉力过了峰值，物块为什么突然走？ | 第一轮 P1 | 未实现 |
 | 8 | `energy-conservation-lab` | 见第一轮清单 | 动能和势能是不是同一笔账？ | 第一轮 P1 | 未实现 |
 
