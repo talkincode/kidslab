@@ -1,23 +1,21 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="自由搭建、实时观察、制造故障并保存作品的儿童电路实验室。" />
+  <meta name="description" content="全屏 3D 暖木创客桌面电路实验室：导体与绝缘体、串联与并联、短路与保险丝保护。" />
   <meta name="color-scheme" content="light dark" />
   <title>电工鼠实验室 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=280fcf85" />
+  <link rel="stylesheet" href="style.css?v=a0c2a080" />
   <script>
     (() => {
       try {
-        const theme = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        const lang = localStorage.getItem('kidslab.lang')
-          || (navigator.language?.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
       } catch {
-        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.dataset.theme = 'light';
       }
     })();
   </script>
@@ -27,227 +25,177 @@
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <a class="icon-button back-button" href="../../index.html" data-t-title="back" aria-label="返回平台">
+  <div id="circuitScene" class="scene-stage" aria-label="3D 电工鼠电路实验台"></div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill-btn back-btn" href="../../index.html" id="backLink" aria-label="返回平台">
         <span aria-hidden="true">←</span>
       </a>
       <div class="brand">
-        <span class="brand__mouse" aria-hidden="true">🐭</span>
-        <div>
-          <p class="brand__eyebrow">ELECTRIC MOUSE / OPEN LAB</p>
-          <h1 data-t="title">电工鼠实验室</h1>
+        <span class="brand__icon" aria-hidden="true">🐭</span>
+        <div class="brand__text">
+          <h1 id="appTitle">电工鼠实验室</h1>
+          <span class="brand__sub" id="appSub">3D 创客电路台</span>
         </div>
       </div>
-      <label class="project-name">
-        <span class="sr-only" data-t="projectName">作品名称</span>
-        <input id="projectName" type="text" maxlength="36" value="我的夜光小镇" />
-      </label>
-      <div class="topbar__actions">
-        <button class="icon-button" id="toolboxToggle" type="button" aria-controls="toolboxPanel" aria-expanded="false" data-t-title="toolbox">
-          <span aria-hidden="true">🧰</span>
-        </button>
-        <button class="icon-button" id="inspectorToggle" type="button" aria-controls="inspectorPanel" aria-expanded="false" data-t-title="observe">
-          <span aria-hidden="true">📟</span>
-        </button>
-        <button class="icon-button" id="themeBtn" type="button" data-t-title="theme" aria-label="切换主题">
-          <span aria-hidden="true">☀️</span>
-        </button>
-        <button class="language-button" id="langBtn" type="button">EN</button>
-      </div>
-    </header>
+    </div>
 
-    <nav class="toolbar" aria-label="实验室工具栏">
-      <div class="toolbar__group toolbar__group--power">
-        <button class="tool-action is-active" id="runBtn" type="button" aria-pressed="true">
-          <span aria-hidden="true">▶</span><b data-t="run">运行</b>
-        </button>
-        <button class="tool-action is-active" id="powerBtn" type="button" aria-pressed="true">
-          <span aria-hidden="true">⚡</span><b data-t="power">总电源</b>
-        </button>
+    <div class="topbar__actions">
+      <button class="pill-btn pill-btn--accent" id="demoBtn" type="button">▶ 完整演示</button>
+      <button class="pill-btn" id="soundBtn" type="button" aria-pressed="false" title="音效开关">🔇</button>
+      <button class="pill-btn" id="themeBtn" type="button" title="切换白昼/夜景">🌙</button>
+      <button class="pill-btn" id="langBtn" type="button" title="Switch Language">EN</button>
+      <button class="pill-btn panel-toggle" id="panelToggleBtn" type="button" aria-expanded="false" aria-controls="controlPanel">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Guided Demo Card (above view bar on desktop, top-anchored on mobile) -->
+  <section id="demoCard" class="demo-card" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span id="demoBadge" class="demo-badge">步骤 1 / 5</span>
+      <div id="demoDots" class="demo-card__dots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <div class="toolbar__group">
-        <button class="tool-action" id="panBtn" type="button" aria-pressed="false" data-t-title="panCanvas" aria-label="拖动画布">
-          <span aria-hidden="true">✋</span><b data-t="panCanvas">拖动画布</b>
-        </button>
-        <button class="tool-action" id="undoBtn" type="button" disabled>
-          <span aria-hidden="true">↶</span><b data-t="undo">撤销</b>
-        </button>
-        <button class="tool-action" id="redoBtn" type="button" disabled>
-          <span aria-hidden="true">↷</span><b data-t="redo">重做</b>
-        </button>
-        <button class="tool-action" id="copyBtn" type="button">
-          <span aria-hidden="true">⧉</span><b data-t="copy">复制</b>
-        </button>
-        <button class="tool-action tool-action--danger" id="deleteBtn" type="button">
-          <span aria-hidden="true">⌫</span><b data-t="delete">删除</b>
-        </button>
-      </div>
-      <div class="toolbar__group">
-        <button class="tool-action" id="clearBtn" type="button">
-          <span aria-hidden="true">✦</span><b data-t="clear">清空</b>
-        </button>
-        <button class="tool-action" id="saveBtn" type="button">
-          <span aria-hidden="true">▣</span><b data-t="save">保存</b>
-        </button>
-        <button class="tool-action" id="loadBtn" type="button">
-          <span aria-hidden="true">▤</span><b data-t="load">加载</b>
-        </button>
-        <button class="tool-action" id="resetViewBtn" type="button">
-          <span aria-hidden="true">⌖</span><b data-t="resetView">复位视图</b>
-        </button>
-      </div>
-      <div class="toolbar__group toolbar__group--view">
-        <button class="tool-action is-active" id="currentBtn" type="button" aria-pressed="true">
-          <span aria-hidden="true">•••</span><b data-t="current">电流</b>
-        </button>
-        <button class="tool-action is-active" id="dataBtn" type="button" aria-pressed="true">
-          <span aria-hidden="true">V·A</span><b data-t="data">数据</b>
-        </button>
-        <button class="tool-action" id="muteBtn" type="button" aria-pressed="false" data-t-title="sound" aria-label="声音">
-          <span aria-hidden="true">🔊</span><b data-t="sound">声音</b>
-        </button>
-      </div>
+      <button id="demoCloseBtn" class="demo-card__close" type="button" aria-label="退出演示">✕</button>
+    </div>
+    <h2 id="demoTitle" class="demo-card__title"></h2>
+    <div class="demo-card__row">
+      <span id="demoWhatTag" class="demo-tag demo-tag--what">这是什么</span>
+      <p id="demoWhat" class="demo-card__text"></p>
+    </div>
+    <div class="demo-card__row">
+      <span id="demoPlayTag" class="demo-tag demo-tag--play">怎么玩</span>
+      <p id="demoPlay" class="demo-card__text"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button id="demoPrevBtn" class="demo-nav" type="button">← 上一步</button>
+      <span id="demoHint" class="demo-hint"></span>
+      <button id="demoNextBtn" class="demo-nav demo-nav--primary" type="button">下一步 →</button>
+    </div>
+  </section>
+
+  <!-- Bottom-left Live HUD + Camera View Presets -->
+  <div class="bottom-left">
+    <div class="hud-strip" id="hudStrip">
+      <span class="hud-pill"><strong id="hudVoltage">3.0 V</strong></span>
+      <span class="hud-pill"><span id="hudCurrentLabel">电流</span> <strong id="hudCurrent">0.28 A</strong></span>
+      <span class="hud-pill hud-pill--status" id="hudStatus">回路导通</span>
+    </div>
+    <nav class="view-bar" id="viewBar" aria-label="视角预设">
+      <button class="view-btn is-active" data-view="overview" type="button">实验台全景</button>
+      <button class="view-btn" data-view="bulbs" type="button">灯泡特写</button>
+      <button class="view-btn" data-view="top" type="button">俯视电路图</button>
+      <button class="view-btn" data-view="mouse" type="button">电工鼠特写</button>
     </nav>
+  </div>
 
-    <main class="workspace">
-      <aside class="side-panel toolbox-panel" id="toolboxPanel" aria-label="元件工具箱">
-        <div class="panel-heading">
-          <div>
-            <span class="panel-index">01 / PARTS</span>
-            <h2 data-t="toolbox">元件工具箱</h2>
-          </div>
-          <button class="panel-close" type="button" data-close-panel="toolboxPanel" aria-label="关闭">×</button>
-        </div>
-        <p class="panel-note" data-t="toolboxHint">拖进画布，或点元件后再点画布。数量不限。</p>
-        <div class="component-list" id="componentList"></div>
-        <div class="toolbox-tip">
-          <span aria-hidden="true">✦</span>
-          <p data-t="freeTip">没有标准答案。先大胆接，再观察发生了什么。</p>
-        </div>
-      </aside>
-
-      <section class="stage-panel" aria-label="电路实验画布">
-        <div class="stage-heading">
-          <div class="live-state" id="liveState" data-status="open">
-            <i aria-hidden="true"></i>
-            <span data-t="openCircuit">等待接线</span>
-          </div>
-          <p id="liveSummary">0 个元件 · 0 条导线</p>
-          <div class="zoom-readout" aria-label="缩放">
-            <button id="zoomOutBtn" type="button" aria-label="缩小">−</button>
-            <output id="zoomValue">100%</output>
-            <button id="zoomInBtn" type="button" aria-label="放大">+</button>
-          </div>
-        </div>
-        <div class="canvas-wrap" id="canvasWrap">
-          <canvas id="stage" tabindex="0" aria-label="电工鼠开放电路画布"></canvas>
-          <div class="first-guide" id="firstGuide">
-            <button id="dismissGuide" type="button" aria-label="关闭">×</button>
-            <strong data-t="guideTitle">三步点亮小镇</strong>
-            <span data-t="guideSteps">放元件 → 连端口 → 合开关</span>
-          </div>
-          <div class="selection-count" id="selectionCount" hidden></div>
-          <div class="context-menu" id="contextMenu" role="menu" hidden>
-            <button type="button" data-context-action="toggle"><span aria-hidden="true">◉</span><b data-t="operate">操作</b></button>
-            <button type="button" data-context-action="rotate"><span aria-hidden="true">↻</span><b data-t="rotate">旋转</b></button>
-            <button type="button" data-context-action="copy"><span aria-hidden="true">⧉</span><b data-t="copy">复制</b></button>
-            <button type="button" data-context-action="delete"><span aria-hidden="true">⌫</span><b data-t="delete">删除</b></button>
-          </div>
-          <div class="canvas-toast" id="toast" role="status" hidden></div>
-        </div>
-        <div class="stage-footer">
-          <span><kbd>Shift</kbd> <span data-t="multiSelect">多选</span></span>
-          <span><kbd>Space</kbd> + <span data-t="drag">拖动</span> <span data-t="pan">平移</span></span>
-          <span><span aria-hidden="true">☝</span> <span data-t="longPress">长按有菜单</span></span>
-          <span class="autosave-state" id="autosaveState" data-t="autosaved">已自动保存</span>
+  <!-- Right Control Panel -->
+  <aside id="controlPanel" class="panel" aria-label="电路控制面板">
+    <div class="panel__scroll">
+      <!-- 1. Circuit Mode -->
+      <section class="card">
+        <div class="card__title" id="modeHeading">电路模式</div>
+        <div class="seg-grid seg-grid--3" role="group">
+          <button class="seg-btn is-active" data-mode="material" type="button">🔎 材料测试</button>
+          <button class="seg-btn" data-mode="series" type="button">🔗 串联双灯</button>
+          <button class="seg-btn" data-mode="parallel" type="button">🔀 并联双灯</button>
         </div>
       </section>
 
-      <aside class="side-panel inspector-panel" id="inspectorPanel" aria-label="观察面板">
-        <div class="panel-heading">
-          <div>
-            <span class="panel-index">02 / METER</span>
-            <h2 data-t="observe">观察面板</h2>
-          </div>
-          <button class="panel-close" type="button" data-close-panel="inspectorPanel" aria-label="关闭">×</button>
+      <!-- 2. Battery & Knife Switch -->
+      <section class="card">
+        <div class="card__row">
+          <span class="card__title" id="powerHeading">电池与总开关</span>
+          <label class="flow-check">
+            <input id="flowToggle" type="checkbox" checked />
+            <span id="flowLabel">电流粒子</span>
+          </label>
         </div>
+        <div class="seg-grid seg-grid--3" role="group">
+          <button class="seg-btn" data-batteries="1" type="button">1节 1.5V</button>
+          <button class="seg-btn is-active" data-batteries="2" type="button">2节 3.0V</button>
+          <button class="seg-btn" data-batteries="3" type="button">3节 4.5V</button>
+        </div>
+        <button id="switchBtn" class="action-btn action-btn--on" type="button">
+          ⚡ 闸刀已合闸（点击断开）
+        </button>
+      </section>
 
-        <section class="meter-card" aria-live="polite">
-          <div class="meter-card__hero">
-            <span id="meterIcon" aria-hidden="true">🌙</span>
-            <div>
-              <small data-t="circuitState">电路状态</small>
-              <strong id="meterState">等待接线</strong>
-            </div>
-          </div>
-          <div class="meter-grid">
-            <div><span data-t="sourceVoltage">电源电压</span><b id="sourceVoltage">0.00 V</b></div>
-            <div><span data-t="totalCurrent">总电流</span><b id="totalCurrent">0.00 A</b></div>
-            <div><span data-t="activeLoads">工作负载</span><b id="activeLoads">0</b></div>
-            <div><span data-t="faultCount">故障</span><b id="faultCount">0</b></div>
-          </div>
-        </section>
+      <!-- 3. Material Test Slot (visible in material mode) -->
+      <section class="card" id="materialSection">
+        <div class="card__title" id="materialHeading">鳄鱼夹材料测试槽</div>
+        <div class="mat-grid" id="materialGrid">
+          <button class="mat-btn is-active" data-material="copper" type="button">🔑 铜钥匙</button>
+          <button class="mat-btn" data-material="aluminum" type="button">🥄 铝片</button>
+          <button class="mat-btn" data-material="graphite" type="button">✏️ 铅笔芯</button>
+          <button class="mat-btn" data-material="saltwater" type="button">🧪 食盐水</button>
+          <button class="mat-btn" data-material="wood" type="button">🪵 干木块</button>
+          <button class="mat-btn" data-material="rubber" type="button">🧽 橡皮擦</button>
+          <button class="mat-btn" data-material="glass" type="button">🧊 玻璃棒</button>
+          <button class="mat-btn" data-material="wire" type="button">〰️ 直连导线</button>
+        </div>
+      </section>
 
-        <section class="fault-card" id="faultCard">
-          <div class="section-title">
-            <span aria-hidden="true">⚠</span>
-            <h3 data-t="diagnosis">电工鼠诊断</h3>
-          </div>
-          <p id="faultText" data-t="diagnosisIdle">接线后，这里会解释通路、断路和保护动作。</p>
-        </section>
+      <!-- 4. Bulbs Screw Control (Bulb A & Bulb B) -->
+      <section class="card" id="bulbsSection">
+        <div class="card__title" id="bulbsHeading">灯泡拆装实验（模拟断路）</div>
+        <div class="bulb-row">
+          <button id="bulbABtn" class="bulb-btn is-installed" type="button">💡 灯泡 A：已拧紧</button>
+          <button id="bulbBBtn" class="bulb-btn is-installed" type="button">💡 灯泡 B：已拧紧</button>
+        </div>
+      </section>
 
-        <section class="selection-card">
-          <div class="section-title">
-            <span aria-hidden="true">⌁</span>
-            <h3 data-t="selectedPart">选中的元件</h3>
-          </div>
-          <div id="emptySelection" class="empty-selection">
-            <span aria-hidden="true">☝</span>
-            <p data-t="selectHint">点一个元件查看电压、电流和可调属性。</p>
-          </div>
-          <div id="selectionInspector" hidden>
-            <div class="selected-heading">
-              <span id="selectedIcon" aria-hidden="true">💡</span>
-              <div><strong id="selectedName">灯泡</strong><small id="selectedStatus">关闭</small></div>
-            </div>
-            <div class="selected-readings">
-              <span>V <b id="selectedVoltage">0.00 V</b></span>
-              <span>A <b id="selectedCurrent">0.00 A</b></span>
-              <span>W <b id="selectedPower">0.00 W</b></span>
-            </div>
-            <div class="property-fields" id="propertyFields"></div>
-            <div class="selection-actions">
-              <button id="componentActionBtn" type="button"><span aria-hidden="true">◉</span><b data-t="operate">操作</b></button>
-              <button id="rotateBtn" type="button"><span aria-hidden="true">↻</span><b data-t="rotate">旋转</b></button>
-              <button id="duplicateBtn" type="button"><span aria-hidden="true">⧉</span><b data-t="copy">复制</b></button>
-              <button id="removeBtn" type="button"><span aria-hidden="true">⌫</span><b data-t="delete">删除</b></button>
-            </div>
-          </div>
-        </section>
-      </aside>
-    </main>
+      <!-- 5. Fuse & Short-Circuit Safety -->
+      <section class="card card--safety">
+        <div class="card__row">
+          <span class="card__title" id="safetyHeading">安全保险丝（2.5 A 保护）</span>
+          <span id="fuseBadge" class="fuse-pill is-ok">完好</span>
+        </div>
+        <div class="safety-row">
+          <button id="shortBtn" class="safety-btn safety-btn--warn" type="button">⚡ 演示短路</button>
+          <button id="replaceFuseBtn" class="safety-btn safety-btn--fix" type="button" disabled>🔧 更换保险丝</button>
+        </div>
+      </section>
 
-    <footer class="statusbar">
-      <span class="statusbar__mouse" id="mouseCoach" aria-live="polite">🐭 把端口连成一个完整的圈，电流才有路可走。</span>
-      <span class="statusbar__mode"><i></i><b data-t="freeMode">自由实验模式</b></span>
-    </footer>
-  </div>
+      <!-- 6. Live Telemetry -->
+      <section class="card">
+        <div class="card__title" id="meterHeading">实时电路仪表</div>
+        <div class="meter-grid">
+          <div class="meter-box">
+            <span class="meter-label" id="meterTotalLabel">干路电流 I</span>
+            <strong class="meter-val" id="readoutCurrent">0.28 A</strong>
+          </div>
+          <div class="meter-box">
+            <span class="meter-label" id="meterBulbALabel">灯泡 A</span>
+            <strong class="meter-val" id="readoutBulbA">2.8 V · 亮</strong>
+          </div>
+          <div class="meter-box" id="meterBulbBBox">
+            <span class="meter-label" id="meterBulbBLabel">灯泡 B</span>
+            <strong class="meter-val" id="readoutBulbB">—</strong>
+          </div>
+        </div>
+        <p id="statusExplain" class="status-explain"></p>
+      </section>
 
-  <div class="panel-scrim" id="panelScrim" hidden></div>
-
-  <div class="confirm-dialog" id="clearDialog" role="dialog" aria-modal="true" aria-labelledby="clearTitle" hidden>
-    <div>
-      <span class="dialog-icon" aria-hidden="true">🧹</span>
-      <h2 id="clearTitle" data-t="clearTitle">清空整张实验台？</h2>
-      <p data-t="clearText">元件和导线都会移走，但你可以马上撤销。</p>
-      <div>
-        <button class="dialog-cancel" id="cancelClearBtn" type="button" data-t="cancel">取消</button>
-        <button class="dialog-confirm" id="confirmClearBtn" type="button" data-t="clear">清空</button>
-      </div>
+      <!-- 7. Material Conductivity Classification Table -->
+      <section class="card">
+        <div class="card__row">
+          <span class="card__title" id="logHeading">材料导电记录 (0/7)</span>
+          <button id="clearLogBtn" class="mini-link" type="button">清空</button>
+        </div>
+        <ul id="materialLogList" class="log-list"></ul>
+      </section>
     </div>
-  </div>
+  </aside>
 
-  <script type="module" src="main.js?v=2477bcec"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+  <script type="module" src="main.js?v=451c588a"></script>
 </body>
 </html>

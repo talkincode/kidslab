@@ -5,8 +5,8 @@
     "en": "Electric Mouse Lab"
   },
   "description": {
-    "zh": "在开放实验台自由放置电池、灯泡、电机、开关和保护器件，搭建串联、并联与混合电路；实时观察电压、电流、功率和亮度，制造并修复断路、短路，还能保存自己的夜光小镇。",
-    "en": "Freely place batteries, lamps, motors, switches, junctions, and protection devices. Build series, parallel, or mixed circuits; observe live voltage, current, power, and brightness; create and repair faults; then save your glowing town."
+    "zh": "全屏 3D 暖木创客桌面电路实验室：跟着护目镜电工鼠合上闸刀开关，测试铜钥匙、石墨、食盐水、橡皮擦等 7 种材料的导电性，直观对比串联一断全灭与并联各自明亮，体验短路瞬间玻璃管保险丝熔断保护！",
+    "en": "Full-screen 3D warm-oak maker circuit lab: join the goggled Electric Mouse to throw the knife switch, test 7 materials for conductivity, compare series vs. parallel bulbs, and witness a glass fuse blow on short-circuit!"
   },
   "category": "science",
   "levels": [
@@ -20,7 +20,8 @@
   ],
   "tags": [
     "电路",
-    "实验"
+    "实验",
+    "3D"
   ],
   "icon": "🐭",
   "order": 63

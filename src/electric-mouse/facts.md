@@ -1,19 +1,20 @@
 # electric-mouse 知识断言
 
 ## 适用范围
-- 覆盖稳态直流、近似欧姆型负载、串并联、功率、断路、短路和基础过流保护。
-- 不覆盖交流、电容、电感、半导体非线性、真实灯丝温度曲线或保护器件选型。
-- 课件中的亮度、转速、响度和热量累计是帮助观察因果关系的简化模型，不是实验室级器件仿真。
+- 覆盖直流稳态简单回路、闭合回路条件、导体与绝缘体分类、两灯串联与并联特性、欧姆定律估算、短路过流及玻璃管保险丝熔断保护。
+- 不覆盖交流电、电容与电感瞬态响应、半导体非线性伏安特性或真实灯丝热阻非线性变化。
+- 课件中电池内阻（0.5 Ω）、小灯泡等效电阻（10 Ω）与测试材料阻值均为便于直观比较电流与亮度的教学模型参数。
 
 ## 知识断言
-- [F1] 对电阻近似不随工作点变化的欧姆型元件，电压、电流与电阻满足 `V = IR`；其中电压单位为伏特（V）、电流单位为安培（A）、电阻单位为欧姆（Ω）。[S1]
-- [F2] 串联支路中各元件通过同一电流，总电阻等于各电阻之和；并联支路两端电压相同，总电流等于各支路电流之和。[S2]
-- [F3] 直流电阻负载消耗的电功率可写为 `P = VI`，结合欧姆定律也可写为 `P = I²R` 或 `P = V²/R`，功率单位为瓦特（W）。[S3]
-- [F4] 断路没有完整导电路径，因此不能维持回路电流；低电阻短路会产生很大的电流，并可能造成过热或损坏。[S1][S4]
-- [F5] 保险丝在过大电流产生的热作用下熔断，需要更换；断路器在过流时打开电路，排除故障后通常可以复位。[S4]
+- [F1] 只有当电源、开关、导线与用电器构成完整的闭合导电回路时，回路中才能维持持续电流并点亮小灯泡；开关断开、灯泡拧松或回路中存在空气间隙时形成断路，电流为零。[S1]
+- [F2] 金属（如铜、铝）内部有大量可自由移动的电子，电阻很小，属于良导体；石墨与食盐水也含有可移动电荷载流子，但电阻明显高于铜铝，导电较弱；干木块、橡皮擦与玻璃等几乎没有自由电荷，属于绝缘体。[S2]
+- [F3] 对近似欧姆型的简单直流回路，电流、电压与电阻满足欧姆定律 `I = V / R`（电压单位伏特 V，电流单位安培 A，电阻单位欧姆 Ω）。[S1]
+- [F4] 串联电路中所有元件共用同一条路径，电流处处相等、各灯泡分担电源电压；若拧松或损坏任意一只灯泡，整条回路断开，所有灯泡同时熄灭。[S3]
+- [F5] 并联电路中各支路各自直接连接在电源两端，电压相同且互不阻断；干路总电流等于各支路电流之和，拧松支路 A 的灯泡时，支路 B 的灯泡依然保持明亮。[S3]
+- [F6] 当导线绕过用电器直接接通电池正负极时会形成低电阻短路，回路电流瞬间急剧增大并导致电池发烫；保险丝利用电流热效应在超过额定电流阈值时迅速熔断，自动切断回路以保护电路与人身安全。[S4]
 
 ## 来源
 - [S1] OpenStax, *University Physics Volume 2*, 9.4 “Ohm's Law”. https://openstax.org/books/university-physics-volume-2/pages/9-4-ohms-law
-- [S2] OpenStax, *College Physics 2e*, 21.1 “Resistors in Series and Parallel”. https://openstax.org/books/college-physics-2e/pages/21-1-resistors-in-series-and-parallel
-- [S3] OpenStax, *Physics*, Chapter 19 Section Summary（Electrical Power）. https://openstax.org/books/physics/pages/19-section-summary
+- [S2] OpenStax, *College Physics 2e*, 18.2 “Conductors and Insulators”. https://openstax.org/books/college-physics-2e/pages/18-2-conductors-and-insulators
+- [S3] OpenStax, *College Physics 2e*, 21.1 “Resistors in Series and Parallel”. https://openstax.org/books/college-physics-2e/pages/21-1-resistors-in-series-and-parallel
 - [S4] OpenStax, *College Physics 2e*, 20.6 “Electric Hazards and the Human Body”. https://openstax.org/books/college-physics-2e/pages/20-6-electric-hazards-and-the-human-body
