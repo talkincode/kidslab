@@ -10,7 +10,7 @@
     STORY: Pick a puzzle map, press Train, watch the cloth fold; add hidden layers when a flat sheet cannot win; drop your own balls; record runs.
     FIRST VIEWPORT: Full-bleed stage; HUD chips (epoch / accuracy / loss); one coach line; collapsible glass control rail.
   -->
-  <link rel="stylesheet" href="style.css?v=bb45e54b" />
+  <link rel="stylesheet" href="style.css?v=7225b7b0" />
   <script>
     (() => {
       try {
@@ -39,6 +39,10 @@
     <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">🧠 <span data-t="title">神经网络游乐场</span></h1>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
       <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button">🌙</button>
@@ -154,6 +158,30 @@
     </div>
   </aside>
 
+  <aside class="demo-card" id="demoCard" hidden aria-live="polite">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoStepBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoStepTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="tagWhat">这是什么</span>
+      <p class="demo-card__text" id="demoStepWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="tagPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoStepPlay"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <span class="demo-card__hint" id="demoAutoHint" data-t="demoAuto">自动推进中</span>
+      <button class="demo-nav demo-nav--next" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </aside>
+
   <nav class="views" aria-label="camera">
     <button class="pill pill--view" id="viewReset" type="button" data-view="reset">🎯 <span data-t="viewReset">回正</span></button>
     <button class="pill pill--view" id="viewTop" type="button" data-view="top">⬇️ <span data-t="viewTop">顶视</span></button>
@@ -162,6 +190,6 @@
 
   <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 点地形放下数据球</p>
 
-  <script type="module" src="main.js?v=da0afbad"></script>
+  <script type="module" src="main.js?v=729ec1b1"></script>
 </body>
 </html>
