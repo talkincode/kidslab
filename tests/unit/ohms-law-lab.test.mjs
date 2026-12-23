@@ -3,202 +3,166 @@ import test from 'node:test';
 
 import {
   AMMETER_RANGES_A,
-  CORRECT_WIRING,
+  BULB_COLD_OHM,
+  BULB_RATED_MAX_V,
   DEFAULT_SETUP,
-  RESISTANCE_MAX_OHM,
-  RESISTANCE_MIN_OHM,
+  FIXED_RESISTORS,
+  MAX_OBSERVATIONS,
+  RHEOSTAT_MAX_OHM,
+  RHEOSTAT_MIN_OHM,
   VOLTAGE_MAX_V,
   VOLTAGE_MIN_V,
   VOLTMETER_RANGES_V,
+  bulbResistanceOhm,
+  clearObservations,
+  createExperiment,
   currentFromOhmLaw,
-  deriveExperiment,
-  graphPoint,
+  effectiveResistanceOhm,
   measureCircuit,
+  needleRatio,
+  patchSetup,
+  plotPoint,
   recordObservation,
+  resistorColorBands,
   restoreExperiment,
-  restoreObservations,
-} from '../../src/ohms-law-lab/ohms-model.js';
+  theoryCurvePoints,
+} from '../../src/ohms-law-lab/model.mjs';
 
-const live = (overrides = {}) => ({
-  ...DEFAULT_SETUP,
-  ammeterRangeA: 3,
-  voltmeterRangeV: 15,
-  wiring: CORRECT_WIRING,
-  ...overrides,
-});
-
-test('Ohm identity: I = U / R in SI units for ohmic resistors', () => {
-  assert.equal(currentFromOhmLaw(1.5, 10), 0.15);
+test('Ohm identity: I = U / R and P = U * I for fixed resistors', () => {
   assert.equal(currentFromOhmLaw(3, 10), 0.3);
+  assert.equal(currentFromOhmLaw(6, 10), 0.6);
   assert.equal(currentFromOhmLaw(6, 20), 0.3);
-  assert.equal(currentFromOhmLaw(3.6, 30), 0.12);
+  assert.equal(currentFromOhmLaw(12, 5), 2.4);
 
-  const low = measureCircuit(live({ voltageV: 1.5, resistanceOhm: 10 }));
-  const high = measureCircuit(live({ voltageV: 3, resistanceOhm: 10 }));
-  assert.deepEqual(low, { ok: true, voltageV: 1.5, currentA: 0.15, resistanceOhm: 10 });
-  assert.deepEqual(high, { ok: true, voltageV: 3, currentA: 0.3, resistanceOhm: 10 });
-  assert.equal(high.currentA / low.currentA, high.voltageV / low.voltageV);
+  const r1 = measureCircuit({ ...DEFAULT_SETUP, loadType: 'resistor', voltageV: 3, fixedOhm: 10 });
+  const r2 = measureCircuit({ ...DEFAULT_SETUP, loadType: 'resistor', voltageV: 6, fixedOhm: 10 });
+  const r3 = measureCircuit({ ...DEFAULT_SETUP, loadType: 'resistor', voltageV: 6, fixedOhm: 20 });
+
+  assert.equal(r1.ok, true);
+  assert.equal(r1.currentA, 0.3);
+  assert.equal(r1.powerW, 0.9);
+  assert.equal(r2.currentA, 0.6);
+  assert.equal(r2.powerW, 3.6);
+  assert.equal(r3.currentA, 0.3);
+  assert.equal(r2.currentA / r1.currentA, 2);
+  assert.equal(r2.currentA / r3.currentA, 2);
 });
 
-test('zero voltage is a legal idle circuit with zero current', () => {
-  const reading = measureCircuit(live({ voltageV: 0, resistanceOhm: 10 }));
-  assert.equal(reading.ok, true);
-  assert.equal(reading.currentA, 0);
-  assert.equal(reading.voltageV, VOLTAGE_MIN_V);
+test('knife switch open stops current, zeroes power and blocks recording', () => {
+  const open = measureCircuit({ ...DEFAULT_SETUP, switchClosed: false, voltageV: 6, fixedOhm: 10 });
+  assert.equal(open.ok, false);
+  assert.equal(open.status, 'open');
+  assert.equal(open.reason, 'switch-open');
+  assert.equal(open.currentA, 0);
+  assert.equal(open.voltageV, 0);
+  assert.equal(open.powerW, 0);
+
+  const exp = createExperiment({ switchClosed: false, voltageV: 6, fixedOhm: 10 });
+  const res = recordObservation(exp);
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'switch-open');
+  assert.equal(res.experiment.observations.length, 0);
 });
 
-test('inclusive extremes still obey Ohm’s law when meters can take the load', () => {
-  const maxSafe = measureCircuit(live({
-    voltageV: VOLTAGE_MAX_V,
-    resistanceOhm: RESISTANCE_MIN_OHM,
-    ammeterRangeA: 3,
-    voltmeterRangeV: 15,
-  }));
-  assert.equal(maxSafe.ok, true);
-  assert.equal(maxSafe.currentA, 1.2);
-
-  const minR = measureCircuit(live({ voltageV: 1.5, resistanceOhm: RESISTANCE_MIN_OHM }));
-  assert.equal(minR.ok, true);
-  assert.equal(minR.currentA, 0.3);
-
-  const maxR = measureCircuit(live({ voltageV: VOLTAGE_MAX_V, resistanceOhm: RESISTANCE_MAX_OHM }));
-  assert.equal(maxR.ok, true);
-  assert.equal(maxR.currentA, 0.12);
+test('zero voltage is valid when switch is closed', () => {
+  const zero = measureCircuit({ ...DEFAULT_SETUP, switchClosed: true, voltageV: VOLTAGE_MIN_V, fixedOhm: 10 });
+  assert.equal(zero.ok, true);
+  assert.equal(zero.currentA, 0);
+  assert.equal(zero.powerW, 0);
 });
 
-test('illegal inputs are rejected without inventing a current', () => {
-  for (const setup of [
-    live({ voltageV: -0.1 }),
-    live({ voltageV: 6.1 }),
-    live({ voltageV: Number.NaN }),
-    live({ resistanceOhm: 0 }),
-    live({ resistanceOhm: 4 }),
-    live({ resistanceOhm: 51 }),
-    live({ resistanceOhm: Number.POSITIVE_INFINITY }),
-    live({ ammeterRangeA: 1 }),
-    live({ voltmeterRangeV: 10 }),
-    { voltageV: 3, resistanceOhm: 10 },
-  ]) {
-    const reading = measureCircuit(setup);
-    assert.equal(reading.ok, false);
-    assert.equal(reading.reason, 'invalid-setup');
-    assert.equal(reading.currentA, undefined);
+test('sliding rheostat adjusts resistance continuously between 5 and 50 ohm', () => {
+  const low = measureCircuit({ ...DEFAULT_SETUP, loadType: 'rheostat', voltageV: 6, rheostatOhm: RHEOSTAT_MIN_OHM });
+  const high = measureCircuit({ ...DEFAULT_SETUP, loadType: 'rheostat', voltageV: 6, rheostatOhm: RHEOSTAT_MAX_OHM });
+  assert.equal(low.ok, true);
+  assert.equal(low.resistanceOhm, 5);
+  assert.equal(low.currentA, 1.2);
+  assert.equal(high.ok, true);
+  assert.equal(high.resistanceOhm, 50);
+  assert.equal(high.currentA, 0.12);
+});
+
+test('light bulb is non-ohmic (R increases with U) and trips overload protection above 9 V', () => {
+  const r0 = bulbResistanceOhm(0);
+  const r3 = bulbResistanceOhm(3);
+  const r9 = bulbResistanceOhm(9);
+  assert.equal(r0, BULB_COLD_OHM);
+  assert.ok(r3 > r0);
+  assert.ok(r9 > r3);
+
+  const safe = measureCircuit({ ...DEFAULT_SETUP, loadType: 'bulb', voltageV: 6 });
+  assert.equal(safe.ok, true);
+  assert.ok(safe.bulbBrightness > 0.4 && safe.bulbBrightness <= 1);
+  assert.ok(safe.powerW > 3);
+
+  const over = measureCircuit({ ...DEFAULT_SETUP, loadType: 'bulb', voltageV: BULB_RATED_MAX_V + 0.4 });
+  assert.equal(over.ok, false);
+  assert.equal(over.status, 'protected');
+  assert.equal(over.reason, 'bulb-overload');
+  assert.equal(over.currentA, 0);
+  assert.equal(over.bulbBrightness, 0);
+});
+
+test('ammeter and voltmeter over-range protection trips and recovers when range is widened', () => {
+  const ampTrip = measureCircuit({ ...DEFAULT_SETUP, voltageV: 6, fixedOhm: 5, ammeterRangeA: 0.6, voltmeterRangeV: 15 });
+  assert.equal(ampTrip.ok, false);
+  assert.equal(ampTrip.reason, 'ammeter-overload');
+
+  const ampOk = measureCircuit({ ...DEFAULT_SETUP, voltageV: 6, fixedOhm: 5, ammeterRangeA: 3, voltmeterRangeV: 15 });
+  assert.equal(ampOk.ok, true);
+  assert.equal(ampOk.currentA, 1.2);
+
+  const voltTrip = measureCircuit({ ...DEFAULT_SETUP, voltageV: 4, fixedOhm: 20, ammeterRangeA: 3, voltmeterRangeV: 3 });
+  assert.equal(voltTrip.ok, false);
+  assert.equal(voltTrip.reason, 'voltmeter-overload');
+});
+
+test('resistor color bands, needle ratio, theory curve and plot mapping are well-formed', () => {
+  FIXED_RESISTORS.forEach((ohm) => {
+    assert.equal(resistorColorBands(ohm).length, 4);
+  });
+  assert.equal(needleRatio(1.5, 3), 0.5);
+  assert.equal(needleRatio(10, 3), 1.06);
+
+  const line = theoryCurvePoints({ ...DEFAULT_SETUP, loadType: 'resistor', fixedOhm: 10 }, 12);
+  assert.equal(line.length, 13);
+  assert.equal(line[0].voltageV, 0);
+  assert.equal(line[12].voltageV, VOLTAGE_MAX_V);
+  assert.equal(line[12].currentA, 1.2);
+
+  const bulbCurve = theoryCurvePoints({ ...DEFAULT_SETUP, loadType: 'bulb' }, 10);
+  assert.equal(bulbCurve[bulbCurve.length - 1].voltageV, BULB_RATED_MAX_V);
+  // Concave downward check: slope from 0->4.5 V > slope from 4.5->9 V
+  const mid = bulbCurve[5];
+  const end = bulbCurve[10];
+  assert.ok(mid.currentA / mid.voltageV > (end.currentA - mid.currentA) / (end.voltageV - mid.voltageV));
+
+  const pt = plotPoint(6, 1.25);
+  assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y));
+});
+
+test('notebook records, clears, caps observations and restores safely from corrupted storage', () => {
+  let exp = createExperiment({ voltageV: 3, fixedOhm: 10 });
+  for (let i = 0; i < MAX_OBSERVATIONS + 4; i += 1) {
+    exp = patchSetup(exp, { voltageV: (i % 10) + 1 });
+    const r = recordObservation(exp);
+    assert.equal(r.ok, true);
+    exp = r.experiment;
   }
+  assert.equal(exp.observations.length, MAX_OBSERVATIONS);
 
-  assert.equal(measureCircuit(live({ wiring: 'ammeter-parallel' })).reason, 'short-circuit');
-  assert.equal(measureCircuit(live({ wiring: 'voltmeter-series' })).reason, 'open-circuit');
-  assert.equal(measureCircuit(live({ wiring: 'mystery' })).reason, 'invalid-wiring');
-});
+  const cleared = clearObservations(exp);
+  assert.equal(cleared.observations.length, 0);
 
-test('meter overrange opens protection and does not record', () => {
-  const overload = measureCircuit(live({
-    voltageV: 4.5,
-    resistanceOhm: 10,
-    ammeterRangeA: 0.3,
-    voltmeterRangeV: 15,
-  }));
-  assert.equal(overload.ok, false);
-  assert.equal(overload.reason, 'ammeter-overload');
-
-  const voltOver = measureCircuit(live({
-    voltageV: 4.5,
-    resistanceOhm: 20,
-    ammeterRangeA: 3,
-    voltmeterRangeV: 3,
-  }));
-  assert.equal(voltOver.reason, 'voltmeter-overload');
-
-  const blocked = recordObservation([], live({
-    voltageV: 4.5,
-    resistanceOhm: 10,
-    ammeterRangeA: 0.3,
-  }));
-  assert.equal(blocked.ok, false);
-  assert.equal(blocked.reason, 'ammeter-overload');
-  assert.deepEqual(blocked.trials, []);
-});
-
-test('widening the ammeter range recovers a previously protected circuit', () => {
-  const tight = live({ voltageV: 4.5, resistanceOhm: 10, ammeterRangeA: 0.3 });
-  assert.equal(deriveExperiment(tight, []).status, 'ammeter-overload');
-
-  const recovered = deriveExperiment({ ...tight, ammeterRangeA: 3 }, []);
-  assert.equal(recovered.status, 'live');
-  assert.equal(recovered.measurement.ok, true);
-  assert.equal(recovered.measurement.currentA, 0.45);
-  assert.equal(recovered.theoreticalCurrentA, 0.45);
-});
-
-test('observation records keep history across a failed attempt', () => {
-  const first = recordObservation([], live({ voltageV: 3.6, resistanceOhm: 30 }));
-  assert.equal(first.ok, true);
-  assert.equal(first.trials.length, 1);
-  assert.equal(first.trials[0].currentA, 0.12);
-
-  const duplicate = recordObservation(first.trials, live({ voltageV: 3.6, resistanceOhm: 30 }));
-  assert.equal(duplicate.ok, false);
-  assert.equal(duplicate.reason, 'already-recorded');
-  assert.deepEqual(duplicate.trials, first.trials);
-
-  const failed = recordObservation(first.trials, live({
-    voltageV: 6,
-    resistanceOhm: 5,
-    ammeterRangeA: 0.3,
-  }));
-  assert.equal(failed.ok, false);
-  assert.equal(failed.reason, 'ammeter-overload');
-  assert.deepEqual(failed.trials, first.trials);
-
-  const second = recordObservation(first.trials, live({ voltageV: 3.6, resistanceOhm: 15 }));
-  assert.equal(second.ok, true);
-  assert.equal(second.trials.length, 2);
-  assert.equal(second.trials[1].currentA, 0.24);
-});
-
-test('restore drops illegal rows and migrates a shorted save back to working wiring', () => {
-  const saved = {
-    version: 2,
-    setup: {
-      voltageV: 2.9,
-      resistanceOhm: 36,
-      ammeterRangeA: 3,
-      voltmeterRangeV: 15,
-      wiring: 'ammeter-parallel',
-    },
-    trials: [
-      { voltageV: 1.5, resistanceOhm: 10, currentA: 0.15 },
-      { voltageV: 6, resistanceOhm: 0, currentA: Number.POSITIVE_INFINITY },
-      { voltageV: 3, resistanceOhm: 10, currentA: 0.99 },
-    ],
-  };
-
-  const history = restoreObservations(saved);
-  assert.deepEqual(history, [{ voltageV: 1.5, resistanceOhm: 10, currentA: 0.15 }]);
-
-  const restored = restoreExperiment(saved);
-  assert.equal(restored.setup.wiring, CORRECT_WIRING);
-  assert.equal(restored.setup.voltageV, 2.9);
-  assert.equal(restored.setup.resistanceOhm, 36);
-  assert.deepEqual(restored.history, history);
-  assert.equal(measureCircuit(restored.setup).ok, true);
-});
-
-test('corrupt storage falls back to a safe default bench', () => {
-  assert.deepEqual(restoreExperiment(null).setup, { ...DEFAULT_SETUP });
-  assert.deepEqual(restoreExperiment({ version: 9, trials: 'nope' }).history, []);
-  assert.equal(restoreExperiment({ setup: { voltageV: -3, resistanceOhm: 10 } }).setup.voltageV, DEFAULT_SETUP.voltageV);
-});
-
-test('U-I graph maps voltage to x and current to y with a fixed lab scale', () => {
-  const origin = graphPoint(0, 0);
-  const top = graphPoint(6, 1.2);
-  const sample = graphPoint(2.9, 0.08055555555555556);
-  assert.deepEqual(origin, { x: 38, y: 156 });
-  assert.deepEqual(top, { x: 302, y: 18 });
-  assert.equal(sample.x, 38 + (2.9 / 6) * 264);
-});
-
-test('offered meter ranges are the only legal instrument scales', () => {
-  assert.deepEqual(AMMETER_RANGES_A, [0.3, 3]);
-  assert.deepEqual(VOLTMETER_RANGES_V, [3, 15]);
+  const restored = restoreExperiment({
+    setup: { loadType: 'invalid', voltageV: 99, fixedOhm: 999, ammeterRangeA: 99, voltmeterRangeV: 99 },
+    observations: [{ loadType: 'resistor', voltageV: 4, currentA: 0.4, resistanceOhm: 10 }, { voltageV: -5 }],
+  });
+  assert.equal(restored.setup.loadType, DEFAULT_SETUP.loadType);
+  assert.equal(restored.setup.voltageV, VOLTAGE_MAX_V);
+  assert.equal(restored.setup.fixedOhm, DEFAULT_SETUP.fixedOhm);
+  assert.ok(AMMETER_RANGES_A.includes(restored.setup.ammeterRangeA));
+  assert.ok(VOLTMETER_RANGES_V.includes(restored.setup.voltmeterRangeV));
+  assert.equal(restored.observations.length, 1);
+  assert.equal(effectiveResistanceOhm(restored.setup), 10);
 });

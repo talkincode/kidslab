@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="拧电压和电阻，看着电流光点穿过电阻，自己发现欧姆定律。">
+  <meta name="description" content="Three.js 3D 欧姆定律实验室：调节稳压电源、开合刀闸、切换定值电阻/滑动变阻器/小灯泡，观察发光电流珠与指针表盘并绘制实时 U-I 特性曲线。">
   <meta name="color-scheme" content="light dark">
   <title>⚡ 欧姆定律实验室 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=ad8fccd8">
+  <link rel="stylesheet" href="style.css?v=e29391b9">
   <script>
     (() => {
       try {
@@ -26,57 +26,113 @@
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <canvas id="circuitScene" aria-label="3D 电路实验桌"></canvas>
-  <p class="nogl" id="nogl" hidden data-t="fallback">这台设备暂时不能显示 3D 实验桌，仍可以用右侧旋钮看电压和电流。</p>
+  <canvas id="circuitScene" aria-label="3D 物理电学实验台"></canvas>
+  <p class="nogl" id="nogl" hidden data-t="fallback">这台设备暂时不能显示 3D 实验台，仍可以用右侧面板调节电压与电阻并查看 U-I 曲线。</p>
   <main id="app" hidden data-status="live"></main>
-  <span id="sceneStatus" hidden></span>
 
   <header class="bar">
     <a class="pill" id="backBtn" href="../../index.html">← <span data-t="back">返回平台</span></a>
     <h1 class="bar__title">⚡ <span data-t="title">欧姆定律实验室</span></h1>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true">♫</button>
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
+      <button class="pill pill--icon" id="musicBtn" type="button" aria-pressed="true" aria-label="背景音乐">♫</button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-pressed="true" aria-label="音效">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
 
   <section class="hud" aria-label="live instruments">
-    <div class="hud__chip"><span class="hud__label" data-t="measuredU">电压 · 推力</span><b id="voltReadout">1.5 V</b></div>
-    <div class="hud__chip"><span class="hud__label" data-t="measuredI">电流 · 流量</span><b id="ampReadout">0.15 A</b></div>
-    <div class="hud__chip"><span class="hud__label" data-t="selectedR">电阻 · 拥挤</span><b id="resistorReadout">10 Ω</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudU">电压 U</span><b id="voltReadout">3.0 V</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudI">电流 I</span><b id="ampReadout">0.30 A</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudR">电阻 R</span><b id="resistorReadout">10 Ω</b></div>
+    <div class="hud__chip"><span class="hud__label" data-t="hudP">功率 P</span><b id="powerReadout">0.90 W</b></div>
+    <div class="hud__chip hud__chip--plot" aria-label="Mini U-I plot">
+      <svg id="miniGraph" viewBox="0 0 180 72" role="img" aria-label="迷你 U-I 实时曲线">
+        <line x1="20" y1="58" x2="170" y2="58" class="axis"></line>
+        <line x1="20" y1="58" x2="20" y2="8" class="axis"></line>
+        <g id="miniGraphLines"></g>
+      </svg>
+    </div>
   </section>
 
-  <p class="coach" id="missionTitle" data-t="observeTitle">拧电压和电阻，看光点跑多快</p>
+  <p class="coach" id="missionTitle" role="status" aria-live="polite" data-t="observeTitle">调节电压或点击 3D 刀闸，观察电流珠与指针表盘变化</p>
+
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <ol class="demo-card__steps" id="demoSteps" aria-hidden="true"></ol>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="结束演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <p class="demo-card__row">
+      <span class="demo-card__tag" data-t="demoWhat">这是什么</span>
+      <span id="demoWhatText"></span>
+    </p>
+    <p class="demo-card__row">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span>
+      <span id="demoPlayText"></span>
+    </p>
+    <div class="demo-card__foot">
+      <button class="demo-card__btn" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="demo-card__btn demo-card__btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
 
   <div class="view-dock" role="group" aria-label="观察视角">
-    <button class="view-btn" id="zoomInBtn" type="button" data-t="zoomIn">放大</button>
-    <button class="view-btn" id="zoomOutBtn" type="button" data-t="zoomOut">缩小</button>
     <button class="view-btn" id="perspectiveBtn" type="button" data-t="perspective">立体</button>
     <button class="view-btn" id="topViewBtn" type="button" data-t="topView">俯视</button>
+    <button class="view-btn" id="zoomInBtn" type="button" data-t="zoomIn">放大</button>
+    <button class="view-btn" id="zoomOutBtn" type="button" data-t="zoomOut">缩小</button>
   </div>
 
   <aside class="panel" id="panel">
     <div class="panel__quick">
       <button class="btn btn--big" id="recordBtn" type="button" data-t="record">记下这一组读数</button>
-      <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">清空记录</button>
+      <button class="btn btn--switch" id="switchBtn" type="button" aria-pressed="true" data-t="switchClosed">刀闸：闭合</button>
     </div>
     <button class="panel__handle" id="panelHandle" type="button" aria-expanded="true">
-      <span data-t="panelTitle">观测台</span><i id="panelArrow">▾</i>
+      <span data-t="panelTitle">实验控制台</span><i id="panelArrow">▾</i>
     </button>
     <div class="panel__body information-column" id="panelBody">
       <section class="panel__group">
-        <p class="panel__label"><span data-t="voltageLabel">电源电压 U</span><b id="voltageValue" class="panel__val">1.5 V</b></p>
-        <input id="voltageSelect" type="range" min="0" max="6" step="0.1" value="1.5">
-        <p class="panel__label"><span data-t="resistanceLabel">电阻 R</span><b id="resistanceValue" class="panel__val">10 Ω</b></p>
-        <input id="resistanceSelect" type="range" min="5" max="50" step="1" value="10">
+        <p class="panel__label"><span data-t="loadLabel">切换负载</span><b id="loadTag" class="panel__val">定值电阻</b></p>
+        <div class="segrow" role="group" aria-label="Load type">
+          <button class="seg" id="loadResistorBtn" data-load="resistor" type="button" aria-pressed="true" data-t="loadResistor">定值电阻</button>
+          <button class="seg" id="loadRheostatBtn" data-load="rheostat" type="button" aria-pressed="false" data-t="loadRheostat">滑动变阻器</button>
+          <button class="seg" id="loadBulbBtn" data-load="bulb" type="button" aria-pressed="false" data-t="loadBulb">小灯泡</button>
+        </div>
       </section>
+
+      <section class="panel__group">
+        <p class="panel__label"><span data-t="voltageLabel">稳压电源 U</span><b id="voltageValue" class="panel__val">3.0 V</b></p>
+        <input id="voltageSelect" type="range" min="0" max="12" step="0.2" value="3.0">
+
+        <div id="fixedResWrap">
+          <p class="panel__label"><span data-t="fixedResLabel">定值电阻 R</span><b id="fixedResValue" class="panel__val">10 Ω</b></p>
+          <div class="segrow" role="group" aria-label="Fixed resistor">
+            <button class="seg" data-ohm="5" type="button" aria-pressed="false">5 Ω</button>
+            <button class="seg" data-ohm="10" type="button" aria-pressed="true">10 Ω</button>
+            <button class="seg" data-ohm="20" type="button" aria-pressed="false">20 Ω</button>
+          </div>
+        </div>
+
+        <div id="rheostatWrap" hidden>
+          <p class="panel__label"><span data-t="rheostatLabel">滑片阻值 R</span><b id="rheostatValue" class="panel__val">15 Ω</b></p>
+          <input id="rheostatSelect" type="range" min="5" max="50" step="1" value="15">
+        </div>
+
+        <div id="bulbInfoWrap" hidden>
+          <p class="panel__label"><span data-t="bulbResLabel">灯丝动态阻值</span><b id="bulbResValue" class="panel__val">6.6 Ω</b></p>
+          <p class="panel__hint" data-t="bulbHint">额定安全电压 ≤ 9.0 V，温度升高阻值增大，U-I 曲线向下弯曲</p>
+        </div>
+      </section>
+
       <section class="panel__group ranges">
         <label class="field"><span data-t="ammeterRange">电流表量程</span>
           <select id="ammeterRange">
-            <option value="0.3">0–0.30 A</option>
-            <option value="3" selected>0–3.00 A</option>
+            <option value="0.6">0–0.6 A</option>
+            <option value="3" selected>0–3.0 A</option>
           </select>
         </label>
         <label class="field"><span data-t="voltmeterRange">电压表量程</span>
@@ -86,29 +142,35 @@
           </select>
         </label>
       </section>
-      <p class="meter-line"><span id="supplySetting"></span><span id="theoryCurrent"></span></p>
+
       <p id="calculation" class="readout"></p>
-      <p id="instrumentNote" class="panel__hint"></p>
+      <p id="instrumentNote" class="panel__hint" role="status"></p>
 
       <section class="panel__group">
-        <p class="panel__label"><span data-t="notebookTitle">U-I 观测图</span><b id="trialCount" class="panel__val">0</b></p>
-        <svg id="graph" viewBox="0 0 320 190" role="img" aria-label="电压电流关系图">
-          <line x1="38" y1="156" x2="302" y2="156" class="axis"></line>
-          <line x1="38" y1="156" x2="38" y2="18" class="axis"></line>
+        <div class="panel__label">
+          <span data-t="notebookTitle">U-I 特性曲线与记录本</span>
+          <span class="notebook-meta">
+            <b id="trialCount" class="panel__val">0</b>
+            <button class="btn-mini" id="resetBtn" type="button" data-t="reset">清空</button>
+          </span>
+        </div>
+        <svg id="graph" viewBox="0 0 320 176" role="img" aria-label="电压电流 U-I 特性曲线">
+          <line x1="36" y1="146" x2="298" y2="146" class="axis"></line>
+          <line x1="36" y1="146" x2="36" y2="16" class="axis"></line>
           <g id="graphLines"></g>
         </svg>
         <div class="table-wrap">
           <table class="log-table">
-            <thead><tr><th data-t="trial">次数</th><th>U (V)</th><th>I (A)</th><th>R (Ω)</th></tr></thead>
+            <thead>
+              <tr><th data-t="trial">#</th><th data-t="colLoad">负载</th><th>U (V)</th><th>I (A)</th><th>R (Ω)</th></tr>
+            </thead>
             <tbody id="trialRows"></tbody>
           </table>
         </div>
       </section>
-      <p id="feedback" class="panel__hint"></p>
     </div>
   </aside>
 
-  <p class="foot-tip" data-t="sceneHelp">拖空白转视角 · 滚轮缩放 · 光点从正极走向负极</p>
-  <script type="module" src="main.js?v=8d99122f"></script>
+  <script type="module" src="main.js?v=ab97807e"></script>
 </body>
 </html>
