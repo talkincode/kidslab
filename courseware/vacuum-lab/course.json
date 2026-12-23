@@ -5,13 +5,23 @@
     "en": "Robo-Vacuum Lab"
   },
   "description": {
-    "zh": "给扫地机器人装上随机转向、弓字清扫或沿墙行走策略芯片，在三种户型里实测覆盖率、用时和碰撞，找出每间房的算法冠军。",
-    "en": "Fit a robo-vacuum with random-turn, lawnmower, or wall-following strategy chips, then benchmark coverage, time, and bumps across three very different rooms."
+    "zh": "在 3D 智能客厅里为激光雷达扫地机器人切换随机碰撞、沿墙贴边、弓字规律与智能建图四种算法，对比覆盖率、重复率与电量消耗。",
+    "en": "Test random bounce, wall following, zigzag sweep, and smart LIDAR + BFS mapping in a 3D smart living room, comparing coverage, revisits, and battery use."
   },
   "category": "programming",
-  "levels": ["primary"],
-  "grades": ["g3", "g4"],
-  "tags": ["算法", "策略", "实验"],
+  "levels": [
+    "primary"
+  ],
+  "grades": [
+    "g3",
+    "g4"
+  ],
+  "tags": [
+    "算法",
+    "策略",
+    "实验",
+    "3D"
+  ],
   "icon": "🤖",
   "order": 59,
   "badge": "new"

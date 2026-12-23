@@ -1,100 +1,172 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    noteFont: Number.parseFloat(getComputedStyle(document.querySelector('#brainNote')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.noteFont).toBeGreaterThanOrEqual(16);
+function trackErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('requestfailed', (req) => {
+    errors.push(`requestfailed: ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+  });
+  return errors;
 }
 
-async function runStrategy(page, strategy) {
-  await expect(page.locator('body')).toHaveAttribute('data-running', 'false', { timeout: 15000 });
-  await page.locator(`[data-strategy="${strategy}"]`).click();
-  await expect(page.locator(`[data-strategy="${strategy}"]`)).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#runBtn').click();
-  /* 以结果文案为准：比 data-running 更稳，覆盖动画收尾与状态写入 */
-  await expect(page.locator('#status')).not.toContainText(/正在执行|is running/i, { timeout: 15000 });
-  await expect(page.locator('body')).toHaveAttribute('data-running', 'false');
-}
-
-test.describe('robo-vacuum lab', () => {
+test.describe('Robo-Vacuum Lab 3D (vacuum-lab)', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      if (!localStorage.getItem('kidslab.lang')) localStorage.setItem('kidslab.lang', 'zh');
-      if (!localStorage.getItem('kidslab.theme')) localStorage.setItem('kidslab.theme', 'light');
+      if (!sessionStorage.getItem('kidslab.e2e.vacuum-lab.inited')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        sessionStorage.setItem('kidslab.e2e.vacuum-lab.inited', '1');
+      }
     });
+  });
+
+  test('loads 3D scene cleanly, runs algorithms across rooms, toggles visuals, records benchmarks, theme & i18n', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
     await page.goto('/courseware/vacuum-lab/');
-  });
 
-  test('recovers from wrong strategies and completes all three rooms', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '谁能少走冤枉路？' })).toBeVisible();
+    await expect(page.locator('#vacuumScene')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudSteps')).toHaveText('0');
+    await expect(page.locator('#hudBattery')).toHaveText('100%');
+
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+    if (isMobile) await drawerBtn.click();
+
+    // 1. Single-step & live run in Living Room
+    await page.locator('#stepBtn').click();
+    await expect(page.locator('#hudSteps')).toHaveText('1');
+
+    await page.locator('[data-speed="4"]').click();
     await page.locator('#runBtn').click();
-    await expect(page.locator('#status')).toContainText('芯片舱还是空的');
+    await page.waitForFunction(() => Number(document.getElementById('hudSteps')?.textContent || '0') >= 12);
+    await page.locator('#runBtn').click(); // pause
 
-    await runStrategy(page, 'random');
-    await expect(page.locator('#status')).toContainText('覆盖不够整齐');
-    await expect(page.locator('#coverageValue')).toContainText('72');
-    await runStrategy(page, 'sweep');
-    await expect(page.locator('#status')).toContainText('弓字清扫赢了');
-    await page.locator('#nextBtn').click();
+    // Record benchmark score
+    await page.locator('#recordBtn').click();
+    await expect(page.locator('#logList .log-item')).toHaveCount(1);
 
-    await expect(page.getByRole('heading', { name: '直来直去会被困住吗？' })).toBeVisible();
-    await runStrategy(page, 'sweep');
-    await expect(page.locator('#status')).toContainText('障碍间反复绕路');
-    await runStrategy(page, 'random');
-    await expect(page.locator('#status')).toContainText('随机转向逆袭');
-    await page.locator('#nextBtn').click();
+    // 2. Switch to Two-Room Partition (duplex) & Smart LIDAR algorithm
+    await page.locator('[data-room="duplex"]').click();
+    await expect(page.locator('#hudSteps')).toHaveText('0');
+    await page.locator('[data-algo="smart"]').click();
+    await page.locator('#runBtn').click();
+    await page.waitForFunction(() => Number(document.getElementById('hudSteps')?.textContent || '0') >= 18);
+    await page.locator('#runBtn').click(); // pause
+    const smartCovText = await page.locator('#hudCoverage').textContent();
+    expect(parseFloat(smartCovText || '0')).toBeGreaterThan(10);
 
-    await expect(page.getByRole('heading', { name: '灰尘全躲在墙边' })).toBeVisible();
-    await runStrategy(page, 'random');
-    await expect(page.locator('#status')).toContainText('离墙边的灰尘太远');
-    await runStrategy(page, 'wall');
+    // Switch to Dining Maze & test Random + Wall chips
+    await page.locator('[data-room="dining"]').click();
+    await page.locator('[data-algo="random"]').click();
+    await page.locator('#stepBtn').click();
+    await expect(page.locator('#hudSteps')).toHaveText('1');
+    await page.locator('[data-algo="wall"]').click();
+    await page.locator('#stepBtn').click();
+    await expect(page.locator('#hudSteps')).toHaveText('1');
 
-    await expect(page.getByRole('heading', { name: '首席机器人策略师！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.vacuum-lab') || 'null')?.status)).toBe('completed');
-  });
+    // 3. Visual toggles: LIDAR & Heatmap
+    await page.locator('#lidarToggle').uncheck();
+    await expect(page.locator('#lidarToggle')).not.toBeChecked();
+    await page.locator('#lidarToggle').check();
+    await page.locator('#heatmapToggle').uncheck();
+    await expect(page.locator('#heatmapToggle')).not.toBeChecked();
+    await page.locator('#heatmapToggle').check();
 
-  test('supports sound, language, theme, persistence, and required viewport', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // Reset dust & clear logs
+    await page.locator('#resetBtn').click();
+    await expect(page.locator('#hudSteps')).toHaveText('0');
+    await page.locator('#clearLogsBtn').click();
+    await expect(page.locator('#logList .log-item')).toHaveCount(0);
+
+    if (isMobile) await drawerBtn.click();
+
+    // 4. Camera views, theme & bilingual switch
+    for (const v of ['follow', 'topdown', 'lidar', 'overview']) {
+      await page.locator(`[data-view="${v}"]`).click();
+      await expect(page.locator(`[data-view="${v}"]`)).toHaveClass(/is-active/);
+    }
+
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Who Wastes the Fewest Steps?' })).toBeVisible();
-    await expect(page.locator('#missionNav')).toHaveAttribute('aria-label', 'Test rooms');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-    await runStrategy(page, 'sweep');
-    await expect(page.locator('#nextBtn')).toBeVisible();
-    await page.reload();
-    await expect(page.locator('#nextBtn')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByRole('heading', { name: 'Who Wastes the Fewest Steps?' })).toBeVisible();
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#demoBtnLabel')).toHaveText('Guided Demo');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('5-step guided demo steps cleanly, auto-collapses mobile drawer, hands over on interaction, and restores state on exit', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = trackErrors(page);
+    await page.goto('/courseware/vacuum-lab/');
+
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+
+    // Set a known pre-demo state: dining + wall + 2 steps
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-room="dining"]').click();
+    await page.locator('[data-algo="wall"]').click();
+    await page.locator('#stepBtn').click();
+    await page.locator('#stepBtn').click();
+    await expect(page.locator('#hudSteps')).toHaveText('2');
+
+    // Start Guided Demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 1 / 5');
+    await expect(page.locator('#demoBtnLabel')).toHaveText('退出演示');
+
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    } else {
+      // Desktop: demoCard must not overlap controlPanel
+      const demoBox = await page.locator('#demoCard').boundingBox();
+      const panelBox = await page.locator('#controlPanel').boundingBox();
+      expect(demoBox).not.toBeNull();
+      expect(panelBox).not.toBeNull();
+      expect(demoBox.x + demoBox.width).toBeLessThanOrEqual(panelBox.x);
+    }
+
+    // Manual step forward pauses auto-play and advances through all 5 steps
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 2 / 5');
+    await expect(page.locator('#demoStatus')).toContainText('已暂停');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
+
+    // Step back to 3 then exit via close button -> restores pre-demo state (2 steps)
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
+
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudSteps')).toHaveText('2');
+    await expect(page.locator('[data-room="dining"]')).toHaveClass(/is-active/);
+    await expect(page.locator('[data-algo="wall"]')).toHaveClass(/is-active/);
+
+    // Verify user interaction takes over smoothly without restoring
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('[data-view="topdown"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-view="topdown"]')).toHaveClass(/is-active/);
+
+    expect(errors).toEqual([]);
   });
 });

@@ -3,100 +3,203 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>扫地机器人研究所 · KidsLab</title>
+  <title>🤖 扫地机器人研究所 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 </head>
-<body data-running="false">
+<body>
+  <canvas id="vacuumScene" class="scene-canvas" aria-label="3D 智能客厅扫地机器人实验台"></canvas>
+
+  <div id="nogl" class="nogl" hidden>
+    <div class="nogl__box">
+      <h2 data-t="noglTitle">当前浏览器暂不支持 WebGL 3D</h2>
+      <p data-t="noglBody">请使用最新版 Chrome、Edge 或 Safari 打开扫地机器人研究所。</p>
+    </div>
+  </div>
+
   <header class="bar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🤖</span> <span data-t="title">扫地机器人研究所</span></h1>
+    <div class="bar__left">
+      <a class="pill pill--back" id="backBtn" href="../../index.html" aria-label="返回平台">
+        ← <span class="back-word" data-t="back">返回平台</span>
+      </a>
+      <h1 class="bar__title">🤖 <span data-t="title">扫地机器人研究所</span></h1>
+    </div>
+
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button" aria-pressed="false">
+        <span id="demoBtnIcon" aria-hidden="true">▶</span>
+        <span id="demoBtnLabel" data-t="demoStart">完整演示</span>
+      </button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="切换声音" aria-pressed="false">🔇</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false" data-t="drawerBtn">操控台</button>
     </div>
   </header>
 
-  <main class="course">
-    <section class="brief card">
-      <div class="lab-stamp" aria-hidden="true"><small>TEST</small><strong id="missionNumber">01</strong></div>
-      <div class="brief__copy">
-        <p id="missionKicker">一号户型 · 空旷摄影棚</p>
-        <h2 id="missionTitle">谁能少走冤枉路？</h2>
-        <p id="missionText">地面很开阔。挑一颗策略芯片，启动后只能观察。</p>
+  <section class="hud" aria-label="扫地算法实时指标">
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudCoverage">覆盖率</span>
+      <b class="hud-chip__val" id="hudCoverage">0.9%</b>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudSteps">总步数</span>
+      <b class="hud-chip__val" id="hudSteps">0</b>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__lbl" data-t="hudRevisit">重复清扫率</span>
+      <b class="hud-chip__val" id="hudRevisit">0.0%</b>
+    </div>
+    <div class="hud-chip hud-chip--verdict is-ok" id="hudStatusChip">
+      <span class="hud-chip__lbl" data-t="hudBattery">剩余电量</span>
+      <b class="hud-chip__val" id="hudBattery">100%</b>
+    </div>
+  </section>
+
+  <aside class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <div class="demo-card__meta">
+        <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+        <span class="demo-card__status" id="demoStatus">自动播放中</span>
       </div>
-      <nav class="mission-nav" id="missionNav" aria-label="实验户型"></nav>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <h3 class="demo-card__title" id="demoTitle"></h3>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--what" data-t="demoWhat">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--how" data-t="demoHow">怎么玩</span>
+      <p id="demoHow"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-btn" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <button class="demo-btn demo-btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </aside>
+
+  <nav class="view-bar" aria-label="3D 相机视角">
+    <button class="view-btn is-active" data-view="overview" type="button" data-t="viewOverview">客厅全景</button>
+    <button class="view-btn" data-view="follow" type="button" data-t="viewFollow">机器人跟拍</button>
+    <button class="view-btn" data-view="topdown" type="button" data-t="viewTopdown">上帝热力图</button>
+    <button class="view-btn" data-view="lidar" type="button" data-t="viewLidar">雷达低视角</button>
+  </nav>
+
+  <div class="panel-backdrop" id="panelBackdrop" hidden></div>
+
+  <aside class="panel" id="controlPanel" aria-label="扫地机器人实验操控台">
+    <section class="card">
+      <h2 class="card__title" data-t="secRoom">1. 选择实验户型</h2>
+      <div class="seg seg--3" id="roomGroup">
+        <button class="seg__btn is-active" data-room="living" type="button">
+          <span class="seg__ico">🛋️</span>
+          <span data-t="roomLiving">标准客厅</span>
+        </button>
+        <button class="seg__btn" data-room="dining" type="button">
+          <span class="seg__ico">🪑</span>
+          <span data-t="roomDining">餐桌迷宫</span>
+        </button>
+        <button class="seg__btn" data-room="duplex" type="button">
+          <span class="seg__ico">🏠</span>
+          <span data-t="roomDuplex">双房隔断</span>
+        </button>
+      </div>
     </section>
 
-    <section class="lab">
-      <section class="stage card">
-        <div class="stage__top">
-          <p class="status" id="status" role="status" aria-live="polite">先给机器人装一颗策略芯片。</p>
-          <span class="live"><i></i><span data-t="live">实验待机</span></span>
-        </div>
-        <div class="floor-wrap">
-          <canvas id="roomCanvas" aria-label="扫地机器人实验场地"></canvas>
-          <div class="room-tag"><span data-t="roomCamera">ROOM CAM</span><b id="roomCode">OPEN-01</b></div>
-          <div class="dust-meter" aria-hidden="true"><i id="dustBar"></i></div>
-        </div>
-        <div class="metrics" aria-label="实验实时数据">
-          <div><span data-t="coverage">覆盖率</span><strong id="coverageValue">0<small>%</small></strong></div>
-          <div><span data-t="time">用时</span><strong id="timeValue">0<small>s</small></strong></div>
-          <div><span data-t="bumps">碰撞</span><strong id="bumpsValue">0<small>次</small></strong></div>
-        </div>
-      </section>
-
-      <aside class="console card">
-        <div class="console__head">
-          <div>
-            <p data-t="brainBay">ROBO BRAIN / 芯片舱</p>
-            <strong data-t="chooseChip">选择一种清扫规则</strong>
-          </div>
-          <span class="serial">RV-03</span>
-        </div>
-
-        <div class="strategy-grid" id="strategyGrid" role="group" aria-label="策略芯片">
-          <button class="strategy" type="button" data-strategy="random" aria-pressed="false">
-            <span aria-hidden="true">🎲</span><b data-t="randomName">随机转向</b><small data-t="randomRule">碰壁就换方向</small>
-          </button>
-          <button class="strategy" type="button" data-strategy="sweep" aria-pressed="false">
-            <span aria-hidden="true">↔</span><b data-t="sweepName">弓字清扫</b><small data-t="sweepRule">一行接一行</small>
-          </button>
-          <button class="strategy" type="button" data-strategy="wall" aria-pressed="false">
-            <span aria-hidden="true">🧱</span><b data-t="wallName">沿墙行走</b><small data-t="wallRule">贴住边界前进</small>
-          </button>
-        </div>
-
-        <div class="brain-note">
-          <span aria-hidden="true" id="brainIcon">?</span>
-          <p id="brainNote">规则很简单，结果要跑过才知道。</p>
-        </div>
-
-        <div class="result" id="result" hidden>
-          <span id="resultBadge">本轮记录</span>
-          <p id="resultText">还可以换一颗芯片再试。</p>
-        </div>
-
-        <div class="console__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">提示</span></button>
-          <button class="action" id="runBtn" type="button"><span aria-hidden="true">▶</span> <span data-t="run">启动测试</span></button>
-          <button class="action action--next" id="nextBtn" type="button" hidden><span data-t="next">下一户型</span> <span aria-hidden="true">→</span></button>
-        </div>
-      </aside>
+    <section class="card">
+      <h2 class="card__title" data-t="secAlgo">2. 装载清扫算法芯片</h2>
+      <div class="algo-grid" id="algoGroup">
+        <button class="algo-btn" data-algo="random" type="button">
+          <span class="algo-btn__ico">🎲</span>
+          <span class="algo-btn__name" data-t="algoRandom">随机碰撞</span>
+          <small class="algo-btn__desc" data-t="algoRandomHint">碰障乱转</small>
+        </button>
+        <button class="algo-btn" data-algo="wall" type="button">
+          <span class="algo-btn__ico">🧱</span>
+          <span class="algo-btn__name" data-t="algoWall">沿墙贴边</span>
+          <small class="algo-btn__desc" data-t="algoWallHint">紧贴边缘</small>
+        </button>
+        <button class="algo-btn is-active" data-algo="zigzag" type="button">
+          <span class="algo-btn__ico">〰️</span>
+          <span class="algo-btn__name" data-t="algoZigzag">弓字规律</span>
+          <small class="algo-btn__desc" data-t="algoZigzagHint">平行往返</small>
+        </button>
+        <button class="algo-btn" data-algo="smart" type="button">
+          <span class="algo-btn__ico">🧠</span>
+          <span class="algo-btn__name" data-t="algoSmart">智能建图</span>
+          <small class="algo-btn__desc" data-t="algoSmartHint">雷达+BFS</small>
+        </button>
+      </div>
     </section>
-  </main>
 
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="chip-crown" aria-hidden="true">♛</div>
-      <p data-t="finalKicker">三间房，三位冠军</p>
-      <h2 id="completeTitle" data-t="finalTitle">首席机器人策略师！</h2>
-      <p data-t="finalText">你发现了：算法不是越复杂越好，适合环境的规则才跑得漂亮。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">重新测试</button>
+    <section class="card">
+      <div class="card__head-row">
+        <h2 class="card__title" data-t="secRun">3. 仿真运行与倍速</h2>
+        <span class="status-pill" id="runStateBadge" data-t="stateReady">待机就绪</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn--primary" id="runBtn" type="button">▶ <span data-t="btnStart">开始清扫</span></button>
+        <button class="btn" id="stepBtn" type="button" data-t="btnStep">单步</button>
+        <button class="btn" id="resetBtn" type="button" data-t="btnReset">撒灰重置</button>
+      </div>
+      <div class="speed-row">
+        <span class="speed-row__lbl" data-t="speedLbl">仿真倍速</span>
+        <div class="speed-group" id="speedGroup">
+          <button class="speed-btn" data-speed="1" type="button">1×</button>
+          <button class="speed-btn is-active" data-speed="2" type="button">2×</button>
+          <button class="speed-btn" data-speed="4" type="button">4×</button>
+        </div>
+      </div>
     </section>
-  </div>
 
-  <script src="main.js"></script>
+    <section class="card">
+      <h2 class="card__title" data-t="secVisuals">4. 激光雷达与热力图</h2>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>📡 <span data-t="toggleLidar">激光雷达透视</span></span>
+          <input type="checkbox" id="lidarToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>🗺️ <span data-t="toggleHeatmap">覆盖热力图</span></span>
+          <input type="checkbox" id="heatmapToggle" checked />
+        </label>
+      </div>
+      <div class="legend" aria-label="热力图图例">
+        <span class="legend__item"><i class="dot dot--dust"></i><span data-t="legDust">未扫</span></span>
+        <span class="legend__item"><i class="dot dot--once"></i><span data-t="legOnce">1次</span></span>
+        <span class="legend__item"><i class="dot dot--twice"></i><span data-t="legTwice">2次</span></span>
+        <span class="legend__item"><i class="dot dot--multi"></i><span data-t="legMulti">3+次重复</span></span>
+      </div>
+    </section>
+
+    <section class="card card--insight">
+      <h2 class="card__title" data-t="secInsight">5. 算法实时观察</h2>
+      <p class="insight-text" id="insightText"></p>
+    </section>
+
+    <section class="card">
+      <div class="card__head-row">
+        <h2 class="card__title" data-t="secLogs">6. 算法成绩对比</h2>
+        <div class="log-actions">
+          <button class="mini-btn mini-btn--accent" id="recordBtn" type="button" data-t="btnRecord">记录成绩</button>
+          <button class="mini-btn" id="clearLogsBtn" type="button" data-t="btnClear">清空</button>
+        </div>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

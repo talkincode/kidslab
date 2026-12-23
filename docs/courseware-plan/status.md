@@ -144,7 +144,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 函数厨房 `function-kitchen`
 - [x] 二进制灯塔 `binary-lighthouse`
 - [x] 像素邮局 `pixel-post`
-- [x] 扫地机器人研究所 `vacuum-lab`
+- [x] 扫地机器人研究所 `vacuum-lab`（2026-12 升级为全屏 Three.js 3D 智能客厅激光雷达与路径规划实验台：标准客厅/餐桌迷宫/双房隔断 3 套户型、360° 青色激光雷达扫描光扇与碰撞光点、覆盖热力图与微尘吸入、随机碰撞/沿墙贴边/弓字规律/智能建图 BFS+自动回充 4 种算法、成绩横向对比 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 密码社 `cipher-club`
 - [x] 机器宠物学校 `robo-pet-school`
 - [x] 数据包骑士 `packet-knights`
