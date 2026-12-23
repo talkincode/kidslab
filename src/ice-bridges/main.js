@@ -1,717 +1,889 @@
-(() => {
-  'use strict';
+import {
+  BRIDGE_MAP,
+  BRIDGE_SLOTS,
+  DEFAULT_STATE,
+  EIGHTH_BRIDGES,
+  LEVELS,
+  NODES,
+  NODE_MAP,
+  computeGameStatus,
+  createSnapshot,
+  crossBridge,
+  findEulerianPath,
+  normalizeState,
+  resetRun,
+  selectLevel,
+  toggleEngineerBridge,
+  undoMove,
+} from './model.mjs';
+import { createIceBridgesScene } from './scene3d.js';
 
-  const I18N = {
-    zh: {
-      doc: '七桥滑冰 · KidsLab',
-      back: '返回平台',
-      title: '七桥滑冰',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      themeLabel: '切换主题',
-      missionsLabel: '滑冰任务',
-      lockedMission: '先完成上一块冰场',
-      missionLabel: (n, title) => `任务 ${n}：${title}`,
-      bridges: '冰桥',
-      hint: '轻提示',
-      next: '去下一块冰场',
-      wearGoggles: '戴上奇偶眼镜',
-      gogglesOn: '奇偶眼镜已开启',
-      judgeQuestion: '七桥地图能一笔滑完吗？',
-      possible: '能，继续试',
-      impossible: '不能，奇点太多',
-      routeGuide: '点击一块陆地出发，再逐块选择下一站。',
-      route: '路线',
-      undo: '退一步',
-      resetRoute: '重铺冰面',
-      repairGuide: '选一张施工单，再检查奇点有没有降到 0 或 2。',
-      repairDouble: '同时封两座北桥',
-      repairClose: '封掉城堡东桥',
-      repairAdd: '新建南北直桥',
-      testRepair: '让巡逻员试滑',
-      finalKicker: '三张冰图全部破解',
-      finalTitle: '你拿到了欧拉巡冰章！',
-      finalText: '你会先数奇点判断能不能一笔画，也能改一座桥，让无解的小镇重新通车。',
-      playAgain: '重新巡查三块冰场',
-      odd: '奇',
-      even: '偶',
-      degree: '度',
-      unknown: '待观察',
-      north: '北岸',
-      south: '南岸',
-      castle: '城堡岛',
-      east: '东岸',
-      aurora: '极光台',
-      pine: '松林',
-      harbor: '冰港',
-      market: '冬市',
-      mill: '风车坡',
-      act1Kicker: '旧城谜案 · 先判断',
-      act1Title: '七座桥，真的能每座只滑一次吗？',
-      act1Text: '桥滑过就会碎。先别急着出发，看看每块陆地接了几座桥。',
-      act1Desk: '数一数，哪些陆地亮红灯',
-      act1Lesson: '奇数点超过 2 个，不管从哪里出发都会被困住。',
-      act1Ready: '戴上奇偶眼镜，让每块陆地说出自己的桥数。',
-      act1NeedGoggles: '先看度数再判断。奇偶眼镜会把接桥数量标出来。',
-      act1Glasses: '四块陆地全亮红灯：度数 3、3、5、3，都是奇数。',
-      act1Wrong: '继续试也不会成功。四个奇点都想当路线的起点或终点，名额不够。',
-      act1Done: '判断正确！四个奇点超过了上限 2，所以七桥地图无解。',
-      act1Hint: '一条路线只有一个起点和一个终点；数数这里有几个奇数点。',
-      act2Kicker: '月光冰环 · 亲手滑',
-      act2Title: '这张地图没有奇点，把五座桥一笔滑完',
-      act2Text: '每块陆地都接两座桥。选任意起点，沿还没碎的桥继续滑。',
-      act2Desk: '把每座冰桥恰好滑一次',
-      act2Lesson: '0 个奇点会形成回路：从哪里出发，最后就回到哪里。',
-      act2Ready: '点一块陆地作为起点。走过的桥会裂开，不能再走第二次。',
-      act2Start: '出发！现在点击与这里直接相连的下一块陆地。',
-      act2NoBridge: '两块陆地之间没有桥。选一个真正相邻的下一站。',
-      act2UsedBridge: '这座桥已经碎了，不能走第二次。换一条还亮着的桥。',
-      act2Progress: (used, total) => `滑过 ${used}/${total} 座桥，路线还连着，继续！`,
-      act2Done: '漂亮的冰环！每座桥恰好一次，而且你回到了起点。',
-      act2Hint: '沿着外圈一直走，不要跳过陆地；最后一座桥会把你送回起点。',
-      act3Kicker: '市政抢修 · 改图',
-      act3Title: '只改一笔，让无解的七桥小镇重新通车',
-      act3Text: '施工会改变两端陆地的奇偶性。目标是把奇点数降到 0 或 2。',
-      act3Desk: '挑施工单，再用奇偶眼镜验收',
-      act3Lesson: '增减一座桥，会让它两端的度数同时变奇或变偶。',
-      act3Ready: '三张施工单里有两张可行。先选一张，再让巡逻员试滑。',
-      act3Selected: '施工预览完成。看看度数，再让巡逻员试滑。',
-      act3Wrong: '同时封两座相同方向的桥，奇偶性翻了两次又回到原样，仍有 4 个奇点。',
-      act3DoneClose: '抢修成功！封一座桥后只剩 2 个奇点，路线从一个奇点滑到另一个。',
-      act3DoneAdd: '新桥通车！新增一座桥后只剩 2 个奇点，小镇有了一笔路线。',
-      act3Hint: '只增减一座桥，会同时翻转两个端点的奇偶性；一次改一座最有用。',
+const STORAGE_KEY = 'kidslab.ice-bridges.v2';
+const DEMO_STEP_MS = 7500;
+
+const I18N = {
+  zh: {
+    back: '返回平台',
+    title: '七桥滑冰',
+    nogl: '当前环境不支持 WebGL 3D 渲染，仍可使用右侧控制面板体验欧拉图论与七桥一笔画验算。',
+    demoStart: '完整演示',
+    demoStop: '退出演示',
+    controls: '图论面板',
+    hudVerdict: '欧拉判定',
+    hudBridges: '已过桥梁',
+    hudOdd: '奇度顶点',
+    hudPos: '当前陆地',
+    tagWhat: '这是什么',
+    tagPlay: '怎么玩',
+    demoPrev: '← 上一步',
+    demoNext: '下一步 →',
+    demoFinish: '开始探索 ✓',
+    demoAutoHint: '自动演示中 · 拖拽或点击即接管',
+    demoPausedHint: '已暂停自动推进 · 点下一步继续',
+    viewOverview: '小镇全景',
+    viewTopdown: '图论俯视',
+    viewSkater: '桥面跟拍',
+    viewIsland: '中心岛低角',
+    secLevel: '❄️ 图论关卡与改造',
+    lvClassic: '经典七桥',
+    lvClassicSub: '4 奇点 · 无解',
+    lvEighth: '新建第 8 桥',
+    lvEighthSub: '2 奇点 · 通路',
+    lvCircuit: '完美欧拉回路',
+    lvCircuitSub: '0 奇点 · 闭环',
+    lvEngineer: '桥梁工程师',
+    lvEngineerSub: '自由增删桥梁',
+    secSkate: '⛸️ 滑行与下一步桥梁',
+    click3dHint: '可直接点击 3D 场景中的金色发光拱桥，或点下方按钮滑过：',
+    btnUndo: '↩ 撤销一步',
+    btnReset: '🔄 重新开始',
+    btnAutoSolve: '✨ 自动演示欧拉路径',
+    btnAutoPlaying: '⏹ 停止自动滑行',
+    startLabel: '更换出发陆地：',
+    nodeN: '北岸',
+    nodeC: '中心岛',
+    nodeS: '南岸',
+    nodeE: '东岛',
+    secEngineer: '🛠️ 桥梁工程师 · 建造 / 拆除',
+    engineerHint: '点击任意桥位建造或拆除 3D 拱桥，观察奇点数如何跳变：',
+    toggleXray: '🔎 欧拉图论透视（顶点与边）',
+    toggleXrayDesc: '在 3D 小镇上空叠加发光顶点圆盘、度数徽章与边弧线',
+    secDiag: '🔬 欧拉定理诊断',
+    secLogs: '📒 图论探索记录',
+    btnSaveLog: '+ 记录快照',
+    logEmpty: '还没有记录，滑行或改桥后点击右上角“+ 记录快照”。',
+  },
+  en: {
+    back: 'Platform',
+    title: 'Seven Bridges on Ice',
+    nogl: 'WebGL 3D is unavailable here; you can still explore Euler graph theory using the panel.',
+    demoStart: 'Guided Demo',
+    demoStop: 'Exit Demo',
+    controls: 'Graph Panel',
+    hudVerdict: 'Euler Verdict',
+    hudBridges: 'Bridges',
+    hudOdd: 'Odd Vertices',
+    hudPos: 'Skater At',
+    tagWhat: 'What is this',
+    tagPlay: 'How to play',
+    demoPrev: '← Prev',
+    demoNext: 'Next →',
+    demoFinish: 'Explore ✓',
+    demoAutoHint: 'Auto-playing · Interact to take over',
+    demoPausedHint: 'Paused · Click Next to continue',
+    viewOverview: 'Town View',
+    viewTopdown: 'Graph Top',
+    viewSkater: 'Skater Cam',
+    viewIsland: 'Island Low',
+    secLevel: '❄️ Graph Levels & Builder',
+    lvClassic: 'Classic 7 Bridges',
+    lvClassicSub: '4 odd · impossible',
+    lvEighth: 'Build 8th Bridge',
+    lvEighthSub: '2 odd · Euler trail',
+    lvCircuit: 'Euler Circuit',
+    lvCircuitSub: '0 odd · closed loop',
+    lvEngineer: 'Bridge Engineer',
+    lvEngineerSub: 'Add/remove bridges',
+    secSkate: '⛸️ Skate & Next Bridges',
+    click3dHint: 'Click any glowing golden 3D arch bridge, or pick a button below:',
+    btnUndo: '↩ Undo',
+    btnReset: '🔄 Restart',
+    btnAutoSolve: '✨ Auto-Play Euler Path',
+    btnAutoPlaying: '⏹ Stop Auto-Skate',
+    startLabel: 'Change Starting Land:',
+    nodeN: 'North',
+    nodeC: 'Center',
+    nodeS: 'South',
+    nodeE: 'East',
+    secEngineer: '🛠️ Bridge Engineer · Build / Remove',
+    engineerHint: 'Toggle any bridge slot to rebuild or demolish it and watch odd vertices change:',
+    toggleXray: '🔎 Euler Graph X-Ray (Vertices & Edges)',
+    toggleXrayDesc: 'Overlay glowing vertex discs, odd/even degree badges, and edge arcs above the town',
+    secDiag: '🔬 Euler Theorem Diagnosis',
+    secLogs: '📒 Graph Lab Notes',
+    btnSaveLog: '+ Save Snapshot',
+    logEmpty: 'No snapshots yet. Skate or edit bridges and click "+ Save Snapshot".',
+  },
+};
+
+const DEMO_STEPS = [
+  {
+    view: 'overview',
+    setup: () => ({
+      level: 'classic',
+      activeBridges: [...LEVELS.classic.bridges],
+      startNode: 'C',
+      crossedBridges: [],
+      graphXray: false,
+    }),
+    title: { zh: '1. 1736 哥尼斯堡冬日七桥谜题', en: '1. The 1736 Königsberg Seven-Bridge Puzzle' },
+    what: {
+      zh: '冰封的普列戈利亚河把小镇分成北岸、南岸、中心岛、东岛 4 块陆地，由 7 座石拱桥与木拱桥相连。',
+      en: 'The frozen Pregel River divides Königsberg into 4 landmasses connected by 7 arch bridges.',
     },
-    en: {
-      doc: 'Seven Bridges on Ice · KidsLab',
-      back: 'Back to platform',
-      title: 'Seven Bridges on Ice',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      themeLabel: 'Switch theme',
-      missionsLabel: 'Skating missions',
-      lockedMission: 'Finish the previous rink first',
-      missionLabel: (n, title) => `Mission ${n}: ${title}`,
-      bridges: 'Bridges',
-      hint: 'Small hint',
-      next: 'Next rink',
-      wearGoggles: 'Wear the odd-even goggles',
-      gogglesOn: 'Odd-even goggles are on',
-      judgeQuestion: 'Can the seven-bridge map be skated in one stroke?',
-      possible: 'Yes, keep trying',
-      impossible: 'No, too many odd points',
-      routeGuide: 'Tap one land to start, then choose each next stop.',
-      route: 'Route',
-      undo: 'Undo one',
-      resetRoute: 'Refreeze',
-      repairGuide: 'Choose a work order, then check whether odd points fall to 0 or 2.',
-      repairDouble: 'Close both north bridges',
-      repairClose: 'Close the castle-east bridge',
-      repairAdd: 'Build a north-south bridge',
-      testRepair: 'Send the patrol skater',
-      finalKicker: 'ALL THREE ICE MAPS SOLVED',
-      finalTitle: 'You earned the Euler Ice Patrol badge!',
-      finalText: 'You can count odd points before attempting a one-stroke route, then change one bridge to rescue an impossible town.',
-      playAgain: 'Patrol all three rinks again',
-      odd: 'Odd',
-      even: 'Even',
-      degree: 'degree',
-      unknown: 'Hidden',
-      north: 'North',
-      south: 'South',
-      castle: 'Castle',
-      east: 'East',
-      aurora: 'Aurora',
-      pine: 'Pines',
-      harbor: 'Ice Harbor',
-      market: 'Winter Market',
-      mill: 'Windmill',
-      act1Kicker: 'OLD TOWN CASE · JUDGE FIRST',
-      act1Title: 'Can You Skate All Seven Bridges Once?',
-      act1Text: 'A bridge cracks after one crossing. Before starting, count how many bridges touch each land.',
-      act1Desk: 'Find which lands light up red',
-      act1Lesson: 'More than 2 odd points makes a one-stroke route impossible.',
-      act1Ready: 'Wear the odd-even goggles so every land reveals its bridge count.',
-      act1NeedGoggles: 'Check the degrees first. The goggles reveal how many bridges touch each land.',
-      act1Glasses: 'All four lands glow red: degrees 3, 3, 5, and 3 are all odd.',
-      act1Wrong: 'More attempts cannot fix it. Four odd points all demand start-or-finish jobs, but a route has only two.',
-      act1Done: 'Correct! Four odd points exceed the limit of 2, so the seven-bridge map is impossible.',
-      act1Hint: 'One route has one start and one finish. Count how many odd points want those two jobs.',
-      act2Kicker: 'MOONLIT RING · SKATE IT',
-      act2Title: 'Skate All Five Bridges in One Stroke',
-      act2Text: 'Every land touches two bridges. Choose any start and keep taking unbroken bridges.',
-      act2Desk: 'Cross every ice bridge exactly once',
-      act2Lesson: 'Zero odd points makes a circuit: wherever you start, you finish there.',
-      act2Ready: 'Tap any land to start. A crossed bridge cracks and cannot be used twice.',
-      act2Start: 'Go! Now tap a directly connected next land.',
-      act2NoBridge: 'Those lands have no bridge between them. Choose a truly adjacent stop.',
-      act2UsedBridge: 'That bridge is already cracked. Choose one that is still bright.',
-      act2Progress: (used, total) => `${used}/${total} bridges crossed and the route is still connected. Keep going!`,
-      act2Done: 'A perfect ice circuit! Every bridge exactly once, and you returned to your start.',
-      act2Hint: 'Keep following the outer ring without skipping a land. The last bridge returns you to the start.',
-      act3Kicker: 'PUBLIC WORKS · CHANGE THE GRAPH',
-      act3Title: 'Change One Bridge to Reopen the Town',
-      act3Text: 'Construction flips the parity at both ends. Reduce the odd-point count to 0 or 2.',
-      act3Desk: 'Choose a work order and inspect it',
-      act3Lesson: 'Adding or removing one bridge flips both endpoint degrees between odd and even.',
-      act3Ready: 'Two of the three work orders succeed. Pick one, then send the patrol skater.',
-      act3Selected: 'Construction preview ready. Check the degrees, then send the patrol skater.',
-      act3Wrong: 'Closing two parallel bridges flips parity twice, returning it to where it began: still 4 odd points.',
-      act3DoneClose: 'Repair complete! Closing one bridge leaves 2 odd points, so a route runs from one odd point to the other.',
-      act3DoneAdd: 'New bridge open! Adding one bridge leaves 2 odd points, so the town now has a one-stroke route.',
-      act3Hint: 'Changing one bridge flips two endpoints once. A one-bridge change is more useful than changing the same pair twice.',
+    play: {
+      zh: '规则很简单：每座桥只能滑一次，能否一笔画走完所有 7 座桥？先看看滑冰小人怎么尝试！',
+      en: 'Rule: cross each bridge exactly once. Can you skate all 7 bridges in one stroke? Watch what happens!',
     },
-  };
+  },
+  {
+    view: 'skater',
+    setup: () => ({
+      level: 'classic',
+      activeBridges: [...LEVELS.classic.bridges],
+      startNode: 'C',
+      crossedBridges: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'],
+      graphXray: false,
+    }),
+    title: { zh: '2. 亲自滑滑看：为什么总会卡在 6 / 7？', en: '2. Why Do You Always Get Stuck at 6 / 7?' },
+    what: {
+      zh: '滑冰小人已经滑过 6 座冰蓝锁定的桥，但停在北岸后四面无桥可走，只剩 7 号孤桥够不着！',
+      en: 'After crossing 6 bridges, the skater is trapped on the North Bank with Bridge #7 unreachable!',
+    },
+    play: {
+      zh: '无论换哪块陆地出发，七桥都一定会剩桥卡住——这并非运气不好，而是有严格的数学原因。',
+      en: 'No matter where you start, you always get stuck. It is not bad luck—it is pure mathematics.',
+    },
+  },
+  {
+    view: 'topdown',
+    setup: () => ({
+      level: 'classic',
+      activeBridges: [...LEVELS.classic.bridges],
+      startNode: 'C',
+      crossedBridges: [],
+      graphXray: true,
+    }),
+    title: { zh: '3. 欧拉图论透视：揭开“奇度顶点”的秘密', en: '3. Graph X-Ray: The Secret of Odd Vertices' },
+    what: {
+      zh: '欧拉把陆地抽象为“顶点”、桥抽象为“边”。看空中 4 个橙色奇点（度数 3、3、5、3）！每次“进岛+出岛”消耗 2 座桥，因此中间陆地必须是偶数度。',
+      en: 'Euler abstracted lands as vertices and bridges as edges. Entering + leaving uses 2 bridges, so middle vertices must have even degree—yet all 4 here are odd (3, 3, 5, 3)!',
+    },
+    play: {
+      zh: '一条路线最多只有 1 个起点和 1 个终点可以是奇点，所以超过 2 个奇点必然无解！',
+      en: 'A path has at most 2 endpoints, so more than 2 odd vertices makes one-stroke skating impossible!',
+    },
+  },
+  {
+    view: 'overview',
+    setup: () => {
+      const sol = findEulerianPath(EIGHTH_BRIDGES, 'S');
+      return {
+        level: 'eighth-bridge',
+        activeBridges: [...EIGHTH_BRIDGES],
+        startNode: sol.startNode || 'S',
+        crossedBridges: sol.bridgeOrder,
+        graphXray: true,
+      };
+    },
+    title: { zh: '4. 新建第 8 座桥：奇点减到 2 个，一笔画通关！', en: '4. Build Bridge #8: Down to 2 Odd Vertices!' },
+    what: {
+      zh: '在北岸与中心岛间新建 8 号桥后，两者度数变成 4 和 6（翡翠绿偶点），全场只剩南岸和东岛 2 个奇点！',
+      en: 'Adding Bridge #8 makes North (4) and Center (6) even (green), leaving only 2 odd vertices (South & East)!',
+    },
+    play: {
+      zh: '只要从其中一个奇点出发，就能在另一个奇点结束，一笔画优雅滑完全部 8 座桥（欧拉通路）！',
+      en: 'Start at one odd vertex and finish at the other to skate all 8 bridges in one stroke (Euler trail)!',
+    },
+  },
+  {
+    view: 'overview',
+    setup: () => ({
+      level: 'euler-circuit',
+      activeBridges: [...LEVELS['euler-circuit'].bridges],
+      startNode: 'C',
+      crossedBridges: [],
+      graphXray: true,
+    }),
+    title: { zh: '5. 完美欧拉回路与桥梁工程师交给你！', en: '5. Perfect Euler Circuit & Bridge Engineer!' },
+    what: {
+      zh: '当 4 块陆地全是偶数度（0 个奇点）时，从任意陆地出发都能滑完所有桥并回到起点（欧拉回路）。',
+      en: 'When all 4 landmasses have even degree (0 odd vertices), you can start anywhere and loop back home!',
+    },
+    play: {
+      zh: '直接点击 3D 金色拱桥开滑，或切到“桥梁工程师”自由修桥拆桥、点“✨ 自动演示欧拉路径”看小人一气呵成！',
+      en: 'Click golden 3D bridges to skate, or switch to Bridge Engineer to build/demolish bridges & auto-play!',
+    },
+  },
+];
 
-  const SAVE_KEY = 'kidslab.ice-bridges';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const MISSIONS = [
-    { kicker: 'act1Kicker', title: 'act1Title', text: 'act1Text', desk: 'act1Desk', lesson: 'act1Lesson', icon: '4' },
-    { kicker: 'act2Kicker', title: 'act2Title', text: 'act2Text', desk: 'act2Desk', lesson: 'act2Lesson', icon: '0' },
-    { kicker: 'act3Kicker', title: 'act3Title', text: 'act3Text', desk: 'act3Desk', lesson: 'act3Lesson', icon: '±1' },
-  ];
+// Web Audio procedural winter sounds (muted by default)
+let audioCtx = null;
+let soundEnabled = false;
 
-  const OLD_TOWN_NODES = [
-    { id: 'north', x: 31, y: 18, tilt: '-4deg' },
-    { id: 'south', x: 30, y: 82, tilt: '3deg' },
-    { id: 'castle', x: 48, y: 50, tilt: '-2deg' },
-    { id: 'east', x: 79, y: 50, tilt: '4deg' },
-  ];
-  const OLD_TOWN_EDGES = [
-    { id: 'nc1', a: 'north', b: 'castle', curve: -13 },
-    { id: 'nc2', a: 'north', b: 'castle', curve: 13 },
-    { id: 'sc1', a: 'south', b: 'castle', curve: -13 },
-    { id: 'sc2', a: 'south', b: 'castle', curve: 13 },
-    { id: 'ne', a: 'north', b: 'east', curve: -9 },
-    { id: 'se', a: 'south', b: 'east', curve: 9 },
-    { id: 'ce', a: 'castle', b: 'east', curve: 0 },
-  ];
-  const RING_NODES = [
-    { id: 'aurora', x: 50, y: 14, tilt: '-2deg' },
-    { id: 'pine', x: 82, y: 38, tilt: '4deg' },
-    { id: 'harbor', x: 70, y: 80, tilt: '-4deg' },
-    { id: 'market', x: 30, y: 80, tilt: '3deg' },
-    { id: 'mill', x: 18, y: 38, tilt: '-4deg' },
-  ];
-  const RING_EDGES = [
-    { id: 'ap', a: 'aurora', b: 'pine', curve: 6 },
-    { id: 'ph', a: 'pine', b: 'harbor', curve: 5 },
-    { id: 'hm', a: 'harbor', b: 'market', curve: 5 },
-    { id: 'mw', a: 'market', b: 'mill', curve: 5 },
-    { id: 'wa', a: 'mill', b: 'aurora', curve: 6 },
-  ];
-
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    course: $('.course'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    riverMap: $('#riverMap'),
-    nodes: $('#nodesLayer'),
-    skater: $('#skater'),
-    degreeStrip: $('#degreeStrip'),
-    usedCount: $('#usedCount'),
-    edgeCount: $('#edgeCount'),
-    deskKicker: $('#deskKicker'),
-    deskTitle: $('#deskTitle'),
-    judgePanel: $('#judgePanel'),
-    routePanel: $('#routePanel'),
-    repairPanel: $('#repairPanel'),
-    goggles: $('#gogglesBtn'),
-    routeText: $('#routeText'),
-    undo: $('#undoBtn'),
-    resetRoute: $('#resetRouteBtn'),
-    testRepair: $('#testRepairBtn'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    hint: $('#hintBtn'),
-    next: $('#nextBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
-
-  let t = (key) => key;
-  let language = 'zh';
-  let missionIndex = 0;
-  let unlocked = 0;
-  let completed = new Set();
-  let gogglesOn = false;
-  let routeNodes = [];
-  let usedEdges = [];
-  let repairChoice = '';
-  let statusMessage = { key: 'act1Ready', tone: '', args: [] };
-
+function playTone(type) {
+  if (!soundEnabled) return;
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
-    completed = new Set(Array.isArray(saved.completed)
-      ? saved.completed.filter((value) => Number.isInteger(value) && value >= 0 && value <= 2)
-      : []);
-  } catch {
-    unlocked = 0;
-    completed = new Set();
-  }
-  let restoreCompletion = completed.has(2);
-  if (restoreCompletion) {
-    missionIndex = 2;
-    repairChoice = 'close-one';
-    statusMessage = { key: 'act3DoneClose', tone: 'good', args: [] };
-  }
-
-  class SoundEngine {
-    constructor() {
-      try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); }
-      catch { this.muted = false; }
-      this.context = null;
-      this.sources = new Set();
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    if (type === 'skate') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } else if (type === 'win') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.1);
+      osc.frequency.setValueAtTime(783.99, now + 0.2);
+      osc.frequency.setValueAtTime(1046.5, now + 0.3);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.start(now);
+      osc.stop(now + 0.58);
+    } else if (type === 'stuck') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.22);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.12);
     }
+  } catch { /* ignore */ }
+}
 
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
+const els = {
+  scene: document.getElementById('iceScene'),
+  nogl: document.getElementById('nogl'),
+  demoBtn: document.getElementById('demoBtn'),
+  soundBtn: document.getElementById('soundBtn'),
+  themeBtn: document.getElementById('themeBtn'),
+  langBtn: document.getElementById('langBtn'),
+  panelToggleBtn: document.getElementById('panelToggleBtn'),
+  controlPanel: document.getElementById('controlPanel'),
+  hudVerdictChip: document.getElementById('hudVerdictChip'),
+  hudVerdict: document.getElementById('hudVerdict'),
+  hudBridges: document.getElementById('hudBridges'),
+  hudOdd: document.getElementById('hudOdd'),
+  hudPos: document.getElementById('hudPos'),
+  demoCard: document.getElementById('demoCard'),
+  demoBadge: document.getElementById('demoBadge'),
+  demoBar: document.getElementById('demoBar'),
+  demoTitle: document.getElementById('demoTitle'),
+  demoWhat: document.getElementById('demoWhat'),
+  demoPlay: document.getElementById('demoPlay'),
+  demoHint: document.getElementById('demoHint'),
+  demoPrevBtn: document.getElementById('demoPrevBtn'),
+  demoNextBtn: document.getElementById('demoNextBtn'),
+  demoCloseBtn: document.getElementById('demoCloseBtn'),
+  levelSub: document.getElementById('levelSub'),
+  phaseTag: document.getElementById('phaseTag'),
+  nextMovesList: document.getElementById('nextMovesList'),
+  undoBtn: document.getElementById('undoBtn'),
+  resetBtn: document.getElementById('resetBtn'),
+  autoSolveBtn: document.getElementById('autoSolveBtn'),
+  engineerCard: document.getElementById('engineerCard'),
+  engineerCount: document.getElementById('engineerCount'),
+  engineerGrid: document.getElementById('engineerGrid'),
+  toggleXray: document.getElementById('toggleXray'),
+  degreeGrid: document.getElementById('degreeGrid'),
+  diagCard: document.getElementById('diagCard'),
+  diagTag: document.getElementById('diagTag'),
+  diagText: document.getElementById('diagText'),
+  logCount: document.getElementById('logCount'),
+  saveLogBtn: document.getElementById('saveLogBtn'),
+  logList: document.getElementById('logList'),
+};
+
+let state = normalizeState(DEFAULT_STATE);
+let logs = [];
+let lang = (() => { try { return localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh'; } catch { return 'zh'; } })();
+let theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+let currentView = 'overview';
+let panelOpen = false;
+let scene3d = null;
+
+// Auto-play Euler path timer
+let autoTimer = 0;
+let autoQueue = [];
+
+// Guided demo state
+let demoActive = false;
+let demoStep = 0;
+let demoPaused = false;
+let demoTimer = 0;
+let demoRaf1 = 0;
+let demoRaf2 = 0;
+let preDemoSnapshot = null;
+
+function t(key) {
+  return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key;
+}
+
+function nodeLabel(id) {
+  const n = NODE_MAP[id];
+  return n ? (lang === 'en' ? n.en : n.zh) : id;
+}
+
+function nodeShort(id) {
+  const n = NODE_MAP[id];
+  return n ? (lang === 'en' ? n.shortEn : n.shortZh) : id;
+}
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.state) state = normalizeState(parsed.state);
+      if (Array.isArray(parsed.logs)) logs = parsed.logs.slice(0, 12);
     }
+  } catch { /* ignore */ }
+}
 
-    tone(frequency, duration, volume, type = 'sine', delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      this.sources.add(oscillator);
-      oscillator.addEventListener('ended', () => this.sources.delete(oscillator), { once: true });
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
+function persist() {
+  if (demoActive) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, logs }));
+  } catch { /* ignore */ }
+}
 
-    reveal() {
-      [260, 330, 410, 520].forEach((frequency, index) =>
-        this.tone(frequency, 0.15, 0.018, 'triangle', index * 0.045));
-    }
+function stopAutoPlay() {
+  if (autoTimer) {
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+  }
+  autoQueue = [];
+}
 
-    skate() {
-      this.tone(260, 0.09, 0.018, 'sine');
-      this.tone(390, 0.11, 0.014, 'triangle', 0.04);
-    }
+function clearDemoTimers() {
+  if (demoTimer) { clearTimeout(demoTimer); demoTimer = 0; }
+  if (demoRaf1) { cancelAnimationFrame(demoRaf1); demoRaf1 = 0; }
+  if (demoRaf2) { cancelAnimationFrame(demoRaf2); demoRaf2 = 0; }
+}
 
-    correct() {
-      [392, 523, 659].forEach((frequency, index) =>
-        this.tone(frequency, 0.2, 0.024, 'triangle', index * 0.055));
-    }
+function handoverDemo() {
+  if (!demoActive) return;
+  clearDemoTimers();
+  demoActive = false;
+  demoPaused = false;
+  preDemoSnapshot = null;
+  renderDemoCard();
+}
 
-    error() {
-      this.tone(155, 0.15, 0.027, 'sawtooth');
-      this.tone(108, 0.2, 0.021, 'sawtooth', 0.07);
-    }
+function renderI18nStatic() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.getAttribute('data-t');
+    if (key) el.textContent = t(key);
+  });
+  els.langBtn.textContent = lang === 'zh' ? 'EN' : '中文';
+  els.themeBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  els.soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+  els.soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+}
 
-    finale() {
-      [330, 440, 554, 659, 880].forEach((frequency, index) =>
-        this.tone(frequency, 0.32, 0.026, 'triangle', index * 0.07));
-    }
+function renderPanelDrawer() {
+  els.controlPanel.classList.toggle('is-open', panelOpen);
+  els.panelToggleBtn.setAttribute('aria-expanded', String(panelOpen));
+}
 
-    setMuted(value) {
-      this.muted = value;
-      try { localStorage.setItem(SOUND_KEY, value ? '1' : '0'); } catch {}
-      if (value && this.context) {
-        this.sources.forEach((source) => {
-          try { source.stop(); } catch {}
-        });
-        this.sources.clear();
-      }
+function renderAll(animateBridgeId = null, prevNodeId = null) {
+  const status = computeGameStatus(state);
+  const a = status.analysis;
+
+  // HUD
+  let verdictText = '';
+  let verdictClass = 'is-bad';
+  if (a.solvability === 'circuit') {
+    verdictText = lang === 'en' ? 'Euler Circuit (0 Odd)' : '0 奇点 · 欧拉回路';
+    verdictClass = 'is-ok';
+  } else if (a.solvability === 'trail') {
+    verdictText = lang === 'en' ? 'Euler Trail (2 Odd)' : '2 奇点 · 欧拉通路';
+    verdictClass = 'is-warn';
+  } else if (a.solvability === 'disconnected') {
+    verdictText = lang === 'en' ? 'Disconnected Graph' : '图不连通 · 无解';
+    verdictClass = 'is-bad';
+  } else if (a.solvability === 'empty') {
+    verdictText = lang === 'en' ? 'No Bridges Yet' : '暂无桥梁';
+    verdictClass = 'is-warn';
+  } else {
+    verdictText = lang === 'en' ? (a.oddCount + ' Odd · Impossible') : (a.oddCount + ' 奇点 · 无解');
+    verdictClass = 'is-bad';
+  }
+
+  els.hudVerdict.textContent = verdictText;
+  els.hudVerdictChip.classList.remove('is-ok', 'is-warn', 'is-bad');
+  els.hudVerdictChip.classList.add(verdictClass);
+  els.hudBridges.textContent = status.crossed + ' / ' + status.total;
+  els.hudOdd.textContent = lang === 'en' ? String(a.oddCount) : (a.oddCount + ' 个');
+  els.hudPos.textContent = nodeLabel(state.currentNode);
+
+  // Level buttons
+  const lv = LEVELS[state.level];
+  els.levelSub.textContent = lang === 'en' ? lv.subEn : lv.subZh;
+  document.querySelectorAll('[data-level]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-level') === state.level);
+  });
+
+  // Phase tag
+  const phaseLabels = {
+    ready: lang === 'en' ? 'Ready to skate' : '等待出发',
+    skating: lang === 'en' ? 'Skating...' : '滑行中',
+    stuck: lang === 'en' ? 'Dead end!' : '卡住无路！',
+    complete: status.returnedToStart
+      ? (lang === 'en' ? 'Circuit Complete!' : '欧拉回路通关！')
+      : (lang === 'en' ? 'Trail Complete!' : '欧拉通路通关！'),
+    empty: lang === 'en' ? 'Build bridges first' : '请先建桥',
+  };
+  els.phaseTag.textContent = phaseLabels[status.phase] || '';
+
+  // Next available bridge moves
+  els.nextMovesList.innerHTML = '';
+  if (status.phase === 'complete') {
+    const div = document.createElement('div');
+    div.className = 'moves-empty is-complete';
+    div.textContent = status.returnedToStart
+      ? (lang === 'en' ? '🎉 All bridges crossed & back at start!' : '🎉 完美！走完所有桥并优雅回到起点！')
+      : (lang === 'en' ? '🎉 All bridges crossed in one stroke!' : '🎉 太棒了！一笔画走完所有桥梁！');
+    els.nextMovesList.appendChild(div);
+  } else if (status.availableMoves.length === 0) {
+    const div = document.createElement('div');
+    div.className = 'moves-empty';
+    div.textContent = status.total === 0
+      ? (lang === 'en' ? 'No bridges built yet.' : '当前还没有建造桥梁。')
+      : (lang === 'en'
+          ? ('❄️ Dead end at ' + nodeLabel(state.currentNode) + '! ' + status.remaining + ' bridge(s) left.')
+          : ('❄️ 在' + nodeLabel(state.currentNode) + '陷入死路！还剩 ' + status.remaining + ' 座桥未走。'));
+    els.nextMovesList.appendChild(div);
+  } else {
+    for (const move of status.availableMoves) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'move-btn';
+      btn.setAttribute('data-move-bridge', move.bridgeId);
+      btn.textContent = (lang === 'en' ? ('#' + move.num + ' → ' + nodeLabel(move.to)) : (move.num + '号桥 → ' + nodeLabel(move.to)));
+      btn.addEventListener('click', () => handleCrossBridge(move.bridgeId));
+      els.nextMovesList.appendChild(btn);
     }
   }
 
-  const sound = new SoundEngine();
+  els.undoBtn.disabled = state.crossedBridges.length === 0;
+  els.resetBtn.disabled = state.crossedBridges.length === 0 && !autoTimer;
 
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] }));
-    } catch {}
-  }
+  const canAuto = a.solvability === 'circuit' || a.solvability === 'trail';
+  els.autoSolveBtn.disabled = !canAuto && !autoTimer;
+  els.autoSolveBtn.textContent = autoTimer ? t('btnAutoPlaying') : t('btnAutoSolve');
 
-  function text(key, ...args) {
-    const value = t(key);
-    return typeof value === 'function' ? value(...args) : value;
-  }
+  // Start node buttons
+  document.querySelectorAll('[data-start]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-start') === state.startNode);
+  });
 
-  function setStatus(key, tone = '', ...args) {
-    statusMessage = { key, tone, args };
-    el.status.textContent = text(key, ...args);
-    el.status.className = tone || '';
-  }
-
-  function currentGraph() {
-    if (missionIndex === 1) return { nodes: RING_NODES, edges: RING_EDGES };
-    let edges = OLD_TOWN_EDGES.map((edge) => ({ ...edge }));
-    if (missionIndex === 2) {
-      if (repairChoice === 'close-one') {
-        edges = edges.map((edge) => edge.id === 'ce' ? { ...edge, closed: true } : edge);
-      } else if (repairChoice === 'double') {
-        edges = edges.map((edge) => ['nc1', 'nc2'].includes(edge.id) ? { ...edge, closed: true } : edge);
-      } else if (repairChoice === 'add-one') {
-        edges.push({ id: 'ns-new', a: 'north', b: 'south', curve: 30, added: true });
-      }
+  // Bridge Engineer Card
+  const isEngineer = state.level === 'engineer';
+  els.engineerCard.hidden = !isEngineer;
+  if (isEngineer) {
+    els.engineerCount.textContent = lang === 'en' ? (a.bridgeCount + ' / 10 built') : (a.bridgeCount + ' / 10 座');
+    const activeSet = new Set(state.activeBridges);
+    els.engineerGrid.innerHTML = '';
+    for (const slot of BRIDGE_SLOTS) {
+      const built = activeSet.has(slot.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'eng-btn' + (built ? ' is-built' : '');
+      btn.setAttribute('data-toggle-bridge', slot.id);
+      btn.innerHTML = '<span>' + (built ? '✅ ' : '➕ ') + '#' + slot.num + '</span><span class="eng-btn__pair">' + nodeShort(slot.a) + '-' + nodeShort(slot.b) + '</span>';
+      btn.addEventListener('click', () => handleToggleBridge(slot.id));
+      els.engineerGrid.appendChild(btn);
     }
-    return { nodes: OLD_TOWN_NODES, edges };
   }
 
-  function activeEdges(graph = currentGraph()) {
-    return graph.edges.filter((edge) => !edge.closed);
+  // Graph X-Ray toggle & Degree pills
+  els.toggleXray.checked = Boolean(state.graphXray);
+  els.degreeGrid.innerHTML = '';
+  for (const node of NODES) {
+    const deg = a.degrees[node.id];
+    const isOdd = deg % 2 === 1;
+    const pill = document.createElement('div');
+    pill.className = 'deg-pill ' + (deg === 0 ? 'is-zero' : isOdd ? 'is-odd' : 'is-even');
+    const tag = deg === 0 ? (lang === 'en' ? '0' : '度 0') : isOdd ? (lang === 'en' ? ('D' + deg + ' Odd') : ('度 ' + deg + ' · 奇')) : (lang === 'en' ? ('D' + deg + ' Even') : ('度 ' + deg + ' · 偶'));
+    pill.innerHTML = '<span>' + nodeLabel(node.id) + '</span><span>' + tag + '</span>';
+    els.degreeGrid.appendChild(pill);
   }
 
-  function degrees(graph = currentGraph()) {
-    const counts = Object.fromEntries(graph.nodes.map((node) => [node.id, 0]));
-    activeEdges(graph).forEach((edge) => {
-      counts[edge.a] += 1;
-      counts[edge.b] += 1;
-    });
-    return counts;
+  // Euler Theorem Diagnosis
+  els.diagCard.classList.remove('is-ok', 'is-warn', 'is-bad');
+  els.diagCard.classList.add(verdictClass);
+  els.diagTag.textContent = verdictText;
+  if (a.solvability === 'circuit') {
+    els.diagText.textContent = lang === 'en'
+      ? 'Every active landmass has EVEN degree (0 odd vertices). Every visit enters and exits in pairs, so you can start on ANY land, cross all ' + a.bridgeCount + ' bridges once, and return to the start!'
+      : '所有含桥陆地都是偶数度（0 个奇点）！每次进岛与出岛恰好成对消耗 2 座桥，从任意陆地出发都能不重复走完 ' + a.bridgeCount + ' 座桥并回到起点。';
+  } else if (a.solvability === 'trail') {
+    const oddNames = a.oddNodes.map(nodeLabel).join(lang === 'en' ? ' & ' : '、');
+    const warnWrong = status.wrongTrailStart
+      ? (lang === 'en' ? ' Tip: You started on an EVEN vertex—switch start to ' + oddNames + '!' : ' 提示：当前起点是偶点，请换到奇点（' + oddNames + '）出发才能通关！')
+      : '';
+    els.diagText.textContent = (lang === 'en'
+      ? 'Exactly 2 odd vertices (' + oddNames + '). An Euler trail exists if and only if you start at one odd vertex and finish at the other!'
+      : '恰有 2 个奇点（' + oddNames + '）。欧拉定理保证存在“欧拉通路”：必须从其中一个奇点出发，最终在另一个奇点收尾！') + warnWrong;
+  } else if (a.solvability === 'disconnected') {
+    els.diagText.textContent = lang === 'en'
+      ? 'Active bridges form disconnected islands. Connect all landmasses with bridges first before checking Euler paths.'
+      : '当前桥梁分成了互不相连的几块区域，滑冰小人无法跨越空河面到达另一片桥区。';
+  } else if (a.solvability === 'empty') {
+    els.diagText.textContent = lang === 'en'
+      ? 'Build bridges in Bridge Engineer mode to see how vertex degrees determine Euler solvability.'
+      : '在桥梁工程师模式中建造桥梁，观察顶点奇偶度数如何决定能否一笔画！';
+  } else {
+    els.diagText.textContent = lang === 'en'
+      ? 'There are ' + a.oddCount + ' odd-degree vertices! Since every middle visit uses 2 bridges (in + out), a path can have at most 2 odd endpoints. Mathematically IMPOSSIBLE without adding or removing a bridge.'
+      : '共有 ' + a.oddCount + ' 个奇数度顶点！除起点和终点外，每次“进岛+出岛”都会消耗 2 座桥，一条路线最多只能容纳 2 个奇点，因此数学上严格无解！试试新建第 8 座桥。';
   }
 
-  function pathFor(edge, nodes) {
-    const a = nodes.find((node) => node.id === edge.a);
-    const b = nodes.find((node) => node.id === edge.b);
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const mx = (a.x + b.x) / 2 + (-dy / length) * edge.curve;
-    const my = (a.y + b.y) / 2 + (dx / length) * edge.curve;
-    return `M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`;
+  // Logs
+  els.logCount.textContent = String(logs.length);
+  els.logList.innerHTML = '';
+  if (logs.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'log-empty';
+    li.textContent = t('logEmpty');
+    els.logList.appendChild(li);
+  } else {
+    for (const item of logs) {
+      const li = document.createElement('li');
+      li.className = 'log-item';
+      const lvObj = LEVELS[item.level] || LEVELS.classic;
+      const lvName = lang === 'en' ? lvObj.en : lvObj.zh;
+      const d = item.degrees;
+      li.textContent = lang === 'en'
+        ? (lvName + ' · ' + item.crossed + '/' + item.bridgeCount + ' · Odd ' + item.oddCount + ' (' + d.N + ',' + d.C + ',' + d.S + ',' + d.E + ')')
+        : (lvName + ' · 已过 ' + item.crossed + '/' + item.bridgeCount + ' · ' + item.oddCount + ' 奇点 (度数 ' + d.N + '/' + d.C + '/' + d.S + '/' + d.E + ')');
+      els.logList.appendChild(li);
+    }
   }
 
-  function nodeName(id) {
-    return text(id);
-  }
+  // Sync 3D Scene
+  scene3d?.syncState(state, status, lang, animateBridgeId, prevNodeId);
+}
 
-  function renderGraph() {
-    const graph = currentGraph();
-    const nodeDegrees = degrees(graph);
-    const showDegrees = missionIndex !== 0 || gogglesOn;
-    el.riverMap.replaceChildren();
-    graph.edges.forEach((edge) => {
-      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      group.classList.add('bridge-group');
-      if (usedEdges.includes(edge.id)) group.classList.add('used');
-      if (edge.closed) group.classList.add('closed');
-      if (edge.added) group.classList.add('added');
-      group.dataset.edge = edge.id;
-      ['bridge-shadow', 'bridge-line'].forEach((className) => {
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', pathFor(edge, graph.nodes));
-        path.setAttribute('class', className);
-        group.append(path);
+function setCameraView(viewName) {
+  currentView = viewName;
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-view') === viewName);
+  });
+  scene3d?.setView(viewName, false);
+}
+
+function handleCrossBridge(bridgeId) {
+  handoverDemo();
+  stopAutoPlay();
+  const prevNode = state.currentNode;
+  const next = crossBridge(state, bridgeId);
+  if (next === state) return;
+  state = next;
+  const st = computeGameStatus(state);
+  if (st.phase === 'complete') playTone('win');
+  else if (st.phase === 'stuck') playTone('stuck');
+  else playTone('skate');
+  persist();
+  renderAll(bridgeId, prevNode);
+}
+
+function handleToggleBridge(bridgeId) {
+  handoverDemo();
+  stopAutoPlay();
+  state = toggleEngineerBridge(state, bridgeId);
+  playTone('click');
+  persist();
+  renderAll();
+}
+
+function runAutoStep() {
+  if (autoQueue.length === 0) {
+    stopAutoPlay();
+    renderAll();
+    return;
+  }
+  const bid = autoQueue.shift();
+  const prevNode = state.currentNode;
+  state = crossBridge(state, bid);
+  const st = computeGameStatus(state);
+  playTone(st.phase === 'complete' ? 'win' : 'skate');
+  persist();
+  renderAll(bid, prevNode);
+  if (autoQueue.length > 0) {
+    autoTimer = setTimeout(runAutoStep, 620);
+  } else {
+    autoTimer = 0;
+    renderAll();
+  }
+}
+
+function startAutoSolve() {
+  handoverDemo();
+  if (autoTimer) {
+    stopAutoPlay();
+    renderAll();
+    return;
+  }
+  const sol = findEulerianPath(state.activeBridges, state.startNode);
+  if (!sol.solvable) return;
+  state = resetRun(state, sol.startNode);
+  autoQueue = [...sol.bridgeOrder];
+  renderAll();
+  autoTimer = setTimeout(runAutoStep, 220);
+}
+
+// Guided 5-Step Demo
+function renderDemoCard() {
+  els.demoCard.hidden = !demoActive;
+  els.demoBtn.classList.toggle('is-active', demoActive);
+  els.demoBtn.innerHTML = demoActive
+    ? ('⏹ <span data-t="demoStop">' + t('demoStop') + '</span>')
+    : ('▶ <span data-t="demoStart">' + t('demoStart') + '</span>');
+  if (!demoActive) return;
+
+  const step = DEMO_STEPS[demoStep];
+  els.demoBadge.textContent = lang === 'en'
+    ? ('Step ' + (demoStep + 1) + ' / ' + DEMO_STEPS.length)
+    : ('步骤 ' + (demoStep + 1) + ' / ' + DEMO_STEPS.length);
+  els.demoTitle.textContent = step.title[lang] || step.title.zh;
+  els.demoWhat.textContent = step.what[lang] || step.what.zh;
+  els.demoPlay.textContent = step.play[lang] || step.play.zh;
+  els.demoHint.textContent = demoPaused ? t('demoPausedHint') : t('demoAutoHint');
+  els.demoPrevBtn.disabled = demoStep === 0;
+  els.demoNextBtn.textContent = demoStep === DEMO_STEPS.length - 1 ? t('demoFinish') : t('demoNext');
+
+  const segs = els.demoBar.querySelectorAll('span');
+  segs.forEach((seg, idx) => {
+    seg.classList.toggle('is-done', idx < demoStep);
+    seg.classList.toggle('is-current', idx === demoStep);
+  });
+}
+
+function applyDemoStep(index, { manual = false } = {}) {
+  clearDemoTimers();
+  stopAutoPlay();
+  demoStep = Math.max(0, Math.min(DEMO_STEPS.length - 1, index));
+  if (manual) demoPaused = true;
+
+  const step = DEMO_STEPS[demoStep];
+  state = normalizeState(step.setup());
+  setCameraView(step.view);
+  renderAll();
+  renderDemoCard();
+
+  if (!demoPaused && demoStep < DEMO_STEPS.length - 1) {
+    demoRaf1 = requestAnimationFrame(() => {
+      demoRaf2 = requestAnimationFrame(() => {
+        if (!demoActive || demoPaused) return;
+        demoTimer = setTimeout(() => {
+          if (demoActive && !demoPaused) applyDemoStep(demoStep + 1, { manual: false });
+        }, DEMO_STEP_MS);
       });
-      el.riverMap.append(group);
     });
+  }
+}
 
-    el.nodes.replaceChildren();
-    graph.nodes.forEach((node) => {
-      const interactive = missionIndex === 1 && !completed.has(1);
-      const element = document.createElement(interactive ? 'button' : 'div');
-      if (interactive) element.type = 'button';
-      element.className = 'node';
-      element.dataset.node = node.id;
-      element.style.setProperty('--x', node.x);
-      element.style.setProperty('--y', node.y);
-      element.style.setProperty('--tilt', node.tilt);
-      const degree = nodeDegrees[node.id];
-      if (showDegrees) element.classList.add(degree % 2 ? 'odd' : 'even');
-      if (routeNodes.at(-1) === node.id) element.classList.add('current');
-      const parity = degree % 2 ? text('odd') : text('even');
-      element.innerHTML = `<span class="node__name">${nodeName(node.id)}</span><span class="node__degree">${showDegrees ? degree : '?'}</span>`;
-      element.setAttribute('aria-label', showDegrees
-        ? `${nodeName(node.id)}, ${text('degree')} ${degree}, ${parity}`
-        : `${nodeName(node.id)}, ${text('unknown')}`);
-      if (interactive) element.addEventListener('click', () => visitNode(node.id));
-      el.nodes.append(element);
+function startDemo() {
+  stopAutoPlay();
+  preDemoSnapshot = { state: structuredClone(state), view: currentView };
+  demoActive = true;
+  demoPaused = false;
+  if (window.innerWidth <= 960 && panelOpen) {
+    panelOpen = false;
+    renderPanelDrawer();
+  }
+  applyDemoStep(0, { manual: false });
+}
+
+function exitDemo({ restore = true } = {}) {
+  clearDemoTimers();
+  stopAutoPlay();
+  demoActive = false;
+  demoPaused = false;
+  if (restore && preDemoSnapshot) {
+    state = normalizeState(preDemoSnapshot.state);
+    setCameraView(preDemoSnapshot.view);
+  }
+  preDemoSnapshot = null;
+  renderAll();
+  renderDemoCard();
+}
+
+function bindEvents() {
+  document.querySelectorAll('[data-level]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handoverDemo();
+      stopAutoPlay();
+      state = selectLevel(state, btn.getAttribute('data-level'));
+      playTone('click');
+      persist();
+      renderAll();
     });
-
-    el.degreeStrip.replaceChildren();
-    graph.nodes.forEach((node) => {
-      const degree = nodeDegrees[node.id];
-      const chip = document.createElement('span');
-      chip.className = `degree-chip${showDegrees ? degree % 2 ? ' odd' : ' even' : ''}`;
-      chip.innerHTML = `<span>${nodeName(node.id)}</span><b>${showDegrees ? degree : '?'}</b>`;
-      el.degreeStrip.append(chip);
-    });
-
-    const currentNode = graph.nodes.find((node) => node.id === routeNodes.at(-1));
-    if (currentNode) {
-      el.skater.style.setProperty('--x', currentNode.x);
-      el.skater.style.setProperty('--y', currentNode.y);
-      el.skater.classList.add('visible');
-    } else {
-      el.skater.classList.remove('visible');
-    }
-    el.usedCount.textContent = usedEdges.length;
-    el.edgeCount.textContent = activeEdges(graph).length;
-  }
-
-  function renderNav() {
-    el.missionNav.replaceChildren();
-    MISSIONS.forEach((mission, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `mission-btn${index === missionIndex ? ' current' : ''}${completed.has(index) ? ' done' : ''}`;
-      button.textContent = String(index + 1).padStart(2, '0');
-      button.disabled = index > unlocked;
-      button.title = button.disabled ? text('lockedMission') : text('missionLabel', index + 1, text(mission.title));
-      button.setAttribute('aria-label', button.title);
-      button.addEventListener('click', () => switchMission(index));
-      el.missionNav.append(button);
-    });
-    el.missionNav.setAttribute('aria-label', text('missionsLabel'));
-  }
-
-  function renderRoute() {
-    el.routeText.textContent = routeNodes.length
-      ? routeNodes.map(nodeName).join(' → ')
-      : '—';
-    el.undo.disabled = usedEdges.length === 0;
-    el.resetRoute.disabled = routeNodes.length === 0;
-  }
-
-  function renderControls() {
-    el.sound.textContent = sound.muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-label', text(sound.muted ? 'soundOn' : 'soundOff'));
-    el.sound.setAttribute('aria-pressed', String(sound.muted));
-    el.theme.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙';
-    el.theme.setAttribute('aria-label', text('themeLabel'));
-    el.lang.textContent = language === 'zh' ? 'EN' : '中';
-    el.goggles.classList.toggle('active', gogglesOn);
-    el.goggles.querySelector('[data-t]').textContent = text(gogglesOn ? 'gogglesOn' : 'wearGoggles');
-    document.querySelectorAll('[data-repair]').forEach((button) => {
-      button.classList.toggle('selected', button.dataset.repair === repairChoice);
-      button.setAttribute('aria-pressed', String(button.dataset.repair === repairChoice));
-    });
-    el.testRepair.disabled = !repairChoice || completed.has(2);
-  }
-
-  function render() {
-    const mission = MISSIONS[missionIndex];
-    document.title = text('doc');
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
-    document.querySelectorAll('[data-t]').forEach((node) => {
-      node.textContent = text(node.dataset.t);
-    });
-    el.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
-    el.missionKicker.textContent = text(mission.kicker);
-    el.missionTitle.textContent = text(mission.title);
-    el.missionText.textContent = text(mission.text);
-    el.deskTitle.textContent = text(mission.desk);
-    el.lessonIcon.textContent = mission.icon;
-    el.lessonText.textContent = text(mission.lesson);
-    el.judgePanel.hidden = missionIndex !== 0;
-    el.routePanel.hidden = missionIndex !== 1;
-    el.repairPanel.hidden = missionIndex !== 2;
-    el.next.hidden = !completed.has(missionIndex) || missionIndex === 2;
-    setStatus(statusMessage.key, statusMessage.tone, ...statusMessage.args);
-    renderNav();
-    renderGraph();
-    renderRoute();
-    renderControls();
-  }
-
-  function resetMissionState() {
-    gogglesOn = false;
-    routeNodes = [];
-    usedEdges = [];
-    repairChoice = '';
-  }
-
-  function switchMission(index) {
-    if (index > unlocked) return;
-    missionIndex = index;
-    resetMissionState();
-    statusMessage = { key: `act${index + 1}Ready`, tone: '', args: [] };
-    window.cool?.stage?.(`ice-bridges-${index + 1}`);
-    sound.skate();
-    render();
-  }
-
-  function completeMission() {
-    completed.add(missionIndex);
-    unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
-    save();
-    if (missionIndex === 2) {
-      sound.finale();
-      window.cool?.complete?.();
-      setTimeout(showCompletion, 300);
-    } else {
-      sound.correct();
-    }
-    render();
-  }
-
-  function showCompletion() {
-    el.course.inert = true;
-    el.modal.hidden = false;
-    el.playAgain.focus();
-  }
-
-  function revealDegrees() {
-    if (missionIndex !== 0 || completed.has(0)) return;
-    gogglesOn = true;
-    sound.reveal();
-    setStatus('act1Glasses', 'good');
-    window.cool?.track?.('reveal-odd-degree-lands', { oddCount: 4 });
-    render();
-  }
-
-  function judgeMap(answer) {
-    if (missionIndex !== 0 || completed.has(0)) return;
-    if (!gogglesOn) {
-      sound.error();
-      setStatus('act1NeedGoggles', 'bad');
-      return;
-    }
-    if (answer !== 'impossible') {
-      sound.error();
-      setStatus('act1Wrong', 'bad');
-      window.cool?.track?.('misjudge-seven-bridge-map', { answer });
-      return;
-    }
-    setStatus('act1Done', 'good');
-    window.cool?.track?.('identify-impossible-euler-map', { oddCount: 4 });
-    completeMission();
-  }
-
-  function visitNode(nodeId) {
-    if (missionIndex !== 1 || completed.has(1)) return;
-    if (routeNodes.length === 0) {
-      routeNodes.push(nodeId);
-      sound.skate();
-      setStatus('act2Start');
-      window.cool?.track?.('start-euler-route', { node: nodeId });
-      render();
-      return;
-    }
-    const current = routeNodes.at(-1);
-    const connected = RING_EDGES.filter((edge) =>
-      (edge.a === current && edge.b === nodeId) || (edge.b === current && edge.a === nodeId));
-    const available = connected.find((edge) => !usedEdges.includes(edge.id));
-    if (!available) {
-      sound.error();
-      setStatus(connected.length ? 'act2UsedBridge' : 'act2NoBridge', 'bad');
-      return;
-    }
-    usedEdges.push(available.id);
-    routeNodes.push(nodeId);
-    sound.skate();
-    if (usedEdges.length === RING_EDGES.length) {
-      setStatus('act2Done', 'good');
-      window.cool?.track?.('complete-euler-circuit', { bridges: usedEdges.length });
-      completeMission();
-      return;
-    }
-    setStatus('act2Progress', '', usedEdges.length, RING_EDGES.length);
-    render();
-  }
-
-  function undoRoute() {
-    if (missionIndex !== 1 || usedEdges.length === 0 || completed.has(1)) return;
-    usedEdges.pop();
-    routeNodes.pop();
-    sound.skate();
-    setStatus(routeNodes.length > 1 ? 'act2Progress' : 'act2Start', '', usedEdges.length, RING_EDGES.length);
-    render();
-  }
-
-  function resetRoute() {
-    if (missionIndex !== 1 || routeNodes.length === 0 || completed.has(1)) return;
-    routeNodes = [];
-    usedEdges = [];
-    sound.reveal();
-    setStatus('act2Ready');
-    window.cool?.track?.('refreeze-euler-route');
-    render();
-  }
-
-  function chooseRepair(choice) {
-    if (missionIndex !== 2 || completed.has(2)) return;
-    repairChoice = choice;
-    sound.reveal();
-    setStatus('act3Selected');
-    window.cool?.track?.('preview-bridge-repair', { choice });
-    render();
-  }
-
-  function testRepair() {
-    if (missionIndex !== 2 || !repairChoice || completed.has(2)) return;
-    const oddCount = Object.values(degrees()).filter((degree) => degree % 2).length;
-    if (oddCount > 2) {
-      sound.error();
-      setStatus('act3Wrong', 'bad');
-      window.cool?.track?.('test-invalid-bridge-repair', { choice: repairChoice, oddCount });
-      return;
-    }
-    setStatus(repairChoice === 'add-one' ? 'act3DoneAdd' : 'act3DoneClose', 'good');
-    window.cool?.track?.('repair-euler-map', { choice: repairChoice, oddCount });
-    completeMission();
-  }
-
-  el.goggles.addEventListener('click', revealDegrees);
-  document.querySelectorAll('[data-judge]').forEach((button) =>
-    button.addEventListener('click', () => judgeMap(button.dataset.judge)));
-  el.undo.addEventListener('click', undoRoute);
-  el.resetRoute.addEventListener('click', resetRoute);
-  document.querySelectorAll('[data-repair]').forEach((button) =>
-    button.addEventListener('click', () => chooseRepair(button.dataset.repair)));
-  el.testRepair.addEventListener('click', testRepair);
-  el.hint.addEventListener('click', () => {
-    sound.reveal();
-    setStatus(MISSIONS[missionIndex].hint);
-  });
-  el.next.addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    renderControls();
-    if (!sound.muted) sound.skate();
-  });
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.playAgain.addEventListener('click', () => {
-    el.modal.hidden = true;
-    el.course.inert = false;
-    missionIndex = 0;
-    unlocked = 0;
-    completed.clear();
-    resetMissionState();
-    save();
-    statusMessage = { key: 'act1Ready', tone: '', args: [] };
-    window.cool?.stage?.('ice-bridges-1');
-    render();
-    el.goggles.focus();
   });
 
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang }) {
-      t = translate;
-      language = lang;
-      render();
-      if (restoreCompletion) {
-        restoreCompletion = false;
-        showCompletion();
+  document.querySelectorAll('[data-start]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handoverDemo();
+      stopAutoPlay();
+      state = resetRun(state, btn.getAttribute('data-start'));
+      playTone('click');
+      persist();
+      renderAll();
+    });
+  });
+
+  els.undoBtn.addEventListener('click', () => {
+    handoverDemo();
+    stopAutoPlay();
+    state = undoMove(state);
+    playTone('click');
+    persist();
+    renderAll();
+  });
+
+  els.resetBtn.addEventListener('click', () => {
+    handoverDemo();
+    stopAutoPlay();
+    state = resetRun(state, state.startNode);
+    playTone('click');
+    persist();
+    renderAll();
+  });
+
+  els.autoSolveBtn.addEventListener('click', startAutoSolve);
+
+  els.toggleXray.addEventListener('change', () => {
+    handoverDemo();
+    state = { ...state, graphXray: els.toggleXray.checked };
+    persist();
+    renderAll();
+  });
+
+  els.saveLogBtn.addEventListener('click', () => {
+    handoverDemo();
+    logs = [createSnapshot(state), ...logs].slice(0, 12);
+    playTone('click');
+    persist();
+    renderAll();
+  });
+
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (demoActive && !demoPaused) {
+        demoPaused = true;
+        clearDemoTimers();
+        renderDemoCard();
       }
-    },
+      setCameraView(btn.getAttribute('data-view'));
+    });
   });
-})();
+
+  els.soundBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    renderI18nStatic();
+    if (soundEnabled) playTone('click');
+  });
+
+  els.themeBtn.addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('kidslab.theme', theme); } catch { /* ignore */ }
+    scene3d?.setTheme(theme);
+    renderI18nStatic();
+  });
+
+  els.langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('kidslab.lang', lang); } catch { /* ignore */ }
+    renderI18nStatic();
+    renderAll();
+    renderDemoCard();
+  });
+
+  els.panelToggleBtn.addEventListener('click', () => {
+    panelOpen = !panelOpen;
+    renderPanelDrawer();
+  });
+
+  els.demoBtn.addEventListener('click', () => {
+    if (demoActive) exitDemo({ restore: true });
+    else startDemo();
+  });
+  els.demoCloseBtn.addEventListener('click', () => exitDemo({ restore: true }));
+  els.demoPrevBtn.addEventListener('click', () => {
+    if (demoStep > 0) applyDemoStep(demoStep - 1, { manual: true });
+  });
+  els.demoNextBtn.addEventListener('click', () => {
+    if (demoStep < DEMO_STEPS.length - 1) applyDemoStep(demoStep + 1, { manual: true });
+    else exitDemo({ restore: false });
+  });
+}
+
+// Boot
+loadSaved();
+scene3d = createIceBridgesScene(els.scene, {
+  onUserInteract() {
+    if (demoActive && !demoPaused) {
+      demoPaused = true;
+      clearDemoTimers();
+      renderDemoCard();
+    }
+  },
+  onBridgeClick(bridgeId) {
+    const activeSet = new Set(state.activeBridges);
+    if (state.level === 'engineer' && !activeSet.has(bridgeId)) {
+      handleToggleBridge(bridgeId);
+    } else {
+      handleCrossBridge(bridgeId);
+    }
+  },
+  onLandClick(nodeId) {
+    if (state.crossedBridges.length === 0 && nodeId !== state.startNode) {
+      handoverDemo();
+      state = resetRun(state, nodeId);
+      playTone('click');
+      persist();
+      renderAll();
+    }
+  },
+});
+if (!scene3d) {
+  els.nogl.hidden = false;
+} else {
+  scene3d.setTheme(theme);
+}
+bindEvents();
+renderI18nStatic();
+renderPanelDrawer();
+renderAll();
+renderDemoCard();

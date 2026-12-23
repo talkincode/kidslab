@@ -1,125 +1,167 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-    containers: ['.rink', '.fieldbook'].map((selector) => {
-      const element = document.querySelector(selector);
-      return { selector, clientHeight: element.clientHeight, scrollHeight: element.scrollHeight };
-    }),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(13);
-  expect(layout.containers.filter(({ clientHeight, scrollHeight }) => scrollHeight > clientHeight + 1)).toEqual([]);
+function observeFailures(page) {
+  const failures = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') failures.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => failures.push(`page: ${err.message}`));
+  page.on('requestfailed', (req) => {
+    failures.push(`request: ${req.url()} (${req.failure()?.errorText || 'failed'})`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failures.push(`response: ${res.status()} ${res.url()}`);
+  });
+  return failures;
 }
 
-test.describe('seven bridges on ice', () => {
+test.describe('ice-bridges 3D Konigsberg Euler graph lab', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.ice-bridges');
-      localStorage.removeItem('kidslab.progress.ice-bridges');
-      localStorage.removeItem('kidslab.sound.muted');
+      if (!sessionStorage.getItem('__e2e_init__')) {
+        localStorage.clear();
+        sessionStorage.setItem('__e2e_init__', '1');
+      }
     });
+  });
+
+  test('classic 7 bridges, 8th bridge trail, Euler circuit, engineer mode, xray, i18n, and 5-step guided demo', async ({ page }) => {
+    test.setTimeout(90000);
+    const failures = observeFailures(page);
+
     await page.goto('/courseware/ice-bridges/');
-  });
+    await expect(page.locator('#iceScene canvas')).toBeVisible();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect(page.locator('#hudVerdict')).toContainText('4 奇点');
+    await expect(page.locator('#hudBridges')).toHaveText('0 / 7');
 
-  test('recovers from wrong choices and completes all three graph missions', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '七座桥，真的能每座只滑一次吗？' })).toBeVisible();
-    await page.locator('[data-judge="impossible"]').click();
-    await expect(page.locator('#status')).toContainText('先看度数');
-    await page.locator('#gogglesBtn').click();
-    await expect(page.locator('.degree-chip.odd')).toHaveCount(4);
-    await page.locator('[data-judge="possible"]').click();
-    await expect(page.locator('#status')).toContainText('继续试也不会成功');
-    await page.locator('[data-judge="impossible"]').click();
-    await expect(page.locator('#status')).toContainText('四个奇点超过了上限 2');
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '这张地图没有奇点，把五座桥一笔滑完' })).toBeVisible();
-    await page.locator('[data-node="aurora"]').click();
-    await page.locator('[data-node="harbor"]').click();
-    await expect(page.locator('#status')).toContainText('没有桥');
-    for (const node of ['pine', 'harbor', 'market', 'mill', 'aurora']) {
-      await page.locator(`[data-node="${node}"]`).click();
+    const drawerBtn = page.locator('#panelToggleBtn');
+    const isMobile = await drawerBtn.isVisible();
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+      await drawerBtn.click();
+      await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
     }
-    await expect(page.locator('#status')).toContainText('每座桥恰好一次');
-    await expect(page.locator('.bridge-group.used')).toHaveCount(5);
-    await page.locator('#nextBtn').click();
 
-    await page.locator('[data-repair="double"]').click();
-    await page.locator('#testRepairBtn').click();
-    await expect(page.locator('#status')).toContainText('仍有 4 个奇点');
-    await page.locator('[data-repair="close-one"]').click();
-    await expect(page.locator('.degree-chip.odd')).toHaveCount(2);
-    await page.locator('#testRepairBtn').click();
+    // 1. Classic 7 bridges: skate 1 bridge & undo
+    await page.locator('[data-move-bridge="b1"]').click();
+    await expect(page.locator('#hudBridges')).toHaveText('1 / 7');
+    await expect(page.locator('#hudPos')).toHaveText('北岸');
+    await page.locator('#undoBtn').click();
+    await expect(page.locator('#hudBridges')).toHaveText('0 / 7');
+    await expect(page.locator('#hudPos')).toHaveText('中心岛');
 
-    await expect(page.getByRole('heading', { name: '你拿到了欧拉巡冰章！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect(page.locator('.course')).toHaveJSProperty('inert', true);
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.ice-bridges') || 'null')?.status)).toBe('completed');
-  });
+    // 2. Build 8th Bridge -> 2 odd vertices -> complete full 8/8 Euler trail
+    await page.locator('[data-level="eighth-bridge"]').click();
+    await expect(page.locator('#hudVerdict')).toContainText('2 奇点');
+    await expect(page.locator('#hudBridges')).toHaveText('0 / 8');
+    await expect(page.locator('#autoSolveBtn')).toBeEnabled();
 
-  test('supports sound, language, theme, and target viewport layout', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+    // Skate all 8 bridges manually by clicking available moves in a valid Euler trail
+    for (const bid of ['b3', 'b1', 'b2', 'b8', 'b6', 'b5', 'b4', 'b7']) {
+      await page.locator(`[data-move-bridge="${bid}"]`).click();
+    }
+    await expect(page.locator('#hudBridges')).toHaveText('8 / 8');
+    await expect(page.locator('#phaseTag')).toContainText('欧拉通路通关');
+
+    // 3. Perfect Euler Circuit -> 0 odd vertices
+    await page.locator('[data-level="euler-circuit"]').click();
+    await expect(page.locator('#hudVerdict')).toContainText('0 奇点');
+    await expect(page.locator('#hudOdd')).toHaveText('0 个');
+
+    // 4. Bridge Engineer: build b8 (4 -> 2 odd) then build b9 (2 -> 0 odd circuit)
+    await page.locator('[data-level="engineer"]').click();
+    await expect(page.locator('#engineerCard')).toBeVisible();
+    await expect(page.locator('#hudOdd')).toHaveText('4 个');
+    await page.locator('[data-toggle-bridge="b8"]').click();
+    await expect(page.locator('#hudOdd')).toHaveText('2 个');
+    await expect(page.locator('#hudVerdict')).toContainText('欧拉通路');
+    await page.locator('[data-toggle-bridge="b9"]').click();
+    await expect(page.locator('#hudOdd')).toHaveText('0 个');
+    await expect(page.locator('#hudVerdict')).toContainText('欧拉回路');
+
+    // Toggle Graph X-Ray off and back on
+    await page.locator('#toggleXray').uncheck();
+    await expect(page.locator('#toggleXray')).not.toBeChecked();
+    await page.locator('#toggleXray').check();
+    await expect(page.locator('#toggleXray')).toBeChecked();
+
+    // 5. Save snapshot log and verify persistence across reload
+    await page.locator('#saveLogBtn').click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+    await page.reload();
+    await expect(page.locator('#iceScene canvas')).toBeVisible();
+    if (isMobile) await drawerBtn.click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+    await expect(page.locator('[data-level="engineer"]')).toHaveClass(/is-active/);
+    await expect(page.locator('#hudOdd')).toHaveText('0 个');
+    if (isMobile) await drawerBtn.click();
+
+    // 6. Camera presets, theme, and bilingual toggle
+    await page.locator('[data-view="topdown"]').click();
+    await expect(page.locator('[data-view="topdown"]')).toHaveClass(/is-active/);
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Can You Skate All Seven Bridges Once?' })).toBeVisible();
-    await expect(page.locator('#missionNav')).toHaveAttribute('aria-label', 'Skating missions');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
-  });
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-  test('keeps every unlocked mission readable in Chinese and English', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.ice-bridges', JSON.stringify({ unlocked: 2, completed: [0, 1] }));
-    });
-    await page.reload();
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
-    }
     await page.locator('#langBtn').click();
-    for (let index = 0; index < 3; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
-      await expectFitsViewport(page);
-    }
-  });
+    await expect(page.locator('#hudVerdict')).toContainText('Euler Circuit');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#hudVerdict')).toContainText('欧拉回路');
 
-  test('restores completion and can restart from the first mission', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.ice-bridges', JSON.stringify({ unlocked: 2, completed: [0, 1, 2] }));
+    // 7. 5-step Guided Demo: step forward, pause on manual step, exit restores state cleanly
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 1 / 5');
+    await expect(page.locator('#hudVerdict')).toContainText('4 奇点');
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    }
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 2 / 5');
+    await expect(page.locator('#hudBridges')).toHaveText('6 / 7');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 3 / 5');
+    await expect(page.locator('[data-view="topdown"]')).toHaveClass(/is-active/);
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('步骤 4 / 5');
+    await expect(page.locator('#hudBridges')).toHaveText('8 / 8');
+
+    // Close demo -> restores pre-demo engineer 0-odd state without polluting logs
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudVerdict')).toContainText('欧拉回路');
+    if (isMobile) await drawerBtn.click();
+    await expect(page.locator('#logCount')).toHaveText('1');
+
+    // User interaction handover during demo
+    if (isMobile) await drawerBtn.click();
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    if (isMobile) await drawerBtn.click();
+    await page.locator('[data-level="classic"]').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('[data-level="classic"]')).toHaveClass(/is-active/);
+
+    // No horizontal overflow
+    const overflow = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      return [...document.body.querySelectorAll('*')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        if (r.right <= vw + 1) return false;
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (['auto', 'scroll', 'hidden', 'clip'].includes(s.overflowX)) return false;
+        }
+        return true;
+      }).length;
     });
-    await page.reload();
-    await expect(page.getByRole('heading', { name: '你拿到了欧拉巡冰章！' })).toBeVisible();
-    await page.locator('#playAgainBtn').click();
-    await expect(page.getByRole('heading', { name: '七座桥，真的能每座只滑一次吗？' })).toBeVisible();
-    await expect(page.locator('.node__degree').first()).toHaveText('?');
+    expect(overflow).toBe(0);
+    expect(failures).toEqual([]);
   });
 });

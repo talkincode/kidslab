@@ -161,7 +161,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 真话岛 `truth-island`
 - [x] 折纸打孔妙妙屋 `punch-origami`
 - [x] 激光镜屋 `laser-mirrors`
-- [x] 七桥滑冰 `ice-bridges`
+- [x] 七桥滑冰 `ice-bridges`（已翻新为 Three.js 全屏 3D 哥尼斯堡冬日冰河小镇与欧拉图论实验台 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 四色王国 `four-color-kingdom`
 - [x] 海盗验金室 `pirate-scales`
 - [x] 打赌派对 `bet-party`

@@ -35,6 +35,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'air-garage',
   'tiny-harbor',
   'vacuum-lab',
+  'ice-bridges',
 ]);
 
 async function storedValue(page, key) {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:01:59.998Z",
+  "generatedAt": "2026-12-23T21:18:11.172Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -4120,8 +4120,8 @@
         "en": "Seven Bridges on Ice"
       },
       "description": {
-        "zh": "在会碎的冰桥上规划一笔滑行：先用奇偶眼镜看穿七桥为何无解，再滑完一条欧拉回路，最后亲手改桥救活冰雪小镇。",
-        "en": "Plan one-stroke skating routes on fragile ice bridges: expose why the seven-bridge map is impossible, skate an Euler circuit, then repair the town by changing its graph."
+        "zh": "全屏 3D 哥尼斯堡冬日冰河小镇与欧拉图论实验台：点击 3D 拱桥一笔滑行，开启图论透视看穿顶点奇偶度数，自由修桥拆桥并演示 Hierholzer 欧拉路径。",
+        "en": "Full-screen 3D Königsberg winter river town and Euler graph theory lab: click 3D arch bridges to skate one-stroke paths, toggle Graph X-Ray to inspect odd/even vertex degrees, build or demolish bridges, and watch Hierholzer Eulerian routes."
       },
       "category": "logic",
       "levels": [
