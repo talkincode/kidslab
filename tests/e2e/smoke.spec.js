@@ -51,6 +51,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'lantern-lane',
   'wizard-jars',
   'truth-island',
+  'carry-factory',
 ]);
 
 async function storedValue(page, key) {

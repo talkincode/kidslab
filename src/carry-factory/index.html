@@ -4,134 +4,164 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>⚙️ 进位工厂 · KidsLab</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="3D 十进制进位与借位积木自动化车间：操作个、十、百、千四条流水线，亲手将 10 个低位积木打包成 1 个高位积木或拆解借位，并与竖式算式实时联动。" />
+  <meta name="color-scheme" content="light dark" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill back-link" href="../../index.html" aria-label="Back">
-      <span aria-hidden="true">←</span><span class="back-copy" data-t="back">返回平台</span>
-    </a>
-    <h1 class="bar__title"><span aria-hidden="true">⚙️</span> <span data-t="title">进位工厂</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill lang-btn" id="langBtn" type="button">EN</button>
+  <div id="scene" class="scene-stage" aria-label="3D 十进制进位积木自动化车间"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧控制台完成进位打包、借位拆解与竖式联动。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">⚙️ <span data-t="title">进位工厂</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="order-card panel">
-      <div class="foreman" aria-hidden="true">
-        <span class="foreman__face" id="foremanFace">👩‍🏭</span>
-        <span class="foreman__bubble">!</span>
-      </div>
-      <div class="order-copy">
-        <span class="eyebrow" data-t="orderLabel">今日订单</span>
-        <strong id="orderText">47 + 38</strong>
-        <span id="orderStory">把两批零件合在一起</span>
-      </div>
-      <div class="progress">
-        <span><b data-t="roundLabel">订单</b> <strong id="roundText">1/6</strong></span>
-        <span class="bolts" id="bolts" aria-label="quality bolts">🔩🔩🔩</span>
-      </div>
-    </section>
+  <section class="hud" aria-label="车间实时读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudValue">车间总值</span>
+      <strong class="hud__val" id="hudValue">47</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudOrder">当前算式</span>
+      <strong class="hud__val" id="hudEquation">47 + 38</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudStatus">工位状态</span>
+      <strong class="hud__val" id="hudStatus">等待装料</strong>
+    </div>
+  </section>
 
-    <section class="factory panel" id="factory" data-mode="add">
-      <div class="factory__roof" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i>
-      </div>
-      <div class="factory__head">
-        <div class="formula" aria-live="polite">
-          <span id="formulaLeft">47 + 38</span>
-          <span class="formula__equal">=</span>
-          <strong id="formulaResult">?</strong>
-        </div>
-        <div class="steam-gauge">
-          <span data-t="machineStatus">机器状态</span>
-          <b id="machineStatus">待投料</b>
-          <i id="gaugeNeedle"></i>
-        </div>
-      </div>
-
-      <div class="place-lines" id="placeLines">
-        <article class="place-line" data-index="3">
-          <div class="pipe pipe--left" aria-hidden="true"></div>
-          <h2 data-place-label>千位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="2">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>百位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="1">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>十位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="0">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>个位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-      </div>
-
-      <div class="conveyor" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </div>
-      <div class="sparks" id="sparks" aria-hidden="true"></div>
-    </section>
-
-    <section class="control panel">
-      <p class="feedback" id="feedback" aria-live="polite">先把第二批零件倒进流水线。</p>
-      <div class="control__buttons">
-        <button class="tool-btn" id="hintBtn" type="button"><span>💡</span><b data-t="hint">提示</b></button>
-        <button class="main-btn" id="actionBtn" type="button"><span id="actionIcon">⬇</span><b id="actionText">投放 +38</b></button>
-        <button class="tool-btn" id="resetBtn" type="button"><span>↺</span><b data-t="reset">重开</b></button>
-      </div>
-    </section>
-  </main>
-
-  <div class="result" id="result" hidden>
-    <section class="result__card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
-      <div class="result__gears" aria-hidden="true">⚙️ ✨ ⚙️</div>
-      <span class="result__stamp" id="resultStamp">85</span>
-      <h2 id="resultTitle">验收合格！</h2>
-      <p id="resultText">15 个一压成 1 个十，还剩 5 个一。</p>
-      <button class="main-btn result__next" id="nextBtn" type="button">
-        <span>→</span><b id="nextText">下一张订单</b>
+  <aside class="panel" id="sidePanel" aria-label="进位工厂控制台">
+    <div class="panel__tabs" role="tablist">
+      <button class="tab-btn is-active" id="tabOrders" data-mode="orders" role="tab" aria-selected="true" type="button">
+        <span data-t="tabOrders">📦 闯关订单</span>
       </button>
-    </section>
-  </div>
+      <button class="tab-btn" id="tabSandbox" data-mode="sandbox" role="tab" aria-selected="false" type="button">
+        <span data-t="tabSandbox">🔧 自由工坊</span>
+      </button>
+    </div>
 
-  <script src="main.js"></script>
+    <div class="panel__scroll">
+      <!-- Orders Section -->
+      <section id="ordersSection" class="section-block">
+        <div class="order-pills" id="orderPills" aria-label="选择订单"></div>
+        <div class="story-box" id="storyBox">
+          <span class="story-box__badge" id="orderBadge">1 / 6</span>
+          <p class="story-box__text" id="orderStory">把两批零件合在一起，个位满 10 就要压成 1 根十位长条！</p>
+        </div>
+      </section>
+
+      <!-- Sandbox Section -->
+      <section id="sandboxSection" class="section-block" hidden>
+        <div class="sandbox-subtabs">
+          <button class="chip-btn is-active" id="sbFreeBtn" type="button" data-t="sbFree">自由拨块</button>
+          <button class="chip-btn" id="sbCustomBtn" type="button" data-t="sbCustom">自定义竖式</button>
+        </div>
+
+        <div id="sbFreeControls" class="sb-free-grid"></div>
+
+        <div id="sbCustomControls" class="sb-custom" hidden>
+          <div class="custom-row">
+            <label class="custom-field">
+              <span data-t="numA">数字 A</span>
+              <input id="customA" type="number" min="0" max="999" value="158" />
+            </label>
+            <button id="customOpBtn" class="op-toggle" type="button" aria-label="切换加减">+</button>
+            <label class="custom-field">
+              <span data-t="numB">数字 B</span>
+              <input id="customB" type="number" min="1" max="999" value="76" />
+            </label>
+          </div>
+          <button id="customStartBtn" class="btn btn--secondary" type="button" data-t="startCustom">投入生产线</button>
+        </div>
+      </section>
+
+      <!-- Vertical Column Equation Sync -->
+      <section class="card-block" id="verticalCard" aria-label="竖式算式联动">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="verticalTitle">竖式算式联动</span>
+          <span class="card-block__meta" id="verticalHint">数位对齐</span>
+        </div>
+        <div class="vertical-eq" id="verticalEq"></div>
+      </section>
+
+      <!-- 4 Place-Value Station Controls -->
+      <section class="card-block" aria-label="数位打包与拆解操作">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="stationsTitle">四条数位流水线</span>
+          <span class="card-block__meta" data-t="stationsSub">满十进一 · 退一当十</span>
+        </div>
+        <div class="station-rows" id="stationRows"></div>
+      </section>
+
+      <!-- Feedback & Primary Action -->
+      <div class="feedback-box" id="feedbackBox" role="status" aria-live="polite">
+        点击下方按钮，将第二批积木送上流水线。
+      </div>
+
+      <div class="action-bar">
+        <button class="btn btn--primary" id="primaryBtn" type="button">装载第二批积木</button>
+        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">重置</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 5-step Guided Demo Card -->
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="完整演示引导">
+    <div class="demo-card__top">
+      <span class="demo-card__badge" id="demoBadge">1 / 5</span>
+      <div class="demo-card__dots" id="demoDots">
+        <span class="demo-dot is-active"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识十进制积木车间</h2>
+    <div class="demo-card__body">
+      <div class="demo-card__row">
+        <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+        <p id="demoWhatText"></p>
+      </div>
+      <div class="demo-card__row">
+        <span class="demo-tag demo-tag--how" data-t="demoHow">怎么玩</span>
+        <p id="demoHowText"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <button class="demo-nav demo-nav--next" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

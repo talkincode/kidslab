@@ -4,138 +4,166 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>⚙️ 进位工厂 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=337d1e35" />
-<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css?v=f9a2e784" />
+  <meta name="description" content="3D 十进制进位与借位积木自动化车间：操作个、十、百、千四条流水线，亲手将 10 个低位积木打包成 1 个高位积木或拆解借位，并与竖式算式实时联动。" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="carry-factory",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"craft-workshop","url":"../../assets/audio/bgm/craft-workshop.ogg?v=3e1ed3a9","volume":0.17},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill back-link" href="../../index.html" aria-label="Back">
-      <span aria-hidden="true">←</span><span class="back-copy" data-t="back">返回平台</span>
-    </a>
-    <h1 class="bar__title"><span aria-hidden="true">⚙️</span> <span data-t="title">进位工厂</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill lang-btn" id="langBtn" type="button">EN</button>
+  <div id="scene" class="scene-stage" aria-label="3D 十进制进位积木自动化车间"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧控制台完成进位打包、借位拆解与竖式联动。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">⚙️ <span data-t="title">进位工厂</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="order-card panel">
-      <div class="foreman" aria-hidden="true">
-        <span class="foreman__face" id="foremanFace">👩‍🏭</span>
-        <span class="foreman__bubble">!</span>
-      </div>
-      <div class="order-copy">
-        <span class="eyebrow" data-t="orderLabel">今日订单</span>
-        <strong id="orderText">47 + 38</strong>
-        <span id="orderStory">把两批零件合在一起</span>
-      </div>
-      <div class="progress">
-        <span><b data-t="roundLabel">订单</b> <strong id="roundText">1/6</strong></span>
-        <span class="bolts" id="bolts" aria-label="quality bolts">🔩🔩🔩</span>
-      </div>
-    </section>
+  <section class="hud" aria-label="车间实时读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudValue">车间总值</span>
+      <strong class="hud__val" id="hudValue">47</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudOrder">当前算式</span>
+      <strong class="hud__val" id="hudEquation">47 + 38</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudStatus">工位状态</span>
+      <strong class="hud__val" id="hudStatus">等待装料</strong>
+    </div>
+  </section>
 
-    <section class="factory panel" id="factory" data-mode="add">
-      <div class="factory__roof" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i>
-      </div>
-      <div class="factory__head">
-        <div class="formula" aria-live="polite">
-          <span id="formulaLeft">47 + 38</span>
-          <span class="formula__equal">=</span>
-          <strong id="formulaResult">?</strong>
-        </div>
-        <div class="steam-gauge">
-          <span data-t="machineStatus">机器状态</span>
-          <b id="machineStatus">待投料</b>
-          <i id="gaugeNeedle"></i>
-        </div>
-      </div>
-
-      <div class="place-lines" id="placeLines">
-        <article class="place-line" data-index="3">
-          <div class="pipe pipe--left" aria-hidden="true"></div>
-          <h2 data-place-label>千位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="2">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>百位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="1">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>十位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-        <article class="place-line" data-index="0">
-          <div class="pipe" aria-hidden="true"></div>
-          <h2 data-place-label>个位</h2>
-          <div class="hopper">
-            <span class="demand" data-demand hidden></span>
-            <div class="parts" data-parts aria-hidden="true"></div>
-            <strong class="part-count" data-count>0</strong>
-          </div>
-          <button class="machine-lever" type="button" data-lever aria-disabled="true">
-            <span aria-hidden="true">↔</span><b data-lever-label>待机</b>
-          </button>
-        </article>
-      </div>
-
-      <div class="conveyor" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </div>
-      <div class="sparks" id="sparks" aria-hidden="true"></div>
-    </section>
-
-    <section class="control panel">
-      <p class="feedback" id="feedback" aria-live="polite">先把第二批零件倒进流水线。</p>
-      <div class="control__buttons">
-        <button class="tool-btn" id="hintBtn" type="button"><span>💡</span><b data-t="hint">提示</b></button>
-        <button class="main-btn" id="actionBtn" type="button"><span id="actionIcon">⬇</span><b id="actionText">投放 +38</b></button>
-        <button class="tool-btn" id="resetBtn" type="button"><span>↺</span><b data-t="reset">重开</b></button>
-      </div>
-    </section>
-  </main>
-
-  <div class="result" id="result" hidden>
-    <section class="result__card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
-      <div class="result__gears" aria-hidden="true">⚙️ ✨ ⚙️</div>
-      <span class="result__stamp" id="resultStamp">85</span>
-      <h2 id="resultTitle">验收合格！</h2>
-      <p id="resultText">15 个一压成 1 个十，还剩 5 个一。</p>
-      <button class="main-btn result__next" id="nextBtn" type="button">
-        <span>→</span><b id="nextText">下一张订单</b>
+  <aside class="panel" id="sidePanel" aria-label="进位工厂控制台">
+    <div class="panel__tabs" role="tablist">
+      <button class="tab-btn is-active" id="tabOrders" data-mode="orders" role="tab" aria-selected="true" type="button">
+        <span data-t="tabOrders">📦 闯关订单</span>
       </button>
-    </section>
-  </div>
+      <button class="tab-btn" id="tabSandbox" data-mode="sandbox" role="tab" aria-selected="false" type="button">
+        <span data-t="tabSandbox">🔧 自由工坊</span>
+      </button>
+    </div>
 
-  <script src="main.js?v=e86f97de"></script>
+    <div class="panel__scroll">
+      <!-- Orders Section -->
+      <section id="ordersSection" class="section-block">
+        <div class="order-pills" id="orderPills" aria-label="选择订单"></div>
+        <div class="story-box" id="storyBox">
+          <span class="story-box__badge" id="orderBadge">1 / 6</span>
+          <p class="story-box__text" id="orderStory">把两批零件合在一起，个位满 10 就要压成 1 根十位长条！</p>
+        </div>
+      </section>
+
+      <!-- Sandbox Section -->
+      <section id="sandboxSection" class="section-block" hidden>
+        <div class="sandbox-subtabs">
+          <button class="chip-btn is-active" id="sbFreeBtn" type="button" data-t="sbFree">自由拨块</button>
+          <button class="chip-btn" id="sbCustomBtn" type="button" data-t="sbCustom">自定义竖式</button>
+        </div>
+
+        <div id="sbFreeControls" class="sb-free-grid"></div>
+
+        <div id="sbCustomControls" class="sb-custom" hidden>
+          <div class="custom-row">
+            <label class="custom-field">
+              <span data-t="numA">数字 A</span>
+              <input id="customA" type="number" min="0" max="999" value="158" />
+            </label>
+            <button id="customOpBtn" class="op-toggle" type="button" aria-label="切换加减">+</button>
+            <label class="custom-field">
+              <span data-t="numB">数字 B</span>
+              <input id="customB" type="number" min="1" max="999" value="76" />
+            </label>
+          </div>
+          <button id="customStartBtn" class="btn btn--secondary" type="button" data-t="startCustom">投入生产线</button>
+        </div>
+      </section>
+
+      <!-- Vertical Column Equation Sync -->
+      <section class="card-block" id="verticalCard" aria-label="竖式算式联动">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="verticalTitle">竖式算式联动</span>
+          <span class="card-block__meta" id="verticalHint">数位对齐</span>
+        </div>
+        <div class="vertical-eq" id="verticalEq"></div>
+      </section>
+
+      <!-- 4 Place-Value Station Controls -->
+      <section class="card-block" aria-label="数位打包与拆解操作">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="stationsTitle">四条数位流水线</span>
+          <span class="card-block__meta" data-t="stationsSub">满十进一 · 退一当十</span>
+        </div>
+        <div class="station-rows" id="stationRows"></div>
+      </section>
+
+      <!-- Feedback & Primary Action -->
+      <div class="feedback-box" id="feedbackBox" role="status" aria-live="polite">
+        点击下方按钮，将第二批积木送上流水线。
+      </div>
+
+      <div class="action-bar">
+        <button class="btn btn--primary" id="primaryBtn" type="button">装载第二批积木</button>
+        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">重置</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 5-step Guided Demo Card -->
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="完整演示引导">
+    <div class="demo-card__top">
+      <span class="demo-card__badge" id="demoBadge">1 / 5</span>
+      <div class="demo-card__dots" id="demoDots">
+        <span class="demo-dot is-active"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识十进制积木车间</h2>
+    <div class="demo-card__body">
+      <div class="demo-card__row">
+        <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+        <p id="demoWhatText"></p>
+      </div>
+      <div class="demo-card__row">
+        <span class="demo-tag demo-tag--how" data-t="demoHow">怎么玩</span>
+        <p id="demoHowText"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <button class="demo-nav demo-nav--next" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <script type="module" src="main.js?v=1331da1e"></script>
 </body>
 </html>
