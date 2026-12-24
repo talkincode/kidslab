@@ -5,8 +5,8 @@
     "en": "Turtle Studio"
   },
   "description": {
-    "zh": "用「前进、右转、重复」指挥小海龟画出正方形、五角星和彩虹螺旋 —— 你的第一门编程语言！",
-    "en": "Command a turtle with “forward, right, repeat” to draw squares, stars and rainbow spirals — your first programming language!"
+    "zh": "3D 创客画室版海龟绘图：用中英双语「前进、右转、重复」指挥陶瓷小海龟画出立体发光丝带，一键开启 3D 螺旋抬升看懂外角 360°、五角星 144° 与嵌套循环，配 5 步双语引导演示。",
+    "en": "3D maker-studio Turtle Graphics: command an articulated ceramic turtle with bilingual Logo code to draw glowing 3D ink ribbons, explore the 360° exterior-angle rule, 144° stars, and nested loops, with a 5-step guided demo."
   },
   "category": "programming",
   "levels": [
@@ -17,7 +17,8 @@
   "tags": [
     "循环",
     "海龟绘图",
-    "编程启蒙"
+    "编程启蒙",
+    "3D"
   ],
   "icon": "🐢",
   "order": 50

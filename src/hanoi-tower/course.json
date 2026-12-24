@@ -5,8 +5,8 @@
     "en": "Tower of Hanoi"
   },
   "description": {
-    "zh": "把整座彩虹塔搬到另一根柱子上，大盘子不能压小盘子。你能用最少的步数完成吗？",
-    "en": "Move the rainbow tower to another peg — never place a big disc on a small one. Can you do it in the fewest moves?"
+    "zh": "3D 胡桃木黄铜工坊版汉诺塔：点选三根黄铜柱搬运彩漆圆盘，用抛出弧线、递归拆解与 2ⁿ−1 步数对比亲手悟出最优策略，配 5 步双语引导演示。",
+    "en": "3D walnut-and-brass Tower of Hanoi workshop: tap pegs to move lacquered rainbow discs along smooth arcs, explore recursion decomposition and the 2ⁿ−1 optimal rule, with a 5-step bilingual guided demo."
   },
   "category": "logic",
   "levels": [
@@ -19,7 +19,8 @@
     "递归",
     "算法",
     "策略",
-    "益智游戏"
+    "益智游戏",
+    "3D"
   ],
   "icon": "🗼",
   "order": 70

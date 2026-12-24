@@ -2,56 +2,195 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>汉诺塔挑战 · KidsLab</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="3D 胡桃木黄铜工坊版汉诺塔：点选三根黄铜柱搬运彩漆圆盘，用抛出弧线、递归拆解与 2ⁿ−1 步数对比亲手悟出最优策略，配 5 步双语引导演示。" />
+  <meta name="color-scheme" content="light dark" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🗼 <span data-t="title">汉诺塔挑战</span></h1>
-    <div class="bar__actions">
+  <div id="hanoiScene" class="scene-stage" aria-label="3D 汉诺塔工坊实验台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可使用下方柱子按钮完成汉诺塔挑战与最优解法演示。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🗼 <span data-t="title">汉诺塔挑战</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🧰 <span data-t="controls">工坊台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hud">
-      <div class="hud__box">
-        <p class="hud__label" data-t="discs">盘子数</p>
-        <div class="disc-pick" id="discPick"></div>
+  <section class="hud" aria-label="实时步数与最优公式">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudMoves">已走步数</span>
+      <strong class="hud__val" id="hudMoves">0 / 15</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudFormula">最少步数 2ⁿ−1</span>
+      <strong class="hud__val" id="hudFormula">2⁴ − 1 = 15</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudLeft">距终点最少还需</span>
+      <strong class="hud__val" id="hudLeft">15 步</strong>
+    </div>
+  </section>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">点一根黄铜柱拿起最上面的圆盘，再点另一根放下 🙌</span>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <div class="hud__box hud__box--score">
-        <p class="hud__label" data-t="moves">步数</p>
-        <p class="hud__num"><b id="moveCount">0</b><small> / <span data-t="minLabel">最少</span> <span id="minMoves">7</span></small></p>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 汉诺塔工坊！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoAuto">自动播放中 · 点击画面可接管</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <div class="peg-bar" id="pegBar" aria-label="快捷选柱按钮">
+    <button class="peg-btn" type="button" data-peg="0"><strong>A</strong> <span data-t="pegA">起点</span> <small id="pegCount0">4</small></button>
+    <button class="peg-btn" type="button" data-peg="1"><strong>B</strong> <span data-t="pegB">借用</span> <small id="pegCount1">0</small></button>
+    <button class="peg-btn" type="button" data-peg="2"><strong>C</strong> <span data-t="pegC">终点</span> <small id="pegCount2">0</small></button>
+  </div>
+
+  <nav class="viewbar" id="viewBar" aria-label="3D 视角预设">
+    <button class="view-pill is-active" type="button" data-view="front" data-t="viewFront">📐 经典正视</button>
+    <button class="view-pill" type="button" data-view="orbit" data-t="viewOrbit">✨ 工艺侧赏</button>
+    <button class="view-pill" type="button" data-view="top" data-t="viewTop">🛰 俯视全局</button>
+    <button class="view-pill" type="button" data-view="close" data-t="viewClose">🔍 塔顶特写</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="汉诺塔工坊控制台">
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="discTitle">🎨 圆盘层数</span>
+        <strong class="section-val" id="discCountLabel">4 层</strong>
       </div>
-      <div class="hud__btns">
-        <button class="btn" id="solveBtn" type="button">🤖 <span data-t="solve">看看电脑怎么解</span></button>
-        <button class="btn btn--ghost" id="resetBtn" type="button">↺ <span data-t="reset">重新开始</span></button>
+      <div class="disc-pick" id="discPick" role="group" aria-label="选择圆盘数"></div>
+      <p class="mini-note" id="stateSpaceNote">合法摆法总数 3⁴ = 81 种 · 最少 2⁴−1 = 15 步</p>
+    </section>
+
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="actionTitle">⚡ 操控与提示</span>
+      </div>
+      <div class="btn-grid">
+        <button class="ctrl-btn" id="undoBtn" type="button">↩ <span data-t="undo">撤销</span></button>
+        <button class="ctrl-btn" id="hintBtn" type="button">💡 <span data-t="hint">下一步提示</span></button>
+        <button class="ctrl-btn ctrl-btn--primary" id="solveBtn" type="button">🤖 <span data-t="solve">自动演示解</span></button>
+        <button class="ctrl-btn" id="resetBtn" type="button">↺ <span data-t="reset">重新开始</span></button>
+      </div>
+      <div class="speed-row">
+        <span class="speed-label" data-t="speedLabel">演示速度</span>
+        <div class="speed-chips" id="speedChips">
+          <button class="chip-btn" type="button" data-speed="0.6">0.6×</button>
+          <button class="chip-btn is-active" type="button" data-speed="1">1×</button>
+          <button class="chip-btn" type="button" data-speed="2">2×</button>
+          <button class="chip-btn" type="button" data-speed="4">4×</button>
+        </div>
       </div>
     </section>
 
-    <p class="tip" id="tip" data-t="tip0">点一根柱子拿起最上面的盘子，再点另一根放下 🙌</p>
-
-    <section class="board" id="board">
-      <div class="peg" data-peg="0"><div class="peg__rod"></div><div class="peg__base"></div><div class="peg__discs"></div></div>
-      <div class="peg" data-peg="1"><div class="peg__rod"></div><div class="peg__base"></div><div class="peg__discs"></div></div>
-      <div class="peg" data-peg="2"><div class="peg__rod"></div><div class="peg__base"></div><div class="peg__discs"></div></div>
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="recTitle">🧩 递归拆解三部曲</span>
+        <span class="badge" id="recBadge">T(4) = 2·T(3)+1</span>
+      </div>
+      <div class="stage-list" id="stageList">
+        <div class="stage-item" data-stage="0">
+          <span class="stage-num">1</span>
+          <div class="stage-body">
+            <strong id="stageTitle0">先把 1..3 号移到 B 柱</strong>
+            <small id="stageSub0">借用 C 柱 · 需 7 步</small>
+          </div>
+        </div>
+        <div class="stage-item" data-stage="1">
+          <span class="stage-num">2</span>
+          <div class="stage-body">
+            <strong id="stageTitle1">把最大 4 号盘移到 C 柱</strong>
+            <small id="stageSub1">一步到位 · 需 1 步</small>
+          </div>
+        </div>
+        <div class="stage-item" data-stage="2">
+          <span class="stage-num">3</span>
+          <div class="stage-body">
+            <strong id="stageTitle2">把 1..3 号从 B 移回 C 柱</strong>
+            <small id="stageSub2">借用 A 柱 · 需 7 步</small>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <div class="win" id="winBox" hidden>
-      <div class="win__card">
-        <p class="win__emoji">🏆</p>
-        <h2 id="winTitle">太棒了！</h2>
-        <p id="winDesc"></p>
-        <button class="btn" id="againBtn" type="button" data-t="again">再来一局</button>
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="legendTitle">🏛 梵塔 64 层传说</span>
+      </div>
+      <div class="legend-box">
+        <strong id="legendYears">≈ 5,845 亿年</strong>
+        <p id="legendDesc">若每秒搬 1 个盘子，搬完 64 层需要 2⁶⁴−1 步，约是宇宙年龄（138 亿年）的 42 倍！</p>
+      </div>
+    </section>
+
+    <section class="panel__section panel__section--note">
+      <p class="hint-kbd" data-t="kbdHint">快捷键：按 1 / 2 / 3 选柱 · Z 撤销 · H 提示 · R 重置 · 拖拽旋转视角</p>
+    </section>
+  </aside>
+
+  <div class="win-modal" id="winModal" role="dialog" aria-modal="true" hidden>
+    <div class="win-card">
+      <div class="win-stars" id="winStars">★★★</div>
+      <h2 id="winTitle">太棒了！完成搬运！</h2>
+      <p id="winSummary">你用了 15 步，正好是最少步数，完美！</p>
+      <div class="win-stats">
+        <div><span data-t="winMoves">步数</span><strong id="winMovesVal">15</strong></div>
+        <div><span data-t="winMin">最少</span><strong id="winMinVal">15</strong></div>
+        <div><span data-t="winEff">效率</span><strong id="winEffVal">100%</strong></div>
+      </div>
+      <div class="win-actions">
+        <button class="ctrl-btn" id="winReplayBtn" type="button">↺ <span data-t="again">再来一局</span></button>
+        <button class="ctrl-btn ctrl-btn--primary" id="winNextBtn" type="button">⬆ <span data-t="nextLevel">挑战下一层</span></button>
       </div>
     </div>
-  </main>
+  </div>
 
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

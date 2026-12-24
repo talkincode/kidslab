@@ -43,6 +43,8 @@ const HEAVY_WEBGL_COURSES = new Set([
   'earth-dj',
   'body-rafting',
   'star-sailor',
+  'hanoi-tower',
+  'turtle-studio',
 ]);
 
 async function storedValue(page, key) {

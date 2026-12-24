@@ -2,44 +2,151 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>海龟画室 · KidsLab</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
-  <link rel="stylesheet" href="style.css?v=f0efaa3a" />
-  <script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="turtle-studio",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
+  <link rel="stylesheet" href="style.css?v=3cec21c2" />
+  <meta name="description" content="3D 创客画室版海龟绘图：用中英双语「前进、右转、重复」指挥陶瓷小海龟画出立体发光丝带，一键开启 3D 螺旋抬升看懂外角 360°、五角星 144° 与嵌套循环，配 5 步双语引导演示。" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script>(()=>{"use strict";const g=window,r=g.cool||{};if(r.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const w="turtle-studio",b=location.pathname.split("/").filter(Boolean),E=b.at(-1)||"",A=E.includes(".")?b.at(-2):E,d=w.startsWith("__")?A:w,l={get(t,n=null){try{const e=localStorage.getItem(t);return e===null?n:e}catch{return n}},set(t,n){try{return localStorage.setItem(t,n),!0}catch{return!1}},remove(t){try{return localStorage.removeItem(t),!0}catch{return!1}}},f=new Set,S=new Set(["zh","en"]),I=new Set(["light","dark"]),C=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let m="light";try{m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let o=l.get("kidslab.lang",C),s=l.get("kidslab.theme",m);S.has(o)||(o=C),I.has(s)||(s=m);function p(){document.documentElement.lang=o==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=s}function T(t,n){const e={kind:t,value:n};for(const c of[...f])c(e);g.dispatchEvent(new CustomEvent(`${t}change`,{detail:{[t]:n}}))}const z={get lang(){return o},get theme(){return s},setLang(t){if(!S.has(t))throw new RangeError(`Unsupported language: ${t}`);t!==o&&(o=t,l.set("kidslab.lang",t),p(),T("lang",t))},setTheme(t){if(!I.has(t))throw new RangeError(`Unsupported theme: ${t}`);t!==s&&(s=t,l.set("kidslab.theme",t),p(),T("theme",t))},toggleLang(){this.setLang(o==="zh"?"en":"zh")},toggleTheme(){this.setTheme(s==="light"?"dark":"light")},subscribe(t){if(typeof t!="function")throw new TypeError("Preference listener must be a function");return f.add(t),()=>f.delete(t)}};function D(t,n={}){if(!t||typeof t!="object")throw new TypeError("Messages must be an object");const e=n.root||document;if(!e.querySelectorAll&&!e.matches)throw new TypeError("i18n root must be a Document or Element");function c(a,...h){const u=t[o]?.[a]??t.zh?.[a]??t.en?.[a];return typeof u=="function"?u(...h):u??a}function y(a="lang"){const h=[];e.matches?.("[data-t]")&&h.push(e),e.querySelectorAll&&h.push(...e.querySelectorAll("[data-t]"));for(const u of h){const L=c(u.dataset.t);typeof L=="string"&&(u.textContent=L)}n.onChange?.({kind:a,lang:o,theme:s,t:c})}const $=z.subscribe(({kind:a})=>{a==="lang"?y("lang"):n.onChange?.({kind:a,lang:o,theme:s,t:c})});return y("init"),{t:c,render:y,destroy:$}}const i=d?`kidslab.progress.${d}`:"";function _(){if(!i)return null;try{const t=JSON.parse(l.get(i,"null"));return!t||!["played","completed"].includes(t.status)?null:t}catch{return null}}function k(t,n){if(!i)return null;const e=_()||{},c={status:e.status==="completed"?"completed":t,stage:n||e.stage||"",updatedAt:Date.now()};return l.set(i,JSON.stringify(c)),c}const P={get:_,clear(){return i?l.remove(i):!1}};r.sdkVersion=2,r.courseId=d,r.storage=l,r.preferences=z,r.bindI18n=D,r.progress=P,typeof r.track!="function"&&(r.track=()=>{}),r.stage=t=>{typeof t!="string"||!t||k("played",t.slice(0,48))},r.complete=()=>k("completed"),g.cool=r,p()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🐢 <span data-t="title">海龟画室</span></h1>
-    <div class="bar__actions">
+  <div id="turtleScene" class="scene-stage" aria-label="3D 海龟画室与立体绘图板"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可在右侧编辑指令并查看海龟的线段与转角统计。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🐢 <span data-t="title">海龟画室</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🧑‍💻 <span data-t="controls">指令台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <aside class="panel side">
-      <div class="examples" id="examples"></div>
-      <textarea id="code" class="editor" spellcheck="false" rows="9"></textarea>
-      <p class="err" id="errBox" hidden></p>
-      <div class="btns">
-        <button class="btn btn--run" id="runBtn" type="button">▶ <span data-t="run">运行</span></button>
-        <button class="btn btn--ghost" id="clearBtn" type="button">🧹 <span data-t="clear">清空画布</span></button>
+  <section class="hud" aria-label="实时海龟绘图统计">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudSegs">已画线段</span>
+      <strong class="hud__val" id="hudSegs">0</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudTurn">累计转角</span>
+      <strong class="hud__val" id="hudTurn">0°</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudDepth">循环嵌套</span>
+      <strong class="hud__val" id="hudDepth">0 层</strong>
+    </div>
+  </section>
+
+  <div class="insight-pill" id="insightPill" aria-live="polite">
+    <span id="insightText">4 × 90° = 360°：恰好绕一整圈封闭！</span>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <details class="docs" open>
-        <summary data-t="docsTitle">指令小抄</summary>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 海龟画室！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoAuto">自动播放中 · 点击画面可接管</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="viewbar" id="viewBar" aria-label="3D 视角预设">
+    <button class="view-pill is-active" type="button" data-view="studio" data-t="viewStudio">🎨 画室斜赏</button>
+    <button class="view-pill" type="button" data-view="top" data-t="viewTop">🛰 垂直俯视</button>
+    <button class="view-pill" type="button" data-view="ribbon" data-t="viewRibbon">🌀 立体侧看</button>
+    <button class="view-pill" type="button" data-view="turtle" data-t="viewTurtle">🐢 近看海龟</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="海龟指令控制台">
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="presetTitle">✨ 经典图形预设</span>
+      </div>
+      <div class="preset-grid" id="presetGrid"></div>
+    </section>
+
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="editorTitle">📜 双语 Logo 指令</span>
+        <label class="toggle-chip">
+          <input type="checkbox" id="lift3dToggle" />
+          <span data-t="lift3dLabel">3D 立体螺旋</span>
+        </label>
+      </div>
+      <div class="quick-chips" id="quickChips" aria-label="快捷指令积木"></div>
+      <textarea id="codeInput" class="editor" spellcheck="false" rows="6" aria-label="海龟指令输入框"></textarea>
+      <p class="err-box" id="errBox" hidden></p>
+      <div class="btn-row">
+        <button class="ctrl-btn ctrl-btn--primary" id="runBtn" type="button">▶ <span data-t="run">运行绘制</span></button>
+        <button class="ctrl-btn" id="clearBtn" type="button">🧹 <span data-t="clear">清空</span></button>
+      </div>
+      <div class="speed-row">
+        <span class="speed-label" data-t="speedLabel">绘制速度</span>
+        <div class="speed-chips" id="speedChips">
+          <button class="chip-btn" type="button" data-speed="slow" data-t="spdSlow">慢</button>
+          <button class="chip-btn is-active" type="button" data-speed="mid" data-t="spdMid">中</button>
+          <button class="chip-btn" type="button" data-speed="fast" data-t="spdFast">快</button>
+          <button class="chip-btn" type="button" data-speed="instant" data-t="spdInstant">瞬移</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel__section">
+      <div class="section-head">
+        <span class="section-title" data-t="statsTitle">📐 海龟几何仪表</span>
+      </div>
+      <div class="mini-stats">
+        <div><span data-t="stDist">总路程</span><strong id="stDist">0</strong></div>
+        <div><span data-t="stTurns">转弯次数</span><strong id="stTurns">0</strong></div>
+        <div><span data-t="stAngle">当前朝向</span><strong id="stAngle">0°</strong></div>
+      </div>
+    </section>
+
+    <section class="panel__section">
+      <details class="docs">
+        <summary data-t="docsTitle">📖 指令小抄（中英通用）</summary>
         <table id="docsTable"></table>
       </details>
-    </aside>
-
-    <section class="panel canvas-wrap">
-      <canvas id="paper"></canvas>
     </section>
-  </main>
+  </aside>
 
-  <script src="main.js?v=6e635b87"></script>
+  <script type="module" src="main.js?v=d68b8871"></script>
 </body>
 </html>
