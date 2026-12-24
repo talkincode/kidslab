@@ -40,7 +40,7 @@ npm run build
 | 形态 | 观测 / 调试 / 实验。禁止选择题、对错打分、开局把答案写进试卷 |
 | 布局 | 全屏 3D 舞台；右侧 `#panel` 可展开收拢；手机改为底部抽屉。不要再做「上说明书、下小画布」 |
 | 3D | 必须 three.js，本地 `vendor/`，禁止 CDN。环境光+方向光、阴影、`antialias`、`MeshStandardMaterial`/`MeshPhysicalMaterial`。WebGL 失败显示 `#nogl` |
-| BGM | 必须有本地可循环 BGM；`#musicBtn` 与 `#soundBtn` 分开；首次手势后才 `unlock()`；隐藏标签页时暂停 |
+| BGM | 必须有本地可循环 BGM（优先共享曲库 `assets/audio/bgm/`，在 `scripts/bgm/catalog.json` 指定主题）；`#musicBtn` 与 `#soundBtn` 分开；首次手势后才 `unlock()`；隐藏标签页时暂停 |
 | 音频 | 核心操作、成功、错误与发现时刻要有不同音效；静音开关可见可访问且能关闭全部声音；禁止在 `pointermove` / rAF 里无节制创建音源；失败时静默降级 |
 | 进度/埋点 | 开始观测调 `window.cool?.stage('observe')`；完整观测闭环调 `window.cool?.complete?.()`；详见 `docs/sdk.md` |
 | 逻辑验收 | 玩法抽到 `*-model.js`。单测至少覆盖：恒等式、边界、非法输入拒绝且不改状态、失败后可恢复 |
@@ -63,7 +63,17 @@ npm run build
 
 `index.html` 必须带 importmap 与 `<script type="module" src="main.js">`。场景取色走 `cssVar('--scene-a')` 等 token，监听 `themechange`。模板已内置 `vendor/three.module.min.js`、`RoomEnvironment.js`、`RoundedBoxGeometry.js`。
 
-BGM 默认是 `audio/lab-glow.ogg`（曲库 `bgm-hope-01`，循环、中能量）。换课题时换本地音频，不要 CDN，不要在手势前播放。
+BGM 优先使用平台**共享 BGM 曲库**（`assets/audio/bgm/` 下 10 首原创无缝循环 OGG，见 README「多样化共享 BGM 曲库」）：
+
+- 在 `scripts/bgm/catalog.json` 的 `courses` 中为新课件指定贴合学科与场景的主题（如编程类 `silicon-pulse`、逻辑解谜类 `puzzle-pizzicato`、化学/微观类 `crystal-alchemy`、音乐留白类 `quiet-studio`），不要所有课件都用同一首。
+- 默认由 SDK 的 `window.cool.bgm` 托管播放（首次手势后渐入、静音持久化、页面隐藏暂停）；课件若自带播放器与音乐按钮，把课件 ID 加进 `nativePlayer`，并让它加载 `../../assets/audio/bgm/<theme>.ogg`。
+- 模板自带的 `audio/lab-glow.ogg`（`bgm-hope-01`，循环、中能量）只是模板内的示例播放器，复制后可改为共享曲库主题。音频一律本地存放，不要 CDN，不要在手势前播放。
+
+## 引导演示
+
+有一定难度的精致 3D 课件要内置完整演示：顶栏「▶ 完整演示」（`#demoBtn`）打开分步演示卡（`#demoCard`），显示步骤进度，每一步用「这是什么」「怎么玩」两个标签说明课件是什么、怎么操作；支持上一步 / 下一步与随时退出，中英双语。参考 `src/cpu-lab/`、`src/mystery-box/`。
+
+软件 WebGL（SwiftShader / llvmpipe）环境下建议检测渲染器并降级：像素比降为 1、跳过 PMREM 环境反射、镜头切换不做飞行动画；页面隐藏时停止渲染循环。参考 `src/mystery-box/main.js`。
 
 ## course.json 字段
 

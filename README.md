@@ -29,26 +29,124 @@
 - **搜索过滤** — 标题 / 描述 / 标签双语实时搜索(按 `/` 聚焦)
 - **侧栏收拢** — 桌面端窄轨模式,移动端抽屉
 - **置顶课件** — Three.js 3D 欢迎页锁定第一位
+- **全屏 Three.js 3D 场景** — 108 个课件中 66 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
+- **流程化引导演示** — 43 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
+- **多样化共享 BGM** — 10 首原创无缝循环曲目，按学科与场景分配不同风格，由平台 SDK 或课件自管播放器播放
+
+## 📊 项目现状（2026-12-24 实查）
+
+以下数据由脚本从当前代码库统计，新增、翻新或下线课件后请重新核对：
+
+| 项目 | 现状 | 统计口径 |
+|---|---|---|
+| 课件总数 | **108** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
+| 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 18 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
+| 学段覆盖 | 含小学 91 · 含初中 37 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
+| Three.js 3D 课件 | **66**（2D / Canvas 课件 42） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
+| 流程化引导演示 | **43**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
+| 共享 BGM 曲库 | **10** 首原创无缝循环 OGG | `assets/audio/bgm/*.ogg`、`scripts/bgm/catalog.json` |
+| 知识断言 | **100** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **8** 个 | 二者合计覆盖全部 108 个 |
+| 单元测试 | **514** 项（65 个测试文件），全部通过 | `npm run test:unit` |
+| E2E | **93** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
+| 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
+
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 22/24、逻辑 9/17、数学 14/35、编程 7/18，加上精选欢迎页，共 66 个 Three.js 课件。其余 42 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
+- **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
+
+## 🎵 多样化共享 BGM 曲库
+
+为避免所有课件同一首背景音乐，平台维护了 **10 首原创、可无缝循环** 的共享曲库，按学科与场景分配不同风格：
+
+| 主题 ID | 名称 | 风格 | 默认音量 | 当前课件数 |
+|---|---|---|---:|---:|
+| `cosmic-voyage` | 星空航行 | D Lydian · 84 BPM · 竖琴/钢片琴/星空氛围垫 | 0.18 | 8 |
+| `forest-breeze` | 林间微风 | G Major · 96 BPM · 3/4 木吉他/竹笛/卡林巴 | 0.18 | 10 |
+| `harbor-waltz` | 港湾圆舞 | F Major · 104 BPM · 3/4 手风琴/钢鼓/曼陀林 | 0.17 | 9 |
+| `ancient-pavilion` | 古阁清韵 | D 五声调式 · 88 BPM · 古筝拨弦/竹箫/木鱼手鼓 | 0.18 | 10 |
+| `craft-workshop` | 巧手工坊 | C Major · 108 BPM · 马林巴/木琴/发条节奏 | 0.17 | 13 |
+| `silicon-pulse` | 硅基脉动 | A Minor · 102 BPM · 电钢琴/清透合成拨弦/轻电子脉冲 | 0.17 | 14 |
+| `puzzle-pizzicato` | 妙趣拨弦 | Eb Major · 112 BPM · 俏皮拨弦/钟琴/轻快侦探律动 | 0.17 | 14 |
+| `crystal-alchemy` | 晶莹魔药 | E Lydian · 92 BPM · 玻璃琴/颤音琴/微观气泡音色 | 0.17 | 17 |
+| `kinetic-sprint` | 活力跃动 | A Major · 118 BPM · 轻爵士吉他/颤音琴/明快鼓点 | 0.16 | 7 |
+| `quiet-studio` | 静谧琴房 | Bb Major · 86 BPM · 柔和毛毡钢琴/轻竖琴 | 0.10 | 3 |
+
+课件数按 `catalog.json` 的 `courses` 映射统计，共 105 个（不含 3 个专属配乐课件）。
+
+**播放方式分三类：**
+
+| 类型 | 数量 | 说明 |
+|---|---:|---|
+| SDK 托管 | 87 | 构建时把主题写入课件页，由平台 SDK 的 `window.cool.bgm` 负责播放；课件没有自带音乐按钮时，SDK 在右下角挂一个 `#kidslabBgmBtn` 悬浮开关 |
+| 自管播放器（`nativePlayer`） | 18 | 课件自己的 `audio.js`/`main.js` 与音乐按钮播放共享曲库中的对应主题（路径 `../../assets/audio/bgm/<theme>.ogg`），SDK 不再重复托管 |
+| 专属配乐（`exclusive`） | 3 | `welcome`（自带三段式配乐）、`huarong-dao` 与 `venn-port`（ScoreKit 专属循环主题与通关短曲） |
+
+SDK 托管的播放行为：
+
+- **首次交互后渐入**：首次 `pointerdown` / `touchstart` / `keydown` 之后才开始播放，并从音量 0 渐入到主题音量（约 0.9 秒）；浏览器拒绝自动播放时重新等待下一次手势
+- **静音统一**：与课件音效共用 `localStorage: kidslab.sound.muted`，跨页面、跨标签页同步；按钮带随语言切换的 `aria-label` 与 `aria-pressed`
+- **切页/隐藏暂停**：页面隐藏（`visibilitychange`）时暂停并把音量归零，回到前台且未静音时恢复
+- **缓存指纹**：音频 URL 带内容指纹 `?v=<hash>`，曲目更新后自动失效旧缓存
+
+**维护与生成：**
+
+```bash
+scripts/bgm/build-library.sh      # python3 合成 10 首 WAV → ffmpeg loudnorm（约 -17 LUFS）→ OGG Vorbis，写入 assets/audio/bgm/
+scripts/bgm/generate-library.py   # 物理建模/谐波 DSP 合成（Karplus-Strong 弦、模态敲击、气息管乐等），尾音环形回卷保证循环点无缝
+scripts/bgm/catalog.json          # themes（文件、双语名、风格、音量）+ courses 映射 + categoryFallback + exclusive + nativePlayer
+```
+
+生成依赖 `python3`（numpy、scipy）与 `ffmpeg`。新增或翻新课件时，在 `catalog.json` 的 `courses` 中为它指定贴合学科与场景的主题，再 `npm run build`；`tests/unit/bgm-catalog.test.mjs` 会检查曲库文件存在、每个课件都有合法归属、构建产物注入正确，`tests/e2e/bgm.spec.js` 检查 10 首音频可访问与静音开关。
+
+## 🧭 复杂 3D 课件引导演示与 WebGL 性能规约
+
+- **完整演示**：像「电脑原理实验室」这类有一定难度的精致 3D 课件，必须内置一个完整演示；顶栏提供「▶ 完整演示」按钮（`#demoBtn`）
+- **流程化标签提示**：演示卡（`#demoCard`）分步推进，显示「1 / 5」进度与步骤标题，每一步用「这是什么」「怎么玩」两个标签讲清课件是什么、该怎么操作；支持上一步 / 下一步与随时退出，部分课件支持自动播放；中英双语
+- **不打断玩法**：演示可随时退出、不遮挡核心舞台；近期翻新的课件在退出演示后会还原演示前的状态
+- **软件 WebGL 降级**：近期翻新的 3D 课件（如 `mystery-box`、`bug-hospital`）会通过 `WEBGL_debug_renderer_info` 检测 SwiftShader / llvmpipe 等软件渲染器；命中后把像素比降为 1、跳过 PMREM 环境反射、镜头预设直接切换而不做飞行动画。当前 13 个课件带这一检测
+- **按需渲染**：页面隐藏时停止渲染循环，场景有变化时再唤醒重绘，减少空转
+- **动画按真实时间推进**：「电脑原理实验室」等课件的步骤动画按墙上时钟计时，软件渲染帧率低时不会把一步拉长
+- **WebGL 失败兜底**：创建渲染器失败时显示 `#nogl` 提示，并保留控制台可继续探索
+- **E2E 软件渲染**：Playwright 在 CI 下为 Chromium 加 `--enable-unsafe-swiftshader`（Chromium 139+ 无 GPU 时默认禁用软件 WebGL）；本机并发 worker 不宜过高，否则大型 3D 页面会争抢软件渲染资源
 
 ## 📁 项目结构
 
-```
+```text
 kidslab/
 ├── index.html              # 主站入口
 ├── manifest.webmanifest    # PWA manifest(全屏壳 + 图标)
 ├── sw.js                   # Service Worker(构建产物,由 build 生成,勿手改)
 ├── assets/                 # 主站样式/脚本/字体/logo/PWA 图标
+│   └── audio/
+│       ├── bgm/            # 共享 BGM 曲库:10 首原创无缝循环 OGG
+│       └── starmap/        # 知识星图音乐与音效
 ├── src/                    # 课件源码(开发目录)
+│   ├── taxonomy.json       # 标签词表
 │   └── <courseware-id>/
 │       ├── course.json     # 课件元数据(必需)
+│       ├── facts.md        # 知识断言(新课件必需,不进入运行时产物)
 │       ├── index.html      # 课件入口(必需)
+│       ├── *-model.js      # 无 DOM 的玩法模型(单测对象)
+│       ├── vendor/         # 本地 Three.js 及附加模块(3D 课件)
 │       └── *.css / *.js    # 课件资源
 ├── courseware/             # 构建产物(minify 后) + index.json 清单
 ├── scripts/
-│   ├── build.mjs           # 构建:校验 + 压缩 + 生成清单与 sw.js
+│   ├── build.mjs           # 构建:校验 + 压缩 + 内联 SDK + 注入 BGM 配置 + 生成清单与 sw.js
 │   ├── sw.js               # Service Worker 源码模板
+│   ├── sdk/core.js         # 平台 SDK:偏好、i18n、进度、共享 BGM(window.cool.bgm)
+│   ├── bgm/                # 共享 BGM:catalog.json、generate-library.py、build-library.sh、专属配乐脚本
+│   ├── facts.mjs           # 知识断言校验
+│   ├── facts-legacy.json   # 尚无 facts.md 的存量课件债务清单
+│   ├── track.js            # 可选埋点脚本
+│   ├── report.mjs          # 行为分析报表
 │   ├── icons.mjs           # PWA 图标生成(logo 变更后 npm run icons)
 │   └── serve.mjs           # 本地预览服务器
+├── tests/
+│   ├── unit/               # node --test 单元测试(模型、facts、BGM 曲库等)
+│   └── e2e/                # Playwright 桌面 + 手机 E2E
+├── docs/                   # SDK、埋点、模板、规划与状态清单等文档
+├── cloudflare/analytics/   # 埋点接收 Worker
+├── AGENTS.md               # 编码代理仓库合同与质量规约
+├── WORKFLOW.md             # 课件迭代循环机制
 └── .github/workflows/deploy.yml   # 推送 main 自动发布 GitHub Pages + Cloudflare Pages
 ```
 
@@ -92,7 +190,22 @@ npm run build     # src/ → courseware/(js/css 压缩 + 校验 + 生成 index.j
 npm run preview   # http://localhost:8080
 ```
 
-5. 提交前在本地跑一遍 `npm run test:e2e` 作为强制自检,再提交推送;workflow 自动重新构建并发布(不再运行 e2e)。
+5. 3D 课件把 Three.js 放进本课件 `vendor/`,用 importmap 映射 `"three"`,不引用 CDN;在 `scripts/bgm/catalog.json` 的 `courses` 中为课件指定 BGM 主题;有难度的 3D 课件内置分步引导演示。
+6. 提交前在本地依次跑 `npm run build`、`npm run test:unit` 与 `npm run test:e2e` 作为强制自检,再提交推送;workflow 自动重新构建并发布(不再运行 e2e)。
+
+## 🧪 构建与测试
+
+```bash
+npm ci                  # 安装依赖(esbuild、three、@playwright/test)
+npm run build           # src/ → courseware/:校验 course.json / facts、压缩、内联 SDK、注入 BGM、生成 index.json 与 sw.js
+npm run test:unit       # node --test tests/unit/*.test.mjs(当前 514 项)
+npm run preview         # 本地预览 http://localhost:8080
+npm run test:e2e        # Playwright 全量 E2E(桌面 + 手机,93 个 spec 文件)
+KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/smoke.spec.js --workers=2   # 指定端口只跑主站 smoke
+npx playwright test tests/e2e/<id>.spec.js    # 只跑某个课件的 E2E
+```
+
+`KIDSLAB_E2E_PORT` 可指定预览端口,多个工作区并行时避免端口冲突。
 
 ## 🚀 部署
 
@@ -134,118 +247,118 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 
 ## 📚 内置课件
 
-| 课件 | 分类 | 学段 |
-|---|---|---|
-| 🚀 欢迎来到KidsLab · 从一盏灯到宇宙(Three.js) | 精选·置顶 | 全部 |
-| 🍕 分数披萨店 | 数学 | 小学 |
-| ✨ 数字萤火虫 | 数学 | 小学 |
-| 🚇 百数地铁 | 数学 | 小学 |
-| 🕰️ 时钟小镇 | 数学 | 小学 |
-| 🥞 煎饼老板 | 数学 | 小学 |
-| ⛳ 角度高尔夫 | 数学 | 小学 |
-| 🎨 墨迹怪物 | 数学 | 小学 |
-| 🎵 分数节拍屋 | 数学 | 小学 |
-| 📊 数据演播室 | 数学 | 小学 |
-| 🔺 三角形实验室 | 数学 | 小学 |
-| 👽 外星农场 | 数学 | 小学 |
-| 🎪 平衡马戏团 | 数学 | 小学 |
-| 💎 因数水晶洞 | 数学 | 小学 |
-| 🧪 魔药比例坊 | 数学 | 小学 |
-| 🎈 上下世界 | 数学 | 小学 |
-| 🕵️ 折扣侦探 | 数学 | 小学 |
-| 🚁 无人机邮局 | 数学 | 小学 |
-| 🎠 游园会真相 | 数学 | 小学 |
-| 🏮 灯笼街 | 数学 | 小学 |
-| ✂️ 图形裁缝铺 | 数学 | 小学 |
-| ⚙️ 进位工厂 | 数学 | 小学 |
-| 🍎 果园订单 | 数学 | 小学 |
-| 👕 搭配衣橱 | 数学 | 小学 |
-| 🪙 找零售货机 | 数学 | 小学 |
-| 🏗️ 格子大厦 | 数学 | 小学 |
-| 🐹 仓鼠围栏 | 数学 | 小学 |
-| 🔭 数字宇宙(Three.js) | 数学 | 小学·初中 |
-| 🎡 滚轮乐园 | 数学 | 小学·初中 |
-| 🔦 立体影子剧场(Three.js) | 数学 | 小学 |
-| 📷 方块摄影棚(Three.js) | 数学 | 小学 |
-| 🐠 体积水族馆(Three.js) | 数学 | 小学·初中 |
-| 🍦 冰淇淋几何(Three.js) | 数学 | 小学·初中 |
-| 📈 函数变形记(Three.js) | 数学 | 初高中 |
-| 📐 平方根建筑师 | 数学 | 初中·高中 |
-| 📊 抽样统计实验室(Three.js) | 数学 | 高中·十至十二年级 |
-| 🟢 单摆实验室 | 物理 | 初高中 |
-| 🔬 光学实验室(Three.js) | 物理 | 初中·高中 |
-| ⚖️ 密度侦探实验室 | 物理 | 初中·八年级 |
-| 🎬 运动追踪实验室 | 物理 | 初中·八年级 / 高中·十年级 |
-| 🎯 抛体运动实验室(Three.js) | 物理 | 高中·十年级 |
-| ⚡ 欧姆定律实验室(Three.js) | 物理 | 初中·九年级 / 高中·十一年级 |
-| ⚗️ 质量守恒实验室 | 化学 | 初中·九年级 |
-| 🛰️ 圆周与卫星实验室(Three.js) | 物理 | 高中·十一年级 |
-| 🧲 电磁感应实验室(Three.js) | 物理 | 高中·十一年级 |
-| 🫧 压强与浮力实验室(Three.js) | 物理 | 初中·八年级 |
-| 🧪 酸碱魔法水 | 化学 | 初高中 |
-| ⚛️ 有机分子工坊(Three.js) | 化学 | 高中·十/十二年级 |
-| 🐢 海龟画室 | 编程 | 小学·初中 |
-| 🍳 机器人早餐 | 编程 | 小学 |
-| 🥁 循环乐队 | 编程 | 小学 |
-| 🦁 如果动物园 | 编程 | 小学 |
-| 🏥 虫虫医院 | 编程 | 小学 |
-| 🫙 巫师的罐子 | 编程 | 小学 |
-| 👻 惊喜鬼屋 | 编程 | 小学 |
-| 🧁 函数厨房 | 编程 | 小学 |
-| 🗼 二进制灯塔 | 编程 | 小学 |
-| 🖼️ 像素邮局 | 编程 | 小学 |
-| 🐧 排序运动会 | 编程 | 小学·初中 |
-| 🤖 扫地机器人研究所 | 编程 | 小学 |
-| 🔐 密码社 | 编程 | 小学 |
-| 🐶 机器宠物学校 | 编程 | 小学 |
-| 📦 数据包骑士 | 编程 | 小学 |
-| 🖥️ 电脑原理实验室(Three.js) | 编程 | 小学·初中 |
-| 🧠 神经网络游乐场(Three.js) | 编程 | 小学·初中·高中 |
-| 🔮 大模型接龙实验室(Three.js) | 编程 | 小学·初中·高中 |
-| 📦 神秘盒子 | 科学 | 小学 |
-| 🌱 植物透视园(Three.js) | 科学 | 小学 |
-| 🌻 植物生长实验室(Three.js) | 科学 | 小学·初中 |
-| 🦎 造兽工坊 | 科学 | 小学 |
-| 🦋 变形旅馆 | 科学 | 小学 |
-| 🪐 太阳系漫游(Three.js) | 科学 | 小学·初中 |
-| ☁️ 云朵工厂 | 科学 | 小学 |
-| 🪩 分子迪斯科(Three.js) | 科学 | 小学 |
-| 🎸 声波乐团(Three.js) | 科学 | 小学 |
-| 🌈 彩虹舞台 | 科学 | 小学 |
-| ♻️ 垃圾变形记 | 科学 | 小学 |
-| 🏝️ 荒岛净水师 | 科学 | 小学 |
-| 🎈 空气车库 | 科学 | 小学 |
-| 🦖 地层挖掘队 | 科学 | 小学 |
-| 🌿 生态小岛 | 科学 | 小学 |
-| 🐭 电工鼠实验室 | 科学 | 小学·初中 |
-| 🌍 地球调度员(Three.js) | 科学 | 小学·初中 |
-| 🌕 月相狼历(Three.js) | 科学 | 小学 |
-| ⭐ 星海水手(Three.js) | 科学 | 小学·初中 |
-| 🚣 消化道漂流记(Three.js) | 科学 | 小学 |
-| 🧬 DNA 复制实验室(Three.js) | 科学 | 高中·十二年级 |
-| 🔬 显微细胞实验室(Three.js) | 科学 | 初中·七年级 |
-| ⛵ 小小港湾 | 科学 | 小学 |
-| 🏗️ 小小金字塔 | 科学 | 小学 |
-| 🧊 制冰实验室(Three.js) | 物理 | 小学·初中 |
-| 🪀 单摆实验室(Three.js) | 物理 | 初中·高中 |
-| 🔭 光学实验室 | 物理 | 初中·高中 |
-| 🧪 酸碱魔法水 | 化学 | 初中·高中 |
-| 🗼 汉诺塔挑战 | 逻辑 | 全部 |
-| 🀄 华容道 · 木关智局（Three.js + ScoreKit） | 逻辑 | 小学·初中·高中 |
-| 🔺 金属金字塔魔方(Three.js) | 逻辑 | 全部 |
-| 🧩 数独动物园 | 逻辑 | 小学·初中 |
-| 🛸 维恩太空港 · 轨道海关（Three.js + ScoreKit） | 逻辑 | 小学 |
-| 🎭 七巧板皮影戏 | 逻辑 | 小学 |
-| ⛵ 摆渡奇遇 | 逻辑 | 小学 |
-| 🏝️ 真话岛 | 逻辑 | 小学 |
-| 📄 折纸打孔妙妙屋 | 逻辑 | 小学 |
-| 🔦 激光镜屋 | 逻辑 | 小学 |
-| ⛸️ 七桥滑冰 | 逻辑 | 小学 |
-| 🎨 四色王国 | 逻辑 | 小学 |
-| ⚖️ 海盗验金室 | 逻辑 | 小学·初中 |
-| 🎈 打赌派对 | 逻辑 | 小学·初中 |
-| 🕵️ 侦探线索板 | 逻辑 | 小学·初中 |
-| 🦊 狐狸的石子 | 逻辑 | 小学·初中 |
+共 108 个。形态列：`3D` = Three.js 课件，`2D` = DOM/Canvas 2D 课件；引导演示列 ✅ = 内置分步「这是什么 / 怎么玩」演示卡；BGM 列为共享曲库主题，「（自管）」表示由课件自己的播放器播放该主题，「专属」表示使用专属配乐。
+
+| 课件 | ID | 分类 | 学段 | 形态 | 引导演示 | BGM |
+|---|---|---|---|---|---|---|
+| 🚀 [欢迎来到KidsLab · 从一盏灯到宇宙](courseware/welcome/) | `welcome` | 精选·置顶 | 全部 | 3D | — | 专属 |
+| 🍕 [分数披萨店](courseware/fraction-lab/) | `fraction-lab` | 数学 | 小学 | 3D | ✅ | 妙趣拨弦 |
+| ✨ [数字萤火虫](courseware/number-fireflies/) | `number-fireflies` | 数学 | 小学 | 2D | — | 晶莹魔药 |
+| 🍎 [果园订单](courseware/orchard-orders/) | `orchard-orders` | 数学 | 小学 | 2D | — | 林间微风 |
+| 👕 [搭配衣橱](courseware/combo-closet/) | `combo-closet` | 数学 | 小学 | 3D | ✅ | 妙趣拨弦 |
+| 🏗️ [格子大厦](courseware/grid-tower/) | `grid-tower` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
+| 🐹 [仓鼠围栏](courseware/hamster-fence/) | `hamster-fence` | 数学 | 小学 | 2D | — | 林间微风 |
+| 🪙 [找零售货机](courseware/change-vending/) | `change-vending` | 数学 | 小学 | 2D | — | 巧手工坊 |
+| 🔭 [数字宇宙](courseware/zoom-ten/) | `zoom-ten` | 数学 | 小学·初中 | 3D | — | 星空航行 |
+| 🎡 [滚轮乐园](courseware/rolling-park/) | `rolling-park` | 数学 | 小学·初中 | 2D | — | 活力跃动 |
+| 🔦 [立体影子剧场](courseware/shadow-theater/) | `shadow-theater` | 数学 | 小学 | 3D | — | 星空航行 |
+| 📷 [方块摄影棚](courseware/voxel-studio/) | `voxel-studio` | 数学 | 小学 | 3D | — | 巧手工坊 |
+| 🐠 [体积水族馆](courseware/volume-aquarium/) | `volume-aquarium` | 数学 | 小学·初中 | 3D | — | 港湾圆舞 |
+| 🍦 [冰淇淋几何](courseware/icecream-geometry/) | `icecream-geometry` | 数学 | 小学·初中 | 3D | — | 晶莹魔药 |
+| 📈 [函数变形记](courseware/function-grapher/) | `function-grapher` | 数学 | 初中·高中 | 3D | ✅ | 硅基脉动（自管） |
+| 🚇 [百数地铁](courseware/hundred-metro/) | `hundred-metro` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 🕰️ [时钟小镇](courseware/clock-town/) | `clock-town` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
+| ⛳ [角度高尔夫](courseware/angle-golf/) | `angle-golf` | 数学 | 小学 | 2D | — | 活力跃动 |
+| ⚙️ [进位工厂](courseware/carry-factory/) | `carry-factory` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
+| 📐 [平方根建筑师](courseware/square-root-lab/) | `square-root-lab` | 数学 | 初中·高中 | 3D | ✅ | 古阁清韵 |
+| 🎨 [墨迹怪物](courseware/inkblot-monsters/) | `inkblot-monsters` | 数学 | 小学 | 2D | — | 晶莹魔药 |
+| 🎵 [分数节拍屋](courseware/fraction-beats/) | `fraction-beats` | 数学 | 小学 | 2D | — | 静谧琴房 |
+| 📊 [数据演播室](courseware/data-studio/) | `data-studio` | 数学 | 小学 | 2D | — | 硅基脉动 |
+| 🥞 [煎饼老板](courseware/pancake-boss/) | `pancake-boss` | 数学 | 小学 | 2D | — | 巧手工坊 |
+| 🎪 [平衡马戏团](courseware/balance-circus/) | `balance-circus` | 数学 | 小学 | 2D | — | 巧手工坊 |
+| 💎 [因数水晶洞](courseware/crystal-cave/) | `crystal-cave` | 数学 | 小学 | 2D | — | 晶莹魔药 |
+| 🧪 [魔药比例坊](courseware/potion-ratio/) | `potion-ratio` | 数学 | 小学 | 2D | — | 晶莹魔药 |
+| 🎈 [上下世界](courseware/updown-world/) | `updown-world` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 🕵️ [折扣侦探](courseware/sale-detective/) | `sale-detective` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 🚁 [无人机邮局](courseware/drone-post/) | `drone-post` | 数学 | 小学 | 2D | — | 硅基脉动 |
+| 🎠 [游园会真相](courseware/carnival-truth/) | `carnival-truth` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 🏮 [灯笼街](courseware/lantern-lane/) | `lantern-lane` | 数学 | 小学 | 3D | ✅ | 古阁清韵 |
+| ✂️ [图形裁缝铺](courseware/shape-tailor/) | `shape-tailor` | 数学 | 小学 | 2D | — | 巧手工坊 |
+| 📊 [抽样统计实验室](courseware/statistics-sampling-lab/) | `statistics-sampling-lab` | 数学 | 高中 | 3D | — | 妙趣拨弦（自管） |
+| 🔺 [三角形实验室](courseware/triangle-lab/) | `triangle-lab` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 👽 [外星农场](courseware/alien-farm/) | `alien-farm` | 数学 | 小学 | 2D | — | 星空航行 |
+| 🪀 [单摆实验室](courseware/pendulum-lab/) | `pendulum-lab` | 物理 | 初中·高中 | 3D | — | 巧手工坊 |
+| ⚖️ [密度侦探实验室](courseware/density-detective-lab/) | `density-detective-lab` | 物理 | 初中 | 3D | — | 晶莹魔药（自管） |
+| 🎬 [运动追踪实验室](courseware/motion-tracker-lab/) | `motion-tracker-lab` | 物理 | 初中·高中 | 3D | — | 活力跃动（自管） |
+| 🔬 [光学实验室](courseware/optics-lab/) | `optics-lab` | 物理 | 初中·高中 | 3D | — | 晶莹魔药 |
+| 🎯 [抛体运动实验室](courseware/projectile-motion-lab/) | `projectile-motion-lab` | 物理 | 高中 | 3D | — | 活力跃动（自管） |
+| 🧊 [制冰实验室](courseware/ice-maker-lab/) | `ice-maker-lab` | 物理 | 小学·初中 | 3D | — | 港湾圆舞（自管） |
+| 🛰️ [圆周与卫星实验室](courseware/circular-orbit-lab/) | `circular-orbit-lab` | 物理 | 高中 | 3D | — | 星空航行（自管） |
+| ⚡ [欧姆定律实验室](courseware/ohms-law-lab/) | `ohms-law-lab` | 物理 | 初中·高中 | 3D | ✅ | 巧手工坊（自管） |
+| 🧲 [电磁感应实验室](courseware/induction-lab/) | `induction-lab` | 物理 | 高中 | 3D | ✅ | 巧手工坊（自管） |
+| 🫧 [压强与浮力实验室](courseware/pressure-buoyancy-lab/) | `pressure-buoyancy-lab` | 物理 | 初中 | 3D | ✅ | 港湾圆舞（自管） |
+| 🧪 [酸碱魔法水](courseware/ph-lab/) | `ph-lab` | 化学 | 初中·高中 | 3D | — | 晶莹魔药（自管） |
+| ⚛️ [有机分子工坊](courseware/organic-builder-lab/) | `organic-builder-lab` | 化学 | 高中 | 3D | — | 晶莹魔药（自管） |
+| ⚗️ [质量守恒实验室](courseware/mass-conservation-lab/) | `mass-conservation-lab` | 化学 | 初中 | 3D | — | 晶莹魔药（自管） |
+| 📦 [数据包骑士](courseware/packet-knights/) | `packet-knights` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🐢 [海龟画室](courseware/turtle-studio/) | `turtle-studio` | 编程 | 小学·初中 | 3D | ✅ | 巧手工坊 |
+| 🍳 [机器人早餐](courseware/robot-breakfast/) | `robot-breakfast` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🥁 [循环乐队](courseware/loop-band/) | `loop-band` | 编程 | 小学 | 2D | — | 静谧琴房 |
+| 🦁 [如果动物园](courseware/iffy-zoo/) | `iffy-zoo` | 编程 | 小学 | 2D | — | 林间微风 |
+| 🏥 [虫虫医院](courseware/bug-hospital/) | `bug-hospital` | 编程 | 小学 | 3D | ✅ | 硅基脉动 |
+| 🐧 [排序运动会](courseware/sort-olympics/) | `sort-olympics` | 编程 | 小学·初中 | 2D | — | 活力跃动 |
+| 🫙 [巫师的罐子](courseware/wizard-jars/) | `wizard-jars` | 编程 | 小学 | 3D | ✅ | 晶莹魔药 |
+| 🧁 [函数厨房](courseware/function-kitchen/) | `function-kitchen` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 👻 [惊喜鬼屋](courseware/haunted-events/) | `haunted-events` | 编程 | 小学 | 2D | — | 妙趣拨弦 |
+| 🗼 [二进制灯塔](courseware/binary-lighthouse/) | `binary-lighthouse` | 编程 | 小学 | 2D | — | 星空航行 |
+| 🖼️ [像素邮局](courseware/pixel-post/) | `pixel-post` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🤖 [扫地机器人研究所](courseware/vacuum-lab/) | `vacuum-lab` | 编程 | 小学 | 3D | ✅ | 硅基脉动 |
+| 🔐 [密码社](courseware/cipher-club/) | `cipher-club` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🐶 [机器宠物学校](courseware/robo-pet-school/) | `robo-pet-school` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🧠 [神经网络游乐场](courseware/neural-net-lab/) | `neural-net-lab` | 编程 | 全部 | 3D | ✅ | 硅基脉动（自管） |
+| 🔮 [大模型接龙实验室](courseware/llm-next-word-lab/) | `llm-next-word-lab` | 编程 | 全部 | 3D | ✅ | 硅基脉动（自管） |
+| 🖥️ [电脑原理实验室](courseware/cpu-lab/) | `cpu-lab` | 编程 | 小学·初中 | 3D | ✅ | 硅基脉动（自管） |
+| 🌻 [植物生长实验室](courseware/plant-lab/) | `plant-lab` | 科学 | 小学·初中 | 3D | ✅ | 林间微风 |
+| 🎸 [声波乐团](courseware/wave-band/) | `wave-band` | 科学 | 小学 | 3D | ✅ | 静谧琴房 |
+| 🌈 [彩虹舞台](courseware/rainbow-stage/) | `rainbow-stage` | 科学 | 小学 | 3D | ✅ | 晶莹魔药 |
+| ⛵ [小小港湾](courseware/tiny-harbor/) | `tiny-harbor` | 科学 | 小学 | 3D | ✅ | 港湾圆舞 |
+| 📦 [神秘盒子](courseware/mystery-box/) | `mystery-box` | 科学 | 小学 | 3D | ✅ | 妙趣拨弦 |
+| 🦋 [变形旅馆](courseware/metamorph-hotel/) | `metamorph-hotel` | 科学 | 小学 | 3D | ✅ | 林间微风 |
+| 🪐 [太阳系漫游](courseware/solar-explorer/) | `solar-explorer` | 科学 | 小学·初中 | 3D | ✅ | 星空航行（自管） |
+| ☁️ [云朵工厂](courseware/cloud-factory/) | `cloud-factory` | 科学 | 小学 | 3D | ✅ | 港湾圆舞 |
+| 🪩 [分子迪斯科](courseware/molecule-disco/) | `molecule-disco` | 科学 | 小学 | 3D | ✅ | 晶莹魔药 |
+| 🐭 [电工鼠实验室](courseware/electric-mouse/) | `electric-mouse` | 科学 | 小学·初中 | 3D | ✅ | 巧手工坊 |
+| 🌍 [地球调度员](courseware/earth-dj/) | `earth-dj` | 科学 | 小学·初中 | 3D | ✅ | 活力跃动 |
+| 🌕 [月相狼历](courseware/wolf-calendar/) | `wolf-calendar` | 科学 | 小学 | 3D | ✅ | 星空航行 |
+| ⭐ [星海水手](courseware/star-sailor/) | `star-sailor` | 科学 | 小学·初中 | 3D | ✅ | 星空航行 |
+| 🚣 [消化道漂流记](courseware/body-rafting/) | `body-rafting` | 科学 | 小学 | 3D | ✅ | 晶莹魔药 |
+| 🏗️ [小小金字塔](courseware/mini-pyramid/) | `mini-pyramid` | 科学 | 小学 | 3D | ✅ | 古阁清韵 |
+| 🎈 [空气车库](courseware/air-garage/) | `air-garage` | 科学 | 小学 | 3D | ✅ | 活力跃动 |
+| ♻️ [垃圾变形记](courseware/trash-transform/) | `trash-transform` | 科学 | 小学 | 2D | — | 林间微风 |
+| 🏝️ [荒岛净水师](courseware/island-water/) | `island-water` | 科学 | 小学 | 3D | ✅ | 港湾圆舞 |
+| 🦖 [地层挖掘队](courseware/strata-dig/) | `strata-dig` | 科学 | 小学 | 3D | ✅ | 古阁清韵 |
+| 🏝️ [生态小岛](courseware/eco-island/) | `eco-island` | 科学 | 小学 | 3D | ✅ | 林间微风 |
+| 🌱 [植物透视园](courseware/plant-xray/) | `plant-xray` | 科学 | 小学 | 3D | ✅ | 林间微风 |
+| 🧬 [DNA 复制实验室](courseware/dna-replication-lab/) | `dna-replication-lab` | 科学 | 高中 | 3D | — | 晶莹魔药 |
+| 🦎 [造兽工坊](courseware/creature-workshop/) | `creature-workshop` | 科学 | 小学 | 2D | — | 林间微风 |
+| 🔬 [显微细胞实验室](courseware/microscope-cell-lab/) | `microscope-cell-lab` | 科学 | 初中 | 3D | — | 晶莹魔药（自管） |
+| 🗼 [汉诺塔挑战](courseware/hanoi-tower/) | `hanoi-tower` | 逻辑 | 全部 | 3D | ✅ | 古阁清韵 |
+| 🧊 [魔方小达人](courseware/magic-cube/) | `magic-cube` | 逻辑 | 全部 | 3D | — | 古阁清韵 |
+| 🀄 [华容道 · 木关智局](courseware/huarong-dao/) | `huarong-dao` | 逻辑 | 全部 | 3D | — | 专属 |
+| ⛸️ [七桥滑冰](courseware/ice-bridges/) | `ice-bridges` | 逻辑 | 小学 | 3D | ✅ | 港湾圆舞 |
+| 🔺 [金属金字塔魔方](courseware/pyramid-cube/) | `pyramid-cube` | 逻辑 | 全部 | 3D | — | 古阁清韵 |
+| 🧩 [数独动物园](courseware/sudoku-zoo/) | `sudoku-zoo` | 逻辑 | 小学·初中 | 3D | ✅ | 妙趣拨弦 |
+| 🕵️ [侦探线索板](courseware/detective-board/) | `detective-board` | 逻辑 | 小学·初中 | 2D | — | 妙趣拨弦 |
+| 🛸 [维恩太空港](courseware/venn-port/) | `venn-port` | 逻辑 | 小学 | 3D | — | 专属 |
+| 🦊 [狐狸的石子](courseware/fox-stones/) | `fox-stones` | 逻辑 | 小学·初中 | 2D | — | 林间微风 |
+| 🎭 [七巧板皮影戏](courseware/tangram-theater/) | `tangram-theater` | 逻辑 | 小学 | 2D | — | 古阁清韵 |
+| ⛵ [摆渡奇遇](courseware/ferry-tales/) | `ferry-tales` | 逻辑 | 小学 | 2D | — | 港湾圆舞 |
+| ⚖️ [海盗验金室](courseware/pirate-scales/) | `pirate-scales` | 逻辑 | 小学·初中 | 2D | — | 港湾圆舞 |
+| 🏝️ [真话岛](courseware/truth-island/) | `truth-island` | 逻辑 | 小学 | 3D | ✅ | 妙趣拨弦 |
+| 📄 [折纸打孔妙妙屋](courseware/punch-origami/) | `punch-origami` | 逻辑 | 小学 | 2D | — | 古阁清韵 |
+| 🔦 [激光镜屋](courseware/laser-mirrors/) | `laser-mirrors` | 逻辑 | 小学·初中 | 3D | ✅ | 晶莹魔药 |
+| 🎨 [四色王国](courseware/four-color-kingdom/) | `four-color-kingdom` | 逻辑 | 小学 | 2D | — | 古阁清韵 |
+| 🎈 [打赌派对](courseware/bet-party/) | `bet-party` | 逻辑 | 小学·初中 | 2D | — | 妙趣拨弦 |
 
 > 新课件请从 [`docs/courseware-template/`](docs/courseware-template/) 双语/主题模板起步;课件规划清单见 [`docs/courseware-plan/`](docs/courseware-plan/)。
 
@@ -254,7 +367,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 - 学段战略已选定 **方案 B（差异化）**：记录在 [`docs/courseware-plan/README.md`](docs/courseware-plan/README.md)；初中物理产品语言与试点路径见 [`docs/courseware-plan/junior-physics.md`](docs/courseware-plan/junior-physics.md)。
 - 小学课件计划的已完成/未实现状态集中维护在 [`docs/courseware-plan/status.md`](docs/courseware-plan/status.md)。
 - 每次完成规划课件后,必须同步更新状态清单、必要的学科规划文档和本 README 的内置课件列表;Agent 规约见 [`AGENTS.md`](AGENTS.md)。
-- 当前最低自动校验是 `npm run build`;更完整的交互验收缺口记录在状态清单的验收矩阵中。
+- 发布门禁是 `npm run test:unit` + `npm run build`;`npm run test:e2e` 为提交前本地强制自检。更完整的交互验收缺口记录在状态清单的验收矩阵中。
 
 ## License
 

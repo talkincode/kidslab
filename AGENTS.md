@@ -140,6 +140,9 @@ cloudflare/analytics/  # 埋点接收 Worker(push 时经 deploy-analytics.yml �
 - **布局**:全屏 Three.js 场景 + 右侧可展开收拢的参数面板(手机改为底部抽屉)。对齐 `src/magic-cube/`、`src/huarong-dao/` 与 `docs/courseware-template/`
 - **3D 必做**:场景必须 three.js,精细模型(灯光、阴影、Standard/Physical 材质),禁止默认灰盒;WebGL 失败要有 `#nogl`
 - **BGM 必做**:本地可循环背景音乐 + 独立音乐/音效开关;首次用户手势后才播放
+- **BGM 多样化**:优先使用共享曲库 `assets/audio/bgm/` 的 10 首原创主题,在 `scripts/bgm/catalog.json` 的 `courses` 中按学科与场景指定主题,避免千篇一律;默认由 SDK `window.cool.bgm` 托管,自带播放器的课件登记到 `nativePlayer`;详见根目录 `README.md`「多样化共享 BGM 曲库」与 `docs/sdk.md`
+- **引导演示**:有一定难度的精致 3D 课件必须内置完整演示,分步用「这是什么 / 怎么玩」标签引导(`#demoBtn` + `#demoCard`);软件 WebGL 下的降级做法见 `README.md`「复杂 3D 课件引导演示与 WebGL 性能规约」
+- **每轮即提交**:每完成一轮迭代或单个课件翻新,立即完成构建、单测与 E2E 自检,提交并推送到 `origin/main`,不积压未提交或未推送的改动
 - **逻辑必须可单测**:玩法抽成无 DOM 的 `*-model.js`,在 `tests/unit/<id>.test.mjs` 覆盖恒等式、边界、非法拒绝、失败恢复
 - **进度与行为埋点**:`window.cool?.stage('level2')` 始终把课件记为“玩过”;在最终通关边界调用 `window.cool?.complete?.()`,可无限复玩的课件则在首个完整成功闭环调用;`window.cool?.track('flip')` 仅在配置 analytics 时上报核心动作。给"孩子做了什么"起名而非"点了哪个按钮",每课件 5~10 个即可,详见 `docs/sdk.md` 与 `docs/analytics.md`
 

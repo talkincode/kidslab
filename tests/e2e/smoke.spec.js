@@ -323,12 +323,23 @@ test.describe('fraction pizzeria', () => {
     await page.addInitScript(() => localStorage.setItem('kidslab.lang', 'zh'));
     await page.goto('/courseware/fraction-lab/');
 
-    await expect(page.locator('#decShow')).toHaveText('0.375');
-    await page.getByRole('button', { name: '减少分子' }).click({ clickCount: 2 });
-    await page.getByRole('button', { name: '减少分母' }).click({ clickCount: 5 });
+    // 3D 版分数披萨店：左上 HUD「小数 · 百分数」合并显示，初始 3/4
+    const decPct = page.locator('#hudDecPct');
+    await expect(page.locator('#hudFraction')).toHaveText('3/4');
+    await expect(decPct).toHaveText('0.75 · 75%');
 
-    await expect(page.locator('#decShow')).toHaveText('≈ 0.3333');
-    await expect(page.locator('#pctShow')).toHaveText('≈ 33.33%');
-    await expect(page.getByText('同一个分数，也能在 0 到 1 上找到家（含 0 和 1）。')).toBeVisible();
+    // 手机端控制台是底部抽屉，先点「控制台」打开
+    const drawerBtn = page.locator('#panelToggleBtn');
+    if (await drawerBtn.isVisible()) await drawerBtn.click();
+
+    // 3/4 → 1/4：有限小数，不加 ≈
+    await page.getByRole('button', { name: '减少分子' }).click({ clickCount: 2 });
+    await expect(page.locator('#hudFraction')).toHaveText('1/4');
+    await expect(decPct).toHaveText('0.25 · 25%');
+
+    // 1/4 → 1/3：无限循环小数，小数与百分数都必须标为近似值 ≈
+    await page.getByRole('button', { name: '减少分母' }).click();
+    await expect(page.locator('#hudFraction')).toHaveText('1/3');
+    await expect(decPct).toHaveText('≈ 0.333 · ≈ 33.3%');
   });
 });
