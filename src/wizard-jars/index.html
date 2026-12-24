@@ -1,83 +1,167 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>巫师的罐子 · KidsLab</title>
+  <title>🫙 巫师的罐子 · KidsLab</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="全屏 3D 魔法药水瓶变量实验室：在炼金工作台上用赋值咒语操控发光药水瓶，掌握先算右边再存左边、顺序执行与空罐交换。" />
+  <meta name="color-scheme" content="dark light" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const savedTheme = localStorage.getItem('kidslab.theme');
+        const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🫙 <span data-t="title">巫师的罐子</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+  <div id="scene" class="scene-stage" aria-label="3D 魔法药水炼金工作台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧炼金咒语台编写并施放变量咒语。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🫙 <span data-t="title">巫师的罐子</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🪄 <span data-t="controls">咒语台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="brief">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">变量魔法课</p>
-        <p class="tip" data-t="tip">按顺序放入咒语，再点“施法”。透明罐会告诉你每一步发生了什么。</p>
-      </div>
-      <div class="goal-chip" id="goalChip">目标：金币 13</div>
-    </section>
-
-    <nav class="level-strip" id="levelStrip" aria-label="levels"></nav>
-
-    <section class="game-shell">
-      <section class="tower card" aria-labelledby="missionTitle">
-        <div class="tower__heading">
-          <div>
-            <p class="section-label" data-t="missionLabel">本节魔法任务</p>
-            <h2 id="missionTitle">给金币罐补货</h2>
-          </div>
-          <button class="icon-button" id="resetBtn" type="button" data-t-aria="reset" aria-label="重新开始">↻</button>
-        </div>
-
-        <div class="wizard">
-          <div class="wizard__portrait" aria-hidden="true">🧙‍♀️</div>
-          <p id="feedback" aria-live="polite">金币现在是 8。选一句咒语，让它变成 13。</p>
-        </div>
-
-        <div class="jar-rack" id="jarRack" aria-label="variable jars"></div>
-        <div class="rune-line" aria-hidden="true"><span>✦</span><span>☾</span><span>✧</span><span>♢</span><span>✦</span></div>
-      </section>
-
-      <aside class="spellbook card">
-        <div class="spellbook__heading">
-          <div>
-            <p class="section-label" data-t="spellbookLabel">你的咒语脚本</p>
-            <h2 data-t="spellbookTitle">从上到下执行</h2>
-          </div>
-          <span class="quill" aria-hidden="true">🪶</span>
-        </div>
-
-        <div class="script-slots" id="scriptSlots"></div>
-        <p class="palette-label" data-t="chooseSpell">选择咒语卡</p>
-        <div class="spell-palette" id="spellPalette"></div>
-
-        <div class="actions">
-          <button class="hint-button" id="hintBtn" type="button" data-t="hint">💡 递一条线索</button>
-          <button class="cast-button" id="castBtn" type="button" data-t="cast">✨ 开始施法</button>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <div class="modal__card">
-      <div class="modal__magic" id="modalMagic" aria-hidden="true">🪙✨</div>
-      <p class="modal__kicker" data-t="lessonPassed">魔法生效</p>
-      <h2 id="modalTitle">金币罐补满啦！</h2>
-      <p id="modalText"></p>
-      <button class="next-button" id="nextBtn" type="button">下一本咒语书</button>
+  <section class="hud" aria-label="实时变量读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudStage">当前章节</span>
+      <strong class="hud__val" id="hudStage">金币补货</strong>
     </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudVars">罐内变量</span>
+      <strong class="hud__val" id="hudVars">金币 = 8</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudGoal">目标状态</span>
+      <strong class="hud__val" id="hudGoal">金币 = 13</strong>
+    </div>
+  </section>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">把咒语卡按顺序放进咒语书，再点“施放咒语”观察 3D 药水瓶如何变化 ✨</span>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识变量魔法罐</h2>
+    <div class="demo-card__rows">
+      <div class="demo-row">
+        <span class="demo-tag" data-t="demoWhat">这是什么</span>
+        <p id="demoWhatText"></p>
+      </div>
+      <div class="demo-row">
+        <span class="demo-tag demo-tag--play" data-t="demoHow">怎么玩</span>
+        <p id="demoHowText"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="controlPanel" aria-label="炼金咒语控制台">
+    <div class="panel__head">
+      <h2 data-t="console">炼金咒语书</h2>
+      <span class="progress-pill" id="progressPill">0 / 4</span>
+    </div>
+
+    <div class="stage-tabs" id="stageTabs" role="tablist" aria-label="关卡与自由炼金台切换">
+      <button class="stage-tab is-active" type="button" role="tab" data-stage="coins" aria-selected="true">🪙 <span data-t="tabCoins">金币</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="dragon" aria-selected="false">🐉 <span data-t="tabDragon">驯龙</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="swap" aria-selected="false">⇄ <span data-t="tabSwap">交换</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="alchemy" aria-selected="false">✨ <span data-t="tabAlchemy">合成</span></button>
+      <button class="stage-tab stage-tab--sandbox" type="button" role="tab" data-stage="sandbox" aria-selected="false">🧪 <span data-t="tabSandbox">自由台</span></button>
+    </div>
+
+    <section class="mission-box" id="missionBox">
+      <div class="mission-kicker" id="missionKicker">第 1 课 · 赋值求值顺序</div>
+      <h3 class="mission-title" id="missionTitle">给金币罐补货</h3>
+      <p class="mission-desc" id="missionDesc">金币现在是 8。选一句咒语，让它变成 13。</p>
+      <div class="goal-chip" id="goalChip">目标：金币 = 13</div>
+    </section>
+
+    <section class="story-box" id="storyBox">
+      <div class="block-head">
+        <span data-t="scriptLabel">你的咒语脚本（从上到下）</span>
+        <small id="slotCountChip">0 / 1</small>
+      </div>
+      <div class="script-slots" id="scriptSlots" aria-label="咒语执行行"></div>
+
+      <div class="block-head block-head--tight">
+        <span data-t="paletteLabel">选择咒语卡</span>
+      </div>
+      <div class="spell-palette" id="spellPalette" aria-label="可选咒语卡"></div>
+
+      <div class="action-row">
+        <button class="btn btn--primary btn--full" id="castBtn" type="button" disabled>✨ <span data-t="cast">开始施法</span></button>
+      </div>
+      <div class="action-row action-row--2">
+        <button class="btn btn--ghost" id="hintBtn" type="button" data-t="hint">💡 线索</button>
+        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">↺ 重置</button>
+      </div>
+      <button class="btn btn--gold btn--full" id="nextStageBtn" type="button" hidden data-t="next">下一本咒语书 →</button>
+    </section>
+
+    <section class="sandbox-box" id="sandboxBox" hidden>
+      <p class="sandbox-tip" id="sandboxTip" data-t="sandboxTip">点击桌面上任意两个 3D 药水瓶即可倾倒赋值（目标 = 来源），或点击下方快捷咒语：</p>
+      <div class="sandbox-grid" id="sandboxSpells">
+        <button class="spell-chip" type="button" data-op="aPlus3"><code>A = A + 3</code></button>
+        <button class="spell-chip" type="button" data-op="aDouble"><code>A = A × 2</code></button>
+        <button class="spell-chip" type="button" data-op="bMinus2"><code>B = B - 2</code></button>
+        <button class="spell-chip" type="button" data-op="aAddB"><code>A = A + B</code></button>
+        <button class="spell-chip spell-chip--gold" type="button" data-op="swapAB"><code>A ⇄ B (借 temp)</code></button>
+        <button class="spell-chip" type="button" data-op="clearTemp"><code>temp = ∅</code></button>
+      </div>
+      <div class="action-row action-row--2">
+        <button class="btn btn--ghost" id="sandboxUndoBtn" type="button" data-t="undo">↩ 撤销</button>
+        <button class="btn btn--ghost" id="sandboxResetBtn" type="button" data-t="reset">↺ 重置</button>
+      </div>
+      <div class="trace-box">
+        <div class="block-head block-head--tight">
+          <span data-t="traceLabel">最近施法轨迹</span>
+        </div>
+        <ol class="trace-list" id="traceList"></ol>
+      </div>
+    </section>
+
+    <section class="feedback-box" id="feedbackBox" data-tone="idle">
+      <p id="feedbackText">先算等号右边，再把新值装进等号左边的变量罐里。</p>
+      <div class="formula-chip" id="formulaChip">变量 = 表达式 → 先读取旧值计算，再写入新值</div>
+    </section>
+
+    <div class="panel__foot">
+      <button class="btn btn--subtle btn--full" id="resetCamBtn" type="button" data-t="resetCam">🎥 复位最佳视角</button>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

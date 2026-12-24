@@ -1,64 +1,132 @@
 import { test, expect } from '@playwright/test';
 
-async function chooseSpell(page, code) {
-  await page.getByRole('button', { name: new RegExp(`^${code.replace(/[+]/g, '\\+')}`) }).click();
+const URL_PATH = '/courseware/wizard-jars/index.html';
+
+function trackErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  return errors;
 }
 
-async function castAndContinue(page, title, nextLabel = '下一本咒语书') {
-  await page.getByRole('button', { name: '✨ 开始施法' }).click();
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await page.getByRole('button', { name: nextLabel }).click();
-}
-
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    actionsBottom: document.querySelector('.actions').getBoundingClientRect().bottom,
-  }));
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.actionsBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
-}
-
-test.describe("wizard's jars variables", () => {
+test.describe('wizard-jars 3D alchemy lab', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.wizard-jars');
-      localStorage.removeItem('kidslab.progress.wizard-jars');
+      if (!sessionStorage.getItem('__wizard_jars_test_init')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'dark');
+        sessionStorage.setItem('__wizard_jars_test_init', '1');
+      }
     });
-    await page.goto('/courseware/wizard-jars/');
   });
 
-  test('recovers from replacement and completes all three spellbooks', async ({ page }) => {
-    await chooseSpell(page, '金币 = 5');
-    await page.getByRole('button', { name: '✨ 开始施法' }).click();
-    await expect(page.locator('#feedback')).toContainText('罐子停在 5');
+  test('solves all 4 chapters, uses sandbox & 5-step guided demo', async ({ page, isMobile }) => {
+    test.setTimeout(90000);
+    const errors = trackErrors(page);
 
-    await page.locator('[data-slot="0"]').click();
-    await chooseSpell(page, '金币 = 金币 + 5');
-    await castAndContinue(page, '金币罐补满啦！');
+    await page.goto(URL_PATH, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/巫师的罐子/);
+    await expect(page.locator('#scene canvas')).toBeVisible();
 
-    await chooseSpell(page, '怒气 = 怒气 - 3');
-    await chooseSpell(page, '怒气 = 怒气 + 怒气');
-    await castAndContinue(page, '龙安静地喷出爱心火！');
+    if (isMobile) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
+    }
 
-    await chooseSpell(page, '暂存 = 红罐');
-    await chooseSpell(page, '红罐 = 蓝罐');
-    await chooseSpell(page, '蓝罐 = 暂存');
-    await page.getByRole('button', { name: '✨ 开始施法' }).click();
-    await expect(page.getByRole('heading', { name: '交换魔法完成！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.wizard-jars') || 'null')?.status)).toBe('completed');
+    await expect(page.locator('#progressPill')).toContainText('0 / 4');
+
+    // Level 1 wrong attempt (overwrite) then correct attempt
+    await page.locator('.spell-card[data-card="set5"]').click();
+    await page.locator('#castBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'warn');
+
+    await page.locator('.script-slot[data-slot="0"]').click();
+    await page.locator('.spell-card[data-card="add5"]').click();
+    await page.locator('#castBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact', { timeout: 12000 });
+    await expect(page.locator('#progressPill')).toContainText('1 / 4');
+
+    // Level 2: calm3 -> doubleAnger
+    await page.locator('#nextStageBtn').click();
+    await expect(page.locator('#hudStage')).toContainText('驯龙');
+    await page.locator('.spell-card[data-card="calm3"]').click();
+    await page.locator('.spell-card[data-card="doubleAnger"]').click();
+    await page.locator('#castBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact', { timeout: 12000 });
+    await expect(page.locator('#progressPill')).toContainText('2 / 4');
+
+    // Level 3: tempRed -> redBlue -> blueTemp
+    await page.locator('#nextStageBtn').click();
+    await expect(page.locator('#hudStage')).toContainText('交换');
+    await page.locator('.spell-card[data-card="tempRed"]').click();
+    await page.locator('.spell-card[data-card="redBlue"]').click();
+    await page.locator('.spell-card[data-card="blueTemp"]').click();
+    await page.locator('#castBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact', { timeout: 12000 });
+    await expect(page.locator('#progressPill')).toContainText('3 / 4');
+
+    // Level 4: sunAddMoon -> moonDoubleSun
+    await page.locator('#nextStageBtn').click();
+    await expect(page.locator('#hudStage')).toContainText('合成');
+    await page.locator('.spell-card[data-card="sunAddMoon"]').click();
+    await page.locator('.spell-card[data-card="moonDoubleSun"]').click();
+    await page.locator('#castBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact', { timeout: 12000 });
+    await expect(page.locator('#progressPill')).toContainText('4 / 4');
+
+    // Sandbox: run quick spell & undo
+    await page.locator('.stage-tab[data-stage="sandbox"]').click();
+    await expect(page.locator('#sandboxBox')).toBeVisible();
+    await page.locator('.spell-chip[data-op="aPlus3"]').click();
+    await expect(page.locator('#hudVars')).toContainText('9');
+    await page.locator('#sandboxUndoBtn').click();
+    await expect(page.locator('#hudVars')).toContainText('6');
+
+    // 5-step Guided Demo (also verifies mobile drawer auto-closes!)
+    await page.locator('#demoBtn').click();
+    if (isMobile) {
+      await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    }
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    // Language & Theme toggles
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Wizard's Jars/);
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    expect(errors).toEqual([]);
   });
 
-  test('keeps the core play area inside desktop and phone viewports', async ({ page }) => {
-    await expect(page.locator('#jarRack')).toBeVisible();
-    await expect(page.locator('#castBtn')).toBeVisible();
-    await expectFitsViewport(page);
+  test('guided demo does not pollute localStorage progress', async ({ page }) => {
+    const errors = trackErrors(page);
+
+    await page.goto(URL_PATH, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/巫师的罐子/);
+
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    // Advance to step 2 (casts coins = coins + 5)
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await page.waitForTimeout(800);
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    const savedProgress = await page.evaluate(() => localStorage.getItem('kidslab.wizard-jars.v2'));
+    expect(savedProgress).toBeNull();
+    expect(errors).toEqual([]);
   });
 });

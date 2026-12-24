@@ -49,6 +49,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'clock-town',
   'fraction-lab',
   'lantern-lane',
+  'wizard-jars',
 ]);
 
 async function storedValue(page, key) {
