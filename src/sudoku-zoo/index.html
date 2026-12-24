@@ -2,95 +2,170 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>数独动物园 · KidsLab</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>🧩 数独动物园 · KidsLab</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="全屏 Three.js 3D 数独动物园逻辑公园：在阳光草坪与原木围栏搭建的立体园区中，为可爱 3D 小动物安排笼舍，实时高亮同行同列同宫光带、冲突红弧与排除法推理提示。" />
+  <meta name="color-scheme" content="light dark" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🧩 <span data-t="title">数独动物园</span></h1>
-    <div class="bar__right">
-      <button class="pill" id="soundBtn" type="button" title="sound">🔊</button>
+  <div id="scene" class="scene-stage" aria-label="3D 数独动物园逻辑公园"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧控制台完成全部数独推理与闯关。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🧩 <span data-t="title">数独动物园</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🐾 <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <!-- 关卡选择 -->
-    <section class="menu" id="menu">
-      <div class="coach coach--menu">
-        <span class="coach__face">🐼</span>
-        <p class="coach__bubble" id="menuBubble" data-t="menuHi">你好呀！我是园长胖达。小动物们排队等着住进笼舍啦，你来当管理员好不好？</p>
-      </div>
-      <h2 class="menu__title" data-t="pickLevel">选一座动物园开始冒险</h2>
-      <div class="menu__grid" id="levelGrid"></div>
-      <label class="menu__toggle">
-        <input type="checkbox" id="numberMode" />
-        <span data-t="numberMode">用数字代替小动物（高手模式）</span>
-      </label>
-    </section>
+  <section class="hud" aria-label="动物园实时状态">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudPark">当前园区</span>
+      <strong class="hud__val" id="hudLevel">4×4 宠物村</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudProgress">入住进度</span>
+      <strong class="hud__val" id="hudProgress">0 / 7</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm" id="hudStatusChip">
+      <span class="hud__label" data-t="hudStatus">园区状态</span>
+      <strong class="hud__val" id="hudStatus">一切和谐</strong>
+    </div>
+  </section>
 
-    <!-- 游戏面板 -->
-    <section class="game" id="game" hidden>
-      <div class="game__top">
-        <button class="pill" id="backBtn" type="button">🗺️ <span data-t="levels">选关</span></button>
-        <div class="badges">
-          <span class="badge badge--level" id="levelBadge"></span>
-          <span class="badge" title="time">⏱ <b id="timer">0:00</b></span>
-          <span class="badge" title="streak">🔥 <b id="streak">0</b></span>
+  <aside class="panel" id="sidePanel" aria-label="数独动物园控制台">
+    <div class="panel__scroll">
+      <!-- Level Selector -->
+      <section class="card-block" aria-label="选择动物园难度">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="levelsTitle">🗺️ 阶梯园区</span>
+          <span class="card-block__meta" id="levelSub">4×4 · 2×2 园区</span>
         </div>
-      </div>
+        <div class="level-pills" id="levelPills"></div>
+      </section>
 
-      <div class="coach">
-        <span class="coach__face" id="coachFace">🐼</span>
-        <p class="coach__bubble" id="coachBubble"></p>
-      </div>
-
-      <div class="stage">
-        <div class="board-wrap">
-          <div class="board" id="board"></div>
+      <!-- Coach / Deduction Box -->
+      <section class="coach-box" id="coachBox" role="status" aria-live="polite">
+        <span class="coach-box__avatar" id="coachAvatar">🐼</span>
+        <div class="coach-box__body">
+          <strong class="coach-box__title" id="coachTitle">园长胖达</strong>
+          <p class="coach-box__text" id="coachText">点击 3D 草坪上的空笼舍，再点下方小动物即可入住！</p>
         </div>
+      </section>
 
-        <aside class="side">
-          <div class="tray" id="tray"></div>
-          <div class="tools">
-            <button class="tool" id="eraseBtn" type="button" title="erase">
-              <span class="tool__icon">🧹</span><span data-t="erase">擦掉</span>
-            </button>
-            <button class="tool" id="hintBtn" type="button" title="hint">
-              <span class="tool__icon">🪄</span><span data-t="hint">魔法提示</span>
-              <b class="tool__count" id="hintCount">3</b>
-            </button>
-            <button class="tool" id="checkBtn" type="button" title="check">
-              <span class="tool__icon">🔍</span><span data-t="check">找找错</span>
-            </button>
-            <button class="tool" id="newBtn" type="button" title="new">
-              <span class="tool__icon">🎲</span><span data-t="newGame">换一题</span>
-            </button>
+      <!-- Animal Tray -->
+      <section class="card-block" aria-label="小动物托盘">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="trayTitle">🐾 安排动物入住</span>
+          <div class="mode-switches">
+            <button class="chip-btn" id="noteModeBtn" type="button" aria-pressed="false" data-t="noteMode">✏️ 笔记</button>
+            <button class="chip-btn" id="numModeBtn" type="button" aria-pressed="false" data-t="numMode">🔢 数字</button>
           </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- 胜利 -->
-    <div class="win" id="winBox" hidden>
-      <div class="win__card">
-        <div class="win__parade" id="parade"></div>
-        <p class="win__stars" id="winStars"></p>
-        <h2 id="winTitle">动物园开园啦！</h2>
-        <p id="winDesc"></p>
-        <div class="win__btns">
-          <button class="btn btn--ghost" id="winMenuBtn" type="button">🗺️ <span data-t="levels">选关</span></button>
-          <button class="btn" id="winNextBtn" type="button"></button>
         </div>
+        <div class="animal-tray" id="animalTray"></div>
+      </section>
+
+      <!-- Deduction & Tools -->
+      <section class="card-block" aria-label="推理工具">
+        <div class="tool-grid">
+          <button class="tool-btn tool-btn--hint" id="hintBtn" type="button">
+            <span>💡</span><span data-t="hint">推理提示</span>
+          </button>
+          <button class="tool-btn" id="applyHintBtn" type="button" hidden>
+            <span>✨</span><span data-t="applyHint">填入提示</span>
+          </button>
+          <button class="tool-btn" id="undoBtn" type="button">
+            <span>↩</span><span data-t="undo">撤销</span>
+          </button>
+          <button class="tool-btn" id="eraseBtn" type="button">
+            <span>🧹</span><span data-t="erase">擦除</span>
+          </button>
+          <button class="tool-btn" id="newBtn" type="button">
+            <span>🎲</span><span data-t="newGame">换一题</span>
+          </button>
+          <button class="tool-btn" id="resetBtn" type="button">
+            <span>↺</span><span data-t="reset">重置</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Compact Accessible Grid Sync (great for quick tap on small screens / keyboard / fallback) -->
+      <section class="card-block" aria-label="俯视速选格">
+        <div class="card-block__head">
+          <span class="card-block__title" data-t="miniMapTitle">📐 棋盘速览</span>
+          <span class="card-block__meta" data-t="miniMapHint">点击与 3D 联动</span>
+        </div>
+        <div class="mini-grid" id="miniGrid"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Victory Banner -->
+  <section class="win-banner" id="winBanner" hidden role="dialog" aria-live="polite" aria-label="通关庆祝">
+    <div class="win-banner__stars" id="winStars">★★★</div>
+    <h2 class="win-banner__title" id="winTitle">动物园开园啦！</h2>
+    <p class="win-banner__desc" id="winDesc">全部小动物和谐入住，零重复！</p>
+    <div class="win-banner__actions">
+      <button class="btn btn--primary" id="winNextBtn" type="button" data-t="nextPark">下一座园区 →</button>
+      <button class="btn btn--ghost" id="winReplayBtn" type="button" data-t="replay">再来一局</button>
+    </div>
+  </section>
+
+  <!-- 5-step Guided Demo Card -->
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="完整演示引导">
+    <div class="demo-card__top">
+      <span class="demo-card__badge" id="demoBadge">1 / 5</span>
+      <div class="demo-card__dots" id="demoDots">
+        <span class="demo-dot is-active"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+        <span class="demo-dot"></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 数独动物园</h2>
+    <div class="demo-card__rows">
+      <div class="demo-row">
+        <span class="demo-row__tag" data-t="demoWhatTag">这是什么</span>
+        <p class="demo-row__text" id="demoWhat"></p>
+      </div>
+      <div class="demo-row">
+        <span class="demo-row__tag demo-row__tag--play" data-t="demoHowTag">怎么玩</span>
+        <p class="demo-row__text" id="demoHow"></p>
       </div>
     </div>
-  </main>
+    <div class="demo-card__nav">
+      <button class="btn btn--ghost btn--sm" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-card__auto" id="demoAutoStatus" data-t="demoAuto">自动演示中</span>
+      <button class="btn btn--primary btn--sm" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
 
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
