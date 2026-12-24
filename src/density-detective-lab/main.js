@@ -143,7 +143,7 @@ let lang = window.cool?.preferences?.lang || 'zh';
 let t = (key) => key;
 let muted = safeGet(SOUND_KEY) === 'off';
 const labAudio = createLabAudio({
-  bgmUrl: new URL('./audio/bgm-mystery-thinking-01.ogg', import.meta.url),
+  bgmUrl: new URL('../../assets/audio/bgm/crystal-alchemy.ogg', import.meta.url),
   muted,
 });
 const lab3d = createDensityScene($('#scene'));

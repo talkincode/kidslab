@@ -1,4 +1,4 @@
-const BGM_URL = new URL('./audio/lab-glow.ogg', import.meta.url);
+const BGM_URL = new URL('../../assets/audio/bgm/kinetic-sprint.ogg', import.meta.url);
 const BGM_LEVEL = 0.22;
 const MASTER_LEVEL = 0.74;
 

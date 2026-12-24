@@ -1,6 +1,6 @@
 /**
  * KidsLab platform SDK — always injected into built courseware.
- * Preferences and i18n stay local; analytics extends this object only when configured.
+ * Preferences, i18n, progress, and shared BGM stay local; analytics extends this object only when configured.
  */
 (() => {
   'use strict';
@@ -18,6 +18,9 @@
   const pathTail = pathParts.at(-1) || '';
   const inferredCourseId = pathTail.includes('.') ? pathParts.at(-2) : pathTail;
   const courseId = configuredCourseId.startsWith('__') ? inferredCourseId : configuredCourseId;
+
+  const injectedBgm = '__BGM_CONFIG__';
+  const bgmConfig = injectedBgm && typeof injectedBgm === 'object' && injectedBgm.url ? injectedBgm : null;
 
   const storage = {
     get(key, fallback = null) {
@@ -177,12 +180,224 @@
     },
   };
 
+  /* ---------- Shared BGM Controller ---------- */
+  const SOUND_MUTE_KEY = 'kidslab.sound.muted';
+  function readMuted() {
+    const v = storage.get(SOUND_MUTE_KEY, '0');
+    return v === '1' || v === 'true';
+  }
+
+  function createSharedBgm(cfg) {
+    let muted = readMuted();
+    let unlocked = false;
+    let audioEl = null;
+    let rampRaf = 0;
+    let btnEl = null;
+    const targetVol = typeof cfg?.volume === 'number' ? Math.max(0.02, Math.min(0.4, cfg.volume)) : 0.17;
+
+    function cancelRamp() {
+      if (rampRaf) {
+        try { cancelAnimationFrame(rampRaf); } catch { /* noop */ }
+        rampRaf = 0;
+      }
+    }
+
+    function fadeVolume(to, ms = 850) {
+      if (!audioEl) return;
+      cancelRamp();
+      const from = Number.isFinite(audioEl.volume) ? audioEl.volume : 0;
+      const start = performance.now();
+      const step = (now) => {
+        if (!audioEl) return;
+        const p = ms <= 0 ? 1 : Math.min(1, (now - start) / ms);
+        audioEl.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+        if (p < 1) rampRaf = requestAnimationFrame(step);
+        else rampRaf = 0;
+      };
+      rampRaf = requestAnimationFrame(step);
+    }
+
+    function ensureAudio() {
+      if (audioEl || !cfg?.url) return audioEl;
+      try {
+        const el = new Audio();
+        el.loop = true;
+        el.preload = 'none';
+        el.volume = 0;
+        el.src = cfg.url;
+        audioEl = el;
+      } catch {
+        audioEl = null;
+      }
+      return audioEl;
+    }
+
+    function stopAudio() {
+      cancelRamp();
+      if (!audioEl) return;
+      try {
+        audioEl.pause();
+        audioEl.volume = 0;
+      } catch { /* noop */ }
+    }
+
+    function startAudio() {
+      if (!cfg?.url || muted || document.hidden) return;
+      const el = ensureAudio();
+      if (!el) return;
+      try {
+        el.volume = 0;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (!muted && !document.hidden) fadeVolume(targetVol, 900);
+            else stopAudio();
+          }).catch((err) => {
+            if (err && err.name === 'NotAllowedError') {
+              unlocked = false;
+              armUnlock();
+            }
+          });
+        } else {
+          fadeVolume(targetVol, 900);
+        }
+      } catch { /* audio is optional */ }
+    }
+
+    function onFirstGesture() {
+      unlocked = true;
+      disarmUnlock();
+      if (!muted && !document.hidden) startAudio();
+    }
+
+    function armUnlock() {
+      if (!cfg?.url) return;
+      w.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+      w.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+      w.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
+    }
+
+    function disarmUnlock() {
+      w.removeEventListener('pointerdown', onFirstGesture, { capture: true });
+      w.removeEventListener('keydown', onFirstGesture, { capture: true });
+      w.removeEventListener('touchstart', onFirstGesture, { capture: true });
+    }
+
+    function styleButton() {
+      if (!btnEl) return;
+      const dark = theme === 'dark';
+      const zh = lang === 'zh';
+      const label = muted
+        ? (zh ? '开启背景音乐' : 'Play background music')
+        : (zh ? '关闭背景音乐' : 'Mute background music');
+      btnEl.textContent = muted ? '♪' : '♫';
+      btnEl.title = label;
+      btnEl.setAttribute('aria-label', label);
+      btnEl.setAttribute('aria-pressed', String(!muted));
+      const hasStarmapBack = Boolean(document.querySelector('.kidslab-starmap-back'));
+      btnEl.style.bottom = hasStarmapBack ? '64px' : '14px';
+      btnEl.style.color = muted
+        ? (dark ? 'rgba(226,232,240,.52)' : 'rgba(51,65,85,.52)')
+        : (dark ? '#e2e8f0' : '#1e293b');
+      btnEl.style.background = dark ? 'rgba(15,23,42,.74)' : 'rgba(255,255,255,.78)';
+      btnEl.style.borderColor = dark ? 'rgba(148,163,184,.32)' : 'rgba(15,23,42,.16)';
+    }
+
+    function mountButton() {
+      if (!cfg?.url || btnEl) return;
+      if (document.getElementById('musicBtn') || document.getElementById('kidslabBgmBtn')) return;
+      const btn = document.createElement('button');
+      btn.id = 'kidslabBgmBtn';
+      btn.type = 'button';
+      btn.className = 'kidslab-bgm-toggle';
+      btn.style.cssText = [
+        'position:fixed',
+        'right:14px',
+        'bottom:14px',
+        'z-index:2147482900',
+        'width:36px',
+        'height:36px',
+        'padding:0',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        'font-size:16px',
+        'line-height:1',
+        'border-radius:50%',
+        'border:1px solid rgba(15,23,42,.16)',
+        'box-shadow:0 3px 12px rgba(0,0,0,.18)',
+        'backdrop-filter:blur(8px)',
+        '-webkit-backdrop-filter:blur(8px)',
+        'cursor:pointer',
+        'transition:transform .16s ease,opacity .16s ease',
+      ].join(';');
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        unlocked = true;
+        disarmUnlock();
+        api.toggle();
+      });
+      document.body.appendChild(btn);
+      btnEl = btn;
+      styleButton();
+      // Re-check starmap back button after DOM settles
+      setTimeout(styleButton, 0);
+    }
+
+    function setMuted(next) {
+      const m = Boolean(next);
+      muted = m;
+      storage.set(SOUND_MUTE_KEY, m ? '1' : '0');
+      styleButton();
+      if (m) stopAudio();
+      else if (unlocked && !document.hidden) startAudio();
+    }
+
+    if (cfg?.url) {
+      armUnlock();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopAudio();
+        else if (unlocked && !muted) startAudio();
+      });
+      w.addEventListener('storage', (e) => {
+        if (e.key !== SOUND_MUTE_KEY) return;
+        const next = readMuted();
+        if (next === muted) return;
+        muted = next;
+        styleButton();
+        if (muted) stopAudio();
+        else if (unlocked && !document.hidden) startAudio();
+      });
+      preferences.subscribe(styleButton);
+      if (document.body) mountButton();
+      else document.addEventListener('DOMContentLoaded', mountButton);
+    }
+
+    const api = {
+      managed: Boolean(cfg?.url),
+      theme: cfg?.theme || null,
+      url: cfg?.url || null,
+      isMuted: () => muted,
+      setMuted,
+      toggle: () => setMuted(!muted),
+      play: () => {
+        unlocked = true;
+        disarmUnlock();
+        if (muted) setMuted(false);
+        else startAudio();
+      },
+      pause: stopAudio,
+    };
+    return api;
+  }
+
   cool.sdkVersion = 2;
   cool.courseId = courseId;
   cool.storage = storage;
   cool.preferences = preferences;
   cool.bindI18n = bindI18n;
   cool.progress = progress;
+  cool.bgm = createSharedBgm(bgmConfig);
   if (typeof cool.track !== 'function') cool.track = () => {};
   cool.stage = (name) => {
     if (typeof name !== 'string' || !name) return;

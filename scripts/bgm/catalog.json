@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "themes": {
+    "cosmic-voyage": {
+      "file": "assets/audio/bgm/cosmic-voyage.ogg",
+      "title": {
+        "zh": "星空航行",
+        "en": "Cosmic Voyage"
+      },
+      "style": "D Lydian · 84 BPM · 竖琴/钢片琴/星空氛围垫",
+      "volume": 0.18
+    },
+    "forest-breeze": {
+      "file": "assets/audio/bgm/forest-breeze.ogg",
+      "title": {
+        "zh": "林间微风",
+        "en": "Forest Breeze"
+      },
+      "style": "G Major · 96 BPM · 3/4 木吉他/竹笛/卡林巴",
+      "volume": 0.18
+    },
+    "harbor-waltz": {
+      "file": "assets/audio/bgm/harbor-waltz.ogg",
+      "title": {
+        "zh": "港湾圆舞",
+        "en": "Harbor Waltz"
+      },
+      "style": "F Major · 104 BPM · 3/4 手风琴/钢鼓/曼陀林",
+      "volume": 0.17
+    },
+    "ancient-pavilion": {
+      "file": "assets/audio/bgm/ancient-pavilion.ogg",
+      "title": {
+        "zh": "古阁清韵",
+        "en": "Ancient Pavilion"
+      },
+      "style": "D 五声调式 · 88 BPM · 古筝拨弦/竹箫/木鱼手鼓",
+      "volume": 0.18
+    },
+    "craft-workshop": {
+      "file": "assets/audio/bgm/craft-workshop.ogg",
+      "title": {
+        "zh": "巧手工坊",
+        "en": "Craft Workshop"
+      },
+      "style": "C Major · 108 BPM · 马林巴/木琴/发条节奏",
+      "volume": 0.17
+    },
+    "silicon-pulse": {
+      "file": "assets/audio/bgm/silicon-pulse.ogg",
+      "title": {
+        "zh": "硅基脉动",
+        "en": "Silicon Pulse"
+      },
+      "style": "A Minor · 102 BPM · 电钢琴/清透合成拨弦/轻电子脉冲",
+      "volume": 0.17
+    },
+    "puzzle-pizzicato": {
+      "file": "assets/audio/bgm/puzzle-pizzicato.ogg",
+      "title": {
+        "zh": "妙趣拨弦",
+        "en": "Puzzle Pizzicato"
+      },
+      "style": "Eb Major · 112 BPM · 俏皮拨弦/钟琴/轻快侦探律动",
+      "volume": 0.17
+    },
+    "crystal-alchemy": {
+      "file": "assets/audio/bgm/crystal-alchemy.ogg",
+      "title": {
+        "zh": "晶莹魔药",
+        "en": "Crystal Alchemy"
+      },
+      "style": "E Lydian · 92 BPM · 玻璃琴/颤音琴/微观气泡音色",
+      "volume": 0.17
+    },
+    "kinetic-sprint": {
+      "file": "assets/audio/bgm/kinetic-sprint.ogg",
+      "title": {
+        "zh": "活力跃动",
+        "en": "Kinetic Sprint"
+      },
+      "style": "A Major · 118 BPM · 轻爵士吉他/颤音琴/明快鼓点",
+      "volume": 0.16
+    },
+    "quiet-studio": {
+      "file": "assets/audio/bgm/quiet-studio.ogg",
+      "title": {
+        "zh": "静谧琴房",
+        "en": "Quiet Studio"
+      },
+      "style": "Bb Major · 86 BPM · 柔和毛毡钢琴/轻竖琴（留白音乐工坊）",
+      "volume": 0.1
+    }
+  },
+  "exclusive": [
+    "welcome",
+    "huarong-dao",
+    "venn-port"
+  ],
+  "nativePlayer": [
+    "circular-orbit-lab",
+    "cpu-lab",
+    "density-detective-lab",
+    "function-grapher",
+    "ice-maker-lab",
+    "induction-lab",
+    "llm-next-word-lab",
+    "mass-conservation-lab",
+    "microscope-cell-lab",
+    "motion-tracker-lab",
+    "neural-net-lab",
+    "ohms-law-lab",
+    "organic-builder-lab",
+    "ph-lab",
+    "pressure-buoyancy-lab",
+    "projectile-motion-lab",
+    "solar-explorer",
+    "statistics-sampling-lab"
+  ],
+  "categoryFallback": {
+    "featured": "cosmic-voyage",
+    "math": "puzzle-pizzicato",
+    "science": "forest-breeze",
+    "physics": "craft-workshop",
+    "chemistry": "crystal-alchemy",
+    "programming": "silicon-pulse",
+    "logic": "puzzle-pizzicato"
+  },
+  "courses": {
+    "solar-explorer": "cosmic-voyage",
+    "circular-orbit-lab": "cosmic-voyage",
+    "star-sailor": "cosmic-voyage",
+    "wolf-calendar": "cosmic-voyage",
+    "zoom-ten": "cosmic-voyage",
+    "alien-farm": "cosmic-voyage",
+    "shadow-theater": "cosmic-voyage",
+    "binary-lighthouse": "cosmic-voyage",
+    "plant-lab": "forest-breeze",
+    "plant-xray": "forest-breeze",
+    "eco-island": "forest-breeze",
+    "creature-workshop": "forest-breeze",
+    "metamorph-hotel": "forest-breeze",
+    "orchard-orders": "forest-breeze",
+    "hamster-fence": "forest-breeze",
+    "iffy-zoo": "forest-breeze",
+    "trash-transform": "forest-breeze",
+    "fox-stones": "forest-breeze",
+    "tiny-harbor": "harbor-waltz",
+    "island-water": "harbor-waltz",
+    "volume-aquarium": "harbor-waltz",
+    "cloud-factory": "harbor-waltz",
+    "ferry-tales": "harbor-waltz",
+    "pirate-scales": "harbor-waltz",
+    "pressure-buoyancy-lab": "harbor-waltz",
+    "ice-bridges": "harbor-waltz",
+    "ice-maker-lab": "harbor-waltz",
+    "mini-pyramid": "ancient-pavilion",
+    "hanoi-tower": "ancient-pavilion",
+    "strata-dig": "ancient-pavilion",
+    "tangram-theater": "ancient-pavilion",
+    "lantern-lane": "ancient-pavilion",
+    "magic-cube": "ancient-pavilion",
+    "pyramid-cube": "ancient-pavilion",
+    "square-root-lab": "ancient-pavilion",
+    "four-color-kingdom": "ancient-pavilion",
+    "punch-origami": "ancient-pavilion",
+    "ohms-law-lab": "craft-workshop",
+    "induction-lab": "craft-workshop",
+    "electric-mouse": "craft-workshop",
+    "pendulum-lab": "craft-workshop",
+    "turtle-studio": "craft-workshop",
+    "carry-factory": "craft-workshop",
+    "clock-town": "craft-workshop",
+    "grid-tower": "craft-workshop",
+    "voxel-studio": "craft-workshop",
+    "shape-tailor": "craft-workshop",
+    "balance-circus": "craft-workshop",
+    "pancake-boss": "craft-workshop",
+    "change-vending": "craft-workshop",
+    "cpu-lab": "silicon-pulse",
+    "neural-net-lab": "silicon-pulse",
+    "llm-next-word-lab": "silicon-pulse",
+    "vacuum-lab": "silicon-pulse",
+    "packet-knights": "silicon-pulse",
+    "pixel-post": "silicon-pulse",
+    "robot-breakfast": "silicon-pulse",
+    "robo-pet-school": "silicon-pulse",
+    "cipher-club": "silicon-pulse",
+    "function-kitchen": "silicon-pulse",
+    "data-studio": "silicon-pulse",
+    "function-grapher": "silicon-pulse",
+    "drone-post": "silicon-pulse",
+    "sudoku-zoo": "puzzle-pizzicato",
+    "detective-board": "puzzle-pizzicato",
+    "truth-island": "puzzle-pizzicato",
+    "sale-detective": "puzzle-pizzicato",
+    "carnival-truth": "puzzle-pizzicato",
+    "bet-party": "puzzle-pizzicato",
+    "combo-closet": "puzzle-pizzicato",
+    "fraction-lab": "puzzle-pizzicato",
+    "hundred-metro": "puzzle-pizzicato",
+    "triangle-lab": "puzzle-pizzicato",
+    "updown-world": "puzzle-pizzicato",
+    "mystery-box": "puzzle-pizzicato",
+    "statistics-sampling-lab": "puzzle-pizzicato",
+    "wizard-jars": "puzzle-pizzicato",
+    "bug-hospital": "puzzle-pizzicato",
+    "haunted-events": "puzzle-pizzicato",
+    "ph-lab": "crystal-alchemy",
+    "organic-builder-lab": "crystal-alchemy",
+    "mass-conservation-lab": "crystal-alchemy",
+    "molecule-disco": "crystal-alchemy",
+    "microscope-cell-lab": "crystal-alchemy",
+    "dna-replication-lab": "crystal-alchemy",
+    "body-rafting": "crystal-alchemy",
+    "potion-ratio": "crystal-alchemy",
+    "crystal-cave": "crystal-alchemy",
+    "density-detective-lab": "crystal-alchemy",
+    "optics-lab": "crystal-alchemy",
+    "laser-mirrors": "crystal-alchemy",
+    "rainbow-stage": "crystal-alchemy",
+    "number-fireflies": "crystal-alchemy",
+    "icecream-geometry": "crystal-alchemy",
+    "inkblot-monsters": "crystal-alchemy",
+    "projectile-motion-lab": "kinetic-sprint",
+    "motion-tracker-lab": "kinetic-sprint",
+    "air-garage": "kinetic-sprint",
+    "earth-dj": "kinetic-sprint",
+    "rolling-park": "kinetic-sprint",
+    "angle-golf": "kinetic-sprint",
+    "sort-olympics": "kinetic-sprint",
+    "wave-band": "quiet-studio",
+    "loop-band": "quiet-studio",
+    "fraction-beats": "quiet-studio"
+  }
+}

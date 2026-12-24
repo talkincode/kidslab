@@ -71,7 +71,7 @@ let muted = localStorage.getItem(SOUND) === 'off';
 let running = false;
 let panelOpen = true;
 let notice = 'benchReady';
-const audio = createLabAudio({ bgmUrl: new URL('./audio/bgm-process-flow-01.ogg', import.meta.url), muted });
+const audio = createLabAudio({ bgmUrl: new URL('../../assets/audio/bgm/crystal-alchemy.ogg', import.meta.url), muted });
 const lab3d = createMassScene($('#scene'));
 if (!lab3d) $('#nogl')?.removeAttribute('hidden');
 document.addEventListener('pointerdown', () => { if (!muted) audio.unlock(); }, { once: true });

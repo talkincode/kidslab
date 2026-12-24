@@ -147,7 +147,7 @@ const elements = {
 };
 
 const labAudio = createLabAudio({
-  bgmUrl: new URL('./audio/bgm-hope-01.ogg', import.meta.url),
+  bgmUrl: new URL('../../assets/audio/bgm/kinetic-sprint.ogg', import.meta.url),
 });
 const motion3d = createMotionScene(elements.stage);
 const ctx = motion3d ? null : elements.stage.getContext('2d');

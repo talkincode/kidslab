@@ -1,4 +1,4 @@
-const BGM_URL = new URL('./audio/bgm-calm-tech-01.ogg', import.meta.url);
+const BGM_URL = new URL('../../assets/audio/bgm/silicon-pulse.ogg', import.meta.url);
 const BGM_LEVEL = 0.16;
 const MASTER_LEVEL = 0.74;
 

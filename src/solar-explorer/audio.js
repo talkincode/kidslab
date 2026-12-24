@@ -1,4 +1,4 @@
-const BGM_URL = new URL('./audio/orbit-glow.ogg', import.meta.url);
+const BGM_URL = new URL('../../assets/audio/bgm/cosmic-voyage.ogg', import.meta.url);
 const BGM_LEVEL = 0.14;
 const MASTER_LEVEL = 0.72;
 

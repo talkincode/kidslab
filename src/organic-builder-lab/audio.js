@@ -1,4 +1,4 @@
-const BGM_URL = new URL('./audio/bgm-lab.ogg', import.meta.url);
+const BGM_URL = new URL('../../assets/audio/bgm/crystal-alchemy.ogg', import.meta.url);
 const BGM_LEVEL = 0.18;
 const MASTER_LEVEL = 0.78;
 

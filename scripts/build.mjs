@@ -104,6 +104,38 @@ async function loadSdk() {
   return code;
 }
 
+async function loadBgmCatalog() {
+  const raw = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'bgm', 'catalog.json'), 'utf8'));
+  const versions = {};
+  for (const [id, theme] of Object.entries(raw.themes || {})) {
+    const file = path.join(ROOT, theme.file);
+    let data;
+    try {
+      data = await readFile(file);
+    } catch {
+      throw new Error(`BGM 主题文件缺失: ${theme.file} (theme="${id}")`);
+    }
+    versions[id] = fingerprint(data);
+  }
+  const exclusive = new Set(raw.exclusive || []);
+  const nativePlayer = new Set(raw.nativePlayer || []);
+  return { raw, versions, exclusive, nativePlayer };
+}
+
+function resolveCourseBgm(course, bgmCatalog) {
+  if (bgmCatalog.exclusive.has(course.id) || bgmCatalog.nativePlayer.has(course.id)) return null;
+  const themeId = bgmCatalog.raw.courses?.[course.id] || bgmCatalog.raw.categoryFallback?.[course.category];
+  if (!themeId) return null;
+  const theme = bgmCatalog.raw.themes?.[themeId];
+  if (!theme) throw new Error(`src/${course.id}: 未知 BGM 主题 "${themeId}"`);
+  const v = bgmCatalog.versions[themeId];
+  return {
+    theme: themeId,
+    url: `../../${theme.file}?v=${v}`,
+    volume: theme.volume ?? 0.17,
+  };
+}
+
 async function loadTracker() {
   const endpoint = process.env.KIDSLAB_ANALYTICS_ENDPOINT ||
     JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8')).kidslab?.analyticsEndpoint || '';
@@ -125,7 +157,7 @@ function injectHead(html, tags) {
   return html + block;
 }
 
-async function buildCourse(id, sdk, tracker) {
+async function buildCourse(id, sdk, tracker, bgmConfig) {
   const srcDir = path.join(SRC, id);
   const outDir = path.join(OUT, id);
   let saved = 0, total = 0;
@@ -170,7 +202,8 @@ async function buildCourse(id, sdk, tracker) {
     if (html.includes('data-kidslab-sdk')) throw new Error(`src/${id}: SDK 源码标签未能内联替换`);
     const tags = [];
     if (!/<link[^>]+rel=["'][^"']*icon/i.test(html)) tags.push(FAVICON_TAG);
-    tags.push(`<script>${sdk.replaceAll('__COURSE_ID__', () => id)}</script>`);
+    const bgmLiteral = bgmConfig ? JSON.stringify(bgmConfig) : 'null';
+    tags.push(`<script>${sdk.replaceAll('__COURSE_ID__', () => id).replace(/['"]__BGM_CONFIG__['"]/, () => bgmLiteral)}</script>`);
     tags.push(STARMAP_BACK_TAG);
     if (tracker) tags.push(`<script>${tracker.replaceAll('__COURSE_ID__', () => id)}</script>`);
     const out = bustCourseAssets(injectHead(html, tags), fingerprints);
@@ -289,14 +322,15 @@ async function main() {
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
 
-  const [sdk, tracker] = await Promise.all([loadSdk(), loadTracker()]);
+  const [sdk, tracker, bgmCatalog] = await Promise.all([loadSdk(), loadTracker(), loadBgmCatalog()]);
+  ok(`共享 BGM 曲库已就绪（${Object.keys(bgmCatalog.versions).length} 首主题曲）`);
   ok(`platform SDK 已启用（${(sdk.length / 1024).toFixed(1)} KB 内联注入）`);
   console.log(tracker
     ? `\x1b[32m✓\x1b[0m analytics 埋点已启用（${(tracker.length / 1024).toFixed(1)} KB 内联注入）`
     : '\x1b[33m∅ analytics 未配置 endpoint，跳过埋点注入\x1b[0m');
 
   for (const c of courses) {
-    const { total, saved } = await buildCourse(c.id, sdk, tracker);
+    const { total, saved } = await buildCourse(c.id, sdk, tracker, resolveCourseBgm(c, bgmCatalog));
     ok(`courseware/${c.id}  ${(total / 1024).toFixed(1)} KB（压缩节省 ${(saved / 1024).toFixed(1)} KB）`);
   }
 

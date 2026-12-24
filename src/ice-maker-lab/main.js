@@ -177,7 +177,7 @@ let highlight = '';
 let firstComplete = false;
 let seenFreeze = false;
 let seenReady = false;
-const audio = createLabAudio({ bgmUrl: new URL('./audio/bgm-ice-lab.ogg', import.meta.url), muted });
+const audio = createLabAudio({ bgmUrl: new URL('../../assets/audio/bgm/harbor-waltz.ogg', import.meta.url), muted });
 const lab3d = createIceScene($('#scene'));
 if (!lab3d) $('#nogl')?.removeAttribute('hidden');
 document.addEventListener('pointerdown', () => { if (!muted) audio.unlock(); }, { once: true });
