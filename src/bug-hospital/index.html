@@ -5,123 +5,167 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🏥 虫虫医院 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
-  <script>
-    (() => {
-      try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* Private mode fallback. */ }
-    })();
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
   </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="虫虫医院 3D 程序诊所"></canvas>
+  <div id="nogl" class="nogl" hidden></div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🏥 <span data-t="title">虫虫医院</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🏥</span> <span data-t="title">虫虫医院</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="声音开启" aria-pressed="true">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🩺 <span data-t="controls">病历台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="mission card" aria-live="polite">
-      <div class="case-id"><span data-t="caseLabel">病床</span> <b id="caseNumber">01</b></div>
-      <div class="mission-copy">
-        <h2 id="caseName">…</h2>
-        <p id="caseGoal">…</p>
+  <section class="hud-strip" aria-label="实时诊断读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudCase">病床</span>
+      <strong class="hud-chip__val" id="hudCase">01</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudPhase">诊断步骤</span>
+      <strong class="hud-chip__val" id="hudPhase">① 预测</strong>
+    </div>
+    <div class="hud-chip hud-chip--eq">
+      <span class="hud-chip__label" data-t="hudStatus">病人状态</span>
+      <strong class="hud-chip__val" id="hudStatus">程序发烧中</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">斜视</button>
+    <button class="cam-btn" type="button" data-cam="front" data-t="camFront">正视</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+    <button class="cam-btn" type="button" data-cam="bed" data-t="camBed">病床特写</button>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="虫虫医院病历台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">病历台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起病历台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modePills" role="tablist" aria-label="病例">
+      <button class="mode-pill is-active" type="button" role="tab" data-mode="0" aria-selected="true">💊 <span data-t="lv0">计数器</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="1" aria-selected="false">🤖 <span data-t="lv1">送药机器人</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="2" aria-selected="false">🚑 <span data-t="lv2">巡房车</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="workshop" aria-selected="false">🦠 <span data-t="lvWorkshop">造虫工坊</span></button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="caseLabel" data-t="chart">电子病历 · 程序</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重开本例">↻</button>
       </div>
+      <strong class="mission-title" id="caseName">多吃一颗的计数器</strong>
+      <p class="case-goal" id="caseGoal">药盒应该发出 4 颗药，却说自己发了 5 颗。</p>
       <div class="progress" id="progress" aria-label="progress"></div>
-    </section>
+      <p class="feedback" id="tip" aria-live="polite">…</p>
+    </div>
 
-    <p class="tip" id="tip" aria-live="polite">…</p>
+    <div class="card" id="workshopCard" hidden>
+      <span class="field-label" data-t="wsProgram">选一个健康程序</span>
+      <div class="preset-row" id="wsPrograms"></div>
+      <span class="field-label" data-t="wsBug">植入一个 bug</span>
+      <div class="preset-row" id="wsBugs"></div>
+      <p class="insight-text" id="wsInfo"></p>
+    </div>
 
-    <section class="hospital">
-      <section class="patient-stage card">
-        <div class="room-sign"><span class="status-dot" id="statusDot"></span><span id="statusText">…</span></div>
-        <div class="window"><span>☁️</span><span>☀️</span></div>
-        <div class="patient-wrap" id="patientWrap">
-          <div class="patient-shadow"></div>
-          <div class="patient" id="patient">🤖</div>
-          <div class="bandage">🩹</div>
-        </div>
-        <div class="symptom" id="symptom">…</div>
-        <div class="floor-line"></div>
-      </section>
-
-      <section class="debug-panel card">
-        <div class="panel-head">
-          <div>
-            <span class="eyebrow" data-t="chart">电子病历 · 程序</span>
-            <b id="programName">…</b>
-          </div>
-          <span class="phase-badge" id="phaseBadge">…</span>
-        </div>
-        <p class="action-nudge" id="actionNudge" data-t="firstAction">👆 第一步：点一行，猜猜 bug 藏在哪里</p>
-        <div class="code-list" id="codeList"></div>
-      </section>
-
-      <aside class="monitor card">
-        <div class="monitor-head">
-          <span data-t="monitor">变量监护仪</span>
-          <span class="heart" id="heart">♥</span>
-        </div>
-        <svg class="ecg" viewBox="0 0 220 54" role="img" aria-label="program pulse">
-          <path class="ecg-grid" d="M0 27H220M22 0V54M66 0V54M110 0V54M154 0V54M198 0V54" />
-          <polyline id="pulse" points="0,27 38,27 48,27 55,7 64,46 72,18 82,27 220,27" />
-        </svg>
-        <div class="watch-list" id="watchList"></div>
-        <div class="output-box">
-          <span data-t="output">程序说</span>
-          <b id="outputValue">…</b>
-        </div>
-      </aside>
-
-      <section class="surgery card" id="surgery" hidden>
-        <div class="surgery-icon">🩺</div>
-        <div class="surgery-copy">
-          <span class="eyebrow" data-t="surgery">微创手术 · 只能改一行</span>
-          <h3 id="surgeryTitle">…</h3>
-        </div>
-        <div class="patches" id="patches"></div>
-      </section>
-    </section>
-
-    <section class="controls">
-      <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">↻ 重开本例</button>
-      <button class="btn btn--step" id="stepBtn" type="button" disabled>👆 <span data-t="chooseLine">先预测病灶行</span></button>
-      <button class="btn" id="nextBtn" type="button" hidden><span data-t="nextCase">下一位病人</span> →</button>
-    </section>
-
-    <section class="win" id="win" hidden>
-      <div class="win-card">
-        <div class="win-seal">全部康复</div>
-        <p class="win-emoji">🎓</p>
-        <h2 data-t="winTitle">首席调试医生！</h2>
-        <p data-t="winText">你没有乱改代码，而是先预测、再单步观察、最后只修病灶。真正的程序员就是这样抓 bug 的。</p>
-        <div class="report" id="report"></div>
-        <button class="btn" id="replayBtn" type="button" data-t="replay">再值一次班</button>
+    <div class="card" id="codeCard">
+      <div class="card-row">
+        <span class="field-label" id="programName">自动配药计数器</span>
+        <span class="phase-badge" id="phaseBadge">① 预测</span>
       </div>
-    </section>
-  </main>
+      <p class="action-nudge" id="actionNudge" data-t="firstAction">👆 第一步：点一行，猜猜 bug 藏在哪里</p>
+      <div class="code-list" id="codeList"></div>
+    </div>
 
-  <aside class="onboarding card" id="onboarding" role="dialog" aria-labelledby="onboardingTitle" hidden>
-    <span class="onboarding__tag" data-t="onboardingTag">新手值班卡</span>
-    <h2 id="onboardingTitle" data-t="onboardingTitle">值班医生上岗</h2>
-    <p class="onboarding__lead" data-t="onboardingLead">别急着改代码。像医生一样，按这 3 步抓住 bug：</p>
-    <ol class="onboarding__steps">
-      <li><b data-t="guidePredict">① 先猜病灶</b><span data-t="guidePredictDesc">点一行你觉得有问题的代码。</span></li>
-      <li><b data-t="guideTrace">② 单步听诊</b><span data-t="guideTraceDesc">每点一次执行一行，同时看变量变化。</span></li>
-      <li><b data-t="guideRepair">③ 只改一行</b><span data-t="guideRepairDesc">虫虫现身后，选一针让程序康复。</span></li>
-    </ol>
-    <button class="btn onboarding__start" id="guideStartBtn" type="button" data-t="guideStart">开始问诊</button>
+    <div class="card monitor" id="monitor">
+      <div class="card-row">
+        <span class="field-label" data-t="monitor">变量监护仪</span>
+        <span class="heart" id="heart" aria-hidden="true">♥</span>
+      </div>
+      <svg class="ecg" viewBox="0 0 220 54" role="img" aria-label="program pulse">
+        <path class="ecg-grid" d="M0 27H220M22 0V54M66 0V54M110 0V54M154 0V54M198 0V54" />
+        <polyline id="pulse" points="0,27 38,27 48,27 55,7 64,46 72,18 82,27 220,27" />
+      </svg>
+      <div class="watch-list" id="watchList"></div>
+      <div class="output-box">
+        <span data-t="output">程序说</span>
+        <b id="outputValue">…</b>
+      </div>
+      <div class="trace-log" id="traceLog" aria-label="执行记录"></div>
+    </div>
+
+    <div class="card surgery" id="surgery" hidden>
+      <span class="field-label" data-t="surgery">微创手术 · 只能改一行</span>
+      <strong class="surgery-title" id="surgeryTitle">哪一针能让程序恢复正常？</strong>
+      <div class="patches" id="patches"></div>
+    </div>
+
+    <div class="card controls-card">
+      <button class="btn btn--primary btn--full" id="stepBtn" type="button" disabled>👆 <span data-t="chooseLine">先预测病灶行</span></button>
+      <button class="btn btn--full" id="autoBtn" type="button" hidden>⏩ <span data-t="autoTrace">自动听诊到病灶</span></button>
+      <button class="btn btn--full" id="compareBtn" type="button" hidden>🔁 <span data-t="compare">对照健康程序</span></button>
+      <button class="btn btn--primary btn--full" id="nextBtn" type="button" hidden><span data-t="nextCase">下一位病人</span> →</button>
+    </div>
   </aside>
 
-  <script src="main.js"></script>
+  <div class="modal" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
+    <div class="modal__card">
+      <div class="celebration" aria-hidden="true">🎓</div>
+      <p class="modal__kicker" data-t="winSeal">全部康复</p>
+      <h2 id="winTitle" data-t="winTitle">首席调试医生！</h2>
+      <p data-t="winText">你没有乱改代码，而是先预测、再单步观察、最后只修病灶。真正的程序员就是这样抓 bug 的。</p>
+      <div class="report" id="report"></div>
+      <button class="btn btn--primary" id="replayBtn" type="button" data-t="replay">再值一次班</button>
+    </div>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 诊所 · 滚轮缩放 · 点击代码行或空中的指令节点来预测病灶</div>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

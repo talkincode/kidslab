@@ -55,6 +55,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'sudoku-zoo',
   'square-root-lab',
   'grid-tower',
+  'bug-hospital',
 ]);
 
 async function storedValue(page, key) {
