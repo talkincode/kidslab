@@ -4,102 +4,114 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🏝️ 真话岛 · KidsLab</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="全屏 3D 热带逻辑推理小岛：点击 3D 岛民贴上真话族/反话族假设徽章，实时观察绿色自洽环与红色矛盾弧线，掌握与或非、真值表与双守卫神问题。" />
+  <meta name="color-scheme" content="light dark" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const savedTheme = localStorage.getItem('kidslab.theme');
+        const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'light';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🏝️ <span data-t="title">真话岛</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+  <div id="scene" class="scene-stage" aria-label="3D 真话岛热带逻辑推理场景"></div>
+  <div id="bubbleLayer" class="bubble-layer" aria-hidden="false"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧推理手账完成全部逻辑案件与真值表推演。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🏝️ <span data-t="title">真话岛</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🧭 <span data-t="controls">推理手账</span></button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="brief">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">侦探航海日志</p>
-        <p class="tip" id="tip">听清每句话，再让身份和线索彼此对得上。</p>
-      </div>
-      <div class="case-chip"><span data-t="caseLabel">案件</span><strong id="caseNumber">01</strong></div>
-    </section>
+  <section class="hud" aria-label="实时推理状态">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudCase">当前案件</span>
+      <strong class="hud__val" id="hudCase">第一案 · 双族徽章</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudLogic">逻辑检验</span>
+      <strong class="hud__val" id="hudLogic">待贴徽章</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudProgress">通关进度</span>
+      <strong class="hud__val" id="hudProgress">0 / 4</strong>
+    </div>
+  </section>
 
-    <nav class="level-strip" id="levelStrip" aria-label="关卡"></nav>
-
-    <section class="game-shell">
-      <section class="island-card" aria-labelledby="missionTitle">
-        <div class="card-heading">
-          <div>
-            <p class="section-label" id="chapterLabel">第一案 · 双族徽章</p>
-            <h2 id="missionTitle">谁只说真话？</h2>
-          </div>
-          <button class="round-button" id="hintBtn" type="button" aria-label="提示">💡</button>
-        </div>
-
-        <div class="island-scene" id="islandScene">
-          <div class="sun" aria-hidden="true"></div>
-          <div class="cloud cloud--one" aria-hidden="true"></div>
-          <div class="cloud cloud--two" aria-hidden="true"></div>
-          <div class="sea" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="island" aria-hidden="true">
-            <span class="palm palm--one">🌴</span>
-            <span class="palm palm--two">🌴</span>
-            <span class="hut hut--one"></span>
-            <span class="hut hut--two"></span>
-          </div>
-          <div class="path path--left" id="leftPath" aria-hidden="true"><span>◀</span></div>
-          <div class="path path--right" id="rightPath" aria-hidden="true"><span>▶</span></div>
-          <div class="gate" id="moonGate" aria-hidden="true"><span>☾</span></div>
-          <div class="treasure" id="treasure" aria-hidden="true">✨<span>▰</span></div>
-
-          <article class="villager villager--mia" id="miaVillager">
-            <div class="speech" id="miaSpeech"></div>
-            <div class="portrait portrait--mia" aria-hidden="true"><span>●</span></div>
-            <strong id="miaName">米娅</strong>
-            <small class="badge-slot" id="miaBadge">?</small>
-            <span class="point-arrow" aria-hidden="true">➜</span>
-          </article>
-          <article class="villager villager--noah" id="noahVillager">
-            <div class="speech" id="noahSpeech"></div>
-            <div class="portrait portrait--noah" aria-hidden="true"><span>◆</span></div>
-            <strong id="noahName">诺亚</strong>
-            <small class="badge-slot" id="noahBadge">?</small>
-            <span class="point-arrow" aria-hidden="true">➜</span>
-          </article>
-
-          <div class="status" id="status" role="status" aria-live="polite">
-            给两位村民贴上身份徽章，再检查两句话。
-          </div>
-        </div>
-      </section>
-
-      <aside class="detective-card">
-        <div class="card-heading">
-          <div>
-            <p class="section-label" data-t="notebook">推理手账</p>
-            <h2 id="panelTitle">身份排除</h2>
-          </div>
-          <button class="round-button round-button--reset" id="resetBtn" type="button" aria-label="重开本关">↻</button>
-        </div>
-        <div class="workspace" id="workspace"></div>
-        <div class="logic-key" id="logicKey"></div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <section class="modal-card">
-      <div class="modal-magic" id="modalMagic" aria-hidden="true">🏝️✨</div>
-      <p class="modal-kicker" data-t="caseSolved">案件破解</p>
-      <h2 id="modalTitle"></h2>
-      <p id="modalText"></p>
-      <button class="primary-button" id="nextBtn" type="button"></button>
-    </section>
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">点击 3D 岛民或右侧徽章贴上假设标签，观察绿色自洽环与红色矛盾弧线！</span>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">认识真话岛与双族规则</h2>
+    <div class="demo-card__rows">
+      <div class="demo-row">
+        <span class="demo-tag" data-t="demoWhat">这是什么</span>
+        <p id="demoWhatText"></p>
+      </div>
+      <div class="demo-row">
+        <span class="demo-tag demo-tag--how" data-t="demoHow">怎么玩</span>
+        <p id="demoHowText"></p>
+      </div>
+    </div>
+    <div class="demo-card__actions">
+      <button class="demo-btn" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="demo-btn demo-btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="推理手账面板">
+    <div class="panel__head">
+      <div>
+        <p class="panel__eyebrow" data-t="eyebrow">侦探航海日志</p>
+        <h2 class="panel__title" id="missionTitle">谁只说真话？</h2>
+      </div>
+      <button class="panel__close" id="panelCloseBtn" type="button" aria-label="收起手账">✕</button>
+    </div>
+
+    <nav class="case-tabs" id="caseTabs" aria-label="案件切换"></nav>
+
+    <div class="rule-banner" id="ruleBanner"></div>
+
+    <div class="panel__body" id="workspace"></div>
+
+    <div class="formula-box" id="formulaBox"></div>
+
+    <div class="panel__footer">
+      <button class="btn btn--ghost" id="hintBtn" type="button">💡 <span data-t="hint">提示</span></button>
+      <button class="btn btn--ghost" id="resetBtn" type="button">↺ <span data-t="reset">重置</span></button>
+      <button class="btn btn--accent" id="nextCaseBtn" type="button" hidden><span data-t="nextCase">下一案</span> →</button>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

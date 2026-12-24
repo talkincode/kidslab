@@ -1,82 +1,126 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    buttonHeights: [...document.querySelectorAll('button:not([hidden])')]
-      .map((button) => button.getBoundingClientRect().height)
-      .filter((height) => height > 0),
-    tipFont: Number.parseFloat(getComputedStyle(document.querySelector('#tip')).fontSize),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-  }));
+const URL_PATH = '/courseware/truth-island/index.html';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(Math.min(...layout.buttonHeights)).toBeGreaterThanOrEqual(40);
-  expect(layout.tipFont).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
+function trackErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  return errors;
 }
 
-test.describe('truth island', () => {
+test.describe('truth-island 3D logic lab', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.truth-island');
-      localStorage.removeItem('kidslab.progress.truth-island');
-      localStorage.removeItem('kidslab.sound.muted');
+      if (!sessionStorage.getItem('__truth_island_test_init')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        sessionStorage.setItem('__truth_island_test_init', '1');
+      }
     });
-    await page.goto('/courseware/truth-island/');
   });
 
-  test('recovers from wrong deductions and solves all three cases', async ({ page }) => {
-    await page.locator('[data-person="mia"][data-role="liar"]').click();
-    await page.locator('[data-person="noah"][data-role="truth"]').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.locator('#status')).toContainText('至少一句话');
+  test('solves all 4 cases, explores truth table, sandbox & 5-step guided demo', async ({ page, isMobile }) => {
+    test.setTimeout(90000);
+    const errors = trackErrors(page);
 
-    await page.locator('[data-person="mia"][data-role="truth"]').click();
-    await page.locator('[data-person="noah"][data-role="liar"]').click();
-    await page.locator('#checkBtn').click();
-    await expect(page.getByRole('heading', { name: '徽章严丝合缝！' })).toBeVisible();
-    await page.getByRole('button', { name: '打开下一案' }).click();
+    await page.goto(URL_PATH, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/真话岛/);
+    await expect(page.locator('#scene canvas')).toBeVisible();
+    await expect(page.locator('#bubbleLayer .speech-bubble')).toHaveCount(2);
 
+    if (isMobile) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(page.locator('#panel')).toHaveClass(/is-open/);
+    }
+
+    // Case 1: Wrong hypothesis -> contradiction detected
+    await page.locator('[data-assign-id="mia"][data-assign-tribe="liar"]').click();
+    await page.locator('[data-assign-id="noah"][data-assign-tribe="truth"]').click();
+    await expect(page.locator('#hudLogic')).toContainText('矛盾');
+
+    // Open Truth Table and click valid row (Mia=truth, Noah=liar -> index 1)
+    await page.locator('#ttToggleBtn').click();
+    await expect(page.locator('.tt-table tbody tr')).toHaveCount(4);
+    await page.locator('[data-tt-row="1"]').click();
+    await expect(page.locator('#hudLogic')).toContainText('完全自洽');
+    await expect(page.locator('#hudProgress')).toHaveText('1 / 4');
+
+    // Case 2: Trio Council (Mia=liar, Noah=truth, Leo=truth)
+    await page.locator('[data-case-tab="1"]').click();
+    await expect(page.locator('#bubbleLayer .speech-bubble')).toHaveCount(3);
+    await page.locator('[data-assign-id="mia"][data-assign-tribe="liar"]').click();
+    await page.locator('[data-assign-id="noah"][data-assign-tribe="truth"]').click();
+    await page.locator('[data-assign-id="leo"][data-assign-tribe="truth"]').click();
+    await expect(page.locator('#hudLogic')).toContainText('完全自洽');
+    await expect(page.locator('#hudProgress')).toHaveText('2 / 4');
+
+    // Case 3: Moon Gate (OR + NOT) -> Right fails, Left succeeds
+    await page.locator('[data-case-tab="2"]').click();
     await page.locator('[data-road="right"]').click();
-    await expect(page.locator('#status')).toContainText('整句话都变成假话');
+    await expect(page.locator('#statusToast')).toHaveClass(/is-warn/);
     await page.locator('[data-road="left"]').click();
-    await expect(page.getByRole('heading', { name: '月门线索破解！' })).toBeVisible();
-    await page.getByRole('button', { name: '打开下一案' }).click();
+    await expect(page.locator('#hudLogic')).toContainText('完全自洽');
+    await expect(page.locator('#hudProgress')).toHaveText('3 / 4');
 
-    await page.locator('[data-question="0"]').click();
-    await expect(page.locator('#status')).toContainText('你还不知道回答者');
-    await page.locator('[data-question="2"]').click();
-    await expect(page.locator('#islandScene')).toHaveClass(/is-pointing/);
-    await page.locator('[data-final-road="right"]').click();
-    await expect(page.locator('#status')).toContainText('把答案反过来');
-    await page.locator('[data-final-road="left"]').click();
+    // Case 4: Two Guards -> ask legendary nested question, then walk Left
+    await page.locator('[data-case-tab="3"]').click();
+    await page.locator('[data-guard-q="2"]').click();
+    await expect(page.locator('[data-guard-road="left"]')).toBeVisible();
+    await page.locator('[data-guard-road="left"]').click();
+    await expect(page.locator('#hudLogic')).toContainText('完全自洽');
+    await expect(page.locator('#hudProgress')).toHaveText('4 / 4');
 
-    await expect(page.getByRole('heading', { name: '真话岛宝藏找到！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.truth-island') || 'null')?.status)).toBe('completed');
-  });
+    // Sandbox: switch to Paradox (self_liar)
+    await page.locator('[data-case-tab="sandbox"]').click();
+    await page.locator('[data-sb-tpl="0"]').selectOption('self_liar');
+    await expect(page.locator('#sandboxVerdict')).toContainText('悖论');
 
-  test('supports hints, sound, language, theme, and target viewport layout', async ({ page }) => {
-    await page.locator('#hintBtn').click();
-    await expect(page.locator('#status')).toContainText('先假设米娅说真话');
+    // Guided Demo 5 steps (auto-closes mobile drawer if open)
+    await page.locator('#demoBtn').click();
+    if (isMobile) {
+      await expect(page.locator('#panel')).not.toHaveClass(/is-open/);
+    }
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
 
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-
+    // Language & Theme toggles
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Truth Island/);
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.locator('#tip')).toHaveText('Listen to each claim, then make every identity and clue agree.');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
 
-    await expectFitsViewport(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('guided demo does not pollute localStorage progress', async ({ page }) => {
+    const errors = trackErrors(page);
+
+    await page.goto(URL_PATH, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/真话岛/);
+
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    const saved = await page.evaluate(() => localStorage.getItem('kidslab.truth-island.v2'));
+    expect(saved).toBeNull();
+    expect(errors).toEqual([]);
   });
 });
