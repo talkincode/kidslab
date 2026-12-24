@@ -3,127 +3,191 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>造兽工坊 · KidsLab</title>
+  <title>🦎 造兽工坊 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%8E%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div class="sand-bg" aria-hidden="true">
-    <i class="blob blob--sun"></i>
-    <i class="blob blob--leaf"></i>
-    <i class="blob blob--dune"></i>
-  </div>
+  <canvas id="scene" aria-label="造兽工坊 3D 生态进化造兽工坊"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 造兽工坊。请换用新版浏览器。<br />WebGL is not available.</div>
 
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🦎</span> <span data-t="title">造兽工坊</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🦎</span> <span data-t="title">造兽工坊</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🧬 <span data-t="controls">零件库</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__camp">
-        <small data-t="campLabel">委托</small>
-        <strong id="campNumber">01</strong>
+  <section class="hud-strip" aria-label="实时工坊读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudHabitat">生境</span>
+      <strong class="hud-chip__val" id="hudHabitat">🏜️ 沙漠</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudParts">零件</span>
+      <strong class="hud-chip__val" id="hudParts">0 / 4</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudHour">试炼时长</span>
+      <strong class="hud-chip__val"><span id="hourValue">0</span> <span data-t="hourUnit">小时</span></strong>
+    </div>
+    <div class="hud-chip hud-chip--lamp" id="liveLamp" data-state="idle">
+      <span class="hud-chip__label" data-t="hudState">状态</span>
+      <strong class="hud-chip__val"><span class="lamp__dot" aria-hidden="true"></span><span id="liveText">待放生</span></strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="close" data-t="camClose">特写</button>
+    <button class="cam-btn" type="button" data-cam="tank" data-t="camTank">生态箱</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <div class="fame-card" id="fameCard" hidden>
+    <p class="fame__kicker" id="fameKicker">生存名人堂</p>
+    <strong id="fameTitle">耳廓狐</strong>
+    <span id="fameText">原来大耳朵是沙漠里的空调。</span>
+    <span class="fame__stars" id="fameStars">★★★</span>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="造兽工坊零件库">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">零件库</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起零件库">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="camp" data-t="modeCamp">🧭 生境闯关</button>
+      <button class="mode-pill" type="button" data-mode="free" data-t="modeFree">🧬 自由造兽</button>
+      <button class="mode-pill" type="button" data-mode="compare" data-t="modeCompare">⚖️ 生境对比</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel">第一站 · 沙漠</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重新开坊">↻</button>
       </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="campKicker">第一站 · 沙漠</p>
-        <h2 id="campTitle">拼一只能在热沙子上活两天的动物</h2>
-        <p id="status" role="status" aria-live="polite">先给它选耳朵、皮毛、脚和一件装备。</p>
+      <strong class="mission-title" id="missionTitle">拼一只能在热沙子上活两天的动物</strong>
+      <p class="feedback" id="status" role="status" aria-live="polite">先给它选耳朵、皮毛、脚和一件装备。</p>
+      <p class="hint-text" id="lessonText" hidden>没有最好的身体，只有最合适的身体。</p>
+    </div>
+
+    <div class="card" id="campCard">
+      <div class="card-row">
+        <span class="field-label" data-t="campNav">栖息地</span>
+        <span class="badge-val" id="campProgress">0/3</span>
       </div>
-      <div class="meters" aria-label="生存仪">
-        <div class="meter">
-          <span data-t="hourLabel">小时</span>
-          <strong id="hourValue">0</strong>
-        </div>
-        <div class="lamp" id="liveLamp" data-state="idle">
-          <span class="lamp__dot" aria-hidden="true"></span>
-          <strong id="liveText">待放生</strong>
-        </div>
+      <div class="shift-row" id="campNav"></div>
+    </div>
+
+    <div class="card" id="habitatCard" hidden>
+      <span class="field-label" data-t="pickHabitat">选择要放生的生境</span>
+      <div class="shift-row" id="habitatNav"></div>
+    </div>
+
+    <div class="card parts-card">
+      <div class="card-row">
+        <span class="field-label" data-t="partsTitle">给它换装</span>
+        <span class="badge-val" id="partsCount">0/4</span>
       </div>
-    </section>
+      <div class="slot-nav" id="slotNav"></div>
+      <div class="part-grid" id="partGrid"></div>
+      <button class="btn btn--primary btn--full" id="releaseBtn" type="button" data-t="release">放生 48 小时</button>
+    </div>
 
-    <nav class="camp-nav" id="campNav" aria-label="栖息地"></nav>
+    <div class="card" id="compareCard" hidden>
+      <div class="card-row">
+        <span class="field-label" data-t="compareTitle">同一身行头 · 三个生境</span>
+        <span class="badge-val" id="compareBest"></span>
+      </div>
+      <div class="compare-list" id="compareList"></div>
+      <p class="hint-text" data-t="compareNote">换一个零件，看看哪一个生境的分数会翻转。</p>
+    </div>
 
-    <section class="workspace">
-      <section class="scene card" aria-labelledby="sceneTitle">
-        <div class="scene__head">
-          <div>
-            <p class="section-label" data-t="yardLabel">放生场</p>
-            <h2 id="sceneTitle" data-t="yardTitle">看看它怎么过活</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-        </div>
+    <div class="card" id="hallCard">
+      <div class="card-row">
+        <span class="field-label" data-t="fameKicker">生存名人堂</span>
+        <span class="badge-val" id="hallCount">0/3</span>
+      </div>
+      <div class="hall-list" id="hallList"></div>
+    </div>
 
-        <div class="stage" id="stage" data-habitat="desert" data-run="idle">
-          <div class="sky" aria-hidden="true">
-            <span class="sun"></span>
-            <span class="moon"></span>
-            <span class="cloud c1"></span>
-            <span class="cloud c2"></span>
-            <span class="flake f1"></span>
-            <span class="flake f2"></span>
-            <span class="flake f3"></span>
-          </div>
-          <div class="ground" aria-hidden="true">
-            <span class="prop prop-a"></span>
-            <span class="prop prop-b"></span>
-            <span class="prop prop-c"></span>
-          </div>
-          <div class="beast" id="beast" data-ears="" data-coat="" data-feet="" data-extra="">
-            <span class="beast__ear beast__ear--l"></span>
-            <span class="beast__ear beast__ear--r"></span>
-            <span class="beast__head">
-              <span class="beast__eye"></span>
-              <span class="beast__eye"></span>
-              <span class="beast__nose"></span>
-              <span class="beast__tongue"></span>
-            </span>
-            <span class="beast__hump"></span>
-            <span class="beast__body"></span>
-            <span class="beast__leg beast__leg--l"></span>
-            <span class="beast__leg beast__leg--r"></span>
-            <span class="beast__foot beast__foot--l"></span>
-            <span class="beast__foot beast__foot--r"></span>
-            <span class="beast__tail"></span>
-          </div>
-          <div class="fame" id="fameCard" hidden>
-            <p class="fame__kicker" id="fameKicker">生存名人堂</p>
-            <strong id="fameTitle">耳廓狐</strong>
-            <span id="fameText">原来大耳朵是沙漠里的空调。</span>
-          </div>
-        </div>
-        <p class="lesson" id="lessonText" hidden>没有最好的身体，只有最合适的身体。</p>
-      </section>
+    <div class="btn-row2">
+      <button class="btn" id="hintBtn" type="button">💡 <span data-t="hint">轻提示</span></button>
+      <button class="btn" id="restartBtn" type="button">↻ <span data-t="restart">重新开坊</span></button>
+    </div>
+  </aside>
 
-      <aside class="tools card">
-        <div class="tools__head">
-          <div>
-            <p class="section-label" data-t="partsLabel">零件库</p>
-            <h2 id="toolsTitle" data-t="partsTitle">给它换装</h2>
-          </div>
-          <button class="ghost-btn" id="restartBtn" type="button" data-t="restart">重新开坊</button>
-        </div>
-        <div class="slot-nav" id="slotNav"></div>
-        <div class="part-grid" id="partGrid"></div>
-        <button class="action" id="releaseBtn" type="button" data-t="release">放生 48 小时</button>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">🦎❄️🏝️</div>
+  <div class="modal" id="completeModal" role="dialog" aria-modal="true" aria-labelledby="completeTitle" hidden>
+    <section class="modal__card">
+      <div class="celebration" aria-hidden="true">🦎❄️🪷</div>
       <p class="modal__kicker" data-t="finalKicker">三站放生完成</p>
       <h2 id="completeTitle" data-t="finalTitle">没有最好的身体，只有最合适的身体！</h2>
       <p data-t="finalText">大耳朵在沙漠是空调，到了暴风雪里就成了漏风窗。同一零件，换个地方命运就反转。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再造一窝</button>
+      <div class="win__stars" id="winStars">★★★</div>
+      <div class="modal__actions">
+        <button class="btn btn--primary" id="playAgainBtn" type="button" data-t="playAgain">再造一窝</button>
+        <button class="btn" id="modalCloseBtn" type="button" data-t="keepLooking">看看名人堂</button>
+      </div>
     </section>
   </div>
+
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 生态箱 · 滚轮缩放 · 在右侧零件库给小家伙换装，再点「放生 48 小时」</div>
 
   <script type="module" src="main.js"></script>
 </body>

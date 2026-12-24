@@ -12,6 +12,16 @@ import {
   selectCamp,
   setPart,
 } from '../../src/creature-workshop/creature-model.js';
+import {
+  HABITATS,
+  IDEAL,
+  MODES,
+  bestHabitats,
+  campStars,
+  compareDesign,
+  freeTest,
+  starsFor,
+} from '../../src/creature-workshop/model.mjs';
 
 function dress(design, ears, coat, feet, extra) {
   return setPart(setPart(setPart(setPart(design, 'ears', ears), 'coat', coat), 'feet', feet), 'extra', extra);
@@ -114,4 +124,71 @@ test('restoreWorkshop rebuilds progress and ignores unknown parts', () => {
   assert.equal(saved.design.ears, 'small');
   assert.equal(saved.hall[0].prototype, 'fennec');
   assert.equal(habitatOf(saved.camp), 'arctic');
+});
+
+test('creature-model.js stays a compatibility re-export of model.mjs', async () => {
+  const legacy = await import('../../src/creature-workshop/creature-model.js');
+  const core = await import('../../src/creature-workshop/model.mjs');
+  assert.equal(legacy.evaluate, core.evaluate);
+  assert.deepEqual(MODES, ['camp', 'free', 'compare']);
+});
+
+test('starsFor maps fit counts to 0–3 stars and gives nothing for incomplete designs', () => {
+  assert.equal(starsFor(4), 3);
+  assert.equal(starsFor(3), 2);
+  assert.equal(starsFor(2), 1);
+  assert.equal(starsFor(1), 0);
+  assert.equal(starsFor(4, false), 0);
+});
+
+test('IDEAL kits are perfect in their own habitat', () => {
+  for (const habitat of HABITATS) {
+    const result = evaluate(habitat, { ...IDEAL[habitat] });
+    assert.equal(result.perfect, true, habitat);
+  }
+});
+
+test('compareDesign scores the same creature across all three habitats', () => {
+  const rows = compareDesign(desertKit());
+  assert.deepEqual(rows.map((r) => r.habitat), ['desert', 'arctic', 'wetland']);
+  assert.equal(rows[0].score, 4);
+  assert.equal(rows[0].stars, 3);
+  assert.equal(rows[1].survived, false);
+  assert.deepEqual(bestHabitats(desertKit()), ['desert']);
+
+  const incomplete = compareDesign({ ears: 'big', coat: null, feet: null, extra: null });
+  assert.ok(incomplete.every((r) => !r.complete && r.stars === 0));
+  assert.deepEqual(bestHabitats({ ears: 'big' }), []);
+});
+
+test('a mixed design can tie between habitats in compare mode', () => {
+  const mixed = dress({}, 'big', 'thin', 'web', 'tongue');
+  const rows = compareDesign(mixed);
+  const best = bestHabitats(mixed);
+  const top = Math.max(...rows.map((r) => r.score));
+  assert.ok(best.every((h) => rows.find((r) => r.habitat === h).score === top));
+});
+
+test('freeTest evaluates any habitat without touching quest progress', () => {
+  const ok = freeTest(arcticKit(), 'arctic');
+  assert.equal(ok.survived, true);
+  assert.equal(ok.stars, 3);
+  const bad = freeTest(arcticKit(), 'desert');
+  assert.equal(bad.survived, false);
+  assert.equal(freeTest(arcticKit(), 'moon').error, 'bad-habitat');
+  const partial = freeTest({ ears: 'small' }, 'arctic');
+  assert.equal(partial.error, 'incomplete');
+  assert.equal(partial.stars, 0);
+});
+
+test('campStars reads the hall: perfect gives 3, survived gives 2, missing gives 0', () => {
+  let shop = createWorkshop();
+  assert.equal(campStars(shop, 0), 0);
+  shop.design = dress({}, 'big', 'thin', 'pads', 'tongue');
+  shop = release(shop);
+  assert.equal(campStars(shop, 0), 2);
+  shop = selectCamp(shop, 1);
+  shop.design = arcticKit();
+  shop = release(shop);
+  assert.equal(campStars(shop, 1), 3);
 });

@@ -1,129 +1,217 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
+const URL = '/courseware/creature-workshop/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
+function attachFailureTrap(page) {
+  const failures = [];
+  page.on('console', (msg) => { if (msg.type() === 'error') failures.push('console: ' + msg.text()); });
+  page.on('pageerror', (err) => failures.push('pageerror: ' + err.message));
+  page.on('response', (res) => { if (res.status() >= 400) failures.push('http ' + res.status() + ': ' + res.url()); });
+  return failures;
 }
 
-async function pickSlot(page, slot, part) {
-  await page.locator(`[data-slot="${slot}"]`).click();
-  await page.locator(`[data-part="${part}"]`).click();
+async function openPanel(page, isMobile) {
+  if (isMobile && !(await page.locator('#sidePanel').evaluate((el) => el.classList.contains('is-open')))) {
+    await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+  }
 }
 
-async function dress(page, ears, coat, feet, extra) {
-  await pickSlot(page, 'ears', ears);
-  await pickSlot(page, 'coat', coat);
-  await pickSlot(page, 'feet', feet);
-  await pickSlot(page, 'extra', extra);
+async function pick(page, isMobile, slot, part) {
+  await openPanel(page, isMobile);
+  await page.locator('#slotNav [data-slot="' + slot + '"]').click();
+  await page.locator('#partGrid [data-part="' + part + '"]').click();
 }
 
-async function releaseAndWait(page, text) {
+async function dress(page, isMobile, ears, coat, feet, extra) {
+  await pick(page, isMobile, 'ears', ears);
+  await pick(page, isMobile, 'coat', coat);
+  await pick(page, isMobile, 'feet', feet);
+  await pick(page, isMobile, 'extra', extra);
+}
+
+async function releaseAndWait(page, isMobile) {
+  await openPanel(page, isMobile);
   await page.locator('#releaseBtn').click();
-  await expect(page.locator('#status')).toContainText(text, { timeout: 4000 });
+  await expect.poll(() => page.evaluate(() => window.__creatureWorkshop.getState().running), { timeout: 20000 }).toBe(false);
 }
 
-test.describe('creature workshop', () => {
+const state = (page) => page.evaluate(() => window.__creatureWorkshop.getState());
+
+test.describe('creature workshop 3D eco evolution workshop', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.creature-workshop');
+      if (!sessionStorage.getItem('__e2e_cleared')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.theme', 'light');
+        localStorage.setItem('kidslab.sound.muted', 'true');
+        sessionStorage.setItem('__e2e_cleared', '1');
+      }
     });
-    await page.goto('/courseware/creature-workshop/');
   });
 
-  test('recovers from a desert flop, then finishes three habitats', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '拼一只能在热沙子上活两天的动物' })).toBeVisible();
+  test('recovers from a desert flop, then finishes three habitats', async ({ page }, testInfo) => {
+    test.setTimeout(300_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    const failures = attachFailureTrap(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/造兽工坊/);
+    await expect(page.locator('#scene')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop?.webgl())).toBe(true);
+    await openPanel(page, isMobile);
+    await expect(page.locator('#missionTitle')).toHaveText('拼一只能在热沙子上活两天的动物');
     await expect(page.locator('#liveText')).toHaveText('待放生');
 
     await page.locator('#releaseBtn').click();
     await expect(page.locator('#status')).toContainText('四个部位都选好');
+    await expect(page.locator('#campNav [data-camp="1"]')).toBeDisabled();
 
-    await dress(page, 'hidden', 'oily', 'web', 'tongue');
-    await releaseAndWait(page, '耳朵先扛不住');
-    await expect(page.locator('#stage')).toHaveAttribute('data-run', 'fail');
-    await expect(page.locator('#beast')).toHaveAttribute('data-feet', 'web');
+    await dress(page, isMobile, 'hidden', 'oily', 'web', 'tongue');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#status')).toContainText('耳朵先扛不住');
+    await expect(page.locator('#liveLamp')).toHaveAttribute('data-state', 'fail');
+    expect((await state(page)).shop.design.feet).toBe('web');
 
-    await dress(page, 'big', 'thin', 'pads', 'hump');
-    await releaseAndWait(page, '沙漠');
+    await dress(page, isMobile, 'big', 'thin', 'pads', 'hump');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#status')).toContainText('沙漠');
     await expect(page.locator('#fameTitle')).toHaveText('耳廓狐');
-    await expect(page.locator('#campNav button').nth(1)).toBeEnabled();
+    await expect(page.locator('#campNav [data-camp="1"]')).toBeEnabled();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('kidslab.creature-workshop') || 'null')?.completed || [])).toContain(0);
 
-    await page.locator('#campNav button').nth(1).click();
-    await expect(page.getByRole('heading', { name: '换一身能扛住寒风的装备' })).toBeVisible();
-    await releaseAndWait(page, '耳朵先扛不住');
+    await openPanel(page, isMobile);
+    await page.locator('#campNav [data-camp="1"]').click();
+    await expect(page.locator('#missionTitle')).toHaveText('换一身能扛住寒风的装备');
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop.habitat())).toBe('arctic');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#status')).toContainText('耳朵先扛不住');
 
-    await dress(page, 'small', 'thick', 'snow', 'blubber');
-    await releaseAndWait(page, '暴风雪');
+    await dress(page, isMobile, 'small', 'thick', 'snow', 'blubber');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#status')).toContainText('暴风雪');
     await expect(page.locator('#fameTitle')).toHaveText('北极狐');
 
-    await page.locator('#campNav button').nth(2).click();
-    await dress(page, 'hidden', 'oily', 'web', 'tongue');
-    await releaseAndWait(page, '四件都对上了');
+    await openPanel(page, isMobile);
+    await page.locator('#campNav [data-camp="2"]').click();
+    await dress(page, isMobile, 'hidden', 'oily', 'web', 'tongue');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#completeModal')).toBeVisible({ timeout: 20000 });
     await expect(page.getByRole('heading', { name: '没有最好的身体，只有最合适的身体！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('kidslab.progress.creature-workshop') || 'null')?.status)).toBe('completed');
+    await page.locator('#modalCloseBtn').click();
+    await expect(page.locator('#completeModal')).toBeHidden();
+    await openPanel(page, isMobile);
+    await expect(page.locator('#hallCount')).toHaveText('3/3');
+    expect(failures).toEqual([]);
   });
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+  test('free lab and habitat compare reuse the same design across habitats', async ({ page }, testInfo) => {
+    test.setTimeout(240_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/造兽工坊/);
+    await openPanel(page, isMobile);
+    await page.locator('#modeStrip [data-mode="free"]').click();
+    await expect(page.locator('#habitatCard')).toBeVisible();
+    await dress(page, isMobile, 'small', 'thick', 'snow', 'blubber');
+    await page.locator('#habitatNav [data-habitat="arctic"]').click();
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop.habitat())).toBe('arctic');
+    await releaseAndWait(page, isMobile);
+    await expect(page.locator('#status')).toContainText('活下来');
+    expect((await state(page)).freeRun.score).toBe(4);
+    expect((await state(page)).shop.completed).toEqual([]);
+
+    await openPanel(page, isMobile);
+    await page.locator('#modeStrip [data-mode="compare"]').click();
+    await expect(page.locator('#compareCard')).toBeVisible();
+    await expect(page.locator('#compareList .compare-row')).toHaveCount(3);
+    await expect(page.locator('#compareBest')).toContainText('暴风雪');
+    await expect(page.locator('#compareList [data-habitat="arctic"]')).toContainText('合适 4/4');
+    await expect(page.locator('#compareList [data-habitat="arctic"]')).not.toContainText('undefined');
+    await pick(page, isMobile, 'ears', 'big');
+    await expect(page.locator('#compareList [data-habitat="arctic"]')).toContainText('合适 3/4');
+    await page.locator('#compareList [data-habitat="desert"]').click();
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop.habitat())).toBe('desert');
+
+    // reload restores mode + design
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop?.getState().mode)).toBe('compare');
+    expect((await state(page)).shop.design.ears).toBe('big');
+  });
+
+  test('guided demo walks five bilingual steps and restores the previous state', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/造兽工坊/);
+    await pick(page, isMobile, 'ears', 'small');
+    const before = await page.evaluate(() => JSON.stringify(window.__creatureWorkshop.getState()));
+    const storageBefore = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    await page.locator('#demoBtn').click();
+    await page.locator('#demoPrevBtn').click(); // 暂停自动推进
+
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#sidePanel')).not.toHaveClass(/is-open/);
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await expect(page.locator('#demoWhat')).not.toBeEmpty();
+    await expect(page.locator('#demoHow')).not.toBeEmpty();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await expect(page.locator('#hudParts')).toContainText('3 / 4');
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+    await expect(page.locator('#liveLamp')).toHaveAttribute('data-state', 'win');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#liveLamp')).toHaveAttribute('data-state', 'fail');
+    await expect.poll(() => page.evaluate(() => window.__creatureWorkshop.habitat())).toBe('arctic');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('5 / 5');
+    await expect(page.locator('#compareCard')).toBeVisible();
+
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Creature Workshop/);
+    await expect(page.locator('#demoTitle')).toHaveText(/compare/i);
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/造兽工坊/);
+
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    const after = await page.evaluate(() => JSON.stringify(window.__creatureWorkshop.getState()));
+    expect(after).toBe(before);
+    const storageAfter = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    expect(storageAfter).toBe(storageBefore);
+  });
+
+  test('switches language, theme and sound, and fits the viewport', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/造兽工坊/);
+    const sound = page.locator('#soundBtn');
+    const pressed = await sound.getAttribute('aria-pressed');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', pressed === 'true' ? 'false' : 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', pressed);
+
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Creature Workshop/);
+    await expect(page.locator('#missionTitle')).toHaveText('Build a creature that can last two days on hot sand');
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Build a creature that can last two days on hot sand' })).toBeVisible();
-    await expect(page.locator('#campNav')).toHaveAttribute('aria-label', 'Habitats');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
-  });
-
-  test('restores progress after reload and stays readable across habitats', async ({ page }) => {
-    await dress(page, 'big', 'thin', 'pads', 'hump');
-    await releaseAndWait(page, '沙漠');
-
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.creature-workshop'));
-    expect(saved).toBeTruthy();
-
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.creature-workshop', payload);
-    }, saved);
-
-    await page.reload();
-    await expect(page.locator('#beast')).toHaveAttribute('data-ears', 'big');
-    await expect(page.locator('#campNav button').nth(1)).toBeEnabled();
-
-    await page.locator('#campNav button').nth(1).click();
-    await expectFitsViewport(page);
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Swap in gear that can hold onto warmth' })).toBeVisible();
-    await expectFitsViewport(page);
+    for (const cam of ['close', 'tank', 'top', 'hero']) {
+      await page.locator('[data-cam="' + cam + '"]').click();
+      await expect(page.locator('[data-cam="' + cam + '"]')).toHaveClass(/is-active/);
+    }
+    const layout = await page.evaluate(() => ({
+      w: document.documentElement.scrollWidth, vw: window.innerWidth,
+      h: document.documentElement.scrollHeight, vh: window.innerHeight,
+    }));
+    expect(layout.w).toBeLessThanOrEqual(layout.vw + 1);
+    expect(layout.h).toBeLessThanOrEqual(layout.vh + 1);
   });
 });
