@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>📦 神秘盒子 · KidsLab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=5636f7c4" />
+  <link rel="stylesheet" href="style.css?v=7bdbe616" />
   <script>
     (() => {
       try {
@@ -18,104 +18,158 @@
       } catch {}
     })();
   </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="mystery-box",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"puzzle-pizzicato","url":"../../assets/audio/bgm/puzzle-pizzicato.ogg?v=69c76ad4","volume":0.17},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="scene" aria-label="神秘盒子 3D 侦探工坊"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 工坊。请换用新版浏览器。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">📦</span> <span data-t="title">神秘盒子</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">📦</span> <span data-t="title">神秘盒子</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🔎 <span data-t="controls">侦探台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="case-strip card" aria-live="polite">
-      <div class="case-badge">
-        <span class="case-badge__stamp" aria-hidden="true">🔎</span>
-        <div>
-          <span class="eyebrow" data-t="caseFile">五感侦探档案</span>
-          <strong id="missionText">盒子里是什么？找线索，再选择！</strong>
-        </div>
+  <section class="hud-strip" aria-label="实时侦探读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudMode">模式</span>
+      <strong class="hud-chip__val" id="hudMode">侦探档案</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudClues">线索 / 回合</span>
+      <strong class="hud-chip__val" id="hudClues">0 条 · 第 1 回合</strong>
+    </div>
+    <div class="hud-chip hud-chip--eq">
+      <span class="hud-chip__label" data-t="hudLeft">还在的嫌疑物</span>
+      <strong class="hud-chip__val" id="hudLeft">8 · ★★★</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="box" data-t="camBox">盒子</button>
+    <button class="cam-btn" type="button" data-cam="board" data-t="camBoard">嫌疑台</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="神秘盒子侦探台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">侦探台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起侦探台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="detective" data-t="modeDetective">🔎 侦探档案</button>
+      <button class="mode-pill" type="button" data-mode="maker" data-t="modeMaker">🎁 反向造箱</button>
+      <button class="mode-pill" type="button" data-mode="confuse" data-t="modeConfuse">👯 混淆项对照</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel" data-t="caseFile">五感侦探档案</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重新开始">↻</button>
       </div>
-      <div class="case-score">
-        <span><b data-t="round">回合</b> <strong id="roundText">1</strong></span>
-        <span class="stars" id="stars" aria-label="stars">★★★</span>
+      <strong class="mission-title" id="missionTitle">盒子里是什么？找线索，再选择！</strong>
+      <p class="feedback" id="feedback" aria-live="polite">点一种感官，看谁被证据排除。</p>
+    </div>
+
+    <div class="card" id="senseCard">
+      <span class="field-label" id="senseLabel" data-t="senseLabel">感官探测器（每种只能用一次）</span>
+      <div class="sensor-grid" id="sensorDock">
+        <button class="sensor" type="button" data-sensor="sound"><span>👂</span><b data-t="listen">听一听</b><i data-clue="sound">❔</i></button>
+        <button class="sensor" type="button" data-sensor="touch"><span>✋</span><b data-t="touch">摸一摸</b><i data-clue="touch">❔</i></button>
+        <button class="sensor" type="button" data-sensor="smell"><span>👃</span><b data-t="smell">闻一闻</b><i data-clue="smell">❔</i></button>
+        <button class="sensor" type="button" data-sensor="shadow"><span>🔦</span><b data-t="shadow">照剪影</b><i data-clue="shadow">❔</i></button>
       </div>
-    </section>
+    </div>
 
-    <section class="game-grid">
-      <section class="lab card" id="lab">
-        <div class="lab__decor" aria-hidden="true">
-          <span>✦</span><span>✧</span><span>✦</span>
-        </div>
+    <div class="card" id="suspectCard">
+      <div class="card-row">
+        <span class="field-label" data-t="suspectFile">嫌疑物图鉴 · 证据指向谁？</span>
+        <span class="badge-val"><b id="remainingText">8</b> <span data-t="remaining">还在</span></span>
+      </div>
+      <div class="suspect-grid" id="suspectGrid"></div>
+    </div>
 
-        <div class="evidence-rack" id="evidenceRack" aria-label="Evidence"></div>
+    <div class="card" id="makerCard" hidden>
+      <span class="field-label" data-t="makerPick">挑一件东西藏进盒子</span>
+      <div class="suspect-grid" id="makerGrid"></div>
+      <p class="insight-text" id="makerInsight"></p>
+      <p class="hint-text" id="makerBest"></p>
+    </div>
 
-        <div class="box-stage">
-          <div class="flashlight" aria-hidden="true"></div>
-          <button class="mystery-box" id="mysteryBox" type="button" aria-label="Mystery box">
-            <span class="box-lid"></span>
-            <span class="box-body">
-              <i class="box-tape"></i>
-              <b>?</b>
-            </span>
-            <span class="box-inside" id="boxInside">🦔</span>
-          </button>
-          <div class="box-shadow" aria-hidden="true"></div>
-          <span class="box-note" data-t="boxNote">禁止偷看 · ONLY CLUES</span>
-        </div>
+    <div class="card" id="confuseCard" hidden>
+      <span class="field-label" data-t="confusePick">选一个物品</span>
+      <div class="suspect-grid" id="confuseGrid"></div>
+      <span class="field-label" data-t="confuseSense">选一种感官，看看谁和它一样</span>
+      <div class="sense-row" id="confuseSenses"></div>
+      <p class="insight-text" id="confuseInsight"></p>
+    </div>
 
-        <div class="sensor-dock" id="sensorDock">
-          <button class="sensor sensor--listen" type="button" data-sensor="sound">
-            <span>👂</span><b data-t="listen">听一听</b><i></i>
-          </button>
-          <button class="sensor sensor--touch" type="button" data-sensor="touch">
-            <span>✋</span><b data-t="touch">摸一摸</b><i></i>
-          </button>
-          <button class="sensor sensor--smell" type="button" data-sensor="smell">
-            <span>👃</span><b data-t="smell">闻一闻</b><i></i>
-          </button>
-          <button class="sensor sensor--shadow" type="button" data-sensor="shadow">
-            <span>🔦</span><b data-t="shadow">照剪影</b><i></i>
-          </button>
-        </div>
+    <div class="btn-row2" id="actionRow">
+      <button class="btn btn--toggle" id="xrayBtn" type="button" aria-pressed="false">🩻 <span data-t="xray">X 光透视</span></button>
+      <button class="btn" id="newCaseBtn" type="button">↻ <span data-t="newCase">换一个盒子</span></button>
+    </div>
+    <button class="btn btn--full hint-button" id="hintBtn" type="button" data-t="hint">💡 给我一点提示</button>
+  </aside>
 
-        <p class="narrator" id="narrator" aria-live="polite">点一个感官按钮，看看谁会被证据排除。</p>
-      </section>
-
-      <aside class="suspects card">
-        <div class="suspects__head">
-          <div>
-            <span class="eyebrow" data-t="suspectFile">嫌疑物图鉴</span>
-            <h2 data-t="pickOne">证据指向谁？</h2>
-          </div>
-          <span class="remaining"><b id="remainingText">8</b><small data-t="remaining">还在</small></span>
-        </div>
-        <div class="suspect-grid" id="suspectGrid"></div>
-        <button class="new-case" id="newCaseBtn" type="button">
-          <span>↻</span><b data-t="newCase">换一个盒子</b>
-        </button>
-      </aside>
-    </section>
-  </main>
-
-  <div class="win" id="win" hidden>
-    <div class="win__card">
-      <span class="win__stamp" data-t="solved">破案</span>
-      <p class="win__emoji" id="winEmoji">🦔</p>
-      <h2 id="winTitle">是刺猬！</h2>
-      <p id="winText">沙沙声 + 刺刺的触感，两条证据锁定了它。</p>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal__card">
+      <div class="celebration" id="winEmoji" aria-hidden="true">🦔</div>
+      <p class="modal__kicker" data-t="solved">破案</p>
+      <h2 id="modalTitle">是刺猬！</h2>
+      <p id="modalText"></p>
       <div class="win__stars" id="winStars">★★★</div>
-      <button class="next-case" id="nextBtn" type="button" data-t="nextCase">下一只神秘盒子 →</button>
+      <button class="btn btn--primary" id="nextBtn" type="button" data-t="nextCase">下一只神秘盒子 →</button>
     </div>
   </div>
 
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
-  <script src="main.js?v=fcc344ef"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 侦探工坊 · 滚轮缩放 · 点嫌疑台上的物品提交答案</div>
+
+  <script type="module" src="main.js?v=367e2298"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
   <title>📦 神秘盒子 · KidsLab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
     (() => {
       try {
@@ -18,101 +19,155 @@
       } catch {}
     })();
   </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="神秘盒子 3D 侦探工坊"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 工坊。请换用新版浏览器。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">📦</span> <span data-t="title">神秘盒子</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">📦</span> <span data-t="title">神秘盒子</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🔎 <span data-t="controls">侦探台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="case-strip card" aria-live="polite">
-      <div class="case-badge">
-        <span class="case-badge__stamp" aria-hidden="true">🔎</span>
-        <div>
-          <span class="eyebrow" data-t="caseFile">五感侦探档案</span>
-          <strong id="missionText">盒子里是什么？找线索，再选择！</strong>
-        </div>
+  <section class="hud-strip" aria-label="实时侦探读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudMode">模式</span>
+      <strong class="hud-chip__val" id="hudMode">侦探档案</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudClues">线索 / 回合</span>
+      <strong class="hud-chip__val" id="hudClues">0 条 · 第 1 回合</strong>
+    </div>
+    <div class="hud-chip hud-chip--eq">
+      <span class="hud-chip__label" data-t="hudLeft">还在的嫌疑物</span>
+      <strong class="hud-chip__val" id="hudLeft">8 · ★★★</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="box" data-t="camBox">盒子</button>
+    <button class="cam-btn" type="button" data-cam="board" data-t="camBoard">嫌疑台</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="神秘盒子侦探台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">侦探台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起侦探台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="detective" data-t="modeDetective">🔎 侦探档案</button>
+      <button class="mode-pill" type="button" data-mode="maker" data-t="modeMaker">🎁 反向造箱</button>
+      <button class="mode-pill" type="button" data-mode="confuse" data-t="modeConfuse">👯 混淆项对照</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel" data-t="caseFile">五感侦探档案</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重新开始">↻</button>
       </div>
-      <div class="case-score">
-        <span><b data-t="round">回合</b> <strong id="roundText">1</strong></span>
-        <span class="stars" id="stars" aria-label="stars">★★★</span>
+      <strong class="mission-title" id="missionTitle">盒子里是什么？找线索，再选择！</strong>
+      <p class="feedback" id="feedback" aria-live="polite">点一种感官，看谁被证据排除。</p>
+    </div>
+
+    <div class="card" id="senseCard">
+      <span class="field-label" id="senseLabel" data-t="senseLabel">感官探测器（每种只能用一次）</span>
+      <div class="sensor-grid" id="sensorDock">
+        <button class="sensor" type="button" data-sensor="sound"><span>👂</span><b data-t="listen">听一听</b><i data-clue="sound">❔</i></button>
+        <button class="sensor" type="button" data-sensor="touch"><span>✋</span><b data-t="touch">摸一摸</b><i data-clue="touch">❔</i></button>
+        <button class="sensor" type="button" data-sensor="smell"><span>👃</span><b data-t="smell">闻一闻</b><i data-clue="smell">❔</i></button>
+        <button class="sensor" type="button" data-sensor="shadow"><span>🔦</span><b data-t="shadow">照剪影</b><i data-clue="shadow">❔</i></button>
       </div>
-    </section>
+    </div>
 
-    <section class="game-grid">
-      <section class="lab card" id="lab">
-        <div class="lab__decor" aria-hidden="true">
-          <span>✦</span><span>✧</span><span>✦</span>
-        </div>
+    <div class="card" id="suspectCard">
+      <div class="card-row">
+        <span class="field-label" data-t="suspectFile">嫌疑物图鉴 · 证据指向谁？</span>
+        <span class="badge-val"><b id="remainingText">8</b> <span data-t="remaining">还在</span></span>
+      </div>
+      <div class="suspect-grid" id="suspectGrid"></div>
+    </div>
 
-        <div class="evidence-rack" id="evidenceRack" aria-label="Evidence"></div>
+    <div class="card" id="makerCard" hidden>
+      <span class="field-label" data-t="makerPick">挑一件东西藏进盒子</span>
+      <div class="suspect-grid" id="makerGrid"></div>
+      <p class="insight-text" id="makerInsight"></p>
+      <p class="hint-text" id="makerBest"></p>
+    </div>
 
-        <div class="box-stage">
-          <div class="flashlight" aria-hidden="true"></div>
-          <button class="mystery-box" id="mysteryBox" type="button" aria-label="Mystery box">
-            <span class="box-lid"></span>
-            <span class="box-body">
-              <i class="box-tape"></i>
-              <b>?</b>
-            </span>
-            <span class="box-inside" id="boxInside">🦔</span>
-          </button>
-          <div class="box-shadow" aria-hidden="true"></div>
-          <span class="box-note" data-t="boxNote">禁止偷看 · ONLY CLUES</span>
-        </div>
+    <div class="card" id="confuseCard" hidden>
+      <span class="field-label" data-t="confusePick">选一个物品</span>
+      <div class="suspect-grid" id="confuseGrid"></div>
+      <span class="field-label" data-t="confuseSense">选一种感官，看看谁和它一样</span>
+      <div class="sense-row" id="confuseSenses"></div>
+      <p class="insight-text" id="confuseInsight"></p>
+    </div>
 
-        <div class="sensor-dock" id="sensorDock">
-          <button class="sensor sensor--listen" type="button" data-sensor="sound">
-            <span>👂</span><b data-t="listen">听一听</b><i></i>
-          </button>
-          <button class="sensor sensor--touch" type="button" data-sensor="touch">
-            <span>✋</span><b data-t="touch">摸一摸</b><i></i>
-          </button>
-          <button class="sensor sensor--smell" type="button" data-sensor="smell">
-            <span>👃</span><b data-t="smell">闻一闻</b><i></i>
-          </button>
-          <button class="sensor sensor--shadow" type="button" data-sensor="shadow">
-            <span>🔦</span><b data-t="shadow">照剪影</b><i></i>
-          </button>
-        </div>
+    <div class="btn-row2" id="actionRow">
+      <button class="btn btn--toggle" id="xrayBtn" type="button" aria-pressed="false">🩻 <span data-t="xray">X 光透视</span></button>
+      <button class="btn" id="newCaseBtn" type="button">↻ <span data-t="newCase">换一个盒子</span></button>
+    </div>
+    <button class="btn btn--full hint-button" id="hintBtn" type="button" data-t="hint">💡 给我一点提示</button>
+  </aside>
 
-        <p class="narrator" id="narrator" aria-live="polite">点一个感官按钮，看看谁会被证据排除。</p>
-      </section>
-
-      <aside class="suspects card">
-        <div class="suspects__head">
-          <div>
-            <span class="eyebrow" data-t="suspectFile">嫌疑物图鉴</span>
-            <h2 data-t="pickOne">证据指向谁？</h2>
-          </div>
-          <span class="remaining"><b id="remainingText">8</b><small data-t="remaining">还在</small></span>
-        </div>
-        <div class="suspect-grid" id="suspectGrid"></div>
-        <button class="new-case" id="newCaseBtn" type="button">
-          <span>↻</span><b data-t="newCase">换一个盒子</b>
-        </button>
-      </aside>
-    </section>
-  </main>
-
-  <div class="win" id="win" hidden>
-    <div class="win__card">
-      <span class="win__stamp" data-t="solved">破案</span>
-      <p class="win__emoji" id="winEmoji">🦔</p>
-      <h2 id="winTitle">是刺猬！</h2>
-      <p id="winText">沙沙声 + 刺刺的触感，两条证据锁定了它。</p>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal__card">
+      <div class="celebration" id="winEmoji" aria-hidden="true">🦔</div>
+      <p class="modal__kicker" data-t="solved">破案</p>
+      <h2 id="modalTitle">是刺猬！</h2>
+      <p id="modalText"></p>
       <div class="win__stars" id="winStars">★★★</div>
-      <button class="next-case" id="nextBtn" type="button" data-t="nextCase">下一只神秘盒子 →</button>
+      <button class="btn btn--primary" id="nextBtn" type="button" data-t="nextCase">下一只神秘盒子 →</button>
     </div>
   </div>
 
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 侦探工坊 · 滚轮缩放 · 点嫌疑台上的物品提交答案</div>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>
