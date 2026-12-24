@@ -3,175 +3,333 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>分数披萨店 · KidsLab</title>
+  <title>🍕 分数披萨店 · KidsLab</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
-  <link rel="stylesheet" href="style.css?v=979f0009" />
+  <link rel="stylesheet" href="style.css?v=17d18a4b" />
+  <meta name="description" content="3D 分数工坊实验室：切分立体手工披萨、对齐等值分数砖墙与黄铜数轴标尺，直观掌握分子分母、约分通分、假分数带分数与异分母加减法。" />
+  <meta name="color-scheme" content="light dark" />
   <script>
     (() => {
       try {
         const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
         document.documentElement.dataset.theme = theme;
-        const lang = localStorage.getItem('kidslab.lang') || 'zh';
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      } catch {}
+      } catch { /* ignore */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="fraction-lab",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"puzzle-pizzicato","url":"../../assets/audio/bgm/puzzle-pizzicato.ogg?v=69c76ad4","volume":0.17},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill pill--back" href="../../index.html">
-      <span aria-hidden="true">←</span><span data-t="back">返回平台</span>
-    </a>
+  <div id="scene" class="scene-stage" aria-label="3D 分数工坊工作台"></div>
 
-    <div class="brand">
-      <span class="brand__seal" aria-hidden="true"><i></i></span>
-      <div>
-        <p class="brand__eyebrow" data-t="brandKicker">KIDSLAB · MATH KITCHEN</p>
-        <h1><span data-t="title">分数披萨店</span></h1>
-      </div>
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧控制台探索分数、等值转换、通分比较与加减运算。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🍕 <span data-t="title">分数披萨店</span></h1>
     </div>
-
-    <div class="bar__actions">
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="atelier">
-    <section class="intro">
-      <div class="intro__copy">
-        <p class="eyebrow" data-t="introKicker">今日数学菜单</p>
-        <h2 data-t="introTitle">把分数烤成看得见的美味</h2>
-        <p class="intro__lede" data-t="introLede">调一调切法和吃掉的份数，让披萨、小数、百分数一起变。</p>
+  <section class="hud" aria-label="实时分数读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudFraction">当前分数</span>
+      <strong class="hud__val" id="hudFraction">3/4</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudDecPct">小数 · 百分数</span>
+      <strong class="hud__val" id="hudDecPct">0.75 · 75%</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudForm">最简 / 带分数</span>
+      <strong class="hud__val" id="hudForm">最简 3/4</strong>
+    </div>
+  </section>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">点击 3D 披萨切片即可增减分子，或拖动画布旋转观察分数砖墙 🍕</span>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <aside class="chef-note">
-        <span class="chef-note__star" aria-hidden="true">✦</span>
-        <p data-t="chefQuote">“先切好，再慢慢尝。”</p>
-        <small data-t="chefSignature">披萨师傅的小提示</small>
-      </aside>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">3D 橡木分数工坊</h2>
+    <div class="demo-card__block">
+      <span class="demo-card__tag" data-t="demoWhat">这是什么</span>
+      <p id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span>
+      <p id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="btn btn--ghost btn--sm" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-card__auto" id="demoAutoLabel">自动演示中</span>
+      <button class="btn btn--primary btn--sm" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="view-bar" aria-label="相机视角预设">
+    <button class="view-pill is-active" type="button" data-view="overview">🍕 <span data-t="viewOverview">工作台全景</span></button>
+    <button class="view-pill" type="button" data-view="pie">🔪 <span data-t="viewPie">切片特写</span></button>
+    <button class="view-pill" type="button" data-view="wall">🧱 <span data-t="viewWall">等值砖墙</span></button>
+    <button class="view-pill" type="button" data-view="ruler">📏 <span data-t="viewRuler">数轴标尺</span></button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="分数工坊控制台">
+    <div class="panel__tabs" role="tablist">
+      <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-mode="explore">🍕 <span data-t="modeExplore">探究</span></button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-mode="compare">⚖️ <span data-t="modeCompare">比较</span></button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-mode="operate">➕ <span data-t="modeOperate">运算</span></button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-mode="challenge">🏆 <span data-t="modeChallenge">挑战</span></button>
+    </div>
+
+    <!-- Explore Mode -->
+    <section class="panel__section" id="exploreSection">
+      <div class="card">
+        <div class="stepper-row">
+          <div class="stepper-label">
+            <strong data-t="numerator">分子（取几份）</strong>
+            <span class="stepper-sub" id="numRangeHint">0 – 8</span>
+          </div>
+          <div class="stepper-ctrl">
+            <button class="icon-btn" id="numMinusBtn" type="button" aria-label="减少分子">−</button>
+            <strong class="stepper-val" id="numVal">3</strong>
+            <button class="icon-btn" id="numPlusBtn" type="button" aria-label="增加分子">+</button>
+          </div>
+        </div>
+        <input class="range-input" id="numRange" type="range" min="0" max="8" value="3" aria-label="分子滑块" />
+
+        <div class="stepper-row stepper-row--sp">
+          <div class="stepper-label">
+            <strong data-t="denominator">分母（均分几份）</strong>
+            <span class="stepper-sub">1 – 12</span>
+          </div>
+          <div class="stepper-ctrl">
+            <button class="icon-btn" id="denMinusBtn" type="button" aria-label="减少分母">−</button>
+            <strong class="stepper-val" id="denVal">4</strong>
+            <button class="icon-btn" id="denPlusBtn" type="button" aria-label="增加分母">+</button>
+          </div>
+        </div>
+        <input class="range-input" id="denRange" type="range" min="1" max="12" value="4" aria-label="分母滑块" />
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <span class="card__title" data-t="presetsTitle">经典分数速切</span>
+          <button class="chip-toggle" id="styleToggleBtn" type="button" aria-pressed="false">
+            <span id="styleToggleText">🍕 手工披萨</span>
+          </button>
+        </div>
+        <div class="preset-grid" id="explorePresets">
+          <button class="preset-btn" type="button" data-n="1" data-d="2">1/2</button>
+          <button class="preset-btn" type="button" data-n="3" data-d="4">3/4</button>
+          <button class="preset-btn" type="button" data-n="2" data-d="3">2/3</button>
+          <button class="preset-btn" type="button" data-n="4" data-d="8">4/8</button>
+          <button class="preset-btn" type="button" data-n="5" data-d="4">5/4</button>
+          <button class="preset-btn" type="button" data-n="7" data-d="4">7/4</button>
+        </div>
+      </div>
+
+      <div class="card card--insight">
+        <div class="card__head">
+          <span class="card__title" data-t="equivTitle">等值分数与化简</span>
+          <button class="btn btn--ghost btn--xs" id="simplifyBtn" type="button" data-t="simplifyBtn">✂️ 一键约分</button>
+        </div>
+        <div class="equiv-chips" id="equivChips"></div>
+        <p class="insight-text" id="exploreInsight"></p>
+      </div>
     </section>
 
-    <section class="workbench">
-      <aside class="panel order-ticket">
-        <div class="ticket-head">
-          <div>
-            <p class="section-kicker" data-t="ticketKicker">ORDER · 01</p>
-            <h2 data-t="ticketTitle">你的披萨订单</h2>
-          </div>
-          <span class="ticket-head__mark" aria-hidden="true">🍕</span>
-        </div>
-
-        <div class="ticket-rule" aria-hidden="true"></div>
-
-        <div class="frac-display" aria-live="polite">
-          <div class="frac" aria-label="fraction">
-            <span id="numShow">3</span>
-            <span class="frac__line"></span>
-            <span id="denShow">8</span>
-          </div>
-          <div class="conversions">
-            <p><span data-t="decimal">小数</span><b id="decShow">0.375</b></p>
-            <p><span data-t="percentage">百分数</span><b id="pctShow">37.5%</b></p>
-          </div>
-        </div>
-
-        <p class="ticket-prompt" data-t="ticketPrompt">设置已经吃掉几份，以及披萨平均切成几份。</p>
-
-        <div class="stepper-stack">
-          <div class="stepper">
-            <p class="stepper__label"><span class="stepper__dot stepper__dot--tomato"></span><span data-t="numerator">分子 · 已经吃掉几份</span></p>
-            <div class="stepper__ctl">
-              <button type="button" data-step="num" data-d="-1" aria-label="减少分子">−</button>
-              <output id="numOut">3</output>
-              <button type="button" data-step="num" data-d="1" aria-label="增加分子">＋</button>
+    <!-- Compare Mode -->
+    <section class="panel__section" id="compareSection" hidden>
+      <div class="card">
+        <div class="dual-frac">
+          <div class="frac-box frac-box--a">
+            <span class="frac-box__tag" data-t="fracA">分数 A</span>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="cmpA" data-part="n" data-delta="-1" type="button">−</button>
+              <strong id="cmpAN">2</strong>
+              <button class="icon-btn icon-btn--xs" data-target="cmpA" data-part="n" data-delta="1" type="button">+</button>
+            </div>
+            <div class="frac-bar"></div>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="cmpA" data-part="d" data-delta="-1" type="button">−</button>
+              <strong id="cmpAD">3</strong>
+              <button class="icon-btn icon-btn--xs" data-target="cmpA" data-part="d" data-delta="1" type="button">+</button>
             </div>
           </div>
-          <div class="stepper">
-            <p class="stepper__label"><span class="stepper__dot stepper__dot--basil"></span><span data-t="denominator">分母 · 平均切成几份</span></p>
-            <div class="stepper__ctl">
-              <button type="button" data-step="den" data-d="-1" aria-label="减少分母">−</button>
-              <output id="denOut">8</output>
-              <button type="button" data-step="den" data-d="1" aria-label="增加分母">＋</button>
+
+          <div class="cmp-badge" id="cmpSignBadge">&lt;</div>
+
+          <div class="frac-box frac-box--b">
+            <span class="frac-box__tag" data-t="fracB">分数 B</span>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="cmpB" data-part="n" data-delta="-1" type="button">−</button>
+              <strong id="cmpBN">3</strong>
+              <button class="icon-btn icon-btn--xs" data-target="cmpB" data-part="n" data-delta="1" type="button">+</button>
+            </div>
+            <div class="frac-bar"></div>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="cmpB" data-part="d" data-delta="-1" type="button">−</button>
+              <strong id="cmpBD">4</strong>
+              <button class="icon-btn icon-btn--xs" data-target="cmpB" data-part="d" data-delta="1" type="button">+</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <button class="dice" id="diceBtn" type="button">
-          <span class="dice__icon" aria-hidden="true">✦</span>
-          <span data-t="randomize">随机来一份</span>
-          <span class="dice__die" aria-hidden="true">⚄</span>
-        </button>
-
-        <div class="fact">
-          <p id="simpleFact"></p>
-          <p id="equivFact"></p>
+      <div class="card card--insight">
+        <div class="card__head">
+          <span class="card__title" data-t="lcdTitle">通分放大镜</span>
+          <span class="lcd-pill" id="cmpLcdPill">LCD = 12</span>
         </div>
-      </aside>
+        <div class="lcd-eq" id="cmpLcdEq">2/3 = 8/12 &lt; 9/12 = 3/4</div>
+        <p class="insight-text" id="cmpInsight"></p>
+      </div>
 
-      <section class="panel pizza-stage">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker" data-t="pizzaKicker">FRESH FROM THE OVEN</p>
-            <h2 data-t="pizzaTitle">披萨图</h2>
-          </div>
-          <p class="pizza-tip"><span aria-hidden="true">↗</span><span data-t="pizzaHint">点一块披萨，标记为已经吃掉</span></p>
+      <div class="card">
+        <span class="card__title" data-t="cmpPresets">经典对比组</span>
+        <div class="preset-grid preset-grid--2" id="cmpPresets">
+          <button class="preset-btn" type="button" data-an="2" data-ad="3" data-bn="3" data-bd="4">2/3 vs 3/4</button>
+          <button class="preset-btn" type="button" data-an="2" data-ad="4" data-bn="3" data-bd="6">2/4 vs 3/6</button>
+          <button class="preset-btn" type="button" data-an="5" data-ad="8" data-bn="3" data-bd="5">5/8 vs 3/5</button>
+          <button class="preset-btn" type="button" data-an="5" data-ad="4" data-bn="7" data-bd="6">5/4 vs 7/6</button>
         </div>
-        <div class="pizza-legend">
-          <span><i class="pizza-legend__swatch pizza-legend__swatch--eaten" aria-hidden="true"></i><span data-t="eatenLegend">已吃掉</span></span>
-          <span><i class="pizza-legend__swatch pizza-legend__swatch--left" aria-hidden="true"></i><span data-t="leftLegend">还剩下</span></span>
-        </div>
-
-        <div class="oven">
-          <span class="oven__heat oven__heat--one" aria-hidden="true"></span>
-          <span class="oven__heat oven__heat--two" aria-hidden="true"></span>
-          <div class="oven__inner">
-            <svg id="pizza" viewBox="-118 -118 236 236" role="img" aria-label="pizza fraction chart"></svg>
-          </div>
-        </div>
-        <p class="caption" id="pizzaCap"></p>
-      </section>
-
-      <aside class="panel tasting-card">
-        <div class="tasting-card__head">
-          <div>
-            <p class="section-kicker" data-t="sideKicker">TASTE TEST</p>
-            <h2 data-t="sideTitle">换个角度看看</h2>
-          </div>
-          <span class="tasting-card__stamp" aria-hidden="true">½</span>
-        </div>
-
-        <section class="measure measure--bar">
-          <div class="measure__head">
-            <h3 data-t="barTitle">巧克力条</h3>
-            <span id="barCount">3 / 8</span>
-          </div>
-          <p data-t="barHint">亮起的格子，就是吃掉的份数。</p>
-          <div class="bar-chart" id="barChart" aria-label="fraction chocolate bar"></div>
-        </section>
-
-        <div class="measure-divider" aria-hidden="true"><span>✦</span></div>
-
-        <section class="measure measure--line">
-          <div class="measure__head">
-            <h3 data-t="lineTitle">数轴上的位置</h3>
-          </div>
-          <p data-t="lineHint">同一个分数，也能在 0 到 1 上找到家（含 0 和 1）。</p>
-          <div class="numline">
-            <div class="numline__track">
-              <div class="numline__fill" id="lineFill"></div>
-              <div class="numline__marker" id="lineMarker"><span id="lineLabel">3/8</span></div>
-            </div>
-            <div class="numline__ticks"><span>0</span><span>½</span><span>1</span></div>
-          </div>
-        </section>
-      </aside>
+      </div>
     </section>
-  </main>
 
-  <script src="main.js?v=75213e70"></script>
+    <!-- Operate Mode -->
+    <section class="panel__section" id="operateSection" hidden>
+      <div class="card">
+        <div class="dual-frac">
+          <div class="frac-box frac-box--a">
+            <span class="frac-box__tag" data-t="fracA">分数 A</span>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="opA" data-part="n" data-delta="-1" type="button">−</button>
+              <strong id="opAN">1</strong>
+              <button class="icon-btn icon-btn--xs" data-target="opA" data-part="n" data-delta="1" type="button">+</button>
+            </div>
+            <div class="frac-bar"></div>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="opA" data-part="d" data-delta="-1" type="button">−</button>
+              <strong id="opAD">2</strong>
+              <button class="icon-btn icon-btn--xs" data-target="opA" data-part="d" data-delta="1" type="button">+</button>
+            </div>
+          </div>
+
+          <div class="op-switch">
+            <button class="op-btn is-active" id="opPlusBtn" type="button" data-op="+" aria-pressed="true">+</button>
+            <button class="op-btn" id="opMinusBtn" type="button" data-op="-" aria-pressed="false">−</button>
+          </div>
+
+          <div class="frac-box frac-box--b">
+            <span class="frac-box__tag" data-t="fracB">分数 B</span>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="opB" data-part="n" data-delta="-1" type="button">−</button>
+              <strong id="opBN">1</strong>
+              <button class="icon-btn icon-btn--xs" data-target="opB" data-part="n" data-delta="1" type="button">+</button>
+            </div>
+            <div class="frac-bar"></div>
+            <div class="mini-step">
+              <button class="icon-btn icon-btn--xs" data-target="opB" data-part="d" data-delta="-1" type="button">−</button>
+              <strong id="opBD">3</strong>
+              <button class="icon-btn icon-btn--xs" data-target="opB" data-part="d" data-delta="1" type="button">+</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn--primary btn--full" id="animateOpBtn" type="button">🎬 <span data-t="animateOp">播放合并 / 扣除动画</span></button>
+      </div>
+
+      <div class="card card--insight">
+        <div class="card__head">
+          <span class="card__title" data-t="opStepsTitle">通分运算步骤</span>
+          <span class="lcd-pill" id="opLcdPill">LCD = 6</span>
+        </div>
+        <div class="lcd-eq" id="opEqText">1/2 + 1/3 = 3/6 + 2/6 = 5/6</div>
+        <p class="insight-text" id="opInsight"></p>
+      </div>
+
+      <div class="card">
+        <span class="card__title" data-t="opPresets">经典算式</span>
+        <div class="preset-grid preset-grid--2" id="opPresets">
+          <button class="preset-btn" type="button" data-an="1" data-ad="2" data-bn="1" data-bd="3" data-op="+">1/2 + 1/3</button>
+          <button class="preset-btn" type="button" data-an="3" data-ad="4" data-bn="1" data-bd="2" data-op="+">3/4 + 1/2</button>
+          <button class="preset-btn" type="button" data-an="5" data-ad="6" data-bn="1" data-bd="3" data-op="-">5/6 − 1/3</button>
+          <button class="preset-btn" type="button" data-an="3" data-ad="4" data-bn="2" data-bd="3" data-op="-">3/4 − 2/3</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Challenge Mode -->
+    <section class="panel__section" id="challengeSection" hidden>
+      <div class="round-head">
+        <button class="icon-btn" id="prevChallengeBtn" type="button" aria-label="上一关">‹</button>
+        <div class="round-head__center">
+          <span class="round-head__label" id="challengeIndexLabel">关卡 1 / 8</span>
+          <div class="round-dots" id="challengeDots" aria-hidden="true"></div>
+        </div>
+        <button class="icon-btn" id="nextChallengeBtn" type="button" aria-label="下一关">›</button>
+      </div>
+
+      <div class="mission-card">
+        <div class="mission-card__top">
+          <span class="mission-card__icon" id="challengeIcon">🍕</span>
+          <div class="mission-card__info">
+            <strong class="mission-card__title" id="challengeTitle">经典四分之三披萨</strong>
+            <span class="mission-card__sub" id="challengeScoreLabel">已完成 0 / 8</span>
+          </div>
+        </div>
+        <p class="mission-card__prompt" id="challengePrompt"></p>
+      </div>
+
+      <div class="card">
+        <div class="stepper-row">
+          <div class="stepper-label"><strong data-t="numerator">分子</strong></div>
+          <div class="stepper-ctrl">
+            <button class="icon-btn" id="chNumMinusBtn" type="button" aria-label="减少分子">−</button>
+            <strong class="stepper-val" id="chNumVal">1</strong>
+            <button class="icon-btn" id="chNumPlusBtn" type="button" aria-label="增加分子">+</button>
+          </div>
+        </div>
+        <div class="stepper-row stepper-row--sp">
+          <div class="stepper-label"><strong data-t="denominator">分母</strong></div>
+          <div class="stepper-ctrl">
+            <button class="icon-btn" id="chDenMinusBtn" type="button" aria-label="减少分母">−</button>
+            <strong class="stepper-val" id="chDenVal">4</strong>
+            <button class="icon-btn" id="chDenPlusBtn" type="button" aria-label="增加分母">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="challenge-actions">
+        <button class="btn btn--primary" id="checkChallengeBtn" type="button">🔔 <span data-t="checkBtn">端上餐桌</span></button>
+        <button class="btn btn--ghost" id="hintChallengeBtn" type="button">💡 <span data-t="hintBtn">提示</span></button>
+      </div>
+
+      <div class="feedback-box" id="feedbackBox" hidden></div>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js?v=7dbe739e"></script>
 </body>
 </html>

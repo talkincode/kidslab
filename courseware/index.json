@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T03:56:29.601Z",
+  "generatedAt": "2026-12-24T04:15:33.616Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -438,8 +438,8 @@
         "en": "Fraction Pizzeria"
       },
       "description": {
-        "zh": "切一块披萨，认识分数！调整分子分母，看看小数、百分数和等值分数怎么变。",
-        "en": "Slice a pizza to meet fractions! Tweak the numerator and denominator to see decimals, percentages and equivalent fractions change."
+        "zh": "在 3D 分数工坊切分立体披萨、对齐等值分数砖墙与黄铜数轴，直观掌握约分、假分数、通分比较与异分母加减法。",
+        "en": "Slice 3D artisan pizzas, align equivalent fraction brick walls and a brass number line to master simplification, mixed numbers, comparison, and fraction arithmetic."
       },
       "category": "math",
       "levels": [

@@ -47,6 +47,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'turtle-studio',
   'laser-mirrors',
   'clock-town',
+  'fraction-lab',
 ]);
 
 async function storedValue(page, key) {
