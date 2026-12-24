@@ -3,94 +3,212 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>平方根建筑师 · KidsLab</title>
+  <title>📐 平方根建筑师 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="平方根 3D 几何工作台"></canvas>
+  <div id="nogl" class="nogl" hidden></div>
+
   <header class="bar">
-    <a class="pill back-pill" href="../../index.html" aria-label="返回平台">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">📐</span> <span data-t="title">平方根建筑师</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">📐</span> <span data-t="title">平方根建筑师</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="control-card" aria-labelledby="missionTitle">
-      <div class="intro">
-        <p class="eyebrow" data-t="eyebrow">AREA → SIDE · 面积反推边长</p>
-        <h2 id="missionTitle" data-t="mission">给我正方形的面积，我来找边长。</h2>
-        <p class="intro__hint" data-t="hint">输入一个不小于 0 的数，看看哪条边乘自己刚好得到它。</p>
+  <section class="hud-strip" aria-label="实时几何读数">
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudArea">面积 A</span>
+      <strong class="hud-chip__val" id="hudArea">20</strong>
+    </div>
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudRoot">边长 √A</span>
+      <strong class="hud-chip__val" id="hudRoot">2√5 ≈ 4.4721</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudBounds">整数夹逼</span>
+      <strong class="hud-chip__val" id="hudBounds">4² &lt; 20 &lt; 5²</strong>
+    </div>
+  </section>
+
+  <aside class="side-panel" id="sidePanel" aria-label="平方根实验室控制台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">几何实验台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起控制台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modePills" role="tablist" aria-label="实验模式">
+      <button class="mode-pill is-active" type="button" role="tab" data-mode="tiles" aria-selected="true">🧱 <span data-t="modeTiles">方砖拼方</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="babylonian" aria-selected="false">⚖️ <span data-t="modeBabylonian">巴比伦逼近</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="pythagorean" aria-selected="false">📐 <span data-t="modePythagorean">勾股无理数</span></button>
+      <button class="mode-pill" type="button" role="tab" data-mode="challenge" aria-selected="false">🏆 <span data-t="modeChallenge">蓝图闯关</span></button>
+    </div>
+
+    <!-- Mode 1: Discrete Tiles & L-shape Odd Layers -->
+    <div class="panel-body" id="tilesControls">
+      <div class="card">
+        <label class="field-label" for="areaInput" data-t="areaLabel">正方形面积 A (0 ~ 1万亿)</label>
+        <form class="area-form" id="areaForm" novalidate>
+          <input id="areaInput" type="number" min="0" max="1000000000000" step="any" value="20" inputmode="decimal" />
+          <button class="btn btn--primary" id="measureBtn" type="submit" data-t="measure">测量</button>
+        </form>
+        <p class="field-error" id="areaError" role="alert" hidden></p>
+        <div class="preset-row" id="presetRow"></div>
       </div>
 
-      <div class="mode-tabs" role="tablist" aria-label="学习模式">
-        <button class="mode-tab is-active" id="exploreTab" type="button" role="tab" aria-selected="true" aria-controls="explorePanel" data-mode="explore" data-t="exploreTab">自由探索</button>
-        <button class="mode-tab" id="challengeTab" type="button" role="tab" aria-selected="false" aria-controls="challengePanel" data-mode="challenge" data-t="challengeTab">闯关</button>
-      </div>
-
-      <div class="mode-panel" id="explorePanel" role="tabpanel" aria-labelledby="exploreTab">
-        <label class="input-label" for="areaInput" data-t="areaLabel">正方形面积 A</label>
-        <div class="input-row">
-          <div class="number-box">
-            <span aria-hidden="true">A =</span>
-            <input id="areaInput" type="number" min="0" max="1000000000000" step="any" inputmode="decimal" value="72" aria-describedby="inputHelp" />
+      <div class="card">
+        <div class="toggle-row">
+          <button class="btn btn--toggle is-active" id="oddLayersBtn" type="button" aria-pressed="true">🌈 <span data-t="oddLayers">奇数列配色</span></button>
+          <button class="btn btn--ghost" id="resetCamBtn" type="button">🎥 <span data-t="resetCam">复位视角</span></button>
+        </div>
+        <div class="formula-grid">
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="radicalLabel">最简根式</span>
+            <strong class="formula-box__val" id="readoutRadical">2√5</strong>
           </div>
-          <button class="primary-btn" id="calculateBtn" type="button" data-t="calculate">开始测量</button>
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="decimalLabel">小数近似</span>
+            <strong class="formula-box__val" id="readoutDecimal">≈ 4.4721</strong>
+          </div>
         </div>
-        <p class="sr-only" id="inputHelp" data-t="inputHelp">请输入零到一万亿之间的数</p>
-        <div class="quick-picks" aria-label="快速示例">
-          <span data-t="try">试一试</span>
-          <button type="button" data-value="2">2</button>
-          <button type="button" data-value="9">9</button>
-          <button type="button" data-value="20">20</button>
-          <button type="button" data-value="72">72</button>
-          <button type="button" data-value="144">144</button>
+        <p class="insight-text" id="readoutTileBreakdown"></p>
+        <p class="odd-sum-text" id="readoutOddSum"></p>
+      </div>
+    </div>
+
+    <!-- Mode 2: Babylonian Rectangle-to-Square & Side Probe -->
+    <div class="panel-body" id="babylonianControls" hidden>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="babAreaTitle">目标面积 A</span>
+          <strong class="badge-val" id="babAreaVal">20</strong>
         </div>
-        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
-        <div class="result-card" id="resultCard">
-          <p class="result-kicker" data-t="blueprint">建筑蓝图</p>
-          <output class="result-value" id="resultValue" for="areaInput">√72 = 6√2 ≈ 8.4853</output>
-          <p class="bounds" id="boundsText">8² &lt; 72 &lt; 9²</p>
+        <div class="preset-row" id="babPresetRow"></div>
+        <div class="btn-row">
+          <button class="btn btn--primary" id="babStepBtn" type="button">⚖️ <span data-t="babStep">巴比伦逼近一步</span></button>
+          <button class="btn btn--ghost" id="babResetBtn" type="button">↺ <span data-t="babReset">重置</span></button>
+        </div>
+        <div class="formula-grid">
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="babWidth">当前宽 a</span>
+            <strong class="formula-box__val" id="babWidthVal">10</strong>
+          </div>
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="babHeight">高 b = A/a</span>
+            <strong class="formula-box__val" id="babHeightVal">2</strong>
+          </div>
+        </div>
+        <p class="insight-text" id="babFormulaNote"></p>
+        <div class="history-list" id="babHistory" aria-label="逼近历史"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row">
+          <label class="field-label" for="sideProbeSlider" data-t="probeTitle">手调边长游标 s</label>
+          <strong class="badge-val" id="probeSideVal">4.47</strong>
+        </div>
+        <input id="sideProbeSlider" class="range-slider" type="range" min="0.5" max="10" step="0.01" value="4.47" />
+        <p class="insight-text" id="probeReadout"></p>
+      </div>
+    </div>
+
+    <!-- Mode 3: Pythagorean Irrational Diagonal -->
+    <div class="panel-body" id="pythagoreanControls" hidden>
+      <div class="card">
+        <span class="field-label" data-t="pythPresetsTitle">经典无理数斜边</span>
+        <div class="preset-row" id="pythPresetRow"></div>
+        <div class="slider-group">
+          <div class="card-row">
+            <label class="field-label" for="legPSlider" data-t="legPLabel">直角边 p</label>
+            <strong class="badge-val" id="legPVal">2</strong>
+          </div>
+          <input id="legPSlider" class="range-slider" type="range" min="1" max="5" step="1" value="2" />
+        </div>
+        <div class="slider-group">
+          <div class="card-row">
+            <label class="field-label" for="legQSlider" data-t="legQLabel">直角边 q</label>
+            <strong class="badge-val" id="legQVal">1</strong>
+          </div>
+          <input id="legQSlider" class="range-slider" type="range" min="1" max="5" step="1" value="1" />
         </div>
       </div>
 
-      <div class="mode-panel" id="challengePanel" role="tabpanel" aria-labelledby="challengeTab" hidden>
-        <div class="challenge-head">
-          <span class="level-badge" id="levelBadge">1 / 5</span>
-          <span class="streak" id="streak">◇ ◇ ◇ ◇ ◇</span>
+      <div class="card">
+        <div class="formula-grid">
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="pythAreaLabel">斜边正方形面积</span>
+            <strong class="formula-box__val" id="pythAreaVal">5</strong>
+          </div>
+          <div class="formula-box">
+            <span class="formula-box__label" data-t="pythSideLabel">斜边长度</span>
+            <strong class="formula-box__val" id="pythSideVal">√5 ≈ 2.2361</strong>
+          </div>
         </div>
-        <h3 class="challenge-prompt" id="challengePrompt">一块正方形地砖面积是 49 cm²，边长是多少？</h3>
-        <div class="choice-grid" id="choiceGrid"></div>
-        <p class="challenge-feedback" id="challengeFeedback" role="status" aria-live="polite"></p>
-        <button class="primary-btn next-btn" id="nextChallenge" type="button" hidden data-t="next">下一题</button>
+        <p class="insight-text" id="pythProofText"></p>
       </div>
-    </section>
+    </div>
 
-    <section class="drafting-card" aria-labelledby="drawingTitle">
-      <div class="drafting-head">
-        <div>
-          <p class="eyebrow" data-t="drawingEyebrow">LIVE BLUEPRINT · 实时蓝图</p>
-          <h2 id="drawingTitle" data-t="drawingTitle">这条边，就是 √A</h2>
+    <!-- Mode 4: Blueprint Challenge -->
+    <div class="panel-body" id="challengeControls" hidden>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="challengeTitle">建筑蓝图验收</span>
+          <strong class="badge-val" id="challengeProgress">1 / 6</strong>
         </div>
-        <div class="area-stamp" id="areaStamp">A = 72</div>
+        <p class="challenge-prompt" id="challengePrompt"></p>
+        <div class="choice-list" id="challengeChoices"></div>
+        <p class="challenge-feedback" id="challengeFeedback" aria-live="polite"></p>
+        <button class="btn btn--primary btn--full" id="challengeNextBtn" type="button" hidden data-t="nextPlan">下一张蓝图 →</button>
       </div>
-      <div class="canvas-wrap">
-        <canvas id="squareCanvas" aria-label="平方根面积示意图"></canvas>
-      </div>
-      <div class="equation-ribbon" aria-live="polite">
-        <span id="sideEquation">8.4853 × 8.4853 ≈ 72</span>
-        <span class="ribbon-mark" aria-hidden="true">✓</span>
-      </div>
-      <div class="insight-strip">
-        <span class="insight-icon" aria-hidden="true">💡</span>
-        <p id="insightText">√72 在 8 和 9 之间，因为 8² = 64，9² = 81。</p>
-      </div>
-    </section>
-  </main>
+    </div>
+  </aside>
 
-  <script src="main.js"></script>
+  <!-- Guided Demo Card (bottom-left) -->
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 工作台 · 滚轮缩放 · 点击模式切换几何实验</div>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

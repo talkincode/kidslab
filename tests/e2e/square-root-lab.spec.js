@@ -1,110 +1,141 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('square root builder', () => {
+const URL = '/courseware/square-root-lab/';
+
+function attachFailureTrap(page) {
+  const failures = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') failures.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => failures.push(`pageerror: ${err.message}`));
+  page.on('requestfailed', (req) => failures.push(`requestfailed: ${req.url()}`));
+  page.on('response', (res) => {
+    if (res.status() >= 400) failures.push(`http ${res.status()}: ${res.url()}`);
+  });
+  return failures;
+}
+
+test.describe('square-root-lab 3D workbench', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.progress.square-root-lab');
-      if (!sessionStorage.getItem('kidslab.square-root-lab.sound-seeded')) {
-        sessionStorage.setItem('kidslab.square-root-lab.sound-seeded', '1');
-        localStorage.setItem('kidslab.square-root-lab.sound', 'off');
+      if (!sessionStorage.getItem('__e2e_cleared')) {
+        localStorage.clear();
+        sessionStorage.setItem('__e2e_cleared', '1');
       }
     });
-    await page.goto('/courseware/square-root-lab/');
   });
 
-  test('calculates, simplifies, bounds, and recovers from invalid input', async ({ page }) => {
-    await page.locator('#areaInput').fill('72');
-    await page.getByRole('button', { name: '开始测量' }).click();
-    await expect(page.locator('#resultValue')).toHaveAttribute('aria-label', '√72 = 6√2 ≈ 8.4853');
-    await expect(page.locator('#resultValue').locator('msqrt')).toHaveCount(2);
-    await expect(page.locator('#boundsText')).toHaveAttribute('aria-label', '8² < 72 < 9²');
+  test('3D tiles, odd layers, Babylonian averaging, Pythagorean diagonals & blueprint challenges', async ({ page }, testInfo) => {
+    test.setTimeout(60_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    const failures = attachFailureTrap(page);
 
-    await page.locator('#areaInput').fill('-4');
-    await page.getByRole('button', { name: '开始测量' }).click();
-    await expect(page.locator('#feedback')).toContainText('负数没有平方根');
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/平方根建筑师/);
+    await expect(page.locator('#scene')).toBeVisible();
+    await expect(page.locator('#hudArea')).toHaveText('20');
+    await expect(page.locator('#hudRoot')).toContainText('2√5');
 
-    await page.locator('#areaInput').fill('49');
-    await page.getByRole('button', { name: '开始测量' }).click();
-    await expect(page.locator('#resultValue')).toHaveAttribute('aria-label', '√49 = 7');
-    await expect(page.locator('#sideEquation')).toHaveAttribute('aria-label', '7 × 7 = 49');
-  });
-
-  test('allows a wrong answer retry and completes all five plans', async ({ page }) => {
-    await page.getByRole('tab', { name: '闯关' }).click();
-
-    await page.getByRole('button', { name: '6 cm', exact: true }).click();
-    await expect(page.locator('#challengeFeedback')).toContainText('尺寸对不上');
-    await expect(page.getByRole('button', { name: '7 cm', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: '7 cm', exact: true }).click();
-    await page.getByRole('button', { name: '下一题' }).click();
-
-    for (const answer of ['4 和 5', '6√2', '3.16']) {
-      await page.getByRole('button', { name: answer, exact: true }).click();
-      await page.getByRole('button', { name: '下一题' }).click();
+    if (isMobile) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
     }
-    await page.getByRole('button', { name: '144', exact: true }).click();
-    await expect(page.locator('#challengeFeedback')).toContainText('五张蓝图全部通过');
-    await expect(page.getByRole('button', { name: '再闯一轮' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.square-root-lab') || 'null')?.status)).toBe('completed');
+
+    // Tiles mode: measure 72 -> 6√2 ≈ 8.4853
+    await page.locator('#areaInput').fill('72');
+    await page.locator('#measureBtn').click();
+    await expect(page.locator('#hudArea')).toHaveText('72');
+    await expect(page.locator('#readoutRadical')).toHaveText('6√2');
+    await expect(page.locator('#readoutDecimal')).toContainText('≈ 8.4853');
+
+    // Negative input shows error
+    await page.locator('#areaInput').fill('-9');
+    await page.locator('#measureBtn').click();
+    await expect(page.locator('#areaError')).toBeVisible();
+
+    // Toggle odd layers
+    await page.locator('#oddLayersBtn').click();
+    await expect(page.locator('#oddLayersBtn')).not.toHaveClass(/is-active/);
+    await page.locator('#oddLayersBtn').click();
+    await expect(page.locator('#oddLayersBtn')).toHaveClass(/is-active/);
+
+    // Babylonian mode: step averaging
+    await page.locator('#modePills [data-mode="babylonian"]').click();
+    await expect(page.locator('#babylonianControls')).toBeVisible();
+    const beforeW = Number(await page.locator('#babWidthVal').textContent());
+    await page.locator('#babStepBtn').click();
+    const afterW = Number(await page.locator('#babWidthVal').textContent());
+    expect(afterW).not.toBe(beforeW);
+
+    // Pythagorean mode: √2
+    await page.locator('#modePills [data-mode="pythagorean"]').click();
+    await expect(page.locator('#pythagoreanControls')).toBeVisible();
+    await page.locator('#pythPresetRow [data-pyth="1,1"]').click();
+    await expect(page.locator('#pythAreaVal')).toHaveText('2');
+    await expect(page.locator('#pythSideVal')).toContainText('√2');
+
+    // Challenge mode: solve question 1 (49 -> 7 cm)
+    await page.locator('#modePills [data-mode="challenge"]').click();
+    await expect(page.locator('#challengeControls')).toBeVisible();
+    await page.locator('#challengeChoices [data-choice="1"]').click();
+    await expect(page.locator('#challengeFeedback')).toHaveClass(/is-ok/);
+    await expect(page.locator('#challengeNextBtn')).toBeVisible();
+
+    expect(failures, `Runtime failures:\n${failures.join('\n')}`).toEqual([]);
   });
 
-  test('plays semantic feedback and keeps mute enabled after reload', async ({ page }) => {
-    await page.evaluate(() => localStorage.setItem('kidslab.square-root-lab.sound', 'on'));
-    await page.addInitScript(() => {
-      window.__toneStarts = 0;
-      class AudioParam {
-        setValueAtTime() {}
-        exponentialRampToValueAtTime() {}
-      }
-      class AudioNode { connect() { return this; } }
-      class Oscillator extends AudioNode {
-        frequency = new AudioParam();
-        start() { window.__toneStarts += 1; }
-        stop() {}
-      }
-      class Gain extends AudioNode { gain = new AudioParam(); }
-      class FakeAudioContext {
-        state = 'running';
-        currentTime = 0;
-        destination = {};
-        createGain() { return new Gain(); }
-        createOscillator() { return new Oscillator(); }
-        resume() { this.state = 'running'; return Promise.resolve(); }
-        suspend() { this.state = 'suspended'; return Promise.resolve(); }
-      }
-      window.AudioContext = FakeAudioContext;
-    });
-    await page.reload();
+  test('5-step bilingual guided demo, mobile drawer auto-close, language & theme persistence', async ({ page }, testInfo) => {
+    test.setTimeout(60_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    const failures = attachFailureTrap(page);
 
-    await page.locator('#areaInput').fill('9');
-    await page.getByRole('button', { name: '开始测量' }).click();
-    await expect.poll(() => page.evaluate(() => window.__toneStarts)).toBeGreaterThan(0);
-    const startsBeforeMute = await page.evaluate(() => window.__toneStarts);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/平方根建筑师/);
 
-    await page.getByRole('button', { name: '关闭声音' }).click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: '开始测量' }).click();
-    expect(await page.evaluate(() => window.__toneStarts)).toBe(startsBeforeMute);
+    if (isMobile) {
+      await page.locator('#panelToggleBtn').click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
 
-    await page.reload();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: '打开声音' })).toBeVisible();
-  });
+    // Start guided demo -> mobile drawer closes automatically
+    await page.locator('#demoBtn').click();
+    if (isMobile) {
+      await expect(page.locator('#sidePanel')).not.toHaveClass(/is-open/);
+    }
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await expect(page.locator('#hudArea')).toHaveText('16');
 
-  test('keeps the core learning area inside desktop and phone viewports', async ({ page }) => {
-    await expect(page.locator('#squareCanvas')).toBeVisible();
-    const layout = await page.evaluate(() => ({
-      width: document.documentElement.scrollWidth,
-      height: document.documentElement.scrollHeight,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      appBottom: document.querySelector('.app').getBoundingClientRect().bottom,
-    }));
-    expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-    expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-    expect(layout.appBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await expect(page.locator('#hudArea')).toHaveText('20');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('4 / 5');
+    await expect(page.locator('#hudArea')).toHaveText('5');
+
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('5 / 5');
+    await expect(page.locator('#hudArea')).toHaveText('72');
+
+    // Close demo -> restores initial area 20
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#hudArea')).toHaveText('20');
+
+    // Language & Theme switches persist via SDK
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Square Root Builder/);
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/Square Root Builder/);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    expect(failures, `Runtime failures:\n${failures.join('\n')}`).toEqual([]);
   });
 });

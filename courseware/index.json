@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T05:36:32.069Z",
+  "generatedAt": "2026-12-24T05:53:20.460Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -1263,8 +1263,8 @@
         "en": "Square Root Builder"
       },
       "description": {
-        "zh": "输入正方形面积，用蓝图看懂平方根、整数夹逼、根式化简与小数近似。",
-        "en": "Enter a square's area and use a live blueprint to explore square roots, integer bounds, radical simplification, and decimal estimates."
+        "zh": "在全屏 3D 几何工作台拼装方砖、观察奇数列 L 形余砖、巴比伦矩形逼近与勾股无理数斜边。",
+        "en": "Build 3D square tiles, explore L-shaped odd layers, Babylonian rectangle averaging, and Pythagorean irrational diagonals."
       },
       "category": "math",
       "levels": [
@@ -1280,7 +1280,8 @@
         "平方根",
         "运算",
         "估算",
-        "平面图形"
+        "平面图形",
+        "3D"
       ],
       "icon": "📐",
       "order": 24,
@@ -1304,7 +1305,11 @@
         "2D Shapes",
         "2d shapes",
         "长方形",
-        "rectangle"
+        "rectangle",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
       ],
       "path": "courseware/square-root-lab/index.html"
     },
