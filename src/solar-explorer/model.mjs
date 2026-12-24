@@ -173,5 +173,175 @@ export function restoreSettings(raw) {
     scale: isScaleMode(s.scale) ? s.scale : 'view',
     orbits: s.orbits !== false,
     labels: s.labels !== false,
+    frame: isFrame(s.frame) ? s.frame : 'helio',
+    tilt: isTiltScale(s.tilt) ? Number(s.tilt) : 1,
+    ecliptic: s.ecliptic === true,
+    bary: s.bary === true,
   };
+}
+
+// --------------------------------------------------------------- orbital elements (JPL Table 1, 1800–2050)
+// Inclination to the ecliptic I, longitude of the ascending node Ω and longitude of perihelion ϖ (deg),
+// plus the planet/Sun mass ratio (Sun = 1) used for the Solar-System barycenter.
+export const ORBIT_ELEMENTS = Object.freeze({
+  mercury: Object.freeze({ inc: 7.00497902, node: 48.33076593, peri: 77.45779628, ecc: 0.20563593, mass: 1.66012e-7 }),
+  venus: Object.freeze({ inc: 3.39467605, node: 76.67984255, peri: 131.60246718, ecc: 0.00677672, mass: 2.44783e-6 }),
+  earth: Object.freeze({ inc: 0.0, node: 0.0, peri: 102.93768193, ecc: 0.01671123, mass: 3.04043e-6 }),
+  mars: Object.freeze({ inc: 1.84969142, node: 49.55953891, peri: 336.05637041, ecc: 0.09339410, mass: 3.22715e-7 }),
+  jupiter: Object.freeze({ inc: 1.30439695, node: 100.47390909, peri: 14.72847983, ecc: 0.04838624, mass: 9.54792e-4 }),
+  saturn: Object.freeze({ inc: 2.48599187, node: 113.66242448, peri: 92.59887831, ecc: 0.05386179, mass: 2.85886e-4 }),
+  uranus: Object.freeze({ inc: 0.77263783, node: 74.01692503, peri: 170.95427630, ecc: 0.04725744, mass: 4.36624e-5 }),
+  neptune: Object.freeze({ inc: 1.77004347, node: 131.78422574, peri: 44.96476227, ecc: 0.00859048, mass: 5.15139e-5 }),
+});
+export const elementsOf = (id) => ORBIT_ELEMENTS[id] ?? null;
+
+export const TILT_SCALES = Object.freeze([1, 3]);
+export const isTiltScale = (k) => TILT_SCALES.includes(Number(k));
+export const FRAMES = Object.freeze(['helio', 'galaxy']);
+export const isFrame = (f) => FRAMES.includes(f);
+
+const RAD = Math.PI / 180;
+
+/** Solve Kepler's equation M = E − e·sin E (radians) by Newton iteration. */
+export function solveKepler(M, e) {
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 12; i += 1) {
+    const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    E -= d;
+    if (Math.abs(d) < 1e-13) break;
+  }
+  return E;
+}
+
+function ellipsePointAU(p, el, E, tiltScale) {
+  const xo = p.a * (Math.cos(E) - el.ecc);
+  const yo = p.a * Math.sqrt(1 - el.ecc * el.ecc) * Math.sin(E);
+  const w = (el.peri - el.node) * RAD;
+  const O = el.node * RAD;
+  const I = el.inc * tiltScale * RAD;
+  const cw = Math.cos(w); const sw = Math.sin(w);
+  const cO = Math.cos(O); const sO = Math.sin(O);
+  const cI = Math.cos(I); const sI = Math.sin(I);
+  return {
+    x: (cw * cO - sw * sO * cI) * xo + (-sw * cO - cw * sO * cI) * yo,
+    y: (cw * sO + sw * cO * cI) * xo + (-sw * sO + cw * cO * cI) * yo,
+    z: sw * sI * xo + cw * sI * yo,
+  };
+}
+
+/**
+ * Heliocentric ecliptic position in au: { x, y, z, r } with z toward the north ecliptic pole.
+ * Mean longitude L = L0 + n·days; mean anomaly M = L − ϖ; the ellipse is oriented by ϖ, Ω and I.
+ * tiltScale multiplies the inclination (1 = real, 3 = teaching exaggeration) without changing the
+ * in-plane shape. Elements are held at their J2000 values (no secular drift), so positions remain a
+ * teaching approximation, not an ephemeris.
+ */
+export function helioEclipticAU(id, days, tiltScale = 1) {
+  const p = planetById(id);
+  if (!p) throw new RangeError('unknown planet: ' + id);
+  if (!Number.isFinite(days)) throw new RangeError('days must be finite');
+  const el = ORBIT_ELEMENTS[id];
+  const L = p.L0 + meanMotionDegPerDay(p.a) * days;
+  let M = ((L - el.peri) % 360) * RAD;
+  if (M > Math.PI) M -= 2 * Math.PI;
+  if (M < -Math.PI) M += 2 * Math.PI;
+  const v = ellipsePointAU(p, el, solveKepler(M, el.ecc), tiltScale);
+  return { ...v, r: Math.hypot(v.x, v.y, v.z) };
+}
+
+/** Display scale (scene units per au) — uniform per planet, so the orbit keeps its shape and the mean radius is orbitRadius(a). */
+export const displayScale = (a) => orbitRadius(a) / a;
+
+/** Map ecliptic au coordinates to scene coordinates (ecliptic = xz plane, +y = north ecliptic pole). */
+export const eclipticToScene = (v, k) => ({ x: v.x * k, y: v.z * k, z: -v.y * k });
+
+/** 3D heliocentric scene position of a planet relative to the Sun's centre. */
+export function planetHelio(id, days, tiltScale = 1) {
+  const p = planetById(id);
+  if (!p) throw new RangeError('unknown planet: ' + id);
+  const v = helioEclipticAU(id, days, tiltScale);
+  return { ...eclipticToScene(v, displayScale(p.a)), rAU: v.r, heightAU: v.z };
+}
+
+/** Points of a planet's orbit ellipse in scene units (heliocentric). */
+export function orbitEllipsePoints(id, tiltScale = 1, n = 240) {
+  const p = planetById(id);
+  if (!p) throw new RangeError('unknown planet: ' + id);
+  const el = ORBIT_ELEMENTS[id];
+  const k = displayScale(p.a);
+  const out = [];
+  for (let i = 0; i < n; i += 1) out.push(eclipticToScene(ellipsePointAU(p, el, (i / n) * Math.PI * 2, tiltScale), k));
+  return out;
+}
+
+/** Largest distance above or below the ecliptic reached on the orbit, in au. */
+export function maxEclipticHeightAU(id, tiltScale = 1) {
+  const p = planetById(id);
+  if (!p) throw new RangeError('unknown planet: ' + id);
+  const pts = orbitEllipsePoints(id, tiltScale, 720);
+  const k = displayScale(p.a);
+  return Math.max(...pts.map((q) => Math.abs(q.y))) / k;
+}
+
+// --------------------------------------------------------------- Solar-System barycenter
+export const SUN_RADIUS_KM = 695700;
+export const SUN_RADIUS_AU = SUN_RADIUS_KM / AU_KM;
+/** Scene units per au near the Sun, fixed by the displayed Sun radius (SUN_VIEW_RADIUS ≈ 1 R☉). */
+export const SUN_UNITS_PER_AU = SUN_VIEW_RADIUS / SUN_RADIUS_AU;
+
+/**
+ * Position of the Solar-System barycenter relative to the Sun, in au (ecliptic frame):
+ * B = Σ mᵢ·rᵢ / (M☉ + Σ mᵢ). The Sun's centre relative to the barycenter is −B.
+ */
+export function barycenterFromSunAU(days, tiltScale = 1) {
+  let x = 0; let y = 0; let z = 0; let m = 1;
+  for (const p of PLANETS) {
+    const v = helioEclipticAU(p.id, days, tiltScale);
+    const mp = ORBIT_ELEMENTS[p.id].mass;
+    x += mp * v.x; y += mp * v.y; z += mp * v.z;
+    m += mp;
+  }
+  x /= m; y /= m; z /= m;
+  const r = Math.hypot(x, y, z);
+  return { x, y, z, r, rSun: r / SUN_RADIUS_AU };
+}
+
+/** Sun centre relative to the barycenter, in scene units (ecliptic frame, Sun-size scale). */
+export function sunWobbleScene(days, tiltScale = 1) {
+  const b = barycenterFromSunAU(days, tiltScale);
+  return { ...eclipticToScene({ x: -b.x, y: -b.y, z: -b.z }, SUN_UNITS_PER_AU), distSunRadii: b.rSun };
+}
+
+// --------------------------------------------------------------- galactic motion (teaching scale)
+// The Sun travels around the Milky Way centre at about 220–230 km/s; the ecliptic is tilted about 60°
+// to the galactic plane. In the scene the travel direction is +x and the ecliptic is tilted about the
+// z axis by GALACTIC_TILT_DEG, so the angle between the flight path and the ecliptic is ~60°.
+export const GALACTIC_TILT_DEG = 60;
+export const GALACTIC_SPEED_KMS = Object.freeze({ min: 220, max: 230 });
+/** Teaching compression: scene units travelled per simulated day (chosen so the helices read clearly). */
+export const GALAXY_UNITS_PER_DAY = 0.3;
+export const galaxyTravel = (days, days0 = 0) => (days - days0) * GALAXY_UNITS_PER_DAY;
+
+/** Rotate an ecliptic-frame scene vector into the galactic frame (tilt about z). */
+export function tiltToGalactic(v, tiltDeg = GALACTIC_TILT_DEG) {
+  const t = tiltDeg * RAD;
+  const c = Math.cos(t); const s = Math.sin(t);
+  return { x: v.x * c - v.y * s, y: v.x * s + v.y * c, z: v.z };
+}
+
+/**
+ * World position of a planet in the galactic-travel frame: the Sun (with its barycentric wobble)
+ * advances along +x while the planet orbits it on its own inclined orbit.
+ */
+export function planetGalaxyPosition(id, days, days0, tiltScale = 1, wobble = true) {
+  const h = planetHelio(id, days, tiltScale);
+  const sw = wobble ? sunWobbleScene(days, tiltScale) : { x: 0, y: 0, z: 0 };
+  const rel = tiltToGalactic({ x: h.x + sw.x, y: h.y + sw.y, z: h.z + sw.z });
+  return { x: rel.x + galaxyTravel(days, days0), y: rel.y, z: rel.z };
+}
+/** World position of the Sun centre in the galactic-travel frame. */
+export function sunGalaxyPosition(days, days0, tiltScale = 1, wobble = true) {
+  const sw = wobble ? sunWobbleScene(days, tiltScale) : { x: 0, y: 0, z: 0 };
+  const rel = tiltToGalactic(sw);
+  return { x: rel.x + galaxyTravel(days, days0), y: rel.y, z: rel.z };
 }

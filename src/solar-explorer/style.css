@@ -306,7 +306,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius
 .mini__text b { font-size: 16px; }
 .mini__text span { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-@media (min-width: 761px) and (max-width: 1180px) { .foot-tip { display: none; } }
+@media (min-width: 761px) { .foot-tip { display: none; } }
 @media (min-width: 761px) and (max-height: 700px) { .views .pill span { display: none; } }
 
 @media (max-width: 760px) {
@@ -405,4 +405,54 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius
 }
 @media (max-width: 760px) {
   body.demo-on .mini { display: none; }
+}
+
+/* ---------- reference-frame switch (heliocentric ↔ galactic travel) ---------- */
+.modes {
+  position: fixed; z-index: 16;
+  top: 74px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--glass); border: 1.5px solid var(--line-strong); border-radius: 99px;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px var(--shadow);
+}
+:root[data-theme="light"] .modes { border-width: 2px; box-shadow: 3px 4px 0 var(--shadow); }
+.mode {
+  min-height: 40px; padding: 6px 16px; border-radius: 99px;
+  font: 800 15px/1.1 var(--font); color: var(--ink); white-space: nowrap;
+  background: transparent; border: 1.5px solid transparent; cursor: pointer;
+  transition: background-color var(--speed), color var(--speed);
+}
+.mode:hover { border-color: var(--accent); }
+.mode[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.hud__chip--incl b { color: var(--accent-2); }
+
+.notelabel {
+  position: absolute; left: 0; top: 0;
+  display: inline-flex; align-items: center;
+  margin-top: -6px; white-space: nowrap;
+  font-weight: 800; line-height: 1; color: var(--ink);
+  background: var(--label-bg); border: 1px dashed var(--line-strong); border-radius: 99px;
+  pointer-events: none; cursor: default;
+  font-size: 13px; min-height: 26px; padding: 3px 10px;
+  border-style: dashed;
+}
+.notelabel::before { display: none; }
+.notelabel--bary { border-color: #66f0ff; color: #bff8ff; }
+:root[data-theme="light"] .notelabel--bary { color: #0d6b86; border-color: #1a8fb0; }
+.notelabel--bary::before { background: #66f0ff; box-shadow: 0 0 8px #66f0ff; }
+.notelabel--travel { border-color: var(--accent); color: var(--accent); font-size: 14px; }
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .modes { top: 140px; }
+}
+@media (max-width: 760px) {
+  .modes { top: auto; bottom: calc(var(--panel-h, 190px) + 12px); left: 50%; padding: 3px; }
+  .mode { min-height: 38px; padding: 5px 11px; font-size: 14px; }
+  .hud__chip--incl { display: none; }
+  body.demo-on .modes { display: none; }
+}
+
+@media (max-width: 760px) {
+  .notelabel[data-body="travel"], .notelabel[data-body="galplane"] { display: none; }
 }

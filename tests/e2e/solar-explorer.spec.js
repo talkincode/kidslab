@@ -270,13 +270,17 @@ test.describe('Solar System orrery (Three.js)', () => {
     await page.locator('#demoNextBtn').click();
     await page.locator('#demoNextBtn').click();
     await expect(page.locator('#demoBadge')).toHaveText('步骤 3 / 5');
-    await expect(page.locator('#focusVal')).toHaveText('土星');
+    await expect(page.locator('[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-tilt="3"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#demoNextBtn').click();
     await expect(page.locator('#demoBadge')).toHaveText('步骤 4 / 5');
-    await expect(page.locator('[data-scale="true"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-view="top"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-view="sun"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#baryBtn')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#demoNextBtn').click();
     await expect(page.locator('#demoBadge')).toHaveText('步骤 5 / 5');
+    await expect(page.locator('.mode[data-frame="galaxy"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-view="helix"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#demoNextBtn')).toContainText('开始探索');
     await expect(page.locator('#focusVal')).toHaveText('全景');
     // demo visits never touch the notebook
@@ -293,6 +297,10 @@ test.describe('Solar System orrery (Three.js)', () => {
     await expect(page.locator('[data-scale="true"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#orbitsBtn')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#nbProgress')).toHaveText('1/3');
+    await expect(page.locator('.mode[data-frame="helio"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-tilt="1"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#baryBtn')).toHaveAttribute('aria-pressed', 'false');
     expect(await stored()).toBe(before);
 
     // auto-advance after the painted frames
@@ -317,5 +325,84 @@ test.describe('Solar System orrery (Three.js)', () => {
     await expect(page.locator('#speedOut')).toHaveText('每秒 100 天');
     await expect(page.locator('#nbProgress')).toHaveText('1/3');
     expect(await stored()).toBe(before);
+  });
+
+  test('orbital inclination: side view, 1×/3× tilt scale, ecliptic plane toggle and archive values', async ({ page, isMobile }) => {
+    await ensurePanelOpen(page);
+    await expect(page.locator('#inclVal')).toContainText('7°');
+    await expect(page.locator('[data-tilt="1"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'false');
+    if (isMobile) await ensurePanelClosed(page);
+    await page.locator('[data-view="side"]').click();
+    await ensurePanelOpen(page);
+    await expect(page.locator('[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#coach')).toContainText('并不在同一个平面');
+    await page.locator('[data-tilt="3"]').click();
+    await expect(page.locator('[data-tilt="3"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#coach')).toContainText('3 倍');
+    await expect.poll(() => page.evaluate(() => window.__solar.tiltScale)).toBe(3);
+    await page.locator('#eclipticBtn').click();
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__solar.ecliptic)).toBe(true);
+    await chip(page, 'mercury').click();
+    await ensurePanelOpen(page);
+    await expect(page.locator('#archStats')).toContainText('轨道倾角（相对黄道）');
+    await expect(page.locator('#archStats')).toContainText('7°');
+    await expect(page.locator('#inclVal')).toContainText('7°');
+    await chip(page, 'venus').click();
+    await expect(page.locator('#archStats')).toContainText('3.39°');
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => window.__solar?.tiltScale)).toBe(3);
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'true');
+    await ensurePanelOpen(page);
+    await page.locator('[data-tilt="1"]').click();
+    await expect.poll(() => page.evaluate(() => window.__solar.tiltScale)).toBe(1);
+    await page.locator('#eclipticBtn').click();
+    await expect(page.locator('#eclipticBtn')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('Sun close-up and Solar-System barycenter marker', async ({ page }) => {
+    await page.locator('[data-view="sun"]').click();
+    await expect(page.locator('[data-view="sun"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#coach')).toContainText('太阳近景');
+    await ensurePanelOpen(page);
+    await page.locator('#baryBtn').click();
+    await expect(page.locator('#baryBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__solar.barycenter)).toBe(true);
+    await expect(page.locator('#coach')).toContainText('质心');
+    const d = await page.evaluate(() => window.__solar.sunBaryDistance());
+    expect(d).toBeGreaterThan(0);
+    expect(d).toBeLessThan(2.3);
+    await expect(page.locator('.notelabel[data-body="bary"]')).toHaveText('太阳系质心');
+    await page.locator('#baryBtn').click();
+    await expect(page.locator('#baryBtn')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('heliocentric ↔ galactic travel frame: helix view, camera presets and persistence', async ({ page }) => {
+    await expect(page.locator('.mode[data-frame="helio"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.mode[data-frame="galaxy"]').click();
+    await expect(page.locator('.mode[data-frame="galaxy"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.mode[data-frame="helio"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => page.evaluate(() => window.__solar.frame)).toBe('galaxy');
+    await expect(page.locator('#coach')).toContainText('银河前进');
+    await expect(page.locator('[data-view="helix"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__solar.frameBlend), { timeout: 20000 }).toBe(1);
+    const x0 = await page.evaluate(() => window.__solar.sunWorldX());
+    await expect.poll(() => page.evaluate(() => window.__solar.sunWorldX()), { timeout: 20000 }).toBeGreaterThan(x0 + 1);
+    for (const v of ['side', 'top', 'overview', 'helix']) {
+      await page.locator('[data-view="' + v + '"]').click();
+      await expect(page.locator('[data-view="' + v + '"]')).toHaveAttribute('aria-pressed', 'true');
+    }
+    await page.reload();
+    await expect(page.locator('.mode[data-frame="galaxy"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__solar?.frame)).toBe('galaxy');
+    await page.locator('.mode[data-frame="helio"]').click();
+    await expect.poll(() => page.evaluate(() => window.__solar.frame)).toBe('helio');
+    await expect.poll(() => page.evaluate(() => window.__solar.frameBlend), { timeout: 20000 }).toBe(0);
+    await page.locator('[data-view="helix"]').click();
+    await expect(page.locator('.mode[data-frame="galaxy"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.mode[data-frame="helio"]').click();
+    await chip(page, 'mars').click();
+    await expect(page.locator('#focusVal')).toHaveText('火星');
   });
 });

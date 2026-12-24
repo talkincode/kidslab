@@ -21,6 +21,9 @@ import {
   snapSpeed,
   sunVsEarth,
   visitPlanet,
+  elementsOf,
+  isFrame,
+  isTiltScale,
 } from './model.mjs';
 import { createSolarScene } from './scene.js';
 
@@ -103,7 +106,38 @@ const I18N = {
     openArchive: '看档案',
     viewOverview: '全景斜视',
     viewTop: '俯瞰轨道',
-    viewSide: '黄道侧视',
+    viewSide: '侧视倾角',
+    viewHelix: '银河螺旋',
+    viewSun: '太阳近景',
+    hudIncl: '轨道倾角',
+    frameHelio: '日心视图',
+    frameGalaxy: '银河前进 · 螺旋',
+    labMotion: '立体轨道与运动',
+    tiltReal: '真实倾角 1×',
+    tiltBig: '立体放大 3×',
+    eclipticPlane: '黄道参考面',
+    barycenter: '太阳系质心',
+    motionNoteHelio: '行星轨道相对黄道面各有倾角：水星约 7.0°，金星约 3.4°，地球 0°（黄道面就是地球轨道面）。打开“黄道参考面”并从侧视看，就能发现它们并不在同一个平面上。',
+    motionNoteGalaxy: '银河前进：太阳带着整个太阳系以约 220–230 km/s 绕银河系中心运动；黄道面与银道面约成 60° 夹角，行星一边绕太阳转、一边跟着前进，就画出 3D 螺旋线。距离、速度与倾角为教学缩放。',
+    inclSun: '太阳在自转',
+    inclEarth: '0°（基准面）',
+    stIncl: '轨道倾角（相对黄道）',
+    stEcc: '轨道偏心率',
+    stNode: '升交点黄经',
+    baryLabel: '太阳系质心',
+    baryDist: (r) => '太阳中心离质心 ≈ ' + r + ' 个太阳半径',
+    travelLabel: '➡ 前进方向 · ≈220–230 km/s',
+    galPlaneLabel: '银道面（银河系盘面）',
+    sunFactExtra: ' 太阳也在自转（约 25 天一圈），并和行星一起绕太阳系质心微微摆动。',
+    coachFrameHelio: '日心视图：以太阳为参考，看行星怎样绕太阳公转',
+    coachFrameGalaxy: '银河前进：太阳带着八大行星一起前进，行星的轨迹变成 3D 螺旋线',
+    coachTilt1: '真实倾角 1×：按真实角度显示，侧视时能看到轨道微微错开',
+    coachTilt3: '立体放大 3×：倾角放大 3 倍，更容易看出行星不在同一个平面',
+    coachEclipticOn: '黄道参考面：蓝色平面就是地球轨道所在的平面，虚线是行星到平面的高度',
+    coachEclipticOff: '黄道参考面已隐藏',
+    coachBaryOn: '太阳系质心：太阳和行星都绕着这个共同的质心运动，质心常在太阳外面',
+    coachBaryOff: '太阳系质心标记已隐藏',
+    coachSunView: '太阳近景：看太阳自转，打开“太阳系质心”还能看到太阳绕质心摆动',
     footTip: '拖动转视角 · 滚轮缩放 · 点行星飞过去',
     music: (on) => (on ? '关闭背景音乐' : '打开背景音乐'),
     sound: (on) => (on ? '关闭音效' : '打开音效'),
@@ -126,7 +160,7 @@ const I18N = {
     coachPaused: '时间停住了，拖动看看行星的白天和黑夜',
     coachTrue: '真实大小：木星的直径约是地球的 11 倍！',
     coachView: '观赏比例：小个子的行星被放大了，方便看清',
-    coachView0: (v) => ({ overview: '全景斜视：整个太阳系尽收眼底', top: '俯瞰轨道：离太阳越远，圈越大、走得越慢', side: '黄道侧视：八大行星几乎排在同一个平面上' }[v]),
+    coachView0: (v) => ({ overview: '全景斜视：整个太阳系尽收眼底', top: '俯瞰轨道：离太阳越远，圈越大、走得越慢', side: '侧视倾角：从侧面看，八大行星的轨道上下错开，并不在同一个平面上', helix: '银河螺旋：沿着前进方向的侧面，看行星拖出的 3D 螺旋轨迹', sun: '太阳近景：太阳在自转，也绕太阳系质心微微摆动' }[v]),
     coachNb: (n) => '探索记录本 +1（' + n + '/3）',
     coachDone: '🎉 已经探索 3 颗行星！打开「观测小问题」想一想',
     coachCleared: '记录本清空了，再出发吧',
@@ -180,7 +214,38 @@ const I18N = {
     openArchive: 'Details',
     viewOverview: 'Overview',
     viewTop: 'From above',
-    viewSide: 'Edge-on',
+    viewSide: 'Side: tilt',
+    viewHelix: 'Galaxy helix',
+    viewSun: 'Sun close-up',
+    hudIncl: 'Orbital tilt',
+    frameHelio: 'Sun-centred',
+    frameGalaxy: 'Galaxy travel · helix',
+    labMotion: '3D orbits & motion',
+    tiltReal: 'Real tilt 1×',
+    tiltBig: 'Boosted tilt 3×',
+    eclipticPlane: 'Ecliptic plane',
+    barycenter: 'Barycenter',
+    motionNoteHelio: 'Each planet’s orbit is tilted a little to the ecliptic: Mercury about 7.0°, Venus about 3.4°, Earth 0° (the ecliptic is Earth’s own orbital plane). Turn on the “Ecliptic plane” and look from the side to see that they are not all in one plane.',
+    motionNoteGalaxy: 'Galaxy travel: the Sun carries the whole Solar System around the Milky Way centre at about 220–230 km/s; the ecliptic is tilted about 60° to the galactic plane, so as planets circle the moving Sun they trace 3D helices. Distances, speeds and tilts use a teaching scale.',
+    inclSun: 'The Sun is spinning',
+    inclEarth: '0° (reference)',
+    stIncl: 'Orbital tilt (to ecliptic)',
+    stEcc: 'Orbital eccentricity',
+    stNode: 'Ascending node',
+    baryLabel: 'Solar System barycenter',
+    baryDist: (r) => 'Sun’s centre is ≈ ' + r + ' solar radii from the barycenter',
+    travelLabel: '➡ Direction of travel · ≈220–230 km/s',
+    galPlaneLabel: 'Galactic plane (disk of the Milky Way)',
+    sunFactExtra: ' The Sun also spins (about once every 25 days) and wobbles with the planets around the Solar System’s barycenter.',
+    coachFrameHelio: 'Sun-centred view: watch the planets orbit the Sun',
+    coachFrameGalaxy: 'Galaxy travel: the Sun carries all eight planets along, and their paths become 3D helices',
+    coachTilt1: 'Real tilt 1×: true angles — from the side the orbits are slightly staggered',
+    coachTilt3: 'Boosted tilt 3×: tilts tripled so it is easier to see the planets are not in one plane',
+    coachEclipticOn: 'Ecliptic plane: the blue plane is Earth’s orbital plane; dashed lines show each planet’s height above or below it',
+    coachEclipticOff: 'Ecliptic plane hidden',
+    coachBaryOn: 'Barycenter: the Sun and planets all move around this shared centre of mass, which often lies outside the Sun',
+    coachBaryOff: 'Barycenter marker hidden',
+    coachSunView: 'Sun close-up: watch the Sun spin; turn on “Barycenter” to see it wobble around the centre of mass',
     footTip: 'Drag to turn · Scroll to zoom · Tap a planet to fly there',
     music: (on) => (on ? 'Turn music off' : 'Turn music on'),
     sound: (on) => (on ? 'Turn sound effects off' : 'Turn sound effects on'),
@@ -203,7 +268,7 @@ const I18N = {
     coachPaused: 'Time is frozen — drag around to see day and night on each planet',
     coachTrue: 'True sizes: Jupiter is about 11 times wider than Earth!',
     coachView: 'Easy view: small planets are enlarged so you can see them',
-    coachView0: (v) => ({ overview: 'Overview: the whole Solar System at a glance', top: 'From above: the farther out, the bigger the loop and the slower the planet', side: 'Edge-on: the planets travel in almost the same flat plane' }[v]),
+    coachView0: (v) => ({ overview: 'Overview: the whole Solar System at a glance', top: 'From above: the farther out, the bigger the loop and the slower the planet', side: 'Side view: the planets’ orbits are staggered up and down — they are not in one plane', helix: 'Galaxy helix: look along the side of the flight path to see the 3D helical trails', sun: 'Sun close-up: the Sun spins and wobbles around the Solar System barycenter' }[v]),
     coachNb: (n) => 'Notebook +1 (' + n + '/3)',
     coachDone: '🎉 You explored 3 planets! Open “Things to observe” and think it over',
     coachCleared: 'Notebook cleared — off you go again',
@@ -249,6 +314,10 @@ const state = {
   focus: null, // planet id | 'sun' | null
   view: 'overview',
   notebook: restoreNotebook(store.get('notebook', [])),
+  frame: isFrame(settings.frame) ? settings.frame : 'helio',
+  tilt: isTiltScale(settings.tilt) ? Number(settings.tilt) : 1,
+  ecliptic: settings.ecliptic === true,
+  bary: settings.bary === true,
 };
 let completed = notebookDone(state.notebook);
 let coach = { key: 'tip0', args: [] };
@@ -257,7 +326,7 @@ let touched = false;
 let nudged = false;
 let scene3d = null;
 // while the guided demo runs, its temporary settings never reach localStorage
-const saveSettings = () => { if (demo.active) return; store.set('settings', { speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels }); };
+const saveSettings = () => { if (demo.active) return; store.set('settings', { speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels, frame: state.frame, tilt: state.tilt, ecliptic: state.ecliptic, bary: state.bary }); };
 
 const panel = $('panel');
 const panelBody = $('panelBody');
@@ -320,14 +389,6 @@ function selectBody(id) {
   }
   render();
 }
-function setView(v) {
-  state.view = v;
-  state.focus = null;
-  scene3d?.setView(v);
-  setCoach('coachView0', v);
-  window.cool?.track?.('view', { view: v });
-  render();
-}
 function setSpeed(v) {
   const s = snapSpeed(v);
   if (s === state.speed) return;
@@ -347,6 +408,55 @@ function setScale(mode) {
   audio.click();
   setCoach(mode === 'true' ? 'coachTrue' : 'coachView');
   window.cool?.track?.('scale', { mode });
+  render();
+}
+
+function setFrame(mode, { view = null } = {}) {
+  if (!isFrame(mode)) return;
+  state.frame = mode;
+  scene3d?.setFrame(mode);
+  state.focus = null;
+  const v = view ?? (mode === 'galaxy' ? 'helix' : 'overview');
+  state.view = v;
+  scene3d?.setView(v);
+  saveSettings();
+  setCoach(mode === 'galaxy' ? 'coachFrameGalaxy' : 'coachFrameHelio');
+  window.cool?.track?.('frame', { frame: mode });
+  render();
+}
+function setTilt(k) {
+  const n = Number(k) === 3 ? 3 : 1;
+  state.tilt = n;
+  scene3d?.setTiltScale(n);
+  saveSettings();
+  setCoach(n === 3 ? 'coachTilt3' : 'coachTilt1');
+  render();
+}
+function setEcliptic(v) {
+  state.ecliptic = Boolean(v);
+  scene3d?.setEcliptic(state.ecliptic);
+  saveSettings();
+  setCoach(state.ecliptic ? 'coachEclipticOn' : 'coachEclipticOff');
+  render();
+}
+function setBary(v) {
+  state.bary = Boolean(v);
+  scene3d?.setBarycenter(state.bary);
+  saveSettings();
+  setCoach(state.bary ? 'coachBaryOn' : 'coachBaryOff');
+  render();
+}
+function setView(v) {
+  if (v === 'helix' && state.frame !== 'galaxy') {
+    state.frame = 'galaxy';
+    scene3d?.setFrame('galaxy');
+    saveSettings();
+  }
+  state.view = v;
+  state.focus = null;
+  scene3d?.setView(v);
+  setCoach(v === 'sun' ? 'coachSunView' : 'coachView0', v);
+  window.cool?.track?.('view', { view: v });
   render();
 }
 
@@ -401,7 +511,7 @@ function renderArchive() {
     const x = Math.round(sunVsEarth());
     $('sizeText').textContent = L.sunSize(x);
     $('sizeFill').style.setProperty('--w', '100%');
-    $('archFact').textContent = FACTS[lang()].sun;
+    $('archFact').textContent = FACTS[lang()].sun + L.sunFactExtra;
     return;
   }
   const p = planetById(id);
@@ -415,7 +525,10 @@ function renderArchive() {
     + stat(L.st.speed, fmt(p.speedKms, 1) + ' km/s')
     + stat(L.st.moons, L.moons(p.moons))
     + stat(L.st.temp, fmt(p.tempC) + ' °C')
-    + stat(L.st.tilt, fmt(p.tiltDeg, 1) + '°');
+    + stat(L.st.tilt, fmt(p.tiltDeg, 1) + '°')
+    + stat(L.stIncl, fmt(elementsOf(id).inc, 2) + '°')
+    + stat(L.stEcc, fmt(elementsOf(id).ecc, 3))
+    + stat(L.stNode, fmt(elementsOf(id).node, 1) + '°');
   const ratio = sizeVsEarth(id);
   $('sizeText').textContent = L.times(fmt(ratio, ratio < 2 ? 2 : 1));
   $('sizeFill').style.setProperty('--w', Math.max(2, Math.min(100, (ratio / 11.3) * 100)) + '%');
@@ -464,6 +577,9 @@ function render() {
   $('speedOut').textContent = L.speedOut(d);
   $('speedHud').textContent = L.speedHud(d);
   $('focusVal').textContent = state.focus ? name(state.focus) : L.overview;
+  const fi = state.focus;
+  $('inclVal').textContent = fi && fi !== 'sun' ? fmt(elementsOf(fi).inc, 2) + '°' + (state.tilt === 3 ? ' ×3' : '') : fi === 'sun' ? L.inclSun : fmt(elementsOf('mercury').inc, 2) + '° / ' + fmt(elementsOf('venus').inc, 2) + '°';
+  if (!fi) $('inclVal').textContent = (lang() === 'zh' ? '水星 ' : 'Mercury ') + fmt(elementsOf('mercury').inc, 2) + '°';
   for (const b of document.querySelectorAll('[data-planet].pchip')) b.setAttribute('aria-pressed', String(b.dataset.planet === state.focus));
   for (const b of document.querySelectorAll('.pchip span')) b.textContent = name(b.parentElement.dataset.planet);
   for (const b of document.querySelectorAll('[data-scale]')) b.setAttribute('aria-pressed', String(b.dataset.scale === state.scale));
@@ -471,6 +587,13 @@ function render() {
   $('scaleNote').textContent = state.scale === 'true' ? L.noteTrue : L.noteView;
   $('orbitsBtn').setAttribute('aria-pressed', String(state.orbits));
   $('labelsBtn').setAttribute('aria-pressed', String(state.labels));
+  for (const b of document.querySelectorAll('[data-frame]')) b.setAttribute('aria-pressed', String(b.dataset.frame === state.frame));
+  for (const b of document.querySelectorAll('[data-tilt]')) b.setAttribute('aria-pressed', String(Number(b.dataset.tilt) === state.tilt));
+  $('eclipticBtn').setAttribute('aria-pressed', String(state.ecliptic));
+  $('baryBtn').setAttribute('aria-pressed', String(state.bary));
+  $('motionNote').textContent = state.frame === 'galaxy' ? L.motionNoteGalaxy : L.motionNoteHelio;
+  document.body.dataset.frame = state.frame;
+  scene3d?.setNoteText({ bary: L.baryLabel, travel: L.travelLabel, galplane: L.galPlaneLabel, baryDist: (r) => L.baryDist(fmt(r, 2)) });
   document.body.dataset.scaleMode = state.scale;
   document.body.dataset.focus = state.focus ?? '';
   renderArchive();
@@ -499,6 +622,10 @@ function renderChrome() {
 $('speedRange').addEventListener('input', (e) => { touch(); setSpeed(e.target.value); });
 for (const b of document.querySelectorAll('[data-scale]')) b.addEventListener('click', () => { touch(); setScale(b.dataset.scale); });
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => { touch(); audio.click(); setView(b.dataset.view); });
+for (const b of document.querySelectorAll('[data-frame]')) b.addEventListener('click', () => { touch(); audio.click(); if (b.dataset.frame !== state.frame) setFrame(b.dataset.frame); });
+for (const b of document.querySelectorAll('[data-tilt]')) b.addEventListener('click', () => { touch(); audio.click(); setTilt(b.dataset.tilt); });
+$('eclipticBtn').addEventListener('click', () => { touch(); audio.click(); setEcliptic(!state.ecliptic); });
+$('baryBtn').addEventListener('click', () => { touch(); audio.click(); setBary(!state.bary); });
 $('orbitsBtn').addEventListener('click', () => {
   touch(); audio.click();
   state.orbits = !state.orbits; scene3d?.setOrbits(state.orbits); saveSettings(); render();
@@ -539,68 +666,75 @@ const DEMO_STEPS = [
   {
     title: { zh: '1. 认识 3D 太阳系与八大行星', en: '1. Meet the 3D Solar System & Eight Planets' },
     what: {
-      zh: '这是一座会动的 3D 太阳系仪：太阳在中央发光，水星到海王星沿着各自的轨道绕太阳公转，同时也在自转。',
-      en: 'A living 3D orrery: the Sun glows at the centre while Mercury to Neptune orbit it, each also spinning on its axis.',
+      zh: '这是一座会动的 3D 太阳系仪：太阳在中央发光并缓缓自转，水星到海王星沿着各自的轨道绕太阳公转，同时也在自转。',
+      en: 'A living 3D orrery: the Sun glows at the centre and slowly spins, while Mercury to Neptune orbit it, each also spinning on its axis.',
     },
     how: {
-      zh: '拖动可以转动太阳系，滚轮或双指缩放；左下角可切换“全景 / 俯瞰 / 侧视”，右侧“时间流速”能让时间变快、变慢或暂停。',
-      en: 'Drag to turn the system, scroll or pinch to zoom; switch Overview / Top / Side at the bottom-left, and change time speed on the right.',
+      zh: '拖动可以转动太阳系，滚轮或双指缩放；下方可切换视角，右侧“时间流速”能让时间变快、变慢或暂停。',
+      en: 'Drag to turn the system, scroll or pinch to zoom; switch views at the bottom, and change time speed on the right.',
     },
-    apply() { demoOverview('overview'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); },
+    apply() { demoFrame('helio'); demoOverview('overview'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true, tilt: 1, ecliptic: false, bary: false }); },
   },
   {
-    title: { zh: '2. 近距离探访地球与内行星', en: '2. Fly Close to Earth & the Inner Planets' },
+    title: { zh: '2. 飞到行星身边，看科学档案', en: '2. Fly to a Planet and Read Its Archive' },
     what: {
-      zh: '镜头飞到地球：蓝色海洋、白色云层和旁边的灰色月球。地球自转轴倾斜 23.4°，这正是四季变化的原因。',
-      en: 'The camera flies to Earth: blue oceans, white clouds and the grey Moon beside it. Earth’s 23.4° axial tilt is why we have seasons.',
+      zh: '镜头飞到地球：蓝色海洋、白色云层和旁边的灰色月球。右侧档案列出日距、公转周期，还有这颗行星的轨道倾角。',
+      en: 'The camera flies to Earth: blue oceans, white clouds and the grey Moon. The archive lists distance, year length and this planet’s orbital tilt.',
     },
     how: {
-      zh: '点右侧行星按钮或直接点 3D 行星就能飞过去；右侧档案列出日距、公转周期和自转周期，内行星离太阳近、跑得快。',
-      en: 'Tap a planet button or a 3D planet to fly there; the archive lists distance, year length and day length — inner planets are closer and faster.',
+      zh: '点右侧行星按钮或直接点 3D 行星就能飞过去；对比档案里的公转周期——离太阳越远，一圈越久（开普勒第三定律）。',
+      en: 'Tap a planet button or a 3D planet to fly there; compare orbital periods — farther planets take longer (Kepler’s third law).',
     },
-    apply() { demoSet({ speed: 1, scale: 'view', orbits: true, labels: true }); demoFocus('earth'); },
+    apply() { demoFrame('helio'); demoSet({ speed: 1, scale: 'view', orbits: true, labels: true, tilt: 1, ecliptic: false, bary: false }); demoFocus('earth'); },
   },
   {
-    title: { zh: '3. 飞往气态巨行星土星与光环', en: '3. Visit Saturn, the Ringed Gas Giant' },
+    title: { zh: '3. 行星并不在同一个平面上', en: '3. The Planets Are Not in One Flat Plane' },
     what: {
-      zh: '土星是巨大的气态行星，周围环绕着由冰块和岩石组成的光环。它离太阳很远，绕太阳一圈要约 29.4 年。',
-      en: 'Saturn is a huge gas giant circled by rings of ice and rock. Far from the Sun, one orbit takes about 29.4 Earth years.',
+      zh: '从侧面看蓝色的黄道参考面：水星轨道倾斜约 7.0°，金星约 3.4°，其他行星也各有小小的倾角。这里把倾角放大到 3 倍，更容易看清轨道上下错开。',
+      en: 'Look from the side at the blue ecliptic plane: Mercury’s orbit is tilted about 7.0°, Venus about 3.4°, and the others have small tilts too. Here the tilts are boosted 3× so the staggered orbits are easy to see.',
     },
     how: {
-      zh: '对比档案里的公转周期：水星约 88 天，地球约 365 天，土星约 29 年——离太阳越远，一圈越久（开普勒第三定律）。',
-      en: 'Compare orbital periods in the archive: Mercury ≈ 88 days, Earth ≈ 365 days, Saturn ≈ 29 years — farther planets take longer (Kepler’s third law).',
+      zh: '点左下“侧视倾角”，在右侧“立体轨道与运动”里开关“黄道参考面”，并在“真实倾角 1× / 立体放大 3×”之间切换；点行星看它的倾角度数。',
+      en: 'Tap “Side: tilt”, toggle “Ecliptic plane” under “3D orbits & motion”, and switch “Real tilt 1× / Boosted tilt 3×”; tap a planet to read its tilt.',
     },
-    apply() { demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); demoFocus('saturn'); },
+    apply() { demoFrame('helio'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true, tilt: 3, ecliptic: true, bary: false }); demoOverview('side'); },
   },
   {
-    title: { zh: '4. 比例尺与轨道透视', en: '4. Scale & Orbit Perspective' },
+    title: { zh: '4. 太阳也不是静止的', en: '4. The Sun Is Not Still Either' },
     what: {
-      zh: '切到“真实大小”后，行星一下子变得像小点：观赏比例把小行星放大了，真实宇宙里行星比它们的轨道间距小得多。',
-      en: 'In “True sizes” the planets shrink to specks: the easy view enlarges them, but in reality planets are tiny compared with the gaps between orbits.',
+      zh: '太阳大约 25 天自转一圈。木星和土星的引力还拉着太阳绕太阳系的共同质心微微摆动：青色标记就是质心，橙色曲线是太阳中心走过的路线。',
+      en: 'The Sun spins about once every 25 days. Jupiter’s and Saturn’s gravity also make it wobble around the Solar System’s shared barycenter: the cyan marker is the barycenter, and the orange curve is the path of the Sun’s centre.',
     },
     how: {
-      zh: '在右侧“大小比例”里切换“观赏比例 / 真实大小”，再用“俯瞰轨道”看看八条轨道一层套一层的样子。',
-      en: 'Toggle “Easy view / True sizes” under Size scale, then use “Top view” to see the eight nested orbits.',
+      zh: '点“太阳近景”，再打开右侧“太阳系质心”；把时间调快，看太阳中心怎样绕着质心画圈。',
+      en: 'Tap “Sun close-up”, then turn on “Barycenter” on the right; speed up time and watch the Sun’s centre loop around it.',
     },
-    apply() { demoOverview('top'); demoSet({ speed: 2, scale: 'true', orbits: true, labels: true }); },
+    apply() { demoFrame('helio'); demoSet({ speed: 3, scale: 'view', orbits: true, labels: true, tilt: 1, ecliptic: false, bary: true }); demoOverview('sun'); },
   },
   {
-    title: { zh: '5. 宇宙飞船交给你驾驶！', en: '5. The Spaceship Is Yours to Fly!' },
+    title: { zh: '5. 银河前进：整个太阳系在飞驰', en: '5. Galaxy Travel: The Whole Solar System Is Moving' },
     what: {
-      zh: '回到全景与观赏比例。现在你可以自由探索：飞往任何一颗行星，读它的科学档案，收集探索记录本。',
-      en: 'Back to the overview in easy view. Now explore freely: fly to any planet, read its archive and fill your explorer notebook.',
+      zh: '太阳带着整个太阳系以约 220–230 km/s 绕银河系中心运动。黄道面与前进方向约成 60°，行星一边绕着前进中的太阳转，一边一起前进，拖出彩色的 3D 螺旋轨迹。',
+      en: 'The Sun carries the whole Solar System around the Milky Way centre at about 220–230 km/s. The ecliptic is tilted about 60° to the flight path, so planets circling the moving Sun trace colourful 3D helices.',
     },
     how: {
-      zh: '点行星飞过去、拖动“时间流速”、切换比例或视角；飞到 3 颗不同的行星就能解锁“观测小问题”。',
-      en: 'Tap planets to fly there, drag Time speed, switch scale or views; visit 3 different planets to unlock “Things to observe”.',
+      zh: '点顶部“银河前进 · 螺旋”切换参考系，再用“银河螺旋 / 侧视倾角 / 俯瞰”换机位；距离、速度与倾角采用了教学缩放。演示结束后就交给你自由探索！',
+      en: 'Tap “Galaxy travel · helix” at the top to switch frames, then try “Galaxy helix / Side / Top” views. Distances, speeds and tilts use a teaching scale. After the demo, explore freely!',
     },
-    apply() { demoOverview('overview'); demoSet({ speed: 2, scale: 'view', orbits: true, labels: true }); },
+    apply() { demoSet({ speed: 2, scale: 'view', orbits: true, labels: true, tilt: 1, ecliptic: false, bary: false }); demoFrame('galaxy'); demoOverview('helix'); },
   },
 ];
 
 const demo = { active: false, paused: false, step: 0, timer: 0, raf1: 0, raf2: 0, snapshot: null };
 
-function demoSet({ speed, scale, orbits, labels }) {
+function demoFrame(mode) {
+  state.frame = mode;
+  scene3d?.setFrame(mode);
+}
+function demoSet({ speed, scale, orbits, labels, tilt, ecliptic, bary }) {
+  if (tilt !== undefined && tilt !== state.tilt) { state.tilt = tilt; scene3d?.setTiltScale(tilt); }
+  if (ecliptic !== undefined) { state.ecliptic = ecliptic; scene3d?.setEcliptic(ecliptic); }
+  if (bary !== undefined) { state.bary = bary; scene3d?.setBarycenter(bary); }
   if (speed !== undefined) { state.speed = speed; scene3d?.setSpeed(speed); }
   if (scale !== undefined && scale !== state.scale) { state.scale = scale; scene3d?.setScale(scale); }
   if (orbits !== undefined) { state.orbits = orbits; scene3d?.setOrbits(orbits); }
@@ -676,6 +810,7 @@ function startDemo() {
   demo.snapshot = {
     speed: state.speed, scale: state.scale, orbits: state.orbits, labels: state.labels,
     focus: state.focus, view: state.view,
+    frame: state.frame, tilt: state.tilt, ecliptic: state.ecliptic, bary: state.bary,
     notebook: state.notebook.slice(), completed, lessonOpen,
     coach: { key: coach.key, args: coach.args.slice() },
     panelOpen,
@@ -698,6 +833,10 @@ function exitDemo() {
     if (state.scale !== snap.scale) { state.scale = snap.scale; scene3d?.setScale(snap.scale); }
     state.orbits = snap.orbits; scene3d?.setOrbits(snap.orbits);
     state.labels = snap.labels; scene3d?.setLabels(snap.labels);
+    state.frame = snap.frame; scene3d?.setFrame(snap.frame);
+    state.tilt = snap.tilt; scene3d?.setTiltScale(snap.tilt);
+    state.ecliptic = snap.ecliptic; scene3d?.setEcliptic(snap.ecliptic);
+    state.bary = snap.bary; scene3d?.setBarycenter(snap.bary);
     state.focus = snap.focus;
     state.view = snap.view;
     state.notebook = snap.notebook;
@@ -763,6 +902,14 @@ if (!scene3d) {
   if (state.scale !== 'view') scene3d.setScale(state.scale);
   scene3d.setOrbits(state.orbits);
   scene3d.setLabels(state.labels);
+  scene3d.setTiltScale(state.tilt);
+  scene3d.setEcliptic(state.ecliptic);
+  scene3d.setBarycenter(state.bary);
+  if (state.frame === 'galaxy') {
+    scene3d.setFrame('galaxy', { instant: true });
+    state.view = 'helix';
+    scene3d.setView('helix');
+  }
 }
 addEventListener('resize', updateInset);
 

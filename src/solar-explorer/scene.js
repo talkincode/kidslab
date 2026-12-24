@@ -8,9 +8,15 @@ import {
   advanceDays,
   displayRadius,
   meanMotionDegPerDay,
-  orbitPosition,
   orbitRadius,
   visualSpinRate,
+  GALACTIC_TILT_DEG,
+  barycenterFromSunAU,
+  galaxyTravel,
+  GALAXY_UNITS_PER_DAY,
+  orbitEllipsePoints,
+  planetHelio,
+  sunWobbleScene,
 } from './model.mjs';
 
 const DEG = Math.PI / 180;
@@ -343,14 +349,32 @@ function atmosphere(radius, color, power = 2.6, strength = 1.1) {
 const VIEWS = {
   overview: { yaw: -0.55, pitch: 30 * DEG, fit: 9.54 },
   top: { yaw: 0, pitch: 88 * DEG, fit: 30.07 },
-  side: { yaw: -0.3, pitch: 3.5 * DEG, fit: 30.07 },
+  side: { yaw: -0.3, pitch: 11 * DEG, fit: 30.07 },
+  sun: { yaw: -0.5, pitch: 16 * DEG, fit: 1 },
+  helix: { yaw: 0.42, pitch: 15 * DEG, fit: 1 },
+};
+// galactic-travel framings (camera offset direction relative to the travelling Sun)
+const GALAXY_VIEWS = {
+  overview: { yaw: 0.5, pitch: 20 * DEG, k: 1.0 },
+  helix: { yaw: 0.28, pitch: 11 * DEG, k: 1.0 },
+  side: { yaw: 0.05, pitch: 3 * DEG, k: 0.92 },
+  top: { yaw: 0.2, pitch: 80 * DEG, k: 1.05 },
+  sun: { yaw: 0.4, pitch: 14 * DEG, k: 1.0 },
 };
 
 // ------------------------------------------------------------------ scene factory
 export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, onTick }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   if (!renderer.getContext()) throw new Error('no webgl');
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let softwareGL = false;
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const info = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    softwareGL = /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(info || ''));
+  } catch { softwareGL = false; }
+  // DPR cap 2; software WebGL (SwiftShader / llvmpipe) is forced to 1. No PMREM environment maps are used.
+  renderer.setPixelRatio(softwareGL ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -412,16 +436,59 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   starLayer(160, 3.6, 1800);
   starLayer(3200, 1.3, 2400, true);
 
+  // ---------------------------------------------------------------- reference frames
+  // helioRoot: heliocentric view (Sun near the origin, ecliptic = xz plane).
+  //   baryFrame (origin = Solar-System barycenter) > sunFrame (origin = Sun centre, offset by the wobble)
+  // galaxyRoot: galactic-travel view; its children are tilted by ~60° so the ecliptic leans against the flight path (+x).
+  const helioRoot = new THREE.Group();
+  const galaxyRoot = new THREE.Group();
+  const baryFrame = new THREE.Group();
+  const sunFrame = new THREE.Group();
+  scene.add(helioRoot, galaxyRoot);
+  helioRoot.add(baryFrame);
+  baryFrame.add(sunFrame);
+  galaxyRoot.visible = false;
+  const sunLightAnchor = new THREE.Object3D();
+  sunFrame.add(sunLightAnchor);
+
   // ---------------------------------------------------------------- the Sun
   const sunGroup = new THREE.Group();
-  scene.add(sunGroup);
+  sunFrame.add(sunGroup);
+  // the Sun's equator is tilted ~7.25° to the ecliptic
+  const sunSpin = new THREE.Group();
+  sunSpin.rotation.z = 7.25 * DEG;
+  sunGroup.add(sunSpin);
   const sunTex = texture(PAINT.sun(N));
   const sunMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: sunTex, emissiveIntensity: 1.35, roughness: 1, metalness: 0 });
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_VIEW_RADIUS, 64, 48), sunMat);
   sunMesh.userData.body = 'sun';
-  sunGroup.add(sunMesh);
+  sunSpin.add(sunMesh);
   const sunRim = atmosphere(SUN_VIEW_RADIUS * 1.015, 0xffb347, 1.6, 1.4);
   sunGroup.add(sunRim);
+  // dynamic granulation shimmer: a second faint shell whose texture drifts against the surface rotation
+  const sunShellMat = new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+  const sunShell = new THREE.Mesh(new THREE.SphereGeometry(SUN_VIEW_RADIUS * 1.004, 48, 32), sunShellMat);
+  sunSpin.add(sunShell);
+  // faint latitude lines make the Sun's rotation readable
+  const sunGridMat = new THREE.LineBasicMaterial({ color: 0xfff1c0, transparent: true, opacity: 0.16, depthWrite: false });
+  const sunGridPts = [];
+  for (const latDeg of [-60, -30, 0, 30, 60]) {
+    const la = latDeg * DEG; const rr = Math.cos(la) * SUN_VIEW_RADIUS * 1.006; const yy = Math.sin(la) * SUN_VIEW_RADIUS * 1.006;
+    for (let i = 0; i < 96; i += 1) {
+      const a0 = (i / 96) * Math.PI * 2; const a1 = ((i + 1) / 96) * Math.PI * 2;
+      sunGridPts.push(V(rr * Math.cos(a0), yy, rr * Math.sin(a0)), V(rr * Math.cos(a1), yy, rr * Math.sin(a1)));
+    }
+  }
+  for (let m = 0; m < 12; m += 1) {
+    const lo = (m / 12) * Math.PI * 2;
+    for (let i = 0; i < 48; i += 1) {
+      const a0 = (i / 48) * Math.PI - Math.PI / 2; const a1 = ((i + 1) / 48) * Math.PI - Math.PI / 2;
+      const R0 = SUN_VIEW_RADIUS * 1.006;
+      sunGridPts.push(V(R0 * Math.cos(a0) * Math.cos(lo), R0 * Math.sin(a0), R0 * Math.cos(a0) * Math.sin(lo)), V(R0 * Math.cos(a1) * Math.cos(lo), R0 * Math.sin(a1), R0 * Math.cos(a1) * Math.sin(lo)));
+    }
+  }
+  const sunGrid = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(sunGridPts), sunGridMat);
+  sunSpin.add(sunGrid);
   const glowMats = [];
   function sprite(tex, size, opacity) {
     const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity });
@@ -493,15 +560,17 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     }
     const r = displayRadius(p.id, 'view');
     holder.scale.setScalar(r);
-    scene.add(holder);
+    sunFrame.add(holder);
 
-    // orbit line
-    const R = orbitRadius(p.a);
-    const pts = [];
-    for (let i = 0; i < 360; i += 1) pts.push(V(R * Math.cos((i / 360) * Math.PI * 2), 0, R * Math.sin((i / 360) * Math.PI * 2)));
+    // orbit line: true ellipse with inclination, node and eccentricity (rebuilt when the tilt scale changes)
     const orbitMat = new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: 0.32, depthWrite: false });
-    const orbit = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), orbitMat);
-    scene.add(orbit);
+    const orbit = new THREE.LineLoop(new THREE.BufferGeometry(), orbitMat);
+    sunFrame.add(orbit);
+    // drop line from the planet straight down/up to the ecliptic plane (shows the height caused by inclination)
+    const dropMat = new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: 0.85, depthWrite: false });
+    const drop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 1, 0)]), dropMat);
+    drop.visible = false;
+    sunFrame.add(drop);
 
     const label = document.createElement('button');
     label.type = 'button';
@@ -511,7 +580,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     labelsEl?.appendChild(label);
     label.addEventListener('click', () => { wake(); onFirstInteract?.(); onPick?.(p.id); });
 
-    bodies.set(p.id, { p, holder, tilt, spin, extra, orbit, orbitMat, label, radius: r, from: r, to: r, spinAngle: Math.random() * Math.PI * 2 });
+    bodies.set(p.id, { p, holder, tilt, spin, extra, orbit, orbitMat, drop, dropMat, label, radius: r, from: r, to: r, spinAngle: Math.random() * Math.PI * 2 });
   }
   const sunLabel = document.createElement('button');
   sunLabel.type = 'button';
@@ -543,7 +612,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     belt.setColorAt(i, rockCol);
   }
   belt.instanceMatrix.needsUpdate = true;
-  scene.add(belt);
+  sunFrame.add(belt);
 
   // ---------------------------------------------------------------- orrery chart grid (stronger in light mode)
   const gridPts = [];
@@ -559,11 +628,250 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   }
   const gridMat = new THREE.LineBasicMaterial({ color: 0x9aa6d8, transparent: true, opacity: 0.08, depthWrite: false });
   const grid = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), gridMat);
-  scene.add(grid);
+  sunFrame.add(grid);
   const rimPts = [];
   for (let i = 0; i <= 360; i += 1) rimPts.push(V(Math.cos(i * DEG) * gridR, 0, Math.sin(i * DEG) * gridR));
   const rim = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rimPts), gridMat);
-  scene.add(rim);
+  sunFrame.add(rim);
+
+  // ---------------------------------------------------------------- ecliptic reference plane (toggle)
+  const eclipticGroup = new THREE.Group();
+  sunFrame.add(eclipticGroup);
+  const planeMat = new THREE.MeshBasicMaterial({ color: 0x6fb6ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
+  const planeDisc = new THREE.Mesh(new THREE.CircleGeometry(gridR, 128), planeMat);
+  planeDisc.rotation.x = -Math.PI / 2;
+  planeDisc.renderOrder = -1;
+  eclipticGroup.add(planeDisc);
+  const planeGridPts = [];
+  for (let rr = 24; rr < gridR; rr += 24) {
+    for (let i = 0; i < 180; i += 1) {
+      const a0 = (i / 180) * Math.PI * 2; const a1 = ((i + 1) / 180) * Math.PI * 2;
+      planeGridPts.push(V(rr * Math.cos(a0), 0.02, rr * Math.sin(a0)), V(rr * Math.cos(a1), 0.02, rr * Math.sin(a1)));
+    }
+  }
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2;
+    planeGridPts.push(V(Math.cos(a) * 10, 0.02, Math.sin(a) * 10), V(Math.cos(a) * gridR, 0.02, Math.sin(a) * gridR));
+  }
+  const planeGridMat = new THREE.LineBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.32, depthWrite: false });
+  eclipticGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(planeGridPts), planeGridMat));
+  const eclipticRimPts = [];
+  for (let i = 0; i <= 240; i += 1) eclipticRimPts.push(V(Math.cos(i / 240 * Math.PI * 2) * gridR, 0.02, Math.sin(i / 240 * Math.PI * 2) * gridR));
+  const eclipticRimMat = new THREE.LineBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.7, depthWrite: false });
+  eclipticGroup.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(eclipticRimPts), eclipticRimMat));
+  eclipticGroup.visible = false;
+
+  // ---------------------------------------------------------------- barycenter marker (teaching view)
+  const baryGroup = new THREE.Group();
+  baryFrame.add(baryGroup);
+  const baryMat = new THREE.MeshBasicMaterial({ color: 0x66f0ff });
+  const baryCore = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), baryMat);
+  baryGroup.add(baryCore);
+  const baryRingMat = new THREE.MeshBasicMaterial({ color: 0x66f0ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  for (const rot of [[Math.PI / 2, 0, 0], [0, 0, 0], [0, Math.PI / 2, 0]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 48), baryRingMat);
+    ring.rotation.set(rot[0], rot[1], rot[2]);
+    baryGroup.add(ring);
+  }
+  const baryGlowMat = new THREE.SpriteMaterial({ map: glowTexture([[0, 'rgba(140,245,255,0.9)'], [0.4, 'rgba(80,210,255,0.3)'], [1, 'rgba(60,180,255,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const baryGlow = new THREE.Sprite(baryGlowMat);
+  baryGlow.scale.setScalar(7);
+  baryGroup.add(baryGlow);
+  // Sun's path around the barycenter (recent history), plus a line joining Sun centre and barycenter
+  const SUNPATH_N = 260;
+  const sunPathGeo = new THREE.BufferGeometry();
+  sunPathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SUNPATH_N * 3), 3));
+  sunPathGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SUNPATH_N * 3), 3));
+  const sunPathMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
+  const sunPath = new THREE.Line(sunPathGeo, sunPathMat);
+  sunPath.frustumCulled = false;
+  baryFrame.add(sunPath);
+  const joinGeo = new THREE.BufferGeometry().setFromPoints([V(), V(1, 0, 0)]);
+  const joinMat = new THREE.LineDashedMaterial({ color: 0x66f0ff, transparent: true, opacity: 0.8, dashSize: 0.5, gapSize: 0.35, depthWrite: false });
+  const joinLine = new THREE.Line(joinGeo, joinMat);
+  baryFrame.add(joinLine);
+  baryGroup.visible = false; sunPath.visible = false; joinLine.visible = false;
+  const baryLabel = document.createElement('span');
+  baryLabel.className = 'notelabel notelabel--bary';
+  baryLabel.dataset.body = 'bary';
+  labelsEl?.appendChild(baryLabel);
+  const baryDistLabel = document.createElement('span');
+  baryDistLabel.className = 'notelabel';
+  baryDistLabel.dataset.body = 'barydist';
+  labelsEl?.appendChild(baryDistLabel);
+
+
+  // ---------------------------------------------------------------- galactic travel: trails, flight path, dust, arrows
+  const TRAIL_N = 300;
+  const TRAIL_DAYS = 365.25 * 2.3;
+  const trailGroup = new THREE.Group();
+  scene.add(trailGroup);
+  const trails = new Map();
+  function makeTrail(color, opacity) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+    const m = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false });
+    const line = new THREE.Line(g, m);
+    line.frustumCulled = false;
+    trailGroup.add(line);
+    return { line, g, m, color: new THREE.Color(color) };
+  }
+  for (const p of PLANETS) trails.set(p.id, makeTrail(p.color, 0.95));
+  const sunTrail = makeTrail('#ffb347', 1);
+  sunTrail.line.renderOrder = 3;
+
+  // the Sun's straight flight path ahead (direction of travel) with arrow heads
+  const pathGroup = new THREE.Group();
+  scene.add(pathGroup);
+  const flightMat = new THREE.LineDashedMaterial({ color: 0xffd27a, transparent: true, opacity: 0.55, dashSize: 4, gapSize: 3, depthWrite: false });
+  const flightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(-420, 0, 0), V(260, 0, 0)]), flightMat);
+  flightLine.computeLineDistances();
+  pathGroup.add(flightLine);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 });
+  const arrows = [];
+  for (let i = 0; i < 3; i += 1) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.6, 5, 16), arrowMat);
+    cone.rotation.z = -Math.PI / 2;
+    pathGroup.add(cone);
+    arrows.push(cone);
+  }
+  // galactic plane reference: a faint wide grid lying flat (xz), through the flight path
+  const galPlanePts = [];
+  for (let z = -120; z <= 120; z += 24) { galPlanePts.push(V(-420, -0.05, z), V(300, -0.05, z)); }
+  for (let x = -420; x <= 300; x += 24) { galPlanePts.push(V(x, -0.05, -120), V(x, -0.05, 120)); }
+  const galPlaneMat = new THREE.LineBasicMaterial({ color: 0x9aa6d8, transparent: true, opacity: 0.07, depthWrite: false });
+  const galPlane = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(galPlanePts), galPlaneMat);
+  pathGroup.add(galPlane);
+
+  // flowing galactic dust / reference stars: fixed in the galaxy, so they stream backwards past the Sun
+  const DUST_N = 1500;
+  const dustSpan = 760;
+  const dustBase = new Float32Array(DUST_N * 3);
+  const dustPos = new Float32Array(DUST_N * 3);
+  for (let i = 0; i < DUST_N; i += 1) {
+    dustBase[i * 3] = N.rnd() * dustSpan;
+    dustBase[i * 3 + 1] = (N.rnd() + N.rnd() + N.rnd() - 1.5) * 150;
+    dustBase[i * 3 + 2] = (N.rnd() + N.rnd() + N.rnd() - 1.5) * 190;
+    // keep dust out of the very middle so it frames the helices
+    if (Math.abs(dustBase[i * 3 + 1]) < 30 && Math.abs(dustBase[i * 3 + 2]) < 40) dustBase[i * 3 + 1] += dustBase[i * 3 + 1] < 0 ? -34 : 34;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dustMat = new THREE.PointsMaterial({ size: 2.2, map: dot, color: 0xbcd2ff, transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: false, blending: THREE.AdditiveBlending });
+  const dust = new THREE.Points(dustGeo, dustMat);
+  dust.frustumCulled = false;
+  scene.add(dust);
+
+  // 3D labels: travel direction, galactic plane, angle
+  function noteLabel(cls, body) {
+    const el = document.createElement('span');
+    el.className = 'notelabel ' + cls;
+    el.dataset.body = body;
+    labelsEl?.appendChild(el);
+    return el;
+  }
+  const travelAnchor = new THREE.Object3D();
+  const galPlaneAnchor = new THREE.Object3D();
+  const angleAnchor = new THREE.Object3D();
+  scene.add(travelAnchor, galPlaneAnchor, angleAnchor);
+  const travelLabel = noteLabel('notelabel--travel', 'travel');
+  const galPlaneLabel = noteLabel('', 'galplane');
+
+  // angle arc between the flight path and the ecliptic (drawn in the plane spanned by x and the tilted ecliptic normal)
+  const angleGroup = new THREE.Group();
+  scene.add(angleGroup);
+  const arcMat = new THREE.LineBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.95, depthWrite: false });
+  const arcPts = [];
+  const ARC_R = 24;
+  for (let i = 0; i <= 40; i += 1) {
+    const a = (i / 40) * GALACTIC_TILT_DEG * DEG;
+    arcPts.push(V(ARC_R * Math.cos(a), ARC_R * Math.sin(a), 0));
+  }
+  angleGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts), arcMat));
+  const normalLen = 40;
+  const eclNormal = V(-Math.sin(GALACTIC_TILT_DEG * DEG), Math.cos(GALACTIC_TILT_DEG * DEG), 0);
+  const normalLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), eclNormal.clone().multiplyScalar(normalLen)]), arcMat);
+  angleGroup.add(normalLine);
+  // ecliptic plane patch around the Sun in the galactic view (a disc in the tilted ecliptic)
+  const patchMat = new THREE.MeshBasicMaterial({ color: 0x6fb6ff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  angleAnchor.position.copy(eclNormal).multiplyScalar(normalLen * 0.72).add(V(ARC_R * 0.5, ARC_R * 0.55, 0));
+
+  const galaxyExtras = [trailGroup, pathGroup, dust];
+  for (const o of galaxyExtras) o.visible = false;
+  angleGroup.visible = false;
+
+  function applyGalaxyTheme(dark) {
+    dustMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    dustMat.color.set(dark ? 0xbcd2ff : 0x3a3250);
+    dustMat.opacity = dark ? 0.75 : 0.5;
+    dustMat.needsUpdate = true;
+    flightMat.color.set(dark ? 0xffd27a : 0xb86a10);
+    arrowMat.color.set(dark ? 0xffd27a : 0xc8781a);
+    galPlaneMat.color.set(dark ? 0x9aa6d8 : 0x7a5a30);
+    galPlaneMat.opacity = dark ? 0.07 : 0.2;
+    arcMat.color.set(dark ? 0x9fe0ff : 0x2f6fb8);
+    for (const t of [...trails.values(), sunTrail]) {
+      t.m.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      t.needsUpdate = true;
+    }
+  }
+
+  const GAL_TILT = GALACTIC_TILT_DEG * DEG;
+  const tmpV = V();
+  function updateGalaxy(wob) {
+    const g = galaxyAmount();
+    const on = g > 0.001;
+    for (const o of galaxyExtras) o.visible = on;
+    angleGroup.visible = on && showEcliptic;
+    if (!on) return;
+    const travel = galaxyTravel(days, days0);
+    const sx = travel + (wob.x * Math.cos(GAL_TILT) - wob.y * Math.sin(GAL_TILT));
+    // trails
+    const lightMix = isDark() ? 0 : 0.5;
+    const writeTrail = (t, fn, boost) => {
+      const pos = t.g.attributes.position;
+      const col = t.g.attributes.color;
+      const c = t.color.clone().lerp(new THREE.Color(0x3a2a14), lightMix);
+      for (let i = 0; i < TRAIL_N; i += 1) {
+        const f = i / (TRAIL_N - 1);
+        const d = days - TRAIL_DAYS * (1 - f);
+        const q = fn(d);
+        pos.setXYZ(i, q.x, q.y, q.z);
+        const fade = Math.min(1, (0.06 + 0.94 * f ** 1.3) * boost * 1.25);
+        col.setXYZ(i, c.r * fade, c.g * fade, c.b * fade);
+      }
+      pos.needsUpdate = true; col.needsUpdate = true;
+    };
+    const rel = (v, d, w) => {
+      const x = v.x + w.x; const y = v.y + w.y;
+      return { x: x * Math.cos(GAL_TILT) - y * Math.sin(GAL_TILT) + galaxyTravel(d, days0), y: x * Math.sin(GAL_TILT) + y * Math.cos(GAL_TILT), z: v.z + w.z };
+    };
+    for (const b of bodies.values()) {
+      writeTrail(trails.get(b.p.id), (d) => rel(planetHelio(b.p.id, d, tiltScale), d, sunWobbleScene(d, tiltScale)), b.p.id === focusId ? 1 : focusId ? 0.55 : 0.9);
+    }
+    writeTrail(sunTrail, (d) => { const w = sunWobbleScene(d, tiltScale); const q = rel({ x: 0, y: 0, z: 0 }, d, w); return q; }, 1.0);
+    void sx;
+    // flight path & arrows
+    pathGroup.position.set(travel, 0, 0);
+    arrows.forEach((c, i) => { c.position.set(120 + i * 34, 0, 0); });
+    const narrow = innerWidth < 761;
+    travelAnchor.position.set(travel + (narrow ? 105 : 150), narrow ? 16 : 7, 0);
+    galPlaneAnchor.position.set(travel - (narrow ? 70 : 150), 0, narrow ? 70 : 110);
+    angleGroup.position.set(travel + wob.x * Math.cos(GAL_TILT) - wob.y * Math.sin(GAL_TILT), wob.x * Math.sin(GAL_TILT) + wob.y * Math.cos(GAL_TILT), wob.z);
+    angleAnchor.position.add(angleGroup.position);
+    // dust streaming backwards relative to the travelling Sun
+    const off = ((travel % dustSpan) + dustSpan) % dustSpan;
+    for (let i = 0; i < DUST_N; i += 1) {
+      let x = dustBase[i * 3] - off;
+      x = ((x + dustSpan * 0.62) % dustSpan + dustSpan) % dustSpan - dustSpan * 0.62;
+      dustPos[i * 3] = x + travel;
+      dustPos[i * 3 + 1] = dustBase[i * 3 + 1];
+      dustPos[i * 3 + 2] = dustBase[i * 3 + 2];
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+  }
+  function galaxyAmount() { return frameBlend; }
 
   // ---------------------------------------------------------------- state
   let days = 0;
@@ -572,15 +880,58 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   let showOrbits = true;
   let showLabels = true;
   let themeFlash = 0;
+  let tiltScale = 1;
+  let frameMode = 'helio';
+  let showEcliptic = false;
+  let showBary = false;
+  let days0 = 0;
+  let days0Set = false;
+  let frameBlend = 0; // 0 = heliocentric layout, 1 = galactic layout
+  let frameTween = null;
+  let labelTexts = { bary: '', tilt: (id, deg) => '' };
+
+  rebuildOrbits();
 
   function placeBodies() {
+    const wob = sunWobbleScene(days, tiltScale);
+    sunFrame.position.set(wob.x, wob.y, wob.z);
     for (const b of bodies.values()) {
-      const o = orbitPosition(b.p.id, days);
-      b.holder.position.set(o.x, 0, o.z);
+      const o = planetHelio(b.p.id, days, tiltScale);
+      b.holder.position.set(o.x, o.y, o.z);
+      b.drop.geometry.setFromPoints([V(o.x, o.y, o.z), V(o.x, 0, o.z)]);
     }
     belt.rotation.y = (meanMotionDegPerDay(2.7) * days * DEG) % (Math.PI * 2);
     const earth = bodies.get('earth');
     earth.extra.moonPivot.rotation.y = ((days / 27.32) % 1) * Math.PI * 2;
+    sunLight.position.copy(sunFrame.getWorldPosition(V()));
+    updateSunPath();
+    updateGalaxy(wob);
+  }
+
+  function rebuildOrbits() {
+    for (const b of bodies.values()) {
+      const pts = orbitEllipsePoints(b.p.id, tiltScale, 256).map((q) => V(q.x, q.y, q.z));
+      b.orbit.geometry.dispose();
+      b.orbit.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    }
+  }
+
+  // Sun's recent path around the barycenter, in baryFrame coordinates (barycenter = origin)
+  function updateSunPath() {
+    const pos = sunPathGeo.attributes.position;
+    const col = sunPathGeo.attributes.color;
+    const span = 365.25 * 24; // ~24 years: a little more than two Jupiter–Saturn beats
+    for (let i = 0; i < SUNPATH_N; i += 1) {
+      const d = days - span * (1 - i / (SUNPATH_N - 1));
+      const w = sunWobbleScene(d, tiltScale);
+      pos.setXYZ(i, w.x, w.y, w.z);
+      const f = 0.08 + 0.92 * (i / (SUNPATH_N - 1)) ** 1.5;
+      col.setXYZ(i, 1.0 * f, 0.72 * f, 0.3 * f);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+    const w = sunWobbleScene(days, tiltScale);
+    joinGeo.setFromPoints([V(0, 0, 0), V(w.x, w.y, w.z)]);
+    joinLine.computeLineDistances();
   }
 
   function applyTheme() {
@@ -601,6 +952,14 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     sunLight.intensity = dark ? 3.1 : 2.4;
     gridMat.color.set(dark ? 0x9aa6d8 : 0x7a5a30);
     gridMat.opacity = dark ? 0.08 : 0.3;
+    planeMat.color.set(dark ? 0x6fb6ff : 0x3d7fc4);
+    planeMat.opacity = dark ? 0.07 : 0.12;
+    planeGridMat.color.set(dark ? 0x8fd0ff : 0x2f6fb8);
+    planeGridMat.opacity = dark ? 0.32 : 0.5;
+    eclipticRimMat.color.set(dark ? 0x9fe0ff : 0x2f6fb8);
+    sunShellMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    sunShellMat.opacity = dark ? 0.22 : 0.12;
+    applyGalaxyTheme(dark);
     for (const b of bodies.values()) {
       b.orbitMat.color.set(dark ? b.p.color : new THREE.Color(b.p.color).lerp(new THREE.Color(0x5a3f1e), 0.55));
     }
@@ -612,12 +971,19 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   function refreshOrbits() {
     const dark = isDark();
     for (const b of bodies.values()) {
-      b.orbit.visible = showOrbits;
+      b.orbit.visible = showOrbits && frameBlend < 0.5;
       const on = b.p.id === focusId;
-      b.orbitMat.opacity = on ? 0.95 : dark ? 0.3 : 0.5;
+      b.orbitMat.opacity = on ? 1 : showEcliptic ? (dark ? 0.85 : 0.9) : dark ? 0.3 : 0.5;
     }
-    grid.visible = showOrbits;
-    rim.visible = showOrbits;
+    grid.visible = showOrbits && !showEcliptic;
+    rim.visible = showOrbits && !showEcliptic;
+    eclipticGroup.visible = showEcliptic;
+    for (const b of bodies.values()) {
+      b.drop.visible = showEcliptic && showOrbits && b.p.id !== 'earth';
+      b.dropMat.opacity = b.p.id === focusId ? 1 : 0.6;
+    }
+    const baryOn = showBary;
+    baryGroup.visible = baryOn; sunPath.visible = baryOn; joinLine.visible = baryOn;
   }
 
   // ---------------------------------------------------------------- camera & controls
@@ -643,19 +1009,21 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     if (inset.px || offY) cam.setViewOffset(w, h, inset.px, offY, w, h);
     else cam.clearViewOffset();
   }
+  // world position of the Sun centre (current frame layout)
+  function sunWorld() { return sunFrame.getWorldPosition(V()); }
+  function inGalaxy() { return frameMode === 'galaxy'; }
+
   function fitDistance(view, R) {
     probe.fov = camera.fov; probe.aspect = camera.aspect; probe.near = 0.1; probe.far = 6000;
     applyViewOffset(probe);
     probe.updateProjectionMatrix();
     const dir = V(Math.cos(view.pitch) * Math.sin(view.yaw), Math.sin(view.pitch), Math.cos(view.pitch) * Math.cos(view.yaw));
-    const pts = [];
-    for (let i = 0; i < 24; i += 1) pts.push(V(R * Math.cos((i / 24) * Math.PI * 2), 0, R * Math.sin((i / 24) * Math.PI * 2)));
-    pts.push(V(0, SUN_VIEW_RADIUS * 2, 0), V(0, -SUN_VIEW_RADIUS * 2, 0));
+    const pts = fitPoints(view, R);
     const W = innerWidth; const H = innerHeight;
     const lim = { l: 12 - inset.px * 0, r: W - 12, t: inset.top + 8, b: H - inset.bottom - 8 };
     const ok = (d) => {
       probe.position.copy(dir).multiplyScalar(d);
-      probe.lookAt(0, 0, 0);
+      probe.lookAt(fitCenter);
       probe.updateMatrixWorld();
       for (const p of pts) {
         const s = p.clone().project(probe);
@@ -670,6 +1038,37 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     return hi;
   }
   const fitR = (v = VIEWS.overview) => orbitRadius(v.fit) + (v.fit > 20 ? 4 : 10);
+  const fitCenter = V();
+  // points that must stay on screen for a preset view
+  function fitPoints(view, R) {
+    const pts = [];
+    if (inGalaxy()) {
+      const c = sunWorld();
+      fitCenter.copy(c);
+      const back = TRAIL_DAYS * GALAXY_UNITS_PER_DAY * (view.k ?? 1) * 0.92;
+      const e = GAL_TILT;
+      // helix envelope: the trail box behind the Sun, plus the tilted orbit disc of Neptune
+      for (const dx of [30, -back * 0.5, -back]) {
+        for (const sy of [-1, 1]) for (const sz of [-1, 1]) pts.push(V(c.x + dx, c.y + sy * 62, c.z + sz * 95));
+      }
+      pts.push(V(c.x + 120, c.y + 10, c.z), V(c.x + 120, c.y - 10, c.z));
+      void e;
+      return pts;
+    }
+    fitCenter.set(0, 0, 0);
+    if (view === VIEWS.sun) {
+      for (let i = 0; i < 16; i += 1) pts.push(V(17 * Math.cos(i / 16 * Math.PI * 2), 0, 17 * Math.sin(i / 16 * Math.PI * 2)));
+      pts.push(V(0, 17, 0), V(0, -17, 0));
+      return pts;
+    }
+    for (let i = 0; i < 24; i += 1) pts.push(V(R * Math.cos((i / 24) * Math.PI * 2), 0, R * Math.sin((i / 24) * Math.PI * 2)));
+    pts.push(V(0, SUN_VIEW_RADIUS * 2, 0), V(0, -SUN_VIEW_RADIUS * 2, 0));
+    if (view === VIEWS.side) {
+      // include heights of the inclined orbits so the tilt is fully visible
+      for (const b of bodies.values()) for (const q of orbitEllipsePoints(b.p.id, tiltScale, 24)) pts.push(V(q.x, q.y, q.z));
+    }
+    return pts;
+  }
   function sphericalOf(target) {
     const off = camera.position.clone().sub(target);
     const r = off.length();
@@ -677,12 +1076,18 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   }
   function setView(name) {
     viewName = VIEWS[name] ? name : 'overview';
-    const v = VIEWS[viewName];
     focusId = null;
     refreshOrbits();
-    const d = fitDistance(v, fitR(v));
-    startGoal({ target: () => V(0, 0, 0), yaw: v.yaw, pitch: v.pitch, r: d });
     controls.minDistance = 3;
+    if (inGalaxy()) {
+      const g = GALAXY_VIEWS[viewName] || GALAXY_VIEWS.helix;
+      const d = fitDistance(g, 0) ;
+      startGoal({ target: () => sunWorld(), yaw: g.yaw, pitch: g.pitch, r: d, followSun: true });
+      return;
+    }
+    const v = VIEWS[viewName];
+    const d = fitDistance(v, fitR(v));
+    startGoal({ target: () => (viewName === 'sun' ? sunWorld() : V(0, 0, 0)), yaw: v.yaw, pitch: v.pitch, r: d });
   }
   function focusDistance(id) {
     const b = bodies.get(id);
@@ -695,7 +1100,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     if (id === 'sun') {
       focusId = null;
       refreshOrbits();
-      startGoal({ target: () => V(0, 0, 0), yaw: sphericalOf(controls.target).yaw, pitch: 18 * DEG, r: SUN_VIEW_RADIUS * 7.5 });
+      startGoal({ target: () => sunWorld(), yaw: sphericalOf(controls.target).yaw, pitch: 18 * DEG, r: SUN_VIEW_RADIUS * (showBary ? 9.5 : 7.5) });
       return;
     }
     if (!bodies.has(id)) return;
@@ -710,7 +1115,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     startGoal({ target: () => b.holder.position.clone(), yaw: Number.isFinite(sp.yaw) ? yaw : yaw, pitch: 22 * DEG, r: focusDistance(id) });
     controls.minDistance = Math.max(1, b.to * 1.6);
   }
-  function startGoal({ target, yaw, pitch, r }) {
+  function startGoal({ target, yaw, pitch, r, followSun = false }) {
     const from = sphericalOf(controls.target);
     let dyaw = yaw - from.yaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
@@ -810,6 +1215,17 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     };
     for (const b of bodies.values()) project(b.label, b.holder, b.radius * (b.extra.ring ? 1.25 : 1.15) + 0.3, b.p.id, 8 - PLANETS.indexOf(b.p) * 0 + (b.p.diameterKm < 20000 ? 1 : 0));
     project(sunLabel, sunMesh, SUN_VIEW_RADIUS * 1.25, 'sun', 2);
+    const camDist = camera.position.distanceTo(sunWorld());
+    const nearSun = camDist < 150;
+    if (showBary && nearSun) {
+      project(baryLabel, baryGroup, 2.2, 'bary', 0.5);
+      baryDistLabel.textContent = typeof labelTexts.baryDist === 'function' ? labelTexts.baryDist(barycenterFromSunAU(days, tiltScale).rSun) : '';
+      project(baryDistLabel, sunMesh, -SUN_VIEW_RADIUS * 1.35, 'barydist', 0.6);
+    } else { baryLabel.style.visibility = 'hidden'; baryDistLabel.style.visibility = 'hidden'; }
+    if (frameBlend > 0.6) {
+      project(travelLabel, travelAnchor, 0, 'travel', 0.4);
+      project(galPlaneLabel, galPlaneAnchor, 0, 'galplane', 3);
+    } else { travelLabel.style.visibility = 'hidden'; galPlaneLabel.style.visibility = 'hidden'; }
     items.sort((a, b) => a.prio - b.prio);
     const placed = [];
     if (focusId) {
@@ -853,6 +1269,28 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     wake();
   }
 
+  // ---------------------------------------------------------------- frame layout (heliocentric ↔ galactic travel)
+  const smoothstep = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  function applyFrameLayout() {
+    const b = smoothstep(frameBlend);
+    baryFrame.rotation.z = GAL_TILT * b;
+    baryFrame.position.set(galaxyTravel(days, days0) * b, 0, 0);
+    starGroup.position.x = galaxyTravel(days, days0) * b;
+    helioRoot.visible = true;
+  }
+  function setFrameMode(mode, { instant = false } = {}) {
+    if (mode !== 'helio' && mode !== 'galaxy') return;
+    if (mode === frameMode && !frameTween) return;
+    frameMode = mode;
+    const to = mode === 'galaxy' ? 1 : 0;
+    if (instant || reduced || softwareGL) { frameBlend = to; frameTween = null; }
+    else frameTween = { from: frameBlend, to, t: 0 };
+    applyFrameLayout();
+    placeBodies();
+    refreshOrbits();
+    wake();
+  }
+
   // ---------------------------------------------------------------- loop
   let lastActive = performance.now();
   function wake() { lastActive = performance.now(); }
@@ -879,6 +1317,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
 
   function loop(now) {
     requestAnimationFrame(loop);
+    if (document.hidden) { last = now; return; } // hidden tab: pause simulation and rendering
     const rawDt = Math.max(0, (now - last) / 1000);
     last = now;
     frames += 1;
@@ -897,7 +1336,10 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
         b.spin.rotation.y = b.spinAngle;
         if (b.extra.clouds) b.extra.clouds.rotation.y = b.spinAngle * 1.08;
       }
-      sunMesh.rotation.y += dt * 0.05 * (speed / 2);
+      // Sun rotates once in ~25 days (shown a little faster so children can see it); never stops relative to planet spin
+      sunMesh.rotation.y += dt * 0.22 * [0, 0.6, 1, 1.6][speed];
+      sunShell.rotation.y -= dt * 0.05 * [0, 0.6, 1, 1.6][speed];
+      sunShell.rotation.x += dt * 0.013;
       tickAcc += rawDt;
       if (tickAcc > 0.2) { tickAcc = 0; onTick?.(days); }
     }
@@ -911,14 +1353,27 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
       }
       active = true;
     }
-    // follow the focused planet
+    // frame transition (heliocentric ↔ galactic)
+    if (frameTween) {
+      frameTween.t = Math.min(1, frameTween.t + rawDt / 1.8);
+      frameBlend = frameTween.from + (frameTween.to - frameTween.from) * frameTween.t;
+      if (frameTween.t >= 1) frameTween = null;
+      applyFrameLayout();
+      placeBodies();
+      active = true;
+    } else if (frameBlend > 0 && running) {
+      applyFrameLayout();
+    }
+    // follow the focused planet, or the travelling Sun in the galactic view
     const fb = focusId ? bodies.get(focusId) : null;
-    if (fb && !goal) {
-      const delta = fb.holder.position.clone().sub(prevFocusPos);
+    const followObj = fb ? fb.holder : frameBlend > 0 ? sunFrame : null;
+    if (followObj && !goal) {
+      const delta = followObj.getWorldPosition(V()).sub(prevFocusPos);
       if (delta.lengthSq() > 0) { camera.position.add(delta); controls.target.add(delta); }
     }
     if (stepGoal(rawDt)) active = true;
-    if (fb) prevFocusPos.copy(fb.holder.position);
+    if (followObj) prevFocusPos.copy(followObj.getWorldPosition(V()));
+    else prevFocusPos.copy(sunFrame.getWorldPosition(V()));
     controls.update();
     const settled = controls.target.distanceTo(lastT) < 1e-4 && camera.position.distanceTo(lastC) < 1e-4;
     lastT.copy(controls.target); lastC.copy(camera.position);
@@ -945,7 +1400,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
   return {
     setSpeed(i) { speed = i; wake(); },
     getDays: () => days,
-    setDays(d) { days = d; placeBodies(); onTick?.(days); wake(); },
+    setDays(d) { days = d; if (!days0Set) { days0 = d; days0Set = true; } placeBodies(); applyFrameLayout(); onTick?.(days); wake(); },
     setScale(mode) {
       if (mode !== 'view' && mode !== 'true') return;
       scaleMode.mode = mode;
@@ -960,6 +1415,33 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
       wake();
     },
     setOrbits(v) { showOrbits = Boolean(v); refreshOrbits(); wake(); },
+    setTiltScale(k) {
+      const n = Number(k) === 3 ? 3 : 1;
+      if (n === tiltScale) return;
+      tiltScale = n;
+      rebuildOrbits();
+      placeBodies();
+      wake();
+    },
+    get tiltScale() { return tiltScale; },
+    setEcliptic(v) { showEcliptic = Boolean(v); refreshOrbits(); wake(); },
+    get ecliptic() { return showEcliptic; },
+    setBarycenter(v) { showBary = Boolean(v); refreshOrbits(); placeLabels(); wake(); },
+    get barycenter() { return showBary; },
+    setFrame: setFrameMode,
+    get frame() { return frameMode; },
+    get frameBlend() { return frameBlend; },
+    setNoteText(map) {
+      labelTexts = { ...labelTexts, ...map };
+      baryLabel.textContent = labelTexts.bary ?? '';
+      travelLabel.textContent = labelTexts.travel ?? '';
+      galPlaneLabel.textContent = labelTexts.galplane ?? '';
+      wake();
+    },
+    sunBaryDistance: () => barycenterFromSunAU(days, tiltScale).rSun,
+    planetHeightAU: (id) => planetHelio(id, days, tiltScale).heightAU,
+    softwareGL: () => softwareGL,
+    sunWorldX: () => sunWorld().x,
     setLabels(v) { showLabels = Boolean(v); wake(); placeLabels(); },
     setLabelText(map) {
       for (const b of bodies.values()) b.label.textContent = map[b.p.id] ?? b.p.id;
@@ -970,7 +1452,7 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
     focus,
     // camera snapshot for the guided demo (restore the exact pre-demo framing)
     getCamera() {
-      return { position: camera.position.toArray(), target: controls.target.toArray(), focusId, viewName, minDistance: controls.minDistance };
+      return { position: camera.position.toArray(), target: controls.target.toArray(), focusId, viewName, minDistance: controls.minDistance, sun: sunWorld().toArray() };
     },
     setCamera(snap) {
       if (!snap) return;
@@ -980,7 +1462,12 @@ export function createSolarScene({ canvas, labelsEl, onPick, onFirstInteract, on
       controls.minDistance = snap.minDistance ?? 3;
       camera.position.fromArray(snap.position);
       controls.target.fromArray(snap.target);
-      if (focusId) prevFocusPos.copy(bodies.get(focusId).holder.position);
+      if (snap.sun) {
+        // the Sun may have travelled since the snapshot: shift by its displacement
+        const d = sunWorld().sub(V().fromArray(snap.sun));
+        camera.position.add(d); controls.target.add(d);
+      }
+      prevFocusPos.copy((focusId ? bodies.get(focusId).holder : sunFrame).getWorldPosition(V()));
       refreshOrbits();
       controls.update();
       wake();

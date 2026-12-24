@@ -12,7 +12,7 @@
     STORY: Spin the system, fly to any planet, read its archive, switch to true sizes, speed up time, fill the explorer notebook.
     FIRST VIEWPORT: Full-bleed 3D system; HUD chips (date / speed / focus); one coach line; collapsible glass control rail.
   -->
-  <link rel="stylesheet" href="style.css?v=c4ec7a46" />
+  <link rel="stylesheet" href="style.css?v=2901a6b0" />
   <script>
     (() => {
       try {
@@ -56,7 +56,13 @@
     <div class="hud__chip"><span class="hud__label" data-t="hudDate">日期</span><b id="dateVal">—</b></div>
     <div class="hud__chip"><span class="hud__label" data-t="hudSpeed">时间流速</span><b id="speedHud">—</b></div>
     <div class="hud__chip hud__chip--focus"><span class="hud__label" data-t="hudFocus">正在看</span><b id="focusVal">—</b></div>
+    <div class="hud__chip hud__chip--incl"><span class="hud__label" data-t="hudIncl">轨道倾角</span><b id="inclVal">—</b></div>
   </section>
+
+  <div class="modes" id="modes" role="group" aria-label="reference frame">
+    <button class="mode" type="button" data-frame="helio" aria-pressed="true">☀️ <span data-t="frameHelio">日心视图</span></button>
+    <button class="mode mode--galaxy" type="button" data-frame="galaxy" aria-pressed="false">🌌 <span data-t="frameGalaxy">银河前进 · 螺旋</span></button>
+  </div>
 
   <p class="coach" id="coach" role="status" aria-live="polite" data-t="tip0">点一颗行星飞过去，或拖动转一转太阳系</p>
 
@@ -91,6 +97,19 @@
           <button class="seg" type="button" data-scale="true" aria-pressed="false">⚖️ <span data-t="scaleTrue">真实大小</span></button>
         </div>
         <p class="panel__note" id="scaleNote">—</p>
+      </section>
+
+      <section class="panel__group" id="motionGroup">
+        <p class="panel__label"><span>🪐 <span data-t="labMotion">立体轨道与运动</span></span></p>
+        <div class="segrow" role="group" aria-label="inclination scale">
+          <button class="seg" type="button" data-tilt="1" aria-pressed="true"><span data-t="tiltReal">真实倾角 1×</span></button>
+          <button class="seg" type="button" data-tilt="3" aria-pressed="false"><span data-t="tiltBig">立体放大 3×</span></button>
+        </div>
+        <div class="segrow">
+          <button class="seg" type="button" id="eclipticBtn" aria-pressed="false">🟦 <span data-t="eclipticPlane">黄道参考面</span></button>
+          <button class="seg" type="button" id="baryBtn" aria-pressed="false">🎯 <span data-t="barycenter">太阳系质心</span></button>
+        </div>
+        <p class="panel__note" id="motionNote">—</p>
       </section>
 
       <section class="panel__group">
@@ -154,11 +173,13 @@
   <nav class="views" aria-label="camera">
     <button class="pill pill--view" type="button" data-view="overview" aria-pressed="true"><b aria-hidden="true">🌌</b><span data-t="viewOverview">全景斜视</span></button>
     <button class="pill pill--view" type="button" data-view="top" aria-pressed="false"><b aria-hidden="true">🦅</b><span data-t="viewTop">俯瞰轨道</span></button>
-    <button class="pill pill--view" type="button" data-view="side" aria-pressed="false"><b aria-hidden="true">🪢</b><span data-t="viewSide">黄道侧视</span></button>
+    <button class="pill pill--view" type="button" data-view="side" aria-pressed="false"><b aria-hidden="true">🪢</b><span data-t="viewSide">侧视倾角</span></button>
+    <button class="pill pill--view" type="button" data-view="helix" aria-pressed="false"><b aria-hidden="true">🌀</b><span data-t="viewHelix">银河螺旋</span></button>
+    <button class="pill pill--view" type="button" data-view="sun" aria-pressed="false"><b aria-hidden="true">🔆</b><span data-t="viewSun">太阳近景</span></button>
   </nav>
 
   <p class="foot-tip" id="footTip" data-t="footTip">拖动转视角 · 滚轮缩放 · 点行星飞过去</p>
 
-  <script type="module" src="main.js?v=a20a78f7"></script>
+  <script type="module" src="main.js?v=f977ba2f"></script>
 </body>
 </html>

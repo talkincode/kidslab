@@ -233,7 +233,136 @@ test('记录本恢复：坏数据容错', () => {
 });
 
 test('设置恢复：默认值与非法值回退', () => {
-  assert.deepEqual(restoreSettings(null), { speed: DEFAULT_SPEED, scale: 'view', orbits: true, labels: true });
-  assert.deepEqual(restoreSettings({ speed: 9, scale: 'huge', orbits: false, labels: 0 }), { speed: 3, scale: 'view', orbits: false, labels: true });
-  assert.deepEqual(restoreSettings({ speed: 0, scale: 'true' }), { speed: 0, scale: 'true', orbits: true, labels: true });
+  assert.deepEqual(restoreSettings(null), { speed: DEFAULT_SPEED, scale: 'view', orbits: true, labels: true, frame: 'helio', tilt: 1, ecliptic: false, bary: false });
+  assert.deepEqual(restoreSettings({ speed: 9, scale: 'huge', orbits: false, labels: 0 }), { speed: 3, scale: 'view', orbits: false, labels: true, frame: 'helio', tilt: 1, ecliptic: false, bary: false });
+  assert.deepEqual(restoreSettings({ speed: 0, scale: 'true' }), { speed: 0, scale: 'true', orbits: true, labels: true, frame: 'helio', tilt: 1, ecliptic: false, bary: false });
+  assert.deepEqual(restoreSettings({ frame: 'galaxy', tilt: 3, ecliptic: true, bary: true }), { speed: DEFAULT_SPEED, scale: 'view', orbits: true, labels: true, frame: 'galaxy', tilt: 3, ecliptic: true, bary: true });
+  assert.equal(restoreSettings({ frame: 'warp', tilt: 7 }).frame, 'helio');
+  assert.equal(restoreSettings({ frame: 'warp', tilt: 7 }).tilt, 1);
+});
+
+// ------------------------------------------------------------ orbital inclination, eccentricity, barycenter, galactic helices
+import {
+  GALACTIC_TILT_DEG,
+  GALAXY_UNITS_PER_DAY,
+  ORBIT_ELEMENTS,
+  SUN_RADIUS_AU,
+  barycenterFromSunAU,
+  elementsOf,
+  galaxyTravel,
+  helioEclipticAU,
+  maxEclipticHeightAU,
+  orbitEllipsePoints,
+  planetGalaxyPosition,
+  planetHelio,
+  solveKepler,
+  sunGalaxyPosition,
+  sunWobbleScene,
+  tiltToGalactic,
+} from '../../src/solar-explorer/model.mjs';
+
+test('轨道根数：JPL 倾角、升交点黄经与偏心率', () => {
+  const want = { mercury: 7.005, venus: 3.395, earth: 0, mars: 1.850, jupiter: 1.304, saturn: 2.486, uranus: 0.773, neptune: 1.770 };
+  for (const [id, inc] of Object.entries(want)) close(elementsOf(id).inc, inc, 0.001, id);
+  close(elementsOf('mercury').node, 48.331, 0.001);
+  close(elementsOf('mercury').ecc, 0.2056, 0.0001);
+  assert.equal(elementsOf('pluto'), null);
+  assert.ok(Object.isFrozen(ORBIT_ELEMENTS));
+});
+
+test('开普勒方程：E − e·sin E = M', () => {
+  for (const e of [0, 0.0167, 0.2056]) {
+    for (let M = -3; M <= 3; M += 0.37) close(solveKepler(M, e) - e * Math.sin(solveKepler(M, e)), M, 1e-10);
+  }
+});
+
+test('倾角：行星离黄道面的最大高度 ≈ a·sin I，地球恒为 0', () => {
+  for (const p of PLANETS) {
+    const el = elementsOf(p.id);
+    const h = maxEclipticHeightAU(p.id, 1);
+    if (p.id === 'earth') { assert.equal(h, 0); continue; }
+    const expect = p.a * Math.sin((el.inc * Math.PI) / 180);
+    // the farthest point from the Sun is a(1+e), so the peak height lies between a(1−e)·sin I and a(1+e)·sin I
+    assert.ok(h <= expect * (1 + el.ecc) + 1e-9 && h >= expect * (1 - el.ecc) - 1e-9, p.id + ' ' + h + ' vs ' + expect);
+  }
+  // 3× teaching boost raises heights, never changes the in-plane radius ordering
+  assert.ok(maxEclipticHeightAU('mercury', 3) > 2.8 * maxEclipticHeightAU('mercury', 1));
+  // Mercury is the most inclined planet
+  const incs = PLANETS.map((p) => elementsOf(p.id).inc);
+  assert.equal(Math.max(...incs), elementsOf('mercury').inc);
+});
+
+test('日心距在近日点 a(1−e) 与远日点 a(1+e) 之间，且回到一个周期后位置复原', () => {
+  for (const p of PLANETS) {
+    let mn = Infinity; let mx = 0;
+    const T = keplerPeriodDays(p.a);
+    for (let i = 0; i < 400; i += 1) {
+      const r = helioEclipticAU(p.id, (i / 400) * T).r;
+      mn = Math.min(mn, r); mx = Math.max(mx, r);
+    }
+    assert.ok(mn >= p.a * (1 - elementsOf(p.id).ecc) - 1e-6 && mn <= p.a * (1 - elementsOf(p.id).ecc) + 2e-3, p.id);
+    assert.ok(mx <= p.a * (1 + elementsOf(p.id).ecc) + 1e-6 && mx >= p.a * (1 + elementsOf(p.id).ecc) - 2e-3, p.id);
+    const a = helioEclipticAU(p.id, 123);
+    const b = helioEclipticAU(p.id, 123 + T);
+    close(a.x, b.x, 1e-6); close(a.y, b.y, 1e-6); close(a.z, b.z, 1e-6);
+  }
+  assert.throws(() => helioEclipticAU('pluto', 0), RangeError);
+  assert.throws(() => helioEclipticAU('mars', NaN), RangeError);
+});
+
+test('场景坐标：行星位于自己的椭圆轨道上，黄道面上方为 +y', () => {
+  for (const p of PLANETS) {
+    const pts = orbitEllipsePoints(p.id, 1, 720);
+    assert.equal(pts.length, 720);
+    const q = planetHelio(p.id, 4321, 1);
+    const best = Math.min(...pts.map((o) => Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z)));
+    assert.ok(best < orbitRadius(p.a) * 0.01, p.id + ' off orbit by ' + best);
+  }
+  const m = planetHelio('mercury', 0, 1);
+  close(m.y, m.heightAU * (orbitRadius(0.38710) / 0.38710), 1e-9);
+});
+
+test('太阳系质心：离太阳约 0.01–2.2 个太阳半径，主要由木星和土星决定', () => {
+  let mn = Infinity; let mx = 0;
+  for (let d = 0; d < 365.25 * 40; d += 20) {
+    const b = barycenterFromSunAU(d);
+    mn = Math.min(mn, b.rSun); mx = Math.max(mx, b.rSun);
+  }
+  assert.ok(mn < 0.3, 'min ' + mn);
+  assert.ok(mx > 1.0 && mx < 2.3, 'max ' + mx);
+  // the Sun centre is on the opposite side of the barycenter
+  const b = barycenterFromSunAU(500);
+  const w = sunWobbleScene(500);
+  assert.ok(b.x * -w.x >= 0);
+  close(Math.hypot(w.x, w.y, w.z) / (SUN_VIEW_RADIUS), b.rSun, 1e-9);
+  assert.ok(SUN_RADIUS_AU > 0.0046 && SUN_RADIUS_AU < 0.0047);
+});
+
+test('银河前进：太阳沿 +x 匀速前进，行星到太阳的距离保持不变，轨迹是螺旋', () => {
+  assert.equal(GALACTIC_TILT_DEG, 60);
+  close(galaxyTravel(100, 0), 100 * GALAXY_UNITS_PER_DAY, 1e-12);
+  const s0 = sunGalaxyPosition(0, 0, 1, false);
+  const s1 = sunGalaxyPosition(1000, 0, 1, false);
+  close(s1.x - s0.x, 1000 * GALAXY_UNITS_PER_DAY, 1e-9);
+  close(s1.y, 0, 1e-12);
+  for (const d of [0, 300, 900]) {
+    const sp = sunGalaxyPosition(d, 0, 1, true);
+    const pp = planetGalaxyPosition('earth', d, 0, 1, true);
+    const h = planetHelio('earth', d, 1);
+    close(Math.hypot(pp.x - sp.x, pp.y - sp.y, pp.z - sp.z), Math.hypot(h.x, h.y, h.z), 1e-6);
+  }
+  // tilt: the ecliptic normal (+y) tips toward −x by 60°, so the flight path meets the ecliptic at 60°
+  const n = tiltToGalactic({ x: 0, y: 1, z: 0 });
+  close(n.x, -Math.sin(Math.PI / 3), 1e-12);
+  close(n.y, Math.cos(Math.PI / 3), 1e-12);
+  // a planet returns to the same offset from the Sun after one period, but is displaced forward
+  const T = keplerPeriodDays(planetById('earth').a);
+  const a = planetGalaxyPosition('earth', 50, 0, 1, false);
+  const b = planetGalaxyPosition('earth', 50 + T, 0, 1, false);
+  const sa = sunGalaxyPosition(50, 0, 1, false);
+  const sb = sunGalaxyPosition(50 + T, 0, 1, false);
+  close(a.x - sa.x, b.x - sb.x, 1e-6);
+  close(a.y - sa.y, b.y - sb.y, 1e-6);
+  assert.ok(sb.x - sa.x > 100);
+  assert.throws(() => planetGalaxyPosition('pluto', 0, 0), RangeError);
 });
