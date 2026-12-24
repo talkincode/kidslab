@@ -54,6 +54,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'carry-factory',
   'sudoku-zoo',
   'square-root-lab',
+  'grid-tower',
 ]);
 
 async function storedValue(page, key) {
