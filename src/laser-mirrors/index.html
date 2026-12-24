@@ -1,96 +1,226 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>激光镜屋 · KidsLab</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="3D 光学实验台版激光镜屋：摆放与旋转镀银平面镜，观察法线虚线与入射角=反射角扇面，闯过 6 间光学镜屋或在自由沙盒中探索任意角度激光反射。" />
+  <meta name="color-scheme" content="dark light" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme') || 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🔦</span> <span data-t="title">激光镜屋</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--icon" id="langBtn" type="button">EN</button>
+  <div id="scene" class="scene-stage" aria-label="3D 光学激光实验台"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧实验台按钮切换关卡、检验光路与学习反射定律。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🔦 <span data-t="title">激光镜屋</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">🧰 <span data-t="controls">实验台</span></button>
     </div>
   </header>
 
-  <main class="course">
-    <section class="mission card">
-      <div class="room-mark" aria-hidden="true"><span>R</span><b id="roomNumber">01</b></div>
-      <div class="mission__copy">
-        <p id="roomKicker">入门廊 · 单镜转向</p>
-        <h2 id="roomTitle">一面镜子，第一次转弯</h2>
-        <p id="roomText">先想好路线，再把斜镜放进格子。通电后才能看见光。</p>
+  <section class="hud" aria-label="实时光学读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudRoom">当前场景</span>
+      <strong class="hud__val" id="hudRoom">L-01</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudMirrors">镜子 / 水晶</span>
+      <strong class="hud__val" id="hudMirrors">0/1 · 0/1</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudLaw">反射定律</span>
+      <strong class="hud__val" id="hudAngle">θᵢ = θᵣ</strong>
+    </div>
+  </section>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">点击光学实验台上的网格放置镀银平面镜 ✨</span>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
       </div>
-      <nav class="room-nav" id="roomNav" aria-label="镜屋房间"></nav>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">×</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">欢迎来到 3D 激光镜屋！</h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="demoWhat">这是什么</span>
+      <p class="demo-card__text" id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--play" data-t="demoPlay">怎么玩</span>
+      <p class="demo-card__text" id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="demo-nav" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-hint" id="demoHint" data-t="demoAuto">自动播放中 · 点击画面可接管</span>
+      <button class="demo-nav demo-nav--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="viewbar" id="viewBar" aria-label="3D 视角预设">
+    <button class="view-pill is-active" type="button" data-view="iso" data-t="viewIso">📐 经典斜视</button>
+    <button class="view-pill" type="button" data-view="top" data-t="viewTop">🛰 俯视光路</button>
+    <button class="view-pill" type="button" data-view="close" data-t="viewClose">🔍 镜面特写</button>
+    <button class="view-pill" type="button" data-view="low" data-t="viewLow">✨ 光束漫游</button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="光学实验台控制台">
+    <section class="panel__section">
+      <div class="mode-switch" role="tablist" aria-label="实验模式">
+        <button class="mode-btn is-active" id="modePuzzleBtn" type="button" role="tab" aria-selected="true" data-mode="puzzle">🧩 <span data-t="modePuzzle">镜屋关卡</span></button>
+        <button class="mode-btn" id="modeSandboxBtn" type="button" role="tab" aria-selected="false" data-mode="sandbox">🔬 <span data-t="modeSandbox">自由沙盒</span></button>
+      </div>
     </section>
 
-    <section class="workspace">
-      <section class="stage card">
-        <div class="stage__hud">
-          <p class="status" id="status" role="status" aria-live="polite">选一面斜镜，再点格子摆放。</p>
-          <span class="mirror-count"><span data-t="mirrors">镜子</span> <b id="placedCount">0</b>/<b id="mirrorLimit">1</b></span>
+    <div id="puzzleSections">
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" id="roomKicker">入门廊 · 单镜转向</span>
+          <strong class="badge" id="roomCode">L-01</strong>
         </div>
-        <div class="board-shell">
-          <canvas id="laserCanvas" aria-hidden="true"></canvas>
-          <div class="grid-board" id="gridBoard" role="grid" aria-label="镜子摆放网格"></div>
-          <div class="power-glow" id="powerGlow" aria-hidden="true"></div>
+        <div class="room-nav" id="roomNav" role="group" aria-label="选择关卡"></div>
+        <p class="room-desc" id="roomDesc">点击格子放置 45° 镀银斜镜，让激光准确折向水晶。</p>
+      </section>
+
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" data-t="toolRack">🪞 镀银平面镜</span>
+          <strong class="section-val" id="mirrorQuota">0 / 1</strong>
+        </div>
+        <div class="tool-grid" role="group" aria-label="选择镜面方向">
+          <button class="tool-btn is-active" type="button" data-tool="slash" aria-pressed="true">
+            <span class="tool-sym">╱</span>
+            <span data-t="slashMirror">右斜镜 (135°)</span>
+          </button>
+          <button class="tool-btn" type="button" data-tool="backslash" aria-pressed="false">
+            <span class="tool-sym">╲</span>
+            <span data-t="backslashMirror">左斜镜 (45°)</span>
+          </button>
+        </div>
+        <p class="mini-note" data-t="gridTip">点空格放镜 · 点已有镜旋转 90° · 再次点击可收回</p>
+      </section>
+
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" data-t="actionTitle">⚡ 发射与光学显示</span>
+        </div>
+        <div class="toggle-row">
+          <button class="chip-toggle is-active" id="liveBeamToggle" type="button" aria-pressed="true">✨ <span data-t="liveBeam">实时光束</span></button>
+          <button class="chip-toggle is-active" id="angleToggle" type="button" aria-pressed="true">📐 <span data-t="showAngles">法线与角度</span></button>
+        </div>
+        <div class="btn-grid">
+          <button class="ctrl-btn ctrl-btn--power" id="fireBtn" type="button">⚡ <span data-t="fire">发射激光</span></button>
+          <button class="ctrl-btn" id="hintBtn" type="button">💡 <span data-t="hint">轻提示</span></button>
+          <button class="ctrl-btn" id="clearBtn" type="button">↺ <span data-t="clear">收回镜子</span></button>
+          <button class="ctrl-btn ctrl-btn--next" id="nextRoomBtn" type="button" hidden><span data-t="nextRoom">下一间</span> →</button>
         </div>
       </section>
 
-      <aside class="console card">
-        <div class="console__head">
-          <div>
-            <p data-t="mirrorRack">MIRROR RACK / 镜架</p>
-            <strong id="roomGoal">点亮 1 颗水晶</strong>
-          </div>
-          <span class="room-code" id="roomCode">L-01</span>
+      <section class="panel__section">
+        <div class="lesson-box">
+          <span class="lesson-icon" aria-hidden="true">↗</span>
+          <p id="lessonText">入射角 θᵢ 永远等于反射角 θᵣ；45° 斜镜让水平光精确转折 90°。</p>
         </div>
+      </section>
+    </div>
 
-        <div class="tool-rack" role="group" aria-label="镜子工具">
-          <button class="mirror-tool selected" type="button" data-tool="slash" aria-pressed="true">
-            <span aria-hidden="true">╱</span><b data-t="slashMirror">右斜镜</b>
-          </button>
-          <button class="mirror-tool" type="button" data-tool="backslash" aria-pressed="false">
-            <span aria-hidden="true">╲</span><b data-t="backslashMirror">左斜镜</b>
-          </button>
+    <div id="sandboxSections" hidden>
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" data-t="wavelengthTitle">🌈 激光波长</span>
+          <strong class="section-val" id="wavelengthLabel">488nm 青色</strong>
         </div>
+        <div class="wave-chips" id="waveChips" role="group" aria-label="选择激光波长"></div>
+      </section>
 
-        <div class="legend" id="legend">
-          <span><i class="legend__source"></i><b data-t="source">发射器</b></span>
-          <span><i class="legend__crystal"></i><b data-t="crystal">水晶</b></span>
-          <span><i class="legend__fixed"></i><b data-t="fixed">固定装置</b></span>
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" data-t="sandboxToolTitle">🧰 沙盒器件（点击实验台放置）</span>
         </div>
+        <div class="sb-tool-grid" id="sbToolGrid" role="group" aria-label="沙盒器件">
+          <button class="tool-btn is-active" type="button" data-sb-tool="mirror">🪞 <span data-t="sbMirror">平面镜</span></button>
+          <button class="tool-btn" type="button" data-sb-tool="splitter">💎 <span data-t="sbSplitter">分光镜</span></button>
+          <button class="tool-btn" type="button" data-sb-tool="target">✨ <span data-t="sbCrystal">水晶靶</span></button>
+          <button class="tool-btn" type="button" data-sb-tool="erase">🗑 <span data-t="sbErase">移除</span></button>
+        </div>
+      </section>
 
-        <div class="lesson" id="lesson">
-          <span aria-hidden="true">↗</span>
-          <p id="lessonText">45° 斜镜会让横向光转成竖向光。</p>
+      <section class="panel__section">
+        <div class="section-head">
+          <span class="section-title" data-t="angleSliderTitle">🎚 选中镜面角度</span>
+          <strong class="section-val" id="sandboxAngleVal">120°</strong>
         </div>
+        <input class="angle-slider" id="sandboxAngleSlider" type="range" min="0" max="175" step="5" value="120" aria-label="镜面角度" />
+        <div class="angle-step-row">
+          <button class="chip-btn" id="angleMinus15" type="button">-15°</button>
+          <button class="chip-btn" id="angleMinus5" type="button">-5°</button>
+          <button class="chip-btn" id="anglePlus5" type="button">+5°</button>
+          <button class="chip-btn" id="anglePlus15" type="button">+15°</button>
+        </div>
+        <div class="toggle-row" style="margin-top:8px;">
+          <button class="chip-toggle is-active" id="sbAngleToggle" type="button" aria-pressed="true">📐 <span data-t="showAngles">法线与角度</span></button>
+          <button class="chip-toggle" id="sbResetBtn" type="button">↺ <span data-t="sbReset">重置沙盒</span></button>
+        </div>
+      </section>
 
-        <div class="actions">
-          <button class="btn btn--ghost" id="clearBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="clear">收回镜子</span></button>
-          <button class="btn btn--ghost" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-          <button class="btn btn--power" id="powerBtn" type="button"><span aria-hidden="true">⚡</span> <span data-t="power">通电看光路</span></button>
-          <button class="btn btn--next" id="nextBtn" type="button" hidden><span data-t="next">下一间</span> <span aria-hidden="true">→</span></button>
+      <section class="panel__section">
+        <div class="lesson-box">
+          <span class="lesson-icon" aria-hidden="true">📐</span>
+          <p id="sbLawSummary">拖动滑块旋转平面镜，观察蓝色法线两侧：无论镜面转到什么角度，入射角 θᵢ 始终等于反射角 θᵣ！</p>
         </div>
-      </aside>
+      </section>
+    </div>
+
+    <section class="panel__section panel__section--note">
+      <p class="hint-kbd" data-t="kbdHint">快捷键：1/2 切斜镜 · Space 发射 · H 提示 · R 清空 · 拖拽旋转 3D 视角</p>
     </section>
-  </main>
+  </aside>
 
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="crystal-crown" aria-hidden="true"><i></i><i></i><i></i></div>
-      <p data-t="finalKicker">四间镜屋恢复供电</p>
-      <h2 id="completeTitle" data-t="finalTitle">全屋水晶依次亮起来了！</h2>
-      <p data-t="finalText">你先在脑中走完光路，再让每一面镜子把预测变成了亮光。</p>
-      <button class="btn btn--power" id="playAgainBtn" type="button" data-t="playAgain">再巡一次镜屋</button>
-    </section>
+  <div class="win-modal" id="winModal" role="dialog" aria-modal="true" hidden>
+    <div class="win-card">
+      <div class="win-stars" aria-hidden="true">✦ ✦ ✦</div>
+      <h2 id="winTitle">全室水晶已点亮！</h2>
+      <p id="winSummary">你用精准的镜面反射完成了本间光学挑战。</p>
+      <div class="win-stats">
+        <div><span data-t="winMirrors">使用镜子</span><strong id="winMirrorsVal">1</strong></div>
+        <div><span data-t="winBounces">反射次数</span><strong id="winBouncesVal">1</strong></div>
+        <div><span data-t="winLaw">反射角</span><strong id="winAngleVal">45° = 45°</strong></div>
+      </div>
+      <div class="win-actions">
+        <button class="ctrl-btn" id="winReplayBtn" type="button">↺ <span data-t="again">再试一次</span></button>
+        <button class="ctrl-btn ctrl-btn--power" id="winNextBtn" type="button"><span data-t="nextRoom">下一间</span> →</button>
+      </div>
+    </div>
   </div>
 
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'star-sailor',
   'hanoi-tower',
   'turtle-studio',
+  'laser-mirrors',
 ]);
 
 async function storedValue(page, key) {

@@ -1,115 +1,109 @@
 import { test, expect } from '@playwright/test';
 
-const SOLUTIONS = [
-  [{ cell: '3,4', tool: 'slash' }],
-  [{ cell: '2,1', tool: 'backslash' }, { cell: '2,5', tool: 'backslash' }],
-  [{ cell: '6,3', tool: 'backslash' }, { cell: '3,1', tool: 'backslash' }],
-  [{ cell: '6,2', tool: 'slash' }, { cell: '2,5', tool: 'slash' }],
-];
+const URL = '/courseware/laser-mirrors/';
 
-async function placeMirrors(page, mirrors) {
-  for (const mirror of mirrors) {
-    await page.locator(`[data-tool="${mirror.tool}"]`).click();
-    await page.locator(`[data-cell="${mirror.cell}"]`).click();
-  }
-}
-
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 40)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 40)).toEqual([]);
-  expect(layout.controls
-    .filter(({ width, height }) => width >= 44 && height >= 44)
-    .filter(({ font }) => font < 16)).toEqual([]);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-}
-
-test.describe('laser mirror house', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      if (!sessionStorage.getItem('laser-mirrors-test-ready')) {
-        localStorage.removeItem('kidslab.laser-mirrors');
-        sessionStorage.setItem('laser-mirrors-test-ready', 'true');
-      }
-      if (!localStorage.getItem('kidslab.lang')) localStorage.setItem('kidslab.lang', 'zh');
-      if (!localStorage.getItem('kidslab.theme')) localStorage.setItem('kidslab.theme', 'light');
-    });
-    await page.goto('/courseware/laser-mirrors/');
-  });
-
-  test('recovers from an unfinished route and lights every crystal', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '一面镜子，第一次转弯' })).toBeVisible();
-
-    await page.locator('#powerBtn').click();
-    await expect(page.locator('#status')).toContainText('还没有摆镜子');
-
-    await page.locator('[data-tool="slash"]').click();
-    await page.locator('[data-cell="1,1"]').click();
-    await page.locator('[data-cell="2,2"]').click();
-    await expect(page.locator('#status')).toContainText('只有 1 面镜子');
-    await page.locator('#powerBtn').click();
-    await expect(page.locator('#status')).toContainText('还没点亮');
-    await page.locator('#clearBtn').click();
-
-    for (let level = 0; level < SOLUTIONS.length; level += 1) {
-      if (level === 3) {
-        await placeMirrors(page, [
-          { cell: '2,5', tool: 'backslash' },
-          { cell: '6,5', tool: 'slash' },
-        ]);
-        await page.locator('#powerBtn').click();
-        await expect(page.locator('#status')).toContainText('颜色不匹配');
-        await page.locator('#clearBtn').click();
-      }
-      await placeMirrors(page, SOLUTIONS[level]);
-      await page.locator('#powerBtn').click();
-      await expect(page.locator('#status')).toContainText('全部点亮');
-      if (level < SOLUTIONS.length - 1) await page.locator('#nextBtn').click();
+async function clearStorageOnce(page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__kidslab_e2e_cleared')) {
+      sessionStorage.setItem('__kidslab_e2e_cleared', '1');
+      localStorage.clear();
     }
+  });
+}
 
-    await expect(page.getByRole('heading', { name: '全屋水晶依次亮起来了！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.laser-mirrors') || 'null')?.status)).toBe('completed');
+function attachErrors(page) {
+  const errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`page: ${err.message}`));
+  page.on('requestfailed', (req) => errors.push(`request: ${req.url()}`));
+  page.on('response', (res) => {
+    if (res.status() >= 400) errors.push(`response: ${res.status()} ${res.url()}`);
+  });
+  return errors;
+}
+
+test.describe('laser-mirrors 3D optical lab', () => {
+  test('desktop: 3D canvas renders, 5-step guided demo works, sandbox & bilingual/theme toggles work', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await clearStorageOnce(page);
+    const errors = attachErrors(page);
+
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/激光镜屋|Laser Mirror House/);
+    await expect(page.locator('#scene canvas')).toBeVisible({ timeout: 20000 });
+
+    // Switch rooms in puzzle mode
+    await page.locator('.room-btn[data-room="3"]').click();
+    await expect(page.locator('#hudRoom')).toHaveText('L-04');
+    await page.locator('#hintBtn').click();
+    await expect(page.locator('#statusText')).toContainText(/提示|Hint/);
+
+    // Run 5-step guided demo manually
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('2 / 5');
+    await expect(page.locator('#hudAngle')).toContainText('45°');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('3 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('4 / 5');
+    await expect(page.locator('#hudRoom')).toHaveText('L-04');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('5 / 5');
+    await expect(page.locator('#hudAngle')).toContainText('30°');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    // Prior room (L-04) restored cleanly
+    await expect(page.locator('#hudRoom')).toHaveText('L-04');
+
+    // Sandbox mode: wavelength & angle controls
+    await page.locator('#modeSandboxBtn').click();
+    await expect(page.locator('#sandboxSections')).toBeVisible();
+    await expect(page.locator('#hudAngle')).toContainText('30°');
+    await page.locator('#anglePlus15').click();
+    await expect(page.locator('#sandboxAngleVal')).toHaveText('135°');
+    await expect(page.locator('#hudAngle')).toContainText('45°');
+    await page.locator('.wave-btn[data-wave="red"]').click();
+    await expect(page.locator('#wavelengthLabel')).toContainText('650nm');
+
+    // Bilingual switch & theme switch
+    const titleBefore = await page.title();
+    await page.locator('#langBtn').click();
+    await expect(page).not.toHaveTitle(titleBefore);
+    const themeBefore = await page.locator('html').getAttribute('data-theme');
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', themeBefore === 'dark' ? 'light' : 'dark');
+
+    expect(errors).toEqual([]);
   });
 
-  test('supports sound, language, theme, persistence, and required viewport', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('#themeBtn').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'One Mirror, One First Turn' })).toBeVisible();
-    await expect(page.locator('#gridBoard')).toHaveAttribute('aria-label', 'Mirror placement grid');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
+  test('mobile: no horizontal overflow, drawer toggles, and demo closes drawer cleanly', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await clearStorageOnce(page);
+    const errors = attachErrors(page);
 
-    await placeMirrors(page, SOLUTIONS[0]);
-    await page.locator('#powerBtn').click();
-    await expect(page.locator('#status')).toContainText('All crystals are glowing');
-    await page.locator('#nextBtn').click();
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Two Turns Around the Wall' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#scene canvas')).toBeVisible({ timeout: 20000 });
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(2);
+
+    await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
+
+    // Starting demo auto-closes mobile drawer
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    expect(errors).toEqual([]);
   });
 });

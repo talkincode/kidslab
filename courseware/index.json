@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T03:20:48.271Z",
+  "generatedAt": "2026-12-24T03:37:22.172Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -5066,17 +5066,20 @@
         "en": "Laser Mirror House"
       },
       "description": {
-        "zh": "先在脑中预测光路，再摆放和旋转斜镜。让激光绕过障碍、穿过分光镜和彩色滤镜，依次点亮整座镜屋的水晶。",
-        "en": "Predict each route before placing and rotating diagonal mirrors. Guide laser beams around walls, through a splitter and color filters, then light every crystal in the mirror house."
+        "zh": "3D 暗色光学实验台上的激光反射探险：摆放并旋转镀银平面镜，实时观察法线与入射角=反射角扇面，绕过障碍、穿过分光镜与滤镜点亮水晶，还能在自由沙盒探索任意角度反射。",
+        "en": "Explore laser reflection on a 3D dark optical breadboard: place and rotate silvered mirrors, inspect live normal lines and equal incidence/reflection angles, guide beams through splitters and filters, or test any angle in Sandbox mode."
       },
       "category": "logic",
       "levels": [
-        "primary"
+        "primary",
+        "junior"
       ],
       "grades": [
         "g3",
         "g4",
-        "g5"
+        "g5",
+        "g6",
+        "g7"
       ],
       "tags": [
         "空间想象",
