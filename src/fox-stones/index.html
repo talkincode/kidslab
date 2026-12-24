@@ -3,102 +3,189 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>狐狸的石子 · KidsLab</title>
+  <title>🦊 狐狸的石子 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%8A%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
     })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
   </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="狐狸的石子 3D 林间石阵博弈台"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 林间石阵。请换用新版浏览器。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🦊 <span data-t="title">狐狸的石子</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🦊</span> <span data-t="title">狐狸的石子</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🎒 <span data-t="controls">策略台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="card hero">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">逆向推理森林</p>
-        <h2 id="modeTitle">经典 1–3</h2>
-        <p class="tip" id="tip" data-t="tip0">你和狐狸轮流拿石子。先会拿，再想办法赢！</p>
+  <section class="hud-strip" aria-label="实时对局读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudMode">玩法</span>
+      <strong class="hud-chip__val" id="modeTitle">经典 1–3</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudLeft">剩余石子</span>
+      <strong class="hud-chip__val" id="remaining">还剩 9 颗</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudTurn">回合</span>
+      <strong class="hud-chip__val" id="turnBadge">🟠 你的回合</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudStreak">连胜挑战</span>
+      <strong class="hud-chip__val" id="streak">0/3</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="table" data-t="camTable">石桌特写</button>
+    <button class="cam-btn" type="button" data-cam="fox" data-t="camFox">狐狸视角</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="狐狸石子策略台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">策略台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起策略台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="viewStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-view="play" data-t="viewPlay">🦊 对战狐狸</button>
+      <button class="mode-pill" type="button" data-view="pattern" data-t="viewPattern">🔍 规律透视</button>
+      <button class="mode-pill" type="button" data-view="free" data-t="viewFree">🎲 自由规则</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" data-t="eyebrow">逆向推理森林</span>
+        <button class="icon-button" id="newRound" type="button" aria-label="新开一局">↻</button>
       </div>
-      <div class="foxBox" id="foxBox">
-        <div class="fox" id="fox">🦊</div>
-        <b id="foxMood">盯着石子</b>
+      <strong class="mission-title" id="ruleTitle">经典 1–3</strong>
+      <p class="tip" id="tip">每次可以拿 1–3 颗，拿到最后一颗的人赢。</p>
+    </div>
+
+    <div id="playBody" class="panel-stack">
+      <div class="card">
+        <span class="field-label" data-t="rulePick">选择玩法</span>
+        <div class="rule-grid" id="modeTabs" role="tablist"></div>
       </div>
-    </section>
+    </div>
 
-    <details class="card modePicker" id="modePicker">
-      <summary><span data-t="moreModes">换一种玩法</span><strong id="modeSummary">经典 1–3</strong></summary>
-      <section class="modes" id="modeTabs" role="tablist"></section>
-    </details>
+    <div id="patternBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="patternLead">模数实验室：拖动石子数，看石阵怎样按「一组 k+1 颗」分组。</span>
+        <label class="slider-group"><span class="card-row"><span data-t="stonesCount">石子数</span><output id="patternOut">13</output></span><input class="range-slider" id="patternCount" type="range" min="1" max="30" value="13" /></label>
+        <div class="seg-row" id="patternMax" role="group" aria-label="每次最多">
+          <button class="seg-btn" type="button" data-pmax="1">k=1</button>
+          <button class="seg-btn" type="button" data-pmax="2">k=2</button>
+          <button class="seg-btn is-active" type="button" data-pmax="3">k=3</button>
+          <button class="seg-btn" type="button" data-pmax="4">k=4</button>
+          <button class="seg-btn" type="button" data-pmax="5">k=5</button>
+        </div>
+        <label class="switch"><input id="patternMisere" type="checkbox" /> <span data-t="misereRule">反转规则：拿到最后一颗输</span></label>
+        <p class="insight-text" id="patternInsight" aria-live="polite"></p>
+        <div class="pit-strip" id="pitStrip" aria-label="坑位表"></div>
+      </div>
+    </div>
 
-    <section class="gameShell">
-      <section class="card clearing">
-        <div class="scorebar">
-          <span id="remaining">还剩 9 颗</span>
-          <span id="turnBadge">🟠 你的回合</span>
-          <span id="streak">连胜挑战：0/3</span>
+    <div id="freeBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="freeLead">自定义规则，和狐狸斗智，或和同学轮流对弈。</span>
+        <label class="slider-group"><span class="card-row"><span data-t="stonesCount">石子数</span><output id="freeStonesOut">12</output></span><input class="range-slider" id="freeStones" type="range" min="3" max="30" value="12" /></label>
+        <label class="slider-group"><span class="card-row"><span data-t="freeMax">每次最多拿</span><output id="freeMaxOut">3</output></span><input class="range-slider" id="freeMax" type="range" min="1" max="5" value="3" /></label>
+        <label class="switch"><input id="freeMisere" type="checkbox" /> <span data-t="misereRule">反转规则：拿到最后一颗输</span></label>
+        <div class="seg-row" role="group" aria-label="对手">
+          <button class="seg-btn is-active" type="button" data-opp="fox" data-t="oppFox">🦊 挑战狐狸</button>
+          <button class="seg-btn" type="button" data-opp="duo" data-t="oppDuo">👫 双人对战</button>
         </div>
-        <div class="quickRules" id="quickRules">
-          <span id="ruleTake">① 你先拿</span>
-          <span id="ruleFox">② 狐狸再拿</span>
-          <strong id="ruleGoal">③ 最后一颗赢</strong>
-          <button id="dismissRules" type="button" data-t="gotIt">我懂了</button>
+        <div class="seg-row" role="group" aria-label="先手">
+          <button class="seg-btn is-active" type="button" data-first="human" id="freeFirstA" data-t="firstMe">我先拿</button>
+          <button class="seg-btn" type="button" data-first="fox" id="freeFirstB" data-t="firstFox">狐狸先拿</button>
         </div>
-        <div class="moveLog" id="moveLog" aria-live="polite">石子都在这里。现在轮到你先选。</div>
-        <div class="choicePanel" id="choicePanel" hidden>
-          <p data-t="chooseFirst">这个开局你要先手，还是让狐狸先？</p>
-          <button class="btn" id="humanFirst" type="button" data-t="humanFirst">我先</button>
-          <button class="btn btn--ghost" id="foxFirst" type="button" data-t="foxFirst">狐狸先</button>
-        </div>
-        <div class="stones" id="stones" role="img" aria-live="polite"></div>
-        <div class="takeBar" aria-label="拿石子">
-          <button class="take" type="button" data-take="1">拿 1 颗</button>
-          <button class="take" type="button" data-take="2">拿 2 颗</button>
-          <button class="take" type="button" data-take="3">拿 3 颗</button>
-          <button class="take" type="button" data-take="4">拿 4 颗</button>
-        </div>
-        <div class="coach" id="coach" role="status" aria-live="polite"></div>
-      </section>
+        <button class="btn btn--primary btn--full" id="freeStart" type="button" data-t="freeStart">▶ 按这个规则开局</button>
+        <p class="hint-text" id="freeVerdict"></p>
+      </div>
+    </div>
 
-      <aside class="card lab">
-        <h3 data-t="labTitle">策略实验室</h3>
-        <label class="switch"><input id="glasses" type="checkbox" disabled /> <span data-t="glasses">必胜眼镜（3局后解锁）</span></label>
-        <div class="setup" id="setupBox" hidden>
-          <label><span data-t="stonesCount">石子数</span><input id="setupCount" type="range" min="7" max="29" value="17" /></label>
-          <output id="setupOut">17</output>
+    <div class="card clearing">
+      <div class="quickRules" id="quickRules">
+        <span id="ruleTake">① 你先拿</span>
+        <span id="ruleFox">② 狐狸再拿</span>
+        <strong id="ruleGoal">③ 最后一颗赢</strong>
+        <button id="dismissRules" type="button" data-t="gotIt">我懂了</button>
+      </div>
+      <div class="moveLog" id="moveLog" aria-live="polite">石子都在这里。现在轮到你先选。</div>
+      <div class="choicePanel" id="choicePanel" hidden>
+        <p data-t="chooseFirst">这一局谁先拿？</p>
+        <div class="btn-row2">
+          <button class="btn btn--primary" id="humanFirst" type="button" data-t="humanFirst">我先拿</button>
+          <button class="btn" id="foxFirst" type="button" data-t="foxFirst">狐狸先拿</button>
         </div>
-        <button class="btn" id="newRound" type="button" data-t="newRound">新开一局</button>
+      </div>
+      <div class="stones-sr" id="stones" role="img" aria-live="polite"></div>
+      <span class="field-label" data-t="takeLabel">拿几颗？（也可以直接点 3D 石子）</span>
+      <div class="takeBar" id="takeBar" aria-label="拿石子">
+        <button class="take" type="button" data-take="1">拿 1 颗</button>
+        <button class="take" type="button" data-take="2">拿 2 颗</button>
+        <button class="take" type="button" data-take="3">拿 3 颗</button>
+        <button class="take" type="button" data-take="4">拿 4 颗</button>
+        <button class="take" type="button" data-take="5">拿 5 颗</button>
+      </div>
+      <div class="coach" id="coach" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="card lab">
+      <h3 data-t="labTitle">策略实验室</h3>
+      <label class="switch"><input id="glasses" type="checkbox" disabled /> <span data-t="glasses">提示眼镜（玩 3 局后解锁）</span></label>
+      <label class="switch"><input id="xray" type="checkbox" /> <span data-t="xray">石阵分组光环（k+1 一组）</span></label>
+      <div class="setup" id="setupBox" hidden>
+        <label class="slider-group"><span class="card-row"><span data-t="stonesCount">石子数</span><output id="setupOut">17</output></span><input class="range-slider" id="setupCount" type="range" min="7" max="29" value="17" /></label>
+      </div>
+      <div class="btn-row2">
+        <button class="btn" id="newRoundBtn" type="button" data-t="newRound">新开一局</button>
         <button class="btn btn--ghost" id="replayBtn" type="button" data-t="openReplay">打开复盘板</button>
-        <button class="btn btn--ghost" id="rulesBtn" type="button" data-t="howTo">❓ 怎么玩</button>
-      </aside>
-    </section>
-  </main>
+      </div>
+      <button class="btn btn--ghost btn--full" id="rulesBtn" type="button" data-t="howTo">❓ 怎么玩</button>
+    </div>
+  </aside>
 
-  <div class="modal" id="replayModal" hidden>
+  <div class="modal" id="replayModal" role="dialog" aria-modal="true" hidden>
     <div class="modal__card">
-      <button class="close" id="closeReplay" type="button">×</button>
+      <button class="close" id="closeReplay" type="button" aria-label="关闭">×</button>
       <p class="modal__emoji" id="resultEmoji">🧠</p>
       <h2 id="resultTitle">复盘</h2>
       <p id="resultText"></p>
       <div class="numberLine" id="numberLine"></div>
       <p class="explain" id="explain"></p>
-      <button class="btn" id="againBtn" type="button" data-t="again">再来一局</button>
+      <button class="btn btn--primary" id="againBtn" type="button" data-t="again">再来一局</button>
     </div>
   </div>
 
@@ -106,6 +193,35 @@
     <div>🏆</div><b data-t="badgeTitle">策略大师</b><span data-t="badgeSub">我不是运气好，我是算出来的。</span>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 林间石阵 · 滚轮缩放 · 点石子或按数量拿取</div>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

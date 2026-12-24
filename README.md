@@ -29,8 +29,8 @@
 - **搜索过滤** — 标题 / 描述 / 标签双语实时搜索(按 `/` 聚焦)
 - **侧栏收拢** — 桌面端窄轨模式,移动端抽屉
 - **置顶课件** — Three.js 3D 欢迎页锁定第一位
-- **全屏 Three.js 3D 场景** — 108 个课件中 69 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
-- **流程化引导演示** — 46 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
+- **全屏 Three.js 3D 场景** — 108 个课件中 70 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
+- **流程化引导演示** — 47 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
 - **多样化共享 BGM** — 10 首原创无缝循环曲目，按学科与场景分配不同风格，由平台 SDK 或课件自管播放器播放
 
 ## 📊 项目现状（2026-12-24 实查）
@@ -42,15 +42,15 @@
 | 课件总数 | **108** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
 | 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 18 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
 | 学段覆盖 | 含小学 91 · 含初中 37 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
-| Three.js 3D 课件 | **66**（2D / Canvas 课件 42） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
-| 流程化引导演示 | **43**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
+| Three.js 3D 课件 | **70**（2D / Canvas 课件 38） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
+| 流程化引导演示 | **47**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
 | 共享 BGM 曲库 | **10** 首原创无缝循环 OGG | `assets/audio/bgm/*.ogg`、`scripts/bgm/catalog.json` |
-| 知识断言 | **100** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **8** 个 | 二者合计覆盖全部 108 个 |
-| 单元测试 | **514** 项（65 个测试文件），全部通过 | `npm run test:unit` |
-| E2E | **93** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
+| 知识断言 | **102** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **6** 个 | 二者合计覆盖全部 108 个 |
+| 单元测试 | **557** 项（68 个测试文件），全部通过 | `npm run test:unit` |
+| E2E | **94** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
 | 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
 
-- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 10/17、数学 14/35、编程 7/18，加上精选欢迎页，共 69 个 Three.js 课件。其余 39 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 11/17、数学 14/35、编程 7/18，加上精选欢迎页，共 70 个 Three.js 课件。其余 38 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
 - **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
 
 ## 🎵 多样化共享 BGM 曲库
@@ -350,7 +350,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🧩 [数独动物园](courseware/sudoku-zoo/) | `sudoku-zoo` | 逻辑 | 小学·初中 | 3D | ✅ | 妙趣拨弦 |
 | 🕵️ [侦探线索板](courseware/detective-board/) | `detective-board` | 逻辑 | 小学·初中 | 3D | ✅ | 妙趣拨弦 |
 | 🛸 [维恩太空港](courseware/venn-port/) | `venn-port` | 逻辑 | 小学 | 3D | — | 专属 |
-| 🦊 [狐狸的石子](courseware/fox-stones/) | `fox-stones` | 逻辑 | 小学·初中 | 2D | — | 林间微风 |
+| 🦊 [狐狸的石子](courseware/fox-stones/) | `fox-stones` | 逻辑 | 小学·初中 | 3D | ✅ | 妙趣拨弦 |
 | 🎭 [七巧板皮影戏](courseware/tangram-theater/) | `tangram-theater` | 逻辑 | 小学 | 2D | — | 古阁清韵 |
 | ⛵ [摆渡奇遇](courseware/ferry-tales/) | `ferry-tales` | 逻辑 | 小学 | 2D | — | 港湾圆舞 |
 | ⚖️ [海盗验金室](courseware/pirate-scales/) | `pirate-scales` | 逻辑 | 小学·初中 | 2D | — | 港湾圆舞 |

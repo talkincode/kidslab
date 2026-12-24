@@ -61,6 +61,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'trash-transform',
   'creature-workshop',
   'detective-board',
+  'fox-stones',
 ]);
 
 async function storedValue(page, key) {
