@@ -1,120 +1,177 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>灯笼街 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=2278805a" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <title>🏮 灯笼街 · KidsLab</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css?v=093c2f9a" />
+  <meta name="description" content="全屏 3D 夜景古巷灯笼实验室：在长街、石拱桥、月湖环形、木工坊与灯笼塔中亲手挂灯点亮，彻底掌握植树与间隔问题。" />
+  <meta name="color-scheme" content="dark light" />
+  <script>
+    (() => {
+      try {
+        const savedTheme = localStorage.getItem('kidslab.theme');
+        const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* ignore */ }
+    })();
+  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="lantern-lane",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"ancient-pavilion","url":"../../assets/audio/bgm/ancient-pavilion.ogg?v=19c1c998","volume":0.18},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <div class="skyline" aria-hidden="true">
-    <i></i><i></i><i></i><i></i>
+  <div id="scene" class="scene-stage" aria-label="3D 灯笼街夜景古巷场景"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧布景控制台报数、校验规律并切换五大间隔场景。</p>
   </div>
 
   <header class="topbar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🏮</span> <span data-t="title">灯笼街</span></h1>
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🏮 <span data-t="title">灯笼街</span></h1>
+    </div>
     <div class="topbar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="lane" id="course">
-    <section class="mission-card">
-      <div class="mission-card__number">
-        <small data-t="mission">关卡</small>
-        <strong id="missionNumber">1</strong>
-        <span>/5</span>
-      </div>
-      <div class="mission-card__copy">
-        <p id="missionKicker">元宵夜 · 两端都挂</p>
-        <h2 id="missionTitle">100 米长街，每 10 米一盏</h2>
-        <p id="missionPrompt" hidden>先报数领货，再把灯笼挂上街。多了尴尬，少了发黑。</p>
-      </div>
-      <nav class="mission-nav" id="missionNav" aria-label="关卡进度"></nav>
-    </section>
+  <section class="hud" aria-label="实时间隔读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudScene">当前场景</span>
+      <strong class="hud__val" id="hudScene">长街 · 两端都挂</strong>
+    </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudGaps">间隔数 · 规律</span>
+      <strong class="hud__val" id="hudGaps">10 段 · +1</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudLit">已点亮 / 货架</span>
+      <strong class="hud__val" id="hudLit">0 / 11</strong>
+    </div>
+  </section>
 
-    <section class="workspace">
-      <section class="stage" id="stage" data-skin="street" data-result="idle">
-        <div class="stage__head">
-          <p id="stageLabel">灯笼街现场</p>
-          <span class="stock-pill">
-            <small data-t="stock">货架</small>
-            <strong id="stockValue">0</strong>
-          </span>
-        </div>
-        <canvas id="sceneCanvas" aria-label="灯笼街场景"></canvas>
-        <div class="readouts">
-          <span><small data-t="length">长度</small><strong id="lengthReadout">100 m</strong></span>
-          <span><small data-t="gap">间距</small><strong id="gapReadout">10 m</strong></span>
-          <span><small data-t="intervals">间隔</small><strong id="intervalReadout">10</strong></span>
-          <span><small data-t="rule">规则</small><strong id="ruleReadout">两端都挂</strong></span>
-        </div>
-        <div class="glow-seal" id="glowSeal" hidden>
-          <span aria-hidden="true">✨</span>
-          <b id="sealText">全街点亮</b>
-        </div>
-      </section>
-
-      <aside class="console">
-        <div class="console__head">
-          <div>
-            <small data-t="console">布景台账</small>
-            <h3 id="controlTitle">先报数，再挂灯</h3>
-          </div>
-          <span class="console__badge" aria-hidden="true">🏮</span>
-        </div>
-
-        <p class="status" id="status" role="status" aria-live="polite">先领几盏？</p>
-
-        <section class="formula-card" id="formulaCard" hidden>
-          <span data-t="think">先想一想</span>
-          <strong id="formulaText">间隔数 = 总长 ÷ 间距</strong>
-        </section>
-
-        <section class="stepper-card">
-          <span id="stepperLabel">领货数量</span>
-          <div class="stepper">
-            <button id="minusBtn" type="button" aria-label="减少">−</button>
-            <output id="guessValue" for="minusBtn plusBtn">10</output>
-            <button id="plusBtn" type="button" aria-label="增加">+</button>
-          </div>
-          <small id="unitLabel">盏灯笼</small>
-        </section>
-
-        <div class="hint-card" id="hintCard" hidden>
-          <span aria-hidden="true">🧵</span>
-          <p id="lessonText">先数清楚有几段间隔，再问两端要不要算进去。</p>
-        </div>
-
-        <div class="actions">
-          <button class="secondary-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">给我一点提示</span></button>
-          <button class="primary-btn" id="placeBtn" type="button"><span data-t="place">挂上现场</span> <span aria-hidden="true">➜</span></button>
-          <button class="primary-btn" id="nextBtn" type="button" hidden><span data-t="next">下一处布景</span> <span aria-hidden="true">➜</span></button>
-        </div>
-        <button class="reset-btn" id="resetBtn" type="button" data-t="reset">收回本关灯笼</button>
-      </aside>
-    </section>
-  </main>
-
-  <div class="finale" id="finale" hidden>
-    <canvas id="finaleCanvas" aria-hidden="true"></canvas>
-    <section class="finale__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
-      <div class="finale__badge" aria-hidden="true">🎆</div>
-      <p data-t="finalKicker">五种皮囊，同一道间隔题</p>
-      <h2 id="finalTitle" data-t="finalTitle">你点亮了整条灯笼街！</h2>
-      <p data-t="finalText">两端都挂、桥头不挂、环形湖边、锯木头、爬楼梯——先数间隔，再决定端点算不算。</p>
-      <div class="finale__grid" id="finaleGrid"></div>
-      <button class="primary-btn" id="playAgainBtn" type="button" data-t="playAgain">再布一次元宵夜</button>
-    </section>
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">先报数领货，再点“挂上现场”，也可直接点击 3D 红灯笼逐盏点亮 🏮</span>
   </div>
 
-  <script src="main.js?v=2a0ee537"></script>
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">走进元宵灯笼街</h2>
+    <div class="demo-card__rows">
+      <div class="demo-row">
+        <span class="demo-tag" data-t="demoWhat">这是什么</span>
+        <p id="demoWhatText"></p>
+      </div>
+      <div class="demo-row">
+        <span class="demo-tag demo-tag--play" data-t="demoHow">怎么玩</span>
+        <p id="demoHowText"></p>
+      </div>
+    </div>
+    <div class="demo-card__foot">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button" data-t="demoPrev">上一步</button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button" data-t="demoNext">下一步</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="controlPanel" aria-label="灯笼街布景控制台">
+    <div class="panel__head">
+      <h2 data-t="console">布景台账</h2>
+      <span class="progress-pill" id="progressPill">0 / 5</span>
+    </div>
+
+    <div class="stage-tabs" id="stageTabs" role="tablist" aria-label="关卡与沙盒切换">
+      <button class="stage-tab is-active" type="button" role="tab" data-stage="street" aria-selected="true">🏮 <span data-t="tabStreet">长街</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="bridge" aria-selected="false">🌉 <span data-t="tabBridge">石桥</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="lake" aria-selected="false">🌕 <span data-t="tabLake">月湖</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="saw" aria-selected="false">🪵 <span data-t="tabSaw">锯木</span></button>
+      <button class="stage-tab" type="button" role="tab" data-stage="stairs" aria-selected="false">🪜 <span data-t="tabStairs">爬楼</span></button>
+      <button class="stage-tab stage-tab--sandbox" type="button" role="tab" data-stage="sandbox" aria-selected="false">✨ <span data-t="tabSandbox">自由坊</span></button>
+    </div>
+
+    <section class="mission-box" id="missionBox">
+      <div class="mission-kicker" id="missionKicker">元宵夜 · 两端都挂</div>
+      <h3 class="mission-title" id="missionTitle">100 米长街，每 10 米一盏</h3>
+      <p class="mission-desc" id="missionDesc">先报数领货，再把灯笼挂上街。多了剩货，少了发黑。</p>
+      <div class="metrics-grid">
+        <div class="metric">
+          <small data-t="metricLen">总长 / 目标</small>
+          <strong id="metricLen">100 m</strong>
+        </div>
+        <div class="metric">
+          <small data-t="metricGap">间距</small>
+          <strong id="metricGap">10 m</strong>
+        </div>
+        <div class="metric">
+          <small data-t="metricIntervals">间隔数</small>
+          <strong id="metricIntervals">10</strong>
+        </div>
+        <div class="metric">
+          <small data-t="metricRule">端点规则</small>
+          <strong id="metricRule">两端都挂</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="sandbox-box" id="sandboxBox" hidden>
+      <div class="sandbox-row">
+        <label for="gapSlider" data-t="sandboxGaps">间隔段数</label>
+        <strong id="gapSliderVal">6 段 (60 m)</strong>
+      </div>
+      <input type="range" id="gapSlider" min="2" max="10" step="1" value="6" />
+      <div class="rule-pills" id="rulePills" role="group" aria-label="端点规则">
+        <button class="rule-pill is-active" type="button" data-rule="both" data-t="ruleBoth">两端都挂</button>
+        <button class="rule-pill" type="button" data-rule="one" data-t="ruleOne">只挂一端</button>
+        <button class="rule-pill" type="button" data-rule="none" data-t="ruleNone">两端不挂</button>
+        <button class="rule-pill" type="button" data-rule="ring" data-t="ruleRing">环形闭合</button>
+      </div>
+    </section>
+
+    <section class="order-box">
+      <div class="order-box__head">
+        <span id="stepperLabel">领货数量</span>
+        <small id="orderUnit">盏灯笼</small>
+      </div>
+      <div class="stepper">
+        <button class="step-btn" id="minusBtn" type="button" aria-label="减少">−</button>
+        <strong class="step-val" id="orderValue">10</strong>
+        <button class="step-btn" id="plusBtn" type="button" aria-label="增加">+</button>
+      </div>
+      <div class="action-row">
+        <button class="btn btn--primary btn--full" id="placeBtn" type="button" data-t="place">🏮 挂上现场</button>
+      </div>
+      <div class="action-row action-row--2">
+        <button class="btn btn--ghost" id="hintBtn" type="button" data-t="hint">💡 提示</button>
+        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="reset">↺ 重置</button>
+      </div>
+      <button class="btn btn--gold btn--full" id="nextStageBtn" type="button" hidden data-t="next">下一处布景 →</button>
+    </section>
+
+    <section class="feedback-box" id="feedbackBox" data-tone="idle">
+      <p id="feedbackText">提示：先算清有几段间隔，再看两端算不算！也可直接点击 3D 场景中的灯笼。</p>
+      <div class="formula-chip" id="formulaChip">间隔数 = 总长 ÷ 间距；两端都挂 → 灯数 = 间隔 + 1</div>
+    </section>
+
+    <div class="panel__foot">
+      <button class="btn btn--subtle btn--full" id="resetCamBtn" type="button" data-t="resetCam">🎥 复位最佳视角</button>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js?v=666793e7"></script>
 </body>
 </html>

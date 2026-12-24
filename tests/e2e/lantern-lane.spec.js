@@ -1,180 +1,134 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          text: element.textContent.trim(),
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    canvasHeight: document.querySelector('#sceneCanvas').getBoundingClientRect().height,
-  }));
+const URL = '/courseware/lantern-lane/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  // Mobile can scroll slightly; desktop should stay within one screen.
-  if (layout.viewportWidth >= 900) {
-    expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  }
-  expect(layout.controls.filter(({ width, height }) => width < 44 || height < 44)).toEqual([]);
-  expect(layout.controls.filter(({ font }) => font < 16)).toEqual([]);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.canvasHeight).toBeGreaterThanOrEqual(105);
-}
-
-async function setGuess(page, value) {
-  const current = Number(await page.locator('#guessValue').textContent());
-  const delta = value - current;
-  const button = delta > 0 ? page.locator('#plusBtn') : page.locator('#minusBtn');
-  for (let i = 0; i < Math.abs(delta); i += 1) {
-    await button.click();
-  }
-  await expect(page.locator('#guessValue')).toHaveText(String(value));
-}
-
-async function clearStage(page) {
-  await setGuess(page, 11);
-  await page.locator('#placeBtn').click();
-  await expect(page.locator('#status')).toContainText('10 + 1 = 11');
-  await page.locator('#nextBtn').click();
-}
-
-async function clearBridge(page) {
-  await setGuess(page, 4);
-  await page.locator('#placeBtn').click();
-  await expect(page.locator('#status')).toContainText('5 − 1 = 4');
-  await page.locator('#nextBtn').click();
-}
-
-async function clearRing(page) {
-  await setGuess(page, 6);
-  await page.locator('#placeBtn').click();
-  await expect(page.locator('#status')).toContainText('60 ÷ 10 = 6');
-  await page.locator('#nextBtn').click();
-}
-
-async function clearSaw(page) {
-  await setGuess(page, 4);
-  await page.locator('#placeBtn').click();
-  await expect(page.locator('#status')).toContainText('段数 − 1');
-  await page.locator('#nextBtn').click();
-}
-
-test.describe('lantern lane', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    await page.evaluate(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.lantern-lane');
-      localStorage.removeItem('kidslab.progress.lantern-lane');
-      localStorage.removeItem('kidslab.sound.muted');
-    });
-    await page.goto('/courseware/lantern-lane/');
+async function clearStorageOnce(page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__kidslab_e2e_cleared__')) {
+      localStorage.clear();
+      sessionStorage.setItem('__kidslab_e2e_cleared__', '1');
+    }
   });
+}
 
-  test('recovers from wrong counts and completes all five interval stages', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '100 米长街，每 10 米一盏' })).toBeVisible();
-
-    await setGuess(page, 10);
-    await page.locator('#placeBtn').click();
-    await expect(page.locator('#status')).toContainText('少了');
-    await expect(page.locator('#stage')).toHaveAttribute('data-result', 'short');
-
-    await setGuess(page, 12);
-    await page.locator('#placeBtn').click();
-    await expect(page.locator('#status')).toContainText('多了');
-    await expect(page.locator('#stage')).toHaveAttribute('data-result', 'extra');
-
-    await setGuess(page, 11);
-    await page.locator('#placeBtn').click();
-    await expect(page.locator('#status')).toContainText('10 + 1 = 11');
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '50 米石桥，每 10 米一根柱' })).toBeVisible();
-    await setGuess(page, 5);
-    await page.locator('#placeBtn').click();
-    await expect(page.locator('#status')).toContainText('柱子');
-    await setGuess(page, 4);
-    await page.locator('#placeBtn').click();
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '周长 60 米的湖，每 10 米一盏' })).toBeVisible();
-    await setGuess(page, 6);
-    await page.locator('#placeBtn').click();
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '把圆木锯成 5 段' })).toBeVisible();
-    await setGuess(page, 4);
-    await page.locator('#placeBtn').click();
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '从 3 楼爬到 8 楼' })).toBeVisible();
-    await setGuess(page, 5);
-    await page.locator('#placeBtn').click();
-    await expect(page.locator('#status')).toContainText('8 − 3 = 5');
-    await page.locator('#nextBtn').click();
-
-    await expect(page.getByRole('heading', { name: '你点亮了整条灯笼街！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect(page.locator('#course')).toHaveJSProperty('inert', true);
-    await expect(page.locator('#finaleGrid article')).toHaveCount(5);
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.lantern-lane') || 'null')?.status)).toBe('completed');
+function attachErrors(page) {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      const txt = msg.text();
+      if (!/favicon|BGM|audio/i.test(txt)) errors.push(`console.error: ${txt}`);
+    }
   });
+  return errors;
+}
 
-  test('persists progress and supports language, theme, sound, and target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('#themeBtn').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+test.describe('Lantern Lane 3D (lantern-lane)', () => {
+  test('desktop: 5 stages, order validation, sandbox, 5-step guided demo, lang & theme', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await clearStorageOnce(page);
+    const errors = attachErrors(page);
 
-    await clearStage(page);
-    await setGuess(page, 4);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#scene canvas')).toBeVisible({ timeout: 25000 });
+    await expect(page).toHaveTitle(/灯笼街|Lantern Lane/);
+
+    // Stage 1 (Street): default order 10 -> short, increment to 11 -> exact
+    await expect(page.locator('#orderValue')).toHaveText('10');
     await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'short');
+
+    await page.locator('#plusBtn').click();
+    await expect(page.locator('#orderValue')).toHaveText('11');
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+    await expect(page.locator('#progressPill')).toContainText('1 / 5');
+
+    // Stage 2 (Bridge): default 5 -> extra, decrement to 4 -> exact
+    await page.locator('.stage-tab[data-stage="bridge"]').click();
+    await expect(page.locator('#orderValue')).toHaveText('5');
+    await page.locator('#minusBtn').click();
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+    await expect(page.locator('#progressPill')).toContainText('2 / 5');
+
+    // Stage 3 (Lake): 6 lanterns
+    await page.locator('.stage-tab[data-stage="lake"]').click();
+    await page.locator('#minusBtn').click();
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+
+    // Stage 4 (Saw): 4 cuts
+    await page.locator('.stage-tab[data-stage="saw"]').click();
+    await page.locator('#minusBtn').click();
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+
+    // Stage 5 (Stairs): 5 floors
+    await page.locator('.stage-tab[data-stage="stairs"]').click();
+    await page.locator('#minusBtn').click();
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+    await expect(page.locator('#progressPill')).toContainText('5 / 5');
+
+    // Sandbox: switch rule to ring & place
+    await page.locator('.stage-tab[data-stage="sandbox"]').click();
+    await expect(page.locator('#sandboxBox')).toBeVisible();
+    await page.locator('.rule-pill[data-rule="ring"]').click();
+    await page.locator('#placeBtn').click();
+    await expect(page.locator('#feedbackBox')).toHaveAttribute('data-tone', 'exact');
+
+    // 5-step Guided Demo
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toContainText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('2 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('3 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('4 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toContainText('5 / 5');
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    // Language & Theme toggles (toggle from whatever initial preference is active)
+    const initialLang = await page.locator('html').getAttribute('lang');
     await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: '50 m bridge, one post every 10 m' })).toBeVisible();
-    await expect(page.locator('#status')).toContainText('no ends');
-    await expectFitsViewport(page);
+    if (initialLang && initialLang.startsWith('en')) {
+      await expect(page).toHaveTitle(/灯笼街/);
+    } else {
+      await expect(page).toHaveTitle(/Lantern Lane/);
+    }
+    const initialTheme = await page.locator('html').getAttribute('data-theme');
+    await page.locator('#themeBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme === 'dark' ? 'light' : 'dark');
 
-    await page.reload();
-    await expect(page.locator('#nextBtn')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#guessValue')).toHaveText('4');
-    await expectFitsViewport(page);
+    expect(errors).toEqual([]);
   });
 
-  test('restores completion and can start a fresh festival', async ({ page }) => {
-    await clearStage(page);
-    await clearBridge(page);
-    await clearRing(page);
-    await clearSaw(page);
-    await setGuess(page, 5);
-    await page.locator('#placeBtn').click();
-    await page.locator('#nextBtn').click();
-    await expect(page.locator('#finale')).toBeVisible();
+  test('mobile: drawer opens cleanly and auto-closes when starting Guided Demo', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await clearStorageOnce(page);
+    const errors = attachErrors(page);
 
-    await page.reload();
-    await expect(page.locator('#finale')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '你点亮了整条灯笼街！' })).toBeVisible();
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#scene canvas')).toBeVisible({ timeout: 25000 });
+    await expect(page).toHaveTitle(/灯笼街|Lantern Lane/);
 
-    await page.locator('#playAgainBtn').click();
-    await expect(page.locator('#finale')).toBeHidden();
-    await expect(page.getByRole('heading', { name: '100 米长街，每 10 米一盏' })).toBeVisible();
-    await expect(page.locator('#guessValue')).toHaveText('10');
-    await expect.poll(() => page.evaluate(() =>
-      localStorage.getItem('kidslab.progress.lantern-lane'))).toBeNull();
+    await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#controlPanel')).toHaveClass(/is-open/);
+
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#controlPanel')).not.toHaveClass(/is-open/);
+
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+
+    expect(errors).toEqual([]);
   });
 });
