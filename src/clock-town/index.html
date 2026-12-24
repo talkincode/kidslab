@@ -1,158 +1,227 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>🕰️ 时钟小镇 · KidsLab</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%95%B0%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
+  <meta name="description" content="3D 机械钟楼与时间认知实验室：透视 1:12 黄铜齿轮联动、拨动立体指针完成小镇订单、用彩色扇形弧计算经过时间，观察 24 小时昼夜太阳月亮换班。" />
+  <meta name="color-scheme" content="dark light" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
     (() => {
       try {
-        const theme = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const theme = localStorage.getItem('kidslab.theme') || 'dark';
+        const lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
         document.documentElement.dataset.theme = theme;
-        const lang = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      } catch {}
+      } catch { /* ignore */ }
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">🕰️</span> <span data-t="title">时钟小镇</span></h1>
-    <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="sound">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+  <div id="scene" class="scene-stage" aria-label="3D 机械钟楼与时钟小镇"></div>
+
+  <div id="nogl" class="nogl-banner" hidden>
+    <p data-t="nogl">当前环境不支持 WebGL 3D 渲染，仍可通过右侧控制台拨动时间、完成小镇订单与经过时间挑战。</p>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="topbar__title">🕰️ <span data-t="title">时钟小镇</span></h1>
+    </div>
+    <div class="topbar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">☀️</button>
       <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--drawer" id="panelToggleBtn" type="button" aria-expanded="false">⚙️ <span data-t="controls">控制台</span></button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="mission card" aria-live="polite">
-      <div class="resident">
-        <span class="resident__face" id="residentFace">👩‍🍳</span>
-        <div class="resident__copy">
-          <span class="eyebrow" data-t="order">居民订单</span>
-          <strong id="missionText">早上 7:00，叫醒面包房！</strong>
-        </div>
-      </div>
-      <div class="mission__status">
-        <span><b data-t="round">订单</b> <strong id="levelText">1/6</strong></span>
-        <span class="stars" id="stars" aria-label="stars">★★★</span>
-      </div>
-    </section>
-
-    <section class="game-grid">
-      <section class="town-card card">
-        <div class="town" id="town" data-period="dawn">
-          <div class="sky" aria-hidden="true">
-            <span class="sun">☀</span>
-            <span class="moon">☾</span>
-            <i class="cloud cloud--one"></i>
-            <i class="cloud cloud--two"></i>
-            <i class="starfield"></i>
-          </div>
-
-          <div class="town__sign">
-            <span data-t="townSign">滴答小镇</span>
-            <small id="periodText">清晨</small>
-          </div>
-
-          <div class="clock-tower" id="clockTower">
-            <div class="tower__roof"><i></i></div>
-            <div class="clock-shell">
-              <svg id="clockSvg" viewBox="0 0 300 300" role="img" aria-label="Interactive clock">
-                <circle class="clock-rim" cx="150" cy="150" r="137"></circle>
-                <circle class="clock-paper" cx="150" cy="150" r="125"></circle>
-                <g id="tickMarks" class="tick-marks"></g>
-                <g class="clock-numbers" aria-hidden="true">
-                  <text x="150" y="54">12</text>
-                  <text x="247" y="158">3</text>
-                  <text x="150" y="258">6</text>
-                  <text x="52" y="158">9</text>
-                </g>
-                <g id="hourHand" class="hand hand--hour" data-hand="hour">
-                  <line class="hand__hit" x1="150" y1="150" x2="150" y2="79"></line>
-                  <line class="hand__line" x1="150" y1="157" x2="150" y2="79"></line>
-                  <circle class="hand__grip" cx="150" cy="79" r="11"></circle>
-                </g>
-                <g id="minuteHand" class="hand hand--minute" data-hand="minute">
-                  <line class="hand__hit" x1="150" y1="150" x2="150" y2="45"></line>
-                  <line class="hand__line" x1="150" y1="161" x2="150" y2="45"></line>
-                  <circle class="hand__grip" cx="150" cy="45" r="10"></circle>
-                </g>
-                <circle class="clock-pin" cx="150" cy="150" r="12"></circle>
-              </svg>
-              <span class="drag-note" data-t="drag">抓住指针转一转</span>
-            </div>
-            <div class="tower__body">
-              <span class="tower__window">♬</span>
-              <div class="tower__doors"><i></i><i></i></div>
-            </div>
-          </div>
-
-          <div class="street" aria-hidden="true">
-            <div class="building bakery"><span>🥐</span><b data-t="bakery">面包房</b><i></i></div>
-            <div class="building school"><span>🏫</span><b data-t="school">学校</b><i></i></div>
-            <div class="pond"><span>🎣</span><i></i><i></i></div>
-            <div class="building home"><span>🏠</span><b data-t="home">小屋</b><i></i></div>
-            <div class="bus">🚌<i></i><i></i></div>
-            <div class="cat">🐈<span>z</span><span>z</span></div>
-            <div class="fisher">🧒<span>〰</span></div>
-            <div class="lamps"><i></i><i></i><i></i></div>
-          </div>
-          <div class="celebrate" id="celebrate" aria-hidden="true"></div>
-        </div>
-      </section>
-
-      <aside class="control card">
-        <div class="target-ticket">
-          <span class="eyebrow" data-t="target">把钟拨到</span>
-          <strong id="targetText">早上 7:00</strong>
-          <small id="activityText">面包出炉</small>
-        </div>
-
-        <div class="time-readout">
-          <span data-t="now">钟楼现在</span>
-          <strong id="timeText">早上 6:20</strong>
-          <small id="handClue">分针指向 4，就是 20 分</small>
-        </div>
-
-        <div class="stepper" aria-label="Time controls">
-          <button type="button" data-step="-30"><span>−30</span><small data-t="minutes">分钟</small></button>
-          <button type="button" data-step="-5"><span>−5</span><small data-t="minutes">分钟</small></button>
-          <button type="button" data-step="5"><span>+5</span><small data-t="minutes">分钟</small></button>
-          <button type="button" data-step="30"><span>+30</span><small data-t="minutes">分钟</small></button>
-        </div>
-
-        <p class="tip" id="tip" data-t="tip0">拖动长长的分针。它走一圈，短短的时针会走一格！</p>
-
-        <div class="actions">
-          <button class="tool-btn" id="hintBtn" type="button"><span>💡</span><b data-t="hint">给点提示</b></button>
-          <button class="check-btn" id="checkBtn" type="button"><span>🔔</span><b data-t="check">敲钟报时</b></button>
-          <button class="tool-btn" id="resetBtn" type="button"><span>↺</span><b data-t="reset">重新拨</b></button>
-        </div>
-
-        <button class="day-button" id="dayBtn" type="button">
-          <span>☀ → ☾</span><b data-t="fastDay">让小镇快过一天</b>
-        </button>
-      </aside>
-    </section>
-  </main>
-
-  <div class="win" id="win" hidden>
-    <div class="win__card">
-      <div class="win__clock" id="winClock">7:00</div>
-      <p class="win__emoji" id="winEmoji">🥐✨</p>
-      <h2 id="winTitle">准时开门！</h2>
-      <p id="winText">长针指向 12，短针指向 7，就是 7:00。</p>
-      <button class="check-btn" id="nextBtn" type="button" data-t="next">下一张订单 →</button>
+  <section class="hud" aria-label="实时时间读数">
+    <div class="hud__chip hud__chip--primary">
+      <span class="hud__label" data-t="hudTime">钟楼时刻</span>
+      <strong class="hud__val" id="hudTime">06:20</strong>
     </div>
+    <div class="hud__chip">
+      <span class="hud__label" data-t="hudPhase">昼夜时段</span>
+      <strong class="hud__val" id="hudPhase">🌅 清晨 · AM</strong>
+    </div>
+    <div class="hud__chip hud__chip--hide-sm">
+      <span class="hud__label" data-t="hudRatio">齿轮联动</span>
+      <strong class="hud__val" id="hudRatio">1:12 · 1:60</strong>
+    </div>
+  </section>
+
+  <div class="status-toast" id="statusToast" role="status" aria-live="polite">
+    <span id="statusText">直接拖拽 3D 分针或点击右侧按钮拨动钟楼时间 🕰️</span>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-live="polite" hidden>
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <div class="demo-card__dots" id="demoDots" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="退出演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle">胡桃木黄铜钟楼</h2>
+    <div class="demo-card__block">
+      <span class="demo-card__tag" data-t="demoWhat">这是什么</span>
+      <p id="demoWhatText"></p>
+    </div>
+    <div class="demo-card__block">
+      <span class="demo-card__tag demo-card__tag--play" data-t="demoPlay">怎么玩</span>
+      <p id="demoPlayText"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="btn btn--ghost btn--sm" id="demoPrevBtn" type="button" data-t="demoPrev">← 上一步</button>
+      <span class="demo-card__auto" id="demoAutoLabel">自动演示中</span>
+      <button class="btn btn--primary btn--sm" id="demoNextBtn" type="button" data-t="demoNext">下一步 →</button>
+    </div>
+  </section>
+
+  <nav class="view-bar" aria-label="相机视角预设">
+    <button class="view-pill is-active" type="button" data-view="town">🏛️ <span data-t="viewTown">钟楼全景</span></button>
+    <button class="view-pill" type="button" data-view="dial">🕰️ <span data-t="viewDial">表盘特写</span></button>
+    <button class="view-pill" type="button" data-view="gears">⚙️ <span data-t="viewGears">机芯透视</span></button>
+    <button class="view-pill" type="button" data-view="sky">🌌 <span data-t="viewSky">昼夜小镇</span></button>
+  </nav>
+
+  <aside class="panel" id="controlPanel" aria-label="钟楼控制台">
+    <div class="panel__tabs" role="tablist">
+      <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-mode="orders">📋 <span data-t="modeOrders">居民订单</span></button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-mode="elapsed">⏱️ <span data-t="modeElapsed">经过时间</span></button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-mode="explore">🧭 <span data-t="modeExplore">自由探索</span></button>
+    </div>
+
+    <!-- Orders Mode -->
+    <section class="panel__section" id="ordersSection">
+      <div class="round-head">
+        <button class="icon-btn" id="prevOrderBtn" type="button" aria-label="上一单">‹</button>
+        <div class="round-head__center">
+          <span class="round-head__label" id="orderIndexLabel">订单 1 / 8</span>
+          <div class="round-dots" id="orderDots" aria-hidden="true"></div>
+        </div>
+        <button class="icon-btn" id="nextOrderBtn" type="button" aria-label="下一单">›</button>
+      </div>
+
+      <div class="mission-card" id="orderCard">
+        <div class="mission-card__top">
+          <span class="mission-card__avatar" id="orderAvatar">👩‍🍳</span>
+          <div class="mission-card__info">
+            <strong class="mission-card__title" id="orderTitle">叫醒面包房</strong>
+            <span class="mission-card__sub" id="orderSub">热腾腾面包出炉</span>
+          </div>
+          <span class="target-badge" id="orderTargetBadge">07:00</span>
+        </div>
+        <p class="mission-card__spoken" id="orderSpoken">把钟拨到 早上 7 点整</p>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn--primary" id="checkBtn" type="button">🔔 <span data-t="check">敲钟报时</span></button>
+        <button class="btn btn--ghost" id="hintBtn" type="button">💡 <span data-t="hint">提示</span></button>
+        <button class="btn btn--ghost" id="resetBtn" type="button">↺ <span data-t="reset">重置</span></button>
+      </div>
+      <div class="feedback-box" id="feedbackBox" aria-live="polite">
+        <span id="feedbackText">拖动 3D 长分针，观察短时针如何按 1:12 联动！</span>
+      </div>
+    </section>
+
+    <!-- Elapsed Time Mode -->
+    <section class="panel__section" id="elapsedSection" hidden>
+      <div class="round-head">
+        <button class="icon-btn" id="prevElapsedBtn" type="button" aria-label="上一题">‹</button>
+        <div class="round-head__center">
+          <span class="round-head__label" id="elapsedIndexLabel">挑战 1 / 5</span>
+          <div class="round-dots" id="elapsedDots" aria-hidden="true"></div>
+        </div>
+        <button class="icon-btn" id="nextElapsedBtn" type="button" aria-label="下一题">›</button>
+      </div>
+
+      <div class="mission-card mission-card--elapsed">
+        <div class="mission-card__top">
+          <span class="mission-card__avatar" id="elapsedEmoji">🛎️</span>
+          <div class="mission-card__info">
+            <strong class="mission-card__title" id="elapsedTitle">课间操倒计时</strong>
+            <span class="mission-card__sub" id="elapsedDeltaBadge">+30 分钟</span>
+          </div>
+        </div>
+        <p class="mission-card__prompt" id="elapsedPrompt"></p>
+        <div class="elapsed-meter">
+          <span data-t="elapsedNow">已拨经过</span>
+          <strong id="elapsedReadout">0 分钟</strong>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn--primary" id="checkElapsedBtn" type="button">🔔 <span data-t="checkElapsed">验证时刻</span></button>
+        <button class="btn btn--ghost" id="resetElapsedBtn" type="button">↺ <span data-t="resetStart">回到起点</span></button>
+      </div>
+      <div class="feedback-box" id="elapsedFeedback" aria-live="polite">
+        <span id="elapsedFeedbackText">观察表盘上的彩色扇形弧，向前拨动目标时长！</span>
+      </div>
+    </section>
+
+    <!-- Explore Mode Info -->
+    <section class="panel__section" id="exploreSection" hidden>
+      <div class="explore-readout">
+        <div class="explore-readout__digital" id="exploreDigital">06:20:00</div>
+        <div class="explore-readout__spoken" id="exploreSpoken">早上 6 点 20 分</div>
+        <p class="explore-readout__note" data-t="exploreNote">自由拨动指针或加速时间，开启 X 光机芯透视观察 1:12 时分齿轮与 1:60 擒纵摆轮，并观看 24 小时昼夜交替。</p>
+      </div>
+    </section>
+
+    <!-- Shared Dial Fine-Tuning Controls -->
+    <section class="panel__section panel__section--compact">
+      <div class="section-head">
+        <span class="section-title" data-t="stepControls">⏱️ 拨针微调</span>
+        <span class="section-sub" id="spokenMini">早上 6 点 20 分</span>
+      </div>
+      <div class="step-grid">
+        <button class="step-btn" type="button" data-delta="-60">-1h</button>
+        <button class="step-btn" type="button" data-delta="-15">-15m</button>
+        <button class="step-btn" type="button" data-delta="-5">-5m</button>
+        <button class="step-btn" type="button" data-delta="-1">-1m</button>
+        <button class="step-btn step-btn--plus" type="button" data-delta="1">+1m</button>
+        <button class="step-btn step-btn--plus" type="button" data-delta="5">+5m</button>
+        <button class="step-btn step-btn--plus" type="button" data-delta="15">+15m</button>
+        <button class="step-btn step-btn--plus" type="button" data-delta="60">+1h</button>
+      </div>
+      <label class="slider-wrap" for="timeSlider">
+        <span class="slider-wrap__label" data-t="daySlider">24 小时昼夜滑块</span>
+        <input id="timeSlider" type="range" min="0" max="1439" step="1" value="380" />
+      </label>
+    </section>
+
+    <!-- Mechanical & Display Controls -->
+    <section class="panel__section panel__section--compact">
+      <div class="section-head">
+        <span class="section-title" data-t="mechControls">⚙️ 机芯与表盘</span>
+      </div>
+      <div class="toggle-grid">
+        <button class="toggle-chip" id="xrayToggle" type="button" aria-pressed="false">🔍 <span data-t="xray">X 光机芯</span></button>
+        <button class="toggle-chip" id="numeralToggle" type="button" aria-pressed="false">XII <span data-t="roman">罗马数字</span></button>
+        <button class="toggle-chip is-active" id="formatToggle" type="button" aria-pressed="true">24H <span data-t="fmt24">24小时制</span></button>
+      </div>
+
+      <div class="section-head" style="margin-top: 8px;">
+        <span class="section-title" data-t="speedControls">⏩ 时间流逝倍速</span>
+      </div>
+      <div class="speed-row">
+        <button class="speed-btn is-active" type="button" data-speed="0">⏸</button>
+        <button class="speed-btn" type="button" data-speed="1">1×</button>
+        <button class="speed-btn" type="button" data-speed="60">60×</button>
+        <button class="speed-btn" type="button" data-speed="360">360×</button>
+        <button class="speed-btn speed-btn--day" id="fastDayBtn" type="button">🌅 <span data-t="fastDay">快过一天</span></button>
+      </div>
+    </section>
+  </aside>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

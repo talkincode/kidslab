@@ -5,8 +5,8 @@
     "en": "Clock Town"
   },
   "description": {
-    "zh": "当小镇钟楼管理员，拨动联动的时针和分针，按时叫醒面包房、校车、钓鱼客和晚安灯，认识整时、半时与几时几分。",
-    "en": "Run the town clock tower. Move its linked hands to wake the bakery, school bus, fishing crew, and bedtime lights while learning hours, half-hours, and minutes."
+    "zh": "3D 机械钟楼与时间认知实验室：透视 1:12 黄铜齿轮联动、拨动立体指针完成小镇订单、用彩色扇形弧计算经过时间，观察 24 小时昼夜太阳月亮换班。",
+    "en": "3D mechanical clock tower & time lab: inspect 1:12 brass gear linkage in X-ray mode, turn linked 3D hands for town orders, measure elapsed time with dial arcs, and watch the 24-hour day-night cycle."
   },
   "category": "math",
   "levels": [
@@ -14,10 +14,13 @@
   ],
   "grades": [
     "g1",
-    "g2"
+    "g2",
+    "g3"
   ],
   "tags": [
-    "时间"
+    "时间",
+    "3D",
+    "天文"
   ],
   "icon": "🕰️",
   "order": 21,
