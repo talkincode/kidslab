@@ -3,111 +3,189 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>垃圾变形记 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=01c88c66" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <title>♻️ 垃圾变形记 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%99%BB%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css?v=27046f20" />
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="trash-transform",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"forest-breeze","url":"../../assets/audio/bgm/forest-breeze.ogg?v=e309ca82","volume":0.18},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <div class="factory-bg" aria-hidden="true">
-    <i></i><i></i><i></i><i></i>
-  </div>
+  <canvas id="scene" aria-label="垃圾变形记 3D 环保再生工坊"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 工坊。请换用新版浏览器。<br />WebGL is not available.</div>
 
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title"><span aria-hidden="true">♻️</span> <span data-t="title">垃圾变形记</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">♻️</span> <span data-t="title">垃圾变形记</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">♻️ <span data-t="controls">分拣台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="brief card">
-      <div class="brief__shift">
-        <small data-t="shiftLabel">班次</small>
-        <strong id="shiftNumber">01</strong>
-      </div>
-      <div class="brief__copy">
-        <p class="eyebrow" id="shiftKicker">第一班 · 新手分拣</p>
-        <h2 id="shiftTitle">按材料把废品送进变形舱</h2>
-        <p id="status" role="status" aria-live="polite">点废品，丢进舱。</p>
-      </div>
-      <div class="progress-chip">
-        <span data-t="sorted">已变形</span>
-        <strong id="progressText">0/4</strong>
-      </div>
-    </section>
+  <section class="hud-strip" aria-label="实时工坊读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudMode">模式</span>
+      <strong class="hud-chip__val" id="hudMode">第一班 · 新手分拣</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudScrap">传送带上</span>
+      <strong class="hud-chip__val" id="hudScrap">🧴 塑料瓶</strong>
+    </div>
+    <div class="hud-chip hud-chip--eq">
+      <span class="hud-chip__label" data-t="hudProgress">已变形 · 图鉴</span>
+      <strong class="hud-chip__val" id="hudProgress">0/4 · 0/5</strong>
+    </div>
+  </section>
 
-    <nav class="shift-nav" id="shiftNav" aria-label="回收班次"></nav>
-
-    <section class="workspace">
-      <section class="line card" aria-labelledby="lineTitle">
-        <div class="line__head">
-          <div>
-            <p class="section-label" data-t="conveyor">传送带</p>
-            <h2 id="lineTitle" data-t="incoming">下一件废品</h2>
-          </div>
-          <button class="ghost-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-        </div>
-
-        <div class="belt" id="belt">
-          <div class="belt__rails" aria-hidden="true"></div>
-          <button class="scrap" id="scrap" type="button" aria-grabbed="false" hidden>
-            <span class="scrap__icon" id="scrapIcon" aria-hidden="true">🧴</span>
-            <span class="scrap__name" id="scrapName">塑料瓶</span>
-            <span class="scrap__tag" id="scrapTag">可回收</span>
-          </button>
-          <div class="belt__empty" id="beltEmpty" hidden>
-            <span aria-hidden="true">✨</span>
-            <p id="beltEmptyText">本班废品全变形啦！</p>
-          </div>
-        </div>
-
-        <div class="transform-stage" id="transformStage" hidden>
-          <div class="transform-stage__beam" aria-hidden="true"></div>
-          <div class="transform-stage__from" id="transformFrom">🧴</div>
-          <div class="transform-stage__arrow" aria-hidden="true">➜</div>
-          <div class="transform-stage__to" id="transformTo">🧥</div>
-          <p id="transformText">塑料瓶熔成纤维，织出抓绒外套！</p>
-        </div>
-
-        <p class="lesson" id="lessonText" hidden>同一类材料才能一起进变形舱，分对了才会变身。</p>
-      </section>
-
-      <aside class="pods card">
-        <div class="pods__head">
-          <div>
-            <p class="section-label" data-t="podsLabel">变形舱</p>
-            <h2 data-t="choosePod">按材料投放</h2>
-          </div>
-          <span class="crew" aria-hidden="true">SORT</span>
-        </div>
-        <div class="pod-grid" id="podGrid"></div>
-        <div class="codex">
-          <div class="codex__head">
-            <span data-t="codex">变身图鉴</span>
-            <strong id="codexCount">0/5</strong>
-          </div>
-          <div class="codex__list" id="codexList"></div>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="modal__burst" aria-hidden="true">♻️✨🧥</div>
-      <p class="modal__kicker" data-t="finalKicker">三班回收任务完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">变形工厂开足马力！</h2>
-      <p data-t="finalText">你按材料分拣废品，让塑料、金属、纸张、玻璃和厨余各自找到新生命。</p>
-      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再开一班流水线</button>
-    </section>
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="belt" data-t="camBelt">传送带</button>
+    <button class="cam-btn" type="button" data-cam="pods" data-t="camPods">变形舱</button>
+    <button class="cam-btn" type="button" data-cam="stage" data-t="camStage">变身展台</button>
   </div>
 
-  <script src="main.js?v=f215391b"></script>
+  <aside class="side-panel" id="sidePanel" aria-label="垃圾变形记分拣台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">分拣台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起分拣台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="shift" data-t="modeShift">🏭 回收班次</button>
+      <button class="mode-pill" type="button" data-mode="free" data-t="modeFree">🔧 自由再生</button>
+      <button class="mode-pill" type="button" data-mode="carbon" data-t="modeCarbon">🌍 碳足迹</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel">第一班 · 新手分拣</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重新开始">↻</button>
+      </div>
+      <strong class="mission-title" id="missionTitle">按材料把废品送进变形舱</strong>
+      <p class="feedback" id="feedback" aria-live="polite">点废品，丢进舱。</p>
+      <p class="hint-text" id="lessonText" hidden></p>
+    </div>
+
+    <div class="card" id="shiftCard">
+      <span class="field-label" data-t="shiftNav">回收班次</span>
+      <div class="shift-row" id="shiftNav"></div>
+    </div>
+
+    <div class="card" id="scrapCard">
+      <div class="card-row">
+        <span class="field-label" data-t="incoming">下一件废品</span>
+        <span class="badge-val" id="progressText">0/4</span>
+      </div>
+      <button class="scrap-chip" id="scrapBtn" type="button" aria-pressed="false">
+        <span class="scrap-chip__icon" id="scrapIcon" aria-hidden="true">🧴</span>
+        <span class="scrap-chip__copy"><b id="scrapName">塑料瓶</b><small id="scrapTag">可回收</small></span>
+        <span class="scrap-chip__hold" id="scrapHold" data-t="pickUp">拿起</span>
+      </button>
+      <div class="queue-row" id="queueRow" aria-label="排队中的废品"></div>
+    </div>
+
+    <div class="card" id="freeCard" hidden>
+      <span class="field-label" data-t="freePick">挑一件废品放到传送带</span>
+      <div class="item-grid" id="freeGrid"></div>
+    </div>
+
+    <div class="card" id="podCard">
+      <span class="field-label" data-t="choosePod">变形舱 · 按材料投放</span>
+      <div class="pod-grid" id="podGrid"></div>
+    </div>
+
+    <div class="card" id="carbonCard" hidden>
+      <span class="field-label" data-t="carbonPick">选一种材料</span>
+      <div class="mat-row" id="carbonMats"></div>
+      <label class="field-label" for="carbonCount"><span data-t="carbonCount">回收件数</span> <b id="carbonCountVal">10</b></label>
+      <input type="range" id="carbonCount" min="1" max="50" step="1" value="10" />
+      <div class="bars" id="carbonBars"></div>
+      <p class="insight-text" id="carbonInsight"></p>
+      <p class="hint-text" data-t="carbonNote">示意对比：帮助看出再生比新造省多少，不是某座工厂的实测数据。</p>
+    </div>
+
+    <div class="card" id="codexCard">
+      <div class="card-row">
+        <span class="field-label" data-t="codex">变身图鉴</span>
+        <span class="badge-val" id="codexCount">0/5</span>
+      </div>
+      <div class="codex-list" id="codexList"></div>
+    </div>
+
+    <div class="btn-row2" id="actionRow">
+      <button class="btn" id="hintBtn" type="button">💡 <span data-t="hint">轻提示</span></button>
+      <button class="btn" id="replayTransformBtn" type="button">✨ <span data-t="replayTransform">重看变身</span></button>
+    </div>
+  </aside>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal__card">
+      <div class="celebration" aria-hidden="true">♻️✨🧥</div>
+      <p class="modal__kicker" id="modalKicker" data-t="finalKicker">三班回收任务完成</p>
+      <h2 id="modalTitle" data-t="finalTitle">变形工厂开足马力！</h2>
+      <p id="modalText" data-t="finalText">你按材料分拣废品，让塑料、金属、纸张、玻璃和厨余各自找到新生命。</p>
+      <div class="win__stars" id="winStars">★★★</div>
+      <div class="modal__actions">
+        <button class="btn btn--primary" id="nextShiftBtn" type="button" data-t="nextShift">进入下一班 →</button>
+        <button class="btn" id="playAgainBtn" type="button" data-t="playAgain">再开一班流水线</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 再生工坊 · 滚轮缩放 · 点传送带上的废品拿起，再点变形舱投放</div>
+
+  <script type="module" src="main.js?v=a1081169"></script>
 </body>
 </html>

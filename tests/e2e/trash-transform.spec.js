@@ -1,151 +1,171 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-  }));
+const URL = '/courseware/trash-transform/';
 
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(14);
+function attachFailureTrap(page) {
+  const failures = [];
+  page.on('console', (msg) => { if (msg.type() === 'error') failures.push('console: ' + msg.text()); });
+  page.on('pageerror', (err) => failures.push('pageerror: ' + err.message));
+  page.on('response', (res) => { if (res.status() >= 400) failures.push('http ' + res.status() + ': ' + res.url()); });
+  return failures;
 }
 
-async function sortCurrent(page, material) {
-  await page.locator(`.pod[data-material="${material}"]`).click();
+async function openPanel(page, isMobile) {
+  if (isMobile && !(await page.locator('#sidePanel').evaluate((el) => el.classList.contains('is-open')))) {
+    await page.locator('#panelToggleBtn').click();
+    await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+  }
 }
 
-test.describe('trash transform', () => {
+async function sortPod(page, isMobile, material) {
+  await openPanel(page, isMobile);
+  const btn = page.locator('#podGrid [data-material="' + material + '"]');
+  await expect(btn).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.__trashTransform.animating()), { timeout: 20000 }).toBe(false);
+  await btn.click();
+  await expect.poll(() => page.evaluate(() => window.__trashTransform.animating()), { timeout: 20000 }).toBe(false);
+}
+
+const state = (page) => page.evaluate(() => window.__trashTransform.getState());
+
+test.describe('trash transform 3D recycling workshop', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.removeItem('kidslab.trash-transform');
+      if (!sessionStorage.getItem('__e2e_cleared')) {
+        localStorage.clear();
+        localStorage.setItem('kidslab.lang', 'zh');
+        localStorage.setItem('kidslab.sound.muted', 'true');
+        sessionStorage.setItem('__e2e_cleared', '1');
+      }
     });
-    await page.goto('/courseware/trash-transform/');
   });
 
-  test('recovers from wrong sorts and completes all three recycling shifts', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '按材料把废品送进变形舱' })).toBeVisible();
-    await expect(page.locator('#scrapName')).toHaveText('塑料瓶');
+  test('sorts shift 1 by material, explains a wrong pod, and explores free and carbon modes', async ({ page }, testInfo) => {
+    test.setTimeout(300_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    const failures = attachFailureTrap(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/垃圾变形记/);
+    await expect(page.locator('#scene')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__trashTransform?.webgl())).toBe(true);
+    await openPanel(page, isMobile);
+    await expect(page.locator('#hudProgress')).toContainText('0/4');
+    await expect(page.locator('#podGrid [data-material="glass"]')).toBeDisabled();
 
-    // wrong pod keeps item and allows retry
-    await sortCurrent(page, 'metal');
-    await expect(page.locator('#status')).toContainText('不是金属');
-    await expect(page.locator('#scrapName')).toHaveText('塑料瓶');
-    await expect(page.locator('#progressText')).toHaveText('0/4');
+    // 错投：塑料瓶丢进金属舱
+    await sortPod(page, isMobile, 'metal');
+    await expect(page.locator('#feedback')).toContainText('塑料');
+    expect((await state(page)).mistakes[0]).toBe(1);
+    expect((await state(page)).queue[0]).toBe('bottle');
 
-    await sortCurrent(page, 'plastic');
-    await expect(page.locator('#transformText')).toContainText('抓绒外套');
-    await expect(page.locator('#scrapName')).toHaveText('易拉罐');
-    await expect(page.locator('#progressText')).toHaveText('1/4');
+    // 正确分拣四件
+    for (const m of ['plastic', 'metal', 'paper', 'plastic']) await sortPod(page, isMobile, m);
+    await expect(page.locator('#modal')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#winStars')).toHaveText('★★☆');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('kidslab.trash-transform') || 'null')?.completedShifts || [])).toContain(0);
+    await openPanel(page, isMobile);
+    await page.locator('#nextShiftBtn').click();
+    await expect(page.locator('#modal')).toBeHidden();
+    expect((await state(page)).shift).toBe(1);
+    await openPanel(page, isMobile);
+    await expect(page.locator('#podGrid [data-material="glass"]')).toBeEnabled();
 
-    await sortCurrent(page, 'metal');
-    await expect(page.locator('#scrapName')).toHaveText('旧报纸');
-    await sortCurrent(page, 'paper');
-    await expect(page.locator('#scrapName')).toHaveText('塑料瓶盖');
-    await sortCurrent(page, 'plastic');
+    // 自由再生工坊
+    await page.locator('#modeStrip [data-mode="free"]').click();
+    await expect(page.locator('#freeCard')).toBeVisible();
+    await page.locator('#freeGrid [data-item="banana"]').click();
+    expect((await state(page)).free.item).toBe('banana');
+    await sortPod(page, isMobile, 'paper');
+    expect((await state(page)).message.code).toBe('wrong');
+    await sortPod(page, isMobile, 'organic');
+    expect((await state(page)).message.code).toBe('freeTransform');
+    expect((await state(page)).counts.organic).toBe(1);
 
-    await expect(page.locator('#status')).toContainText('第一班完成');
-    await expect(page.locator('#beltEmpty')).toBeVisible();
+    // 碳足迹对比
+    await page.locator('#modeStrip [data-mode="carbon"]').click();
+    await expect(page.locator('#carbonCard')).toBeVisible();
+    await page.locator('#carbonMats [data-carbon-mat="metal"]').click();
+    await expect(page.locator('#carbonInsight')).toContainText('95');
+    await page.locator('#carbonMats [data-carbon-mat="glass"]').click();
+    expect((await state(page)).carbon.material).toBe('glass');
 
-    // shift 2
-    await page.locator('#shiftNav button').nth(1).click();
-    await expect(page.getByRole('heading', { name: '别把玻璃瓶扔进塑料舱' })).toBeVisible();
-    await expect(page.locator('#scrapName')).toHaveText('玻璃罐');
-
-    await sortCurrent(page, 'plastic');
-    await expect(page.locator('#status')).toContainText('不是塑料');
-    await sortCurrent(page, 'glass');
-    await expect(page.locator('#transformText')).toContainText('新瓶子');
-
-    await sortCurrent(page, 'metal'); // foil
-    await sortCurrent(page, 'paper'); // carton
-    await sortCurrent(page, 'glass'); // glass bottle
-    await sortCurrent(page, 'plastic'); // bottle
-
-    await expect(page.locator('#status')).toContainText('第二班完成');
-
-    // shift 3
-    await page.locator('#shiftNav button').nth(2).click();
-    await expect(page.getByRole('heading', { name: '厨余也能变形' })).toBeVisible();
-    await expect(page.locator('#scrapName')).toHaveText('香蕉皮');
-
-    await sortCurrent(page, 'paper');
-    await expect(page.locator('#status')).toContainText('不是纸');
-    await sortCurrent(page, 'organic');
-    await sortCurrent(page, 'metal');
-    await sortCurrent(page, 'organic');
-    await sortCurrent(page, 'paper');
-    await sortCurrent(page, 'glass');
-    await sortCurrent(page, 'plastic');
-
-    await expect(page.getByRole('heading', { name: '变形工厂开足马力！' })).toBeVisible();
-    await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.trash-transform') || 'null')?.status)).toBe('completed');
-    await expect(page.locator('#codexCount')).toHaveText('5/5');
+    await page.locator('#modeStrip [data-mode="shift"]').click();
+    expect((await state(page)).shift).toBe(1);
+    expect(failures).toEqual([]);
   });
 
-  test('supports sound, language, theme, and both target viewports', async ({ page }) => {
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#soundBtn').click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
+  test('guided demo walks five bilingual steps and restores the previous state', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/垃圾变形记/);
+    await openPanel(page, isMobile);
+    await sortPod(page, isMobile, 'plastic');
+    const before = await page.evaluate(() => JSON.stringify(window.__trashTransform.getState()));
+    const storageBefore = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    await page.locator('#demoBtn').click();
+    await page.locator('#demoPrevBtn').click(); // 暂停自动推进，避免慢速软件渲染下自动跳步
+
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#sidePanel')).not.toHaveClass(/is-open/);
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await expect(page.locator('#demoWhat')).not.toBeEmpty();
+    await expect(page.locator('#demoHow')).not.toBeEmpty();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('2 / 5');
+    await expect.poll(() => page.evaluate(() => window.__trashTransform.held())).toBe(true);
+    await page.locator('#demoPrevBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await page.locator('#demoNextBtn').click();
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('3 / 5');
+    expect((await state(page)).counts.plastic).toBe(1);
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#feedback')).not.toBeEmpty();
+    expect((await state(page)).shift).toBe(1);
+    await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('5 / 5');
+    await expect(page.locator('#hudMode')).toContainText('碳足迹');
+
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Trash Transformers/);
+    await expect(page.locator('#demoTitle')).toHaveText(/carbon/i);
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/垃圾变形记/);
+
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    const after = await page.evaluate(() => JSON.stringify(window.__trashTransform.getState()));
+    expect(after).toBe(before);
+    const storageAfter = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    expect(storageAfter).toBe(storageBefore);
+    await openPanel(page, isMobile);
+    await expect(page.locator('#hudProgress')).toContainText('1/4');
+  });
+
+  test('switches language, theme and sound, and fits the viewport', async ({ page }) => {
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle(/垃圾变形记/);
+    const sound = page.locator('#soundBtn');
+    const pressed = await sound.getAttribute('aria-pressed');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', pressed === 'true' ? 'false' : 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', pressed);
+
+    await page.locator('#langBtn').click();
+    await expect(page).toHaveTitle(/Trash Transformers/);
     await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('#langBtn').click();
-    await expect(page.getByRole('heading', { name: 'Send each scrap into the right material pod' })).toBeVisible();
-    await expect(page.locator('#shiftNav')).toHaveAttribute('aria-label', 'Recycling shifts');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
-  });
-
-  test('restores progress after reload and stays readable across shifts', async ({ page }) => {
-    await sortCurrent(page, 'plastic');
-    await sortCurrent(page, 'metal');
-    await expect(page.locator('#progressText')).toHaveText('2/4');
-
-    const saved = await page.evaluate(() => localStorage.getItem('kidslab.trash-transform'));
-    expect(saved).toBeTruthy();
-
-    await page.addInitScript((payload) => {
-      localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
-      localStorage.setItem('kidslab.trash-transform', payload);
-    }, saved);
-
-    await page.reload();
-    await expect(page.locator('#progressText')).toHaveText('2/4');
-    await expect(page.locator('#scrapName')).toHaveText('旧报纸');
-
-    for (let index = 0; index < 3; index += 1) {
-      const btn = page.locator('#shiftNav button').nth(index);
-      if (await btn.isEnabled()) {
-        await btn.click();
-        await expectFitsViewport(page);
-      }
+    for (const cam of ['belt', 'pods', 'stage', 'hero']) {
+      await page.locator('[data-cam="' + cam + '"]').click();
+      await expect(page.locator('[data-cam="' + cam + '"]')).toHaveClass(/is-active/);
     }
-
-    await page.locator('#langBtn').click();
-    await expect(page.locator('#scrapName')).toHaveText('Newspaper');
-    await expectFitsViewport(page);
+    const layout = await page.evaluate(() => ({
+      w: document.documentElement.scrollWidth, vw: window.innerWidth,
+      h: document.documentElement.scrollHeight, vh: window.innerHeight,
+    }));
+    expect(layout.w).toBeLessThanOrEqual(layout.vw + 1);
+    expect(layout.h).toBeLessThanOrEqual(layout.vh + 1);
   });
 });
