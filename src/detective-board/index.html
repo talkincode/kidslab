@@ -3,91 +3,198 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>侦探线索板 · KidsLab</title>
+  <title>🕵️ 侦探线索板 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%95%B5%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
     })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
   </script>
 </head>
 <body>
+  <canvas id="scene" aria-label="侦探线索板 3D 推理书房"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 推理书房。请换用新版浏览器。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🕵️ <span data-t="title">侦探线索板</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🕵️</span> <span data-t="title">侦探线索板</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🗂️ <span data-t="controls">线索台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">软木板侦探社</p>
-        <h2 id="caseTitle">谁偷吃了蛋糕？</h2>
-        <p class="tip" id="tip" data-t="tip0">读线索，点击格子钉 ❌ 或 ✅。✅ 会自动排除同行同列。</p>
-      </div>
-      <div class="progressBox" aria-live="polite">
-        <div class="ring" id="ring"><span id="progressText">0/0</span></div>
-        <small data-t="progressLabel">查案进度</small>
-      </div>
-    </section>
+  <section class="hud-strip" aria-label="实时查案读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudCase">案件</span>
+      <strong class="hud-chip__val" id="hudCase">🍰 偷吃蛋糕案</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudProgress">线索进度</span>
+      <strong class="hud-chip__val" id="hudProgress">0/3</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudStars">星级 · 直觉</span>
+      <strong class="hud-chip__val" id="hudStars">★★★ · ×3</strong>
+    </div>
+  </section>
 
-    <section class="toolbar card">
-      <div class="caseTabs" id="caseTabs" role="tablist"></div>
-      <div class="tools">
-        <button class="btn" id="hintBtn" type="button" data-t="hintBtn">侦探直觉 ×3</button>
-        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="resetBtn">重开本案</button>
-      </div>
-    </section>
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="board" data-t="camBoard">线索板</button>
+    <button class="cam-btn" type="button" data-cam="desk" data-t="camDesk">证据桌</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
 
-    <section class="office">
-      <aside class="card suspects" id="suspects" aria-label="suspects"></aside>
-      <section class="board card" id="boardWrap">
-        <div class="boardGuide" id="boardGuide" aria-live="polite">
-          <div class="boardGuide__copy">
-            <span class="boardGuide__step" id="guideStep">①</span>
-            <div>
-              <p class="boardGuide__eyebrow" data-t="nextMove">下一步</p>
-              <p class="boardGuide__text" id="guideText"></p>
-            </div>
-          </div>
-          <div class="markTools" role="group" aria-label="pin tools">
-            <span class="markTools__label" data-t="markLabel">选择图钉</span>
-            <button class="markTool" type="button" data-mark-mode="no" aria-pressed="false"><span aria-hidden="true">❌</span><span data-t="pinNo">排除</span></button>
-            <button class="markTool" type="button" data-mark-mode="yes" aria-pressed="false"><span aria-hidden="true">✅</span><span data-t="pinYes">确定</span></button>
+  <aside class="side-panel" id="sidePanel" aria-label="侦探线索台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">线索台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起线索台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="case" data-t="modeCase">🕵️ 查案</button>
+      <button class="mode-pill" type="button" data-mode="replay" data-t="modeReplay">🧵 推理链回放</button>
+      <button class="mode-pill" type="button" data-mode="maker" data-t="modeMaker">✍️ 自制案件</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel" data-t="caseFile">案件档案</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重开本案">↻</button>
+      </div>
+      <strong class="mission-title" id="caseTitle">🍰 偷吃蛋糕案</strong>
+      <p class="case-brief" id="caseBrief"></p>
+      <div class="case-tabs" id="caseTabs" role="tablist"></div>
+      <p class="feedback" id="tip" aria-live="polite"></p>
+    </div>
+
+    <div id="caseBody" class="panel-stack">
+      <div class="card guide-card" id="boardGuide" aria-live="polite">
+        <div class="guide-row">
+          <span class="guide-step" id="guideStep">①</span>
+          <div>
+            <span class="field-label" data-t="nextMove">下一步</span>
+            <p class="guide-text" id="guideText"></p>
           </div>
         </div>
-        <svg id="strings" class="strings" aria-hidden="true"></svg>
-        <div id="grids" class="grids"></div>
-      </section>
-      <aside class="card clues">
-        <h3 data-t="cluesTitle">线索卡</h3>
-        <p class="clueLead" data-t="cluesLead">先点一张线索卡，再照中间提示操作。</p>
-        <div id="clueList"></div>
-      </aside>
-    </section>
-  </main>
+        <div class="mark-tools" role="group" aria-label="pin tools">
+          <span class="field-label" data-t="markLabel">选择图钉</span>
+          <button class="mark-tool" type="button" data-mark-mode="no" aria-pressed="false"><span aria-hidden="true">❌</span> <span data-t="pinNo">排除</span></button>
+          <button class="mark-tool" type="button" data-mark-mode="yes" aria-pressed="false"><span aria-hidden="true">✅</span> <span data-t="pinYes">确定</span></button>
+        </div>
+      </div>
 
-  <div class="modal" id="winModal" hidden>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="cluesTitle">线索卡</span>
+          <span class="badge-val" id="progressText">0/0</span>
+        </div>
+        <p class="hint-text" data-t="cluesLead">先点一张线索卡，再照「下一步」在板上钉图钉。也可以直接点 3D 板上的线索卡和格子。</p>
+        <div class="clue-list" id="clueList"></div>
+      </div>
+
+      <div class="btn-row2">
+        <button class="btn" id="hintBtn" type="button" data-t="hintBtn">💡 给我一步提示 ×3</button>
+        <button class="btn btn--ghost" id="restartBtn" type="button" data-t="resetBtn">↻ 重开本案</button>
+      </div>
+    </div>
+
+    <div id="replayBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="replayTitle">逐步推理链</span>
+        <p class="hint-text" data-t="replayLead">一步一步看每条线索如何排除嫌疑人、推出新的 ✅。金色虚线表示“自动推出”。</p>
+        <div class="replay-steps" id="replaySteps"></div>
+        <p class="guide-text" id="replayText" aria-live="polite"></p>
+        <div class="btn-row2">
+          <button class="btn" id="replayPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+          <button class="btn btn--primary" id="replayNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+        </div>
+        <button class="btn btn--full" id="replayPlayBtn" type="button">▶ <span data-t="replayPlay">自动播放</span></button>
+      </div>
+    </div>
+
+    <div id="makerBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="makerSecret">① 设定真相：点杯子给每位朋友分配饮料</span>
+        <div class="maker-people" id="makerPeople"></div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="makerClues">② 出线索：点选线索卡</span>
+          <span class="badge-val" id="makerCount">6</span>
+        </div>
+        <div class="maker-pool" id="makerPool"></div>
+        <p class="guide-text" id="makerVerdict" aria-live="polite"></p>
+        <div class="btn-row2">
+          <button class="btn" id="makerClearBtn" type="button" data-t="makerClear">清空线索</button>
+          <button class="btn btn--primary" id="makerPlayBtn" type="button" data-t="makerPlay">🔍 用这组线索破案</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="modal" id="winModal" role="dialog" aria-modal="true" aria-labelledby="restoreTitle" hidden>
     <div class="modal__card">
       <div class="stamp" data-t="closedStamp">结案</div>
-      <p class="modal__emoji">🎬</p>
-      <h2 data-t="restoreTitle">案情还原</h2>
+      <p class="modal__emoji" id="winEmoji">🎬</p>
+      <h2 id="restoreTitle" data-t="restoreTitle">案情还原</h2>
+      <div class="win__stars" id="winStars">★★★</div>
       <div id="story" class="story"></div>
-      <button class="btn" id="nextBtn" type="button" data-t="nextCase">下一案 →</button>
+      <button class="btn btn--primary" id="nextBtn" type="button" data-t="nextCase">下一案 →</button>
     </div>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 推理书房 · 滚轮缩放 · 点线索板上的卡片和格子</div>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>

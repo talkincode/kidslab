@@ -3,95 +3,200 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>侦探线索板 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=353ec83f" />
+  <title>🕵️ 侦探线索板 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%95%B5%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css?v=331b0f4c" />
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
     })();
   </script>
-<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="detective-board",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"puzzle-pizzicato","url":"../../assets/audio/bgm/puzzle-pizzicato.ogg?v=69c76ad4","volume":0.17},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:36px","height:36px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
+  <canvas id="scene" aria-label="侦探线索板 3D 推理书房"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 推理书房。请换用新版浏览器。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🕵️ <span data-t="title">侦探线索板</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🕵️</span> <span data-t="title">侦探线索板</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🗂️ <span data-t="controls">线索台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">软木板侦探社</p>
-        <h2 id="caseTitle">谁偷吃了蛋糕？</h2>
-        <p class="tip" id="tip" data-t="tip0">读线索，点击格子钉 ❌ 或 ✅。✅ 会自动排除同行同列。</p>
-      </div>
-      <div class="progressBox" aria-live="polite">
-        <div class="ring" id="ring"><span id="progressText">0/0</span></div>
-        <small data-t="progressLabel">查案进度</small>
-      </div>
-    </section>
+  <section class="hud-strip" aria-label="实时查案读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="hudCase">案件</span>
+      <strong class="hud-chip__val" id="hudCase">🍰 偷吃蛋糕案</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudProgress">线索进度</span>
+      <strong class="hud-chip__val" id="hudProgress">0/3</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudStars">星级 · 直觉</span>
+      <strong class="hud-chip__val" id="hudStars">★★★ · ×3</strong>
+    </div>
+  </section>
 
-    <section class="toolbar card">
-      <div class="caseTabs" id="caseTabs" role="tablist"></div>
-      <div class="tools">
-        <button class="btn" id="hintBtn" type="button" data-t="hintBtn">侦探直觉 ×3</button>
-        <button class="btn btn--ghost" id="resetBtn" type="button" data-t="resetBtn">重开本案</button>
-      </div>
-    </section>
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="board" data-t="camBoard">线索板</button>
+    <button class="cam-btn" type="button" data-cam="desk" data-t="camDesk">证据桌</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
 
-    <section class="office">
-      <aside class="card suspects" id="suspects" aria-label="suspects"></aside>
-      <section class="board card" id="boardWrap">
-        <div class="boardGuide" id="boardGuide" aria-live="polite">
-          <div class="boardGuide__copy">
-            <span class="boardGuide__step" id="guideStep">①</span>
-            <div>
-              <p class="boardGuide__eyebrow" data-t="nextMove">下一步</p>
-              <p class="boardGuide__text" id="guideText"></p>
-            </div>
-          </div>
-          <div class="markTools" role="group" aria-label="pin tools">
-            <span class="markTools__label" data-t="markLabel">选择图钉</span>
-            <button class="markTool" type="button" data-mark-mode="no" aria-pressed="false"><span aria-hidden="true">❌</span><span data-t="pinNo">排除</span></button>
-            <button class="markTool" type="button" data-mark-mode="yes" aria-pressed="false"><span aria-hidden="true">✅</span><span data-t="pinYes">确定</span></button>
+  <aside class="side-panel" id="sidePanel" aria-label="侦探线索台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">线索台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起线索台">✕</button>
+    </div>
+
+    <div class="mode-pills" id="modeStrip" role="tablist" aria-label="模式">
+      <button class="mode-pill is-active" type="button" data-mode="case" data-t="modeCase">🕵️ 查案</button>
+      <button class="mode-pill" type="button" data-mode="replay" data-t="modeReplay">🧵 推理链回放</button>
+      <button class="mode-pill" type="button" data-mode="maker" data-t="modeMaker">✍️ 自制案件</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionLabel" data-t="caseFile">案件档案</span>
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重开本案">↻</button>
+      </div>
+      <strong class="mission-title" id="caseTitle">🍰 偷吃蛋糕案</strong>
+      <p class="case-brief" id="caseBrief"></p>
+      <div class="case-tabs" id="caseTabs" role="tablist"></div>
+      <p class="feedback" id="tip" aria-live="polite"></p>
+    </div>
+
+    <div id="caseBody" class="panel-stack">
+      <div class="card guide-card" id="boardGuide" aria-live="polite">
+        <div class="guide-row">
+          <span class="guide-step" id="guideStep">①</span>
+          <div>
+            <span class="field-label" data-t="nextMove">下一步</span>
+            <p class="guide-text" id="guideText"></p>
           </div>
         </div>
-        <svg id="strings" class="strings" aria-hidden="true"></svg>
-        <div id="grids" class="grids"></div>
-      </section>
-      <aside class="card clues">
-        <h3 data-t="cluesTitle">线索卡</h3>
-        <p class="clueLead" data-t="cluesLead">先点一张线索卡，再照中间提示操作。</p>
-        <div id="clueList"></div>
-      </aside>
-    </section>
-  </main>
+        <div class="mark-tools" role="group" aria-label="pin tools">
+          <span class="field-label" data-t="markLabel">选择图钉</span>
+          <button class="mark-tool" type="button" data-mark-mode="no" aria-pressed="false"><span aria-hidden="true">❌</span> <span data-t="pinNo">排除</span></button>
+          <button class="mark-tool" type="button" data-mark-mode="yes" aria-pressed="false"><span aria-hidden="true">✅</span> <span data-t="pinYes">确定</span></button>
+        </div>
+      </div>
 
-  <div class="modal" id="winModal" hidden>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="cluesTitle">线索卡</span>
+          <span class="badge-val" id="progressText">0/0</span>
+        </div>
+        <p class="hint-text" data-t="cluesLead">先点一张线索卡，再照「下一步」在板上钉图钉。也可以直接点 3D 板上的线索卡和格子。</p>
+        <div class="clue-list" id="clueList"></div>
+      </div>
+
+      <div class="btn-row2">
+        <button class="btn" id="hintBtn" type="button" data-t="hintBtn">💡 给我一步提示 ×3</button>
+        <button class="btn btn--ghost" id="restartBtn" type="button" data-t="resetBtn">↻ 重开本案</button>
+      </div>
+    </div>
+
+    <div id="replayBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="replayTitle">逐步推理链</span>
+        <p class="hint-text" data-t="replayLead">一步一步看每条线索如何排除嫌疑人、推出新的 ✅。金色虚线表示“自动推出”。</p>
+        <div class="replay-steps" id="replaySteps"></div>
+        <p class="guide-text" id="replayText" aria-live="polite"></p>
+        <div class="btn-row2">
+          <button class="btn" id="replayPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+          <button class="btn btn--primary" id="replayNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+        </div>
+        <button class="btn btn--full" id="replayPlayBtn" type="button">▶ <span data-t="replayPlay">自动播放</span></button>
+      </div>
+    </div>
+
+    <div id="makerBody" class="panel-stack" hidden>
+      <div class="card">
+        <span class="field-label" data-t="makerSecret">① 设定真相：点杯子给每位朋友分配饮料</span>
+        <div class="maker-people" id="makerPeople"></div>
+      </div>
+      <div class="card">
+        <div class="card-row">
+          <span class="field-label" data-t="makerClues">② 出线索：点选线索卡</span>
+          <span class="badge-val" id="makerCount">6</span>
+        </div>
+        <div class="maker-pool" id="makerPool"></div>
+        <p class="guide-text" id="makerVerdict" aria-live="polite"></p>
+        <div class="btn-row2">
+          <button class="btn" id="makerClearBtn" type="button" data-t="makerClear">清空线索</button>
+          <button class="btn btn--primary" id="makerPlayBtn" type="button" data-t="makerPlay">🔍 用这组线索破案</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="modal" id="winModal" role="dialog" aria-modal="true" aria-labelledby="restoreTitle" hidden>
     <div class="modal__card">
       <div class="stamp" data-t="closedStamp">结案</div>
-      <p class="modal__emoji">🎬</p>
-      <h2 data-t="restoreTitle">案情还原</h2>
+      <p class="modal__emoji" id="winEmoji">🎬</p>
+      <h2 id="restoreTitle" data-t="restoreTitle">案情还原</h2>
+      <div class="win__stars" id="winStars">★★★</div>
       <div id="story" class="story"></div>
-      <button class="btn" id="nextBtn" type="button" data-t="nextCase">下一案 →</button>
+      <button class="btn btn--primary" id="nextBtn" type="button" data-t="nextCase">下一案 →</button>
     </div>
   </div>
 
-  <script src="main.js?v=017f48ab"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+        <span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 推理书房 · 滚轮缩放 · 点线索板上的卡片和格子</div>
+
+  <script type="module" src="main.js?v=0663728d"></script>
 </body>
 </html>
