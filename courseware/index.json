@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T11:40:39.153Z",
+  "generatedAt": "2026-12-28T05:10:56.574Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -5369,6 +5369,88 @@
         "three.js"
       ],
       "path": "courseware/cpu-lab/index.html"
+    },
+    {
+      "id": "esp32-lab",
+      "title": {
+        "zh": "ESP32 原理实验室",
+        "en": "ESP32 Principles Lab"
+      },
+      "description": {
+        "zh": "走进 3D 物联网硬件工作台，掀开 ESP-WROOM-32 金属屏蔽罩，透视双核 Xtensa LX6 CPU、2.4 GHz Wi-Fi/BLE 射频、PCB 蛇形天线与 GPIO 外设矩阵。调节 PWM 与传感器信号，运行双核联网循环，并对比 Deep Sleep 深度休眠省电。",
+        "en": "Explore a 3D IoT hardware workbench: lift the ESP-WROOM-32 metal RF shield to inspect the dual-core Xtensa LX6 CPU, 2.4 GHz Wi-Fi/BLE radio, PCB meander antenna, and GPIO matrix. Tune PWM and sensor signals, run a dual-core IoT loop, and compare active Wi-Fi power against Deep Sleep."
+      },
+      "category": "programming",
+      "levels": [
+        "primary",
+        "junior"
+      ],
+      "grades": [
+        "g4",
+        "g5",
+        "g6",
+        "g7",
+        "g8",
+        "g9"
+      ],
+      "tags": [
+        "计算机原理",
+        "电路",
+        "编程启蒙",
+        "实验",
+        "3D"
+      ],
+      "icon": "📡",
+      "order": 82,
+      "badge": "new",
+      "keywords": [
+        "Computer Principles",
+        "computer architecture",
+        "computer principles",
+        "cpu",
+        "von neumann",
+        "冯诺依曼",
+        "冯·诺依曼",
+        "取指",
+        "译码",
+        "执行",
+        "fetch decode execute",
+        "寄存器",
+        "register",
+        "alu",
+        "内存",
+        "memory",
+        "总线",
+        "bus",
+        "硬件",
+        "computer organization",
+        "微机原理",
+        "Circuits",
+        "circuits",
+        "串联",
+        "series",
+        "并联",
+        "parallel",
+        "短路",
+        "导体",
+        "conductors",
+        "绝缘体",
+        "insulators",
+        "Coding Basics",
+        "coding basics",
+        "coding",
+        "编程",
+        "Experiment",
+        "experiment",
+        "simulation",
+        "lab",
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
+      ],
+      "path": "courseware/esp32-lab/index.html"
     },
     {
       "id": "organic-builder-lab",

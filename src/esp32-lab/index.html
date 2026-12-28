@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>📡 ESP32 原理实验室 · KidsLab</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="ESP32 3D hardware workbench"></canvas>
+  <div id="nogl" class="nogl" hidden>
+    <p data-t="noWebgl">需要开启 WebGL 才能加载 3D ESP32 实验台。</p>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="bar">
+    <div class="bar__left">
+      <a class="pill pill--icon" href="../../index.html" aria-label="KidsLab" title="KidsLab">🏠</a>
+      <h1 class="bar__title">📡 <span data-t="title">ESP32 原理实验室</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--accent" id="demoBtn" type="button">▶ <span data-t="demoBtn">完整演示</span></button>
+      <button class="pill" id="xrayQuickBtn" type="button" aria-pressed="false">🔍 <span data-t="xrayBtn">掀盖透视</span></button>
+      <button class="pill pill--icon" id="sfxBtn" type="button" aria-pressed="true" title="SFX">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" title="Theme">🌙</button>
+      <button class="pill pill--icon" id="langBtn" type="button" title="Language">EN</button>
+    </div>
+  </header>
+
+  <!-- Compact Live Telemetry HUD -->
+  <section class="hud" aria-label="Telemetry">
+    <div class="hud__chip" id="powerChip" data-state="active">
+      <span class="dot" id="powerDot"></span>
+      <span id="powerText">活跃联网 · 160 mA</span>
+    </div>
+    <div class="hud__chip" id="coreChip">
+      <span id="coreText">Core 0 Wi-Fi · Core 1 传感</span>
+    </div>
+    <div class="hud__chip" id="pktChip">
+      <span>☁️ <strong id="pktCount">0</strong> <span data-t="pktsUnit">包</span></span>
+    </div>
+  </section>
+
+  <!-- Guided 5-Step Demo Card -->
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="Close demo">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--what" data-t="tagWhat">这是什么</span>
+      <p id="demoWhat"></p>
+    </div>
+    <div class="demo-card__row">
+      <span class="demo-tag demo-tag--how" data-t="tagHow">怎么玩</span>
+      <p id="demoHow"></p>
+    </div>
+    <div class="demo-card__foot">
+      <button class="pill" id="demoPrevBtn" type="button">← <span data-t="prev">上一步</span></button>
+      <button class="pill pill--accent" id="demoNextBtn" type="button"><span data-t="next">下一步</span> →</button>
+    </div>
+  </section>
+
+  <!-- Collapsible Right Control Rail -->
+  <aside class="rail" id="railPanel">
+    <button class="rail__handle" id="panelHandle" type="button" aria-expanded="true" aria-controls="railBody">
+      <span id="panelHandleIcon">⚙️</span>
+      <span data-t="panelTitle">实验控制台</span>
+      <span class="rail__chev" aria-hidden="true">▾</span>
+    </button>
+
+    <div class="rail__body" id="railBody">
+      <!-- Mode Tabs -->
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button" role="tab" data-mode="inspect" aria-selected="true" data-t="tabInspect">结构透视</button>
+        <button class="tab" type="button" role="tab" data-mode="signal" aria-selected="false" data-t="tabSignal">GPIO 信号</button>
+        <button class="tab" type="button" role="tab" data-mode="iot" aria-selected="false" data-t="tabIot">联网休眠</button>
+      </div>
+
+      <!-- TAB 1: INSPECT & X-RAY -->
+      <section class="pane" id="paneInspect" data-pane="inspect">
+        <div class="card">
+          <div class="row-between">
+            <strong data-t="shieldTitle">ESP-WROOM-32 屏蔽罩</strong>
+            <button class="pill pill--sm" id="xrayPanelBtn" type="button" aria-pressed="false" data-t="openShield">掀开透视</button>
+          </div>
+          <p class="muted" data-t="shieldHint">掀开金属罩即可看清双核 CPU、射频芯片与 Flash/SRAM 存储。</p>
+        </div>
+
+        <div class="card" id="partCard">
+          <div class="part-head">
+            <span class="part-badge" id="partTag"></span>
+            <h3 id="partName"></h3>
+          </div>
+          <div class="part-block">
+            <span class="mini-label" data-t="tagWhat">这是什么</span>
+            <p id="partWhat"></p>
+          </div>
+          <div class="part-block">
+            <span class="mini-label mini-label--do" data-t="tagDoing">它在做什么</span>
+            <p id="partDoing"></p>
+          </div>
+          <p class="part-spec" id="partSpec"></p>
+        </div>
+
+        <div class="card">
+          <div class="section-label" data-t="quickParts">点击部件聚焦查看</div>
+          <div class="chip-grid" id="partButtons"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-label" data-t="pinFilterTitle">GPIO 排针功能高亮</div>
+          <div class="chip-grid" id="pinFilterButtons"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GPIO & SIGNALS -->
+      <section class="pane" id="paneSignal" data-pane="signal" hidden>
+        <div class="card">
+          <div class="section-label" data-t="signalType">信号波形观测（实时示波器）</div>
+          <div class="seg-group" id="signalModeButtons">
+            <button class="seg" type="button" data-sig="pwm" aria-pressed="true">PWM</button>
+            <button class="seg" type="button" data-sig="adc" aria-pressed="false">ADC</button>
+            <button class="seg" type="button" data-sig="digital" aria-pressed="false" data-t="sigDigital">数字输出</button>
+          </div>
+          <canvas id="scopeCanvas" width="300" height="96"></canvas>
+          <div class="readout-grid">
+            <div class="readout"><span data-t="adcRaw">12-bit ADC</span><strong id="adcRawOut">2180</strong></div>
+            <div class="readout"><span data-t="adcVolt">采样电压</span><strong id="adcVoltOut">1.76 V</strong></div>
+            <div class="readout"><span data-t="pwmAvg">PWM 等效</span><strong id="pwmVoltOut">2.15 V</strong></div>
+            <div class="readout"><span data-t="ledBright">LED 亮度</span><strong id="ledBrightOut">65%</strong></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <label class="slider-row">
+            <div class="row-between">
+              <span data-t="pwmLabel">PWM 占空比（控灯）</span>
+              <strong id="pwmVal">65%</strong>
+            </div>
+            <input id="pwmRange" type="range" min="0" max="100" step="1" value="65" />
+          </label>
+
+          <label class="slider-row">
+            <div class="row-between">
+              <span data-t="tempLabel">环境温度（传感器）</span>
+              <strong id="tempVal">25 °C</strong>
+            </div>
+            <input id="tempRange" type="range" min="10" max="45" step="1" value="25" />
+          </label>
+
+          <label class="slider-row">
+            <div class="row-between">
+              <span data-t="lightLabel">环境光照（光敏 ADC）</span>
+              <strong id="lightVal">62%</strong>
+            </div>
+            <input id="lightRange" type="range" min="0" max="100" step="1" value="62" />
+          </label>
+        </div>
+      </section>
+
+      <!-- TAB 3: DUAL-CORE IOT & DEEP SLEEP -->
+      <section class="pane" id="paneIot" data-pane="iot" hidden>
+        <div class="card">
+          <div class="section-label" data-t="iotLoopTitle">双核物联网闭环</div>
+          <div class="btn-row">
+            <button class="pill pill--accent" id="iotRunBtn" type="button" aria-pressed="true" data-t="iotRunning">⏸ 运行中</button>
+            <button class="pill" id="sendPacketBtn" type="button" data-t="sendPkt">📡 立即发包</button>
+          </div>
+          <label class="slider-row" style="margin-top:10px">
+            <div class="row-between">
+              <span data-t="fanThreshLabel">风扇自动启动阈值</span>
+              <strong id="fanThreshVal">30 °C</strong>
+            </div>
+            <input id="fanThreshRange" type="range" min="20" max="40" step="1" value="30" />
+          </label>
+          <div class="status-line">
+            <span data-t="fanStateLabel">智能风扇状态</span>
+            <strong id="fanStateOut">待机</strong>
+          </div>
+          <div class="payload-box" id="payloadOut">{"t":25,"lux":62,"pwm":65,"fan":0}</div>
+        </div>
+
+        <div class="card card--sleep">
+          <div class="row-between">
+            <strong data-t="sleepTitle">Deep Sleep 深度休眠</strong>
+            <button class="pill pill--sleep" id="sleepBtn" type="button" aria-pressed="false" data-t="enterSleep">🌙 进入休眠</button>
+          </div>
+          <p class="muted" id="sleepDesc" data-t="sleepHint">关闭双核与 Wi-Fi 射频，只留 RTC 值守，电流从约 160 mA 骤降至 10 µA。</p>
+
+          <div class="power-compare">
+            <div class="power-row">
+              <div class="row-between">
+                <span data-t="activeBarLabel">活跃 Wi-Fi 联网</span>
+                <strong>~160 mA · <span id="activeBatOut">约 6.3 小时</span></strong>
+              </div>
+              <div class="bar-track"><div class="bar-fill bar-fill--active" style="width:100%"></div></div>
+            </div>
+            <div class="power-row">
+              <div class="row-between">
+                <span data-t="sleepBarLabel">Deep Sleep 深度休眠</span>
+                <strong>~10 µA · <span id="sleepBatOut">约 11.4 年</span></strong>
+              </div>
+              <div class="bar-track"><div class="bar-fill bar-fill--sleep" style="width:2%"></div></div>
+            </div>
+            <div class="row-between current-live">
+              <span data-t="nowCurrent">当前实时电流 / 1000 mAh 续航</span>
+              <strong id="liveCurrentOut">160 mA</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Camera View Presets -->
+  <nav class="views" aria-label="Camera views">
+    <button class="pill pill--view" type="button" data-view="overview" aria-pressed="true">🖥️ <span data-t="viewOverview">全景工作台</span></button>
+    <button class="pill pill--view" type="button" data-view="xray" aria-pressed="false">🔬 <span data-t="viewXray">掀盖特写</span></button>
+    <button class="pill pill--view" type="button" data-view="gpio" aria-pressed="false">🔌 <span data-t="viewGpio">GPIO 外设</span></button>
+    <button class="pill pill--view" type="button" data-view="wifi" aria-pressed="false">📡 <span data-t="viewWifi">天线射频</span></button>
+  </nav>
+
+  <p class="foot-tip" data-t="footTip">拖动旋转 · 滚轮缩放 · 点击 3D 芯片或模块查看原理</p>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

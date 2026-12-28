@@ -1,0 +1,34 @@
+{
+  "id": "esp32-lab",
+  "title": {
+    "zh": "ESP32 原理实验室",
+    "en": "ESP32 Principles Lab"
+  },
+  "description": {
+    "zh": "走进 3D 物联网硬件工作台，掀开 ESP-WROOM-32 金属屏蔽罩，透视双核 Xtensa LX6 CPU、2.4 GHz Wi-Fi/BLE 射频、PCB 蛇形天线与 GPIO 外设矩阵。调节 PWM 与传感器信号，运行双核联网循环，并对比 Deep Sleep 深度休眠省电。",
+    "en": "Explore a 3D IoT hardware workbench: lift the ESP-WROOM-32 metal RF shield to inspect the dual-core Xtensa LX6 CPU, 2.4 GHz Wi-Fi/BLE radio, PCB meander antenna, and GPIO matrix. Tune PWM and sensor signals, run a dual-core IoT loop, and compare active Wi-Fi power against Deep Sleep."
+  },
+  "category": "programming",
+  "levels": [
+    "primary",
+    "junior"
+  ],
+  "grades": [
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9"
+  ],
+  "tags": [
+    "计算机原理",
+    "电路",
+    "编程启蒙",
+    "实验",
+    "3D"
+  ],
+  "icon": "📡",
+  "order": 82,
+  "badge": "new"
+}

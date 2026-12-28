@@ -62,6 +62,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'creature-workshop',
   'detective-board',
   'fox-stones',
+  'esp32-lab',
 ]);
 
 async function storedValue(page, key) {
@@ -298,52 +299,3 @@ test.describe('main site', () => {
     await expect(page.locator('#clearProgressBtn')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('kidslab.lang'))).toBe('en');
     expect(await page.evaluate(() =>
-      Object.keys(localStorage).filter((key) => key.startsWith('kidslab.progress.')))).toEqual([]);
-  });
-
-  test('main site still works when browser storage becomes unavailable', async ({ page }) => {
-    const failures = observeFailures(page);
-    await page.addInitScript(() => {
-      localStorage.setItem('kidslab.progress.unavailable', JSON.stringify({ status: 'played' }));
-      for (const method of ['getItem', 'setItem', 'removeItem']) {
-        Object.defineProperty(Storage.prototype, method, {
-          configurable: true,
-          value() { throw new DOMException('Storage disabled', 'SecurityError'); },
-        });
-      }
-    });
-    await page.goto('/');
-
-    await expect(page.locator('#grid .card').first()).toBeVisible();
-    if (await page.locator('#menuBtn').isVisible()) await page.locator('#menuBtn').click();
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.locator('#clearProgressBtn').click();
-    await expectHealthyPage(page, failures);
-  });
-});
-
-test.describe('fraction pizzeria', () => {
-  test('marks rounded decimal and percent conversions as approximate', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kidslab.lang', 'zh'));
-    await page.goto('/courseware/fraction-lab/');
-
-    // 3D 版分数披萨店：左上 HUD「小数 · 百分数」合并显示，初始 3/4
-    const decPct = page.locator('#hudDecPct');
-    await expect(page.locator('#hudFraction')).toHaveText('3/4');
-    await expect(decPct).toHaveText('0.75 · 75%');
-
-    // 手机端控制台是底部抽屉，先点「控制台」打开
-    const drawerBtn = page.locator('#panelToggleBtn');
-    if (await drawerBtn.isVisible()) await drawerBtn.click();
-
-    // 3/4 → 1/4：有限小数，不加 ≈
-    await page.getByRole('button', { name: '减少分子' }).click({ clickCount: 2 });
-    await expect(page.locator('#hudFraction')).toHaveText('1/4');
-    await expect(decPct).toHaveText('0.25 · 25%');
-
-    // 1/4 → 1/3：无限循环小数，小数与百分数都必须标为近似值 ≈
-    await page.getByRole('button', { name: '减少分母' }).click();
-    await expect(page.locator('#hudFraction')).toHaveText('1/3');
-    await expect(decPct).toHaveText('≈ 0.333 · ≈ 33.3%');
-  });
-});

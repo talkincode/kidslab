@@ -231,6 +231,7 @@
     "sort-olympics": "kinetic-sprint",
     "wave-band": "quiet-studio",
     "loop-band": "quiet-studio",
-    "fraction-beats": "quiet-studio"
+    "fraction-beats": "quiet-studio",
+    "esp32-lab": "silicon-pulse"
   }
 }
