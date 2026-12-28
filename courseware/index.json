@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T05:10:56.574Z",
+  "generatedAt": "2026-12-28T05:52:50.688Z",
   "tags": {
     "3D": {
       "en": "3D",
@@ -5591,6 +5591,88 @@
         "three.js"
       ],
       "path": "courseware/circular-orbit-lab/index.html"
+    },
+    {
+      "id": "raspberry-pi-lab",
+      "title": {
+        "zh": "树莓派原理实验室",
+        "en": "Raspberry Pi Principles Lab"
+      },
+      "description": {
+        "zh": "走进 3D 创客单板机工作台，透视 Broadcom 四核 ARM SoC、LPDDR4X 内存与 40-pin 彩色 GPIO。亲手走完从 MicroSD 到 Linux 桌面的四阶段启动，在四核上并行运行 Python GPIO、摄像头 AI 与网页服务，并对比树莓派（SBC）与单片机（ESP32）的差异。",
+        "en": "Step into a 3D single-board computer workbench: X-Ray the Broadcom quad-core ARM SoC, LPDDR4X RAM, and 40-pin GPIO header. Boot Linux step by step from MicroSD to a live HDMI desktop, run Python GPIO, CSI camera AI, and a web server across four cores, and compare an SBC against a microcontroller like ESP32."
+      },
+      "category": "programming",
+      "levels": [
+        "primary",
+        "junior"
+      ],
+      "grades": [
+        "g4",
+        "g5",
+        "g6",
+        "g7",
+        "g8",
+        "g9"
+      ],
+      "tags": [
+        "计算机原理",
+        "电路",
+        "编程启蒙",
+        "实验",
+        "3D"
+      ],
+      "icon": "🍓",
+      "order": 83,
+      "badge": "new",
+      "keywords": [
+        "Computer Principles",
+        "computer architecture",
+        "computer principles",
+        "cpu",
+        "von neumann",
+        "冯诺依曼",
+        "冯·诺依曼",
+        "取指",
+        "译码",
+        "执行",
+        "fetch decode execute",
+        "寄存器",
+        "register",
+        "alu",
+        "内存",
+        "memory",
+        "总线",
+        "bus",
+        "硬件",
+        "computer organization",
+        "微机原理",
+        "Circuits",
+        "circuits",
+        "串联",
+        "series",
+        "并联",
+        "parallel",
+        "短路",
+        "导体",
+        "conductors",
+        "绝缘体",
+        "insulators",
+        "Coding Basics",
+        "coding basics",
+        "coding",
+        "编程",
+        "Experiment",
+        "experiment",
+        "simulation",
+        "lab",
+        "模拟",
+        "3D",
+        "3d",
+        "三维",
+        "three.js"
+      ],
+      "path": "courseware/raspberry-pi-lab/index.html"
     },
     {
       "id": "dna-replication-lab",

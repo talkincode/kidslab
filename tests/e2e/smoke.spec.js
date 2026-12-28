@@ -63,6 +63,7 @@ const HEAVY_WEBGL_COURSES = new Set([
   'detective-board',
   'fox-stones',
   'esp32-lab',
+  'raspberry-pi-lab',
 ]);
 
 async function storedValue(page, key) {
@@ -298,4 +299,3 @@ test.describe('main site', () => {
     await expect(page.locator('.card__progress')).toHaveCount(0);
     await expect(page.locator('#clearProgressBtn')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('kidslab.lang'))).toBe('en');
-    expect(await page.evaluate(() =>

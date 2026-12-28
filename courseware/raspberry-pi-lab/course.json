@@ -1,0 +1,34 @@
+{
+  "id": "raspberry-pi-lab",
+  "title": {
+    "zh": "树莓派原理实验室",
+    "en": "Raspberry Pi Principles Lab"
+  },
+  "description": {
+    "zh": "走进 3D 创客单板机工作台，透视 Broadcom 四核 ARM SoC、LPDDR4X 内存与 40-pin 彩色 GPIO。亲手走完从 MicroSD 到 Linux 桌面的四阶段启动，在四核上并行运行 Python GPIO、摄像头 AI 与网页服务，并对比树莓派（SBC）与单片机（ESP32）的差异。",
+    "en": "Step into a 3D single-board computer workbench: X-Ray the Broadcom quad-core ARM SoC, LPDDR4X RAM, and 40-pin GPIO header. Boot Linux step by step from MicroSD to a live HDMI desktop, run Python GPIO, CSI camera AI, and a web server across four cores, and compare an SBC against a microcontroller like ESP32."
+  },
+  "category": "programming",
+  "levels": [
+    "primary",
+    "junior"
+  ],
+  "grades": [
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9"
+  ],
+  "tags": [
+    "计算机原理",
+    "电路",
+    "编程启蒙",
+    "实验",
+    "3D"
+  ],
+  "icon": "🍓",
+  "order": 83,
+  "badge": "new"
+}
