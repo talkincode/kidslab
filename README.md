@@ -29,8 +29,8 @@
 - **搜索过滤** — 标题 / 描述 / 标签双语实时搜索(按 `/` 聚焦)
 - **侧栏收拢** — 桌面端窄轨模式,移动端抽屉
 - **置顶课件** — Three.js 3D 欢迎页锁定第一位
-- **全屏 Three.js 3D 场景** — 110 个课件中 72 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
-- **流程化引导演示** — 49 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
+- **全屏 Three.js 3D 场景** — 111 个课件中 73 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
+- **流程化引导演示** — 50 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
 - **多样化共享 BGM** — 10 首原创无缝循环曲目，按学科与场景分配不同风格，由平台 SDK 或课件自管播放器播放
 
 ## 📊 项目现状（2026-12-24 实查）
@@ -39,18 +39,18 @@
 
 | 项目 | 现状 | 统计口径 |
 |---|---|---|
-| 课件总数 | **110** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
-| 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 20 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
-| 学段覆盖 | 含小学 93 · 含初中 39 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
-| Three.js 3D 课件 | **72**（2D / Canvas 课件 38） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
-| 流程化引导演示 | **49**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
+| 课件总数 | **111** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
+| 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 21 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
+| 学段覆盖 | 含小学 94 · 含初中 40 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
+| Three.js 3D 课件 | **73**（2D / Canvas 课件 38） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
+| 流程化引导演示 | **50**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
 | 共享 BGM 曲库 | **10** 首原创无缝循环 OGG | `assets/audio/bgm/*.ogg`、`scripts/bgm/catalog.json` |
-| 知识断言 | **104** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **6** 个 | 二者合计覆盖全部 110 个 |
-| 单元测试 | **578** 项（70 个测试文件），全部通过 | `npm run test:unit` |
-| E2E | **94** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
+| 知识断言 | **105** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **6** 个 | 二者合计覆盖全部 111 个 |
+| 单元测试 | **585** 项（71 个测试文件），全部通过 | `npm run test:unit` |
+| E2E | **97** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
 | 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
 
-- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 11/17、数学 14/35、编程 9/20，加上精选欢迎页，共 72 个 Three.js 课件。其余 38 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 11/17、数学 14/35、编程 10/21，加上精选欢迎页，共 73 个 Three.js 课件。其余 38 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
 - **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
 
 ## 🎵 多样化共享 BGM 曲库
@@ -66,7 +66,7 @@
 | `craft-workshop` | 巧手工坊 | C Major · 108 BPM · 马林巴/木琴/发条节奏 | 0.17 | 14 |
 | `silicon-pulse` | 硅基脉动 | A Minor · 102 BPM · 电钢琴/清透合成拨弦/轻电子脉冲 | 0.17 | 15 |
 | `puzzle-pizzicato` | 妙趣拨弦 | Eb Major · 112 BPM · 俏皮拨弦/钟琴/轻快侦探律动 | 0.17 | 14 |
-| `crystal-alchemy` | 晶莹魔药 | E Lydian · 92 BPM · 玻璃琴/颤音琴/微观气泡音色 | 0.17 | 17 |
+| `crystal-alchemy` | 晶莹魔药 | E Lydian · 92 BPM · 玻璃琴/颤音琴/微观气泡音色 | 0.17 | 18 |
 | `kinetic-sprint` | 活力跃动 | A Major · 118 BPM · 轻爵士吉他/颤音琴/明快鼓点 | 0.16 | 7 |
 | `quiet-studio` | 静谧琴房 | Bb Major · 86 BPM · 柔和毛毡钢琴/轻竖琴 | 0.10 | 3 |
 
@@ -198,9 +198,9 @@ npm run preview   # http://localhost:8080
 ```bash
 npm ci                  # 安装依赖(esbuild、three、@playwright/test)
 npm run build           # src/ → courseware/:校验 course.json / facts、压缩、内联 SDK、注入 BGM、生成 index.json 与 sw.js
-npm run test:unit       # node --test tests/unit/*.test.mjs(当前 572 项)
+npm run test:unit       # node --test tests/unit/*.test.mjs(当前 585 项)
 npm run preview         # 本地预览 http://localhost:8080
-npm run test:e2e        # Playwright 全量 E2E(桌面 + 手机,93 个 spec 文件)
+npm run test:e2e        # Playwright 全量 E2E(桌面 + 手机,97 个 spec 文件)
 KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/smoke.spec.js --workers=2   # 指定端口只跑主站 smoke
 npx playwright test tests/e2e/<id>.spec.js    # 只跑某个课件的 E2E
 ```
@@ -247,7 +247,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 
 ## 📚 内置课件
 
-共 110 个。形态列：`3D` = Three.js 课件，`2D` = DOM/Canvas 2D 课件；引导演示列 ✅ = 内置分步「这是什么 / 怎么玩」演示卡；BGM 列为共享曲库主题，「（自管）」表示由课件自己的播放器播放该主题，「专属」表示使用专属配乐。
+共 111 个。形态列：`3D` = Three.js 课件，`2D` = DOM/Canvas 2D 课件；引导演示列 ✅ = 内置分步「这是什么 / 怎么玩」演示卡；BGM 列为共享曲库主题，「（自管）」表示由课件自己的播放器播放该主题，「专属」表示使用专属配乐。
 
 | 课件 | ID | 分类 | 学段 | 形态 | 引导演示 | BGM |
 |---|---|---|---|---|---|---|
@@ -320,6 +320,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🖥️ [电脑原理实验室](courseware/cpu-lab/) | `cpu-lab` | 编程 | 小学·初中 | 3D | ✅ | 硅基脉动（自管） |
 | 📡 [ESP32 原理实验室](courseware/esp32-lab/) | `esp32-lab` | 编程 | 小学·初中 | 3D | ✅ | 硅基脉动 |
 | 🍓 [树莓派原理实验室](courseware/raspberry-pi-lab/) | `raspberry-pi-lab` | 编程 | 小学·初中 | 3D | ✅ | 巧手工坊 |
+| 🎛️ [传感器原理实验室](courseware/sensor-lab/) | `sensor-lab` | 编程 | 小学·初中 | 3D | ✅ | 晶莹魔药 |
 | 🌻 [植物生长实验室](courseware/plant-lab/) | `plant-lab` | 科学 | 小学·初中 | 3D | ✅ | 林间微风 |
 | 🎸 [声波乐团](courseware/wave-band/) | `wave-band` | 科学 | 小学 | 3D | ✅ | 静谧琴房 |
 | 🌈 [彩虹舞台](courseware/rainbow-stage/) | `rainbow-stage` | 科学 | 小学 | 3D | ✅ | 晶莹魔药 |

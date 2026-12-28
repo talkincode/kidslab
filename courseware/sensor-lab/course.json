@@ -1,0 +1,34 @@
+{
+  "id": "sensor-lab",
+  "title": {
+    "zh": "传感器原理实验室",
+    "en": "Sensor Principles Lab"
+  },
+  "description": {
+    "zh": "走进 3D 物联网传感信号链实验台，拆开外壳微距透视光敏电阻、NTC 热敏电阻、超声波测距、VOC 气体电子鼻与 MEMS 倾角传感器内部原理；实时观察模拟电压经 4/8/12-bit ADC 量化成数字阶梯波与二进制码，并设定智能阈值联动 3D 灯光、警示器与风扇。",
+    "en": "Explore a 3D IoT sensor signal-chain workbench. X-Ray five classic sensors—LDR, NTC thermistor, ultrasonic ranger, MOX VOC gas sensor, and MEMS tilt IMU—watch analog voltage quantize into stepped waves and binary bits across 4/8/12-bit ADCs, and set smart thresholds to trigger 3D lamps, beacons, and fans."
+  },
+  "category": "programming",
+  "levels": [
+    "primary",
+    "junior"
+  ],
+  "grades": [
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "g9"
+  ],
+  "tags": [
+    "计算机原理",
+    "电路",
+    "编程启蒙",
+    "实验",
+    "3D"
+  ],
+  "icon": "🎛️",
+  "order": 84,
+  "badge": "new"
+}

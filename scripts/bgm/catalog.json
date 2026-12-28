@@ -233,6 +233,7 @@
     "loop-band": "quiet-studio",
     "fraction-beats": "quiet-studio",
     "esp32-lab": "silicon-pulse",
-    "raspberry-pi-lab": "craft-workshop"
+    "raspberry-pi-lab": "craft-workshop",
+    "sensor-lab": "crystal-alchemy"
   }
 }

@@ -31,15 +31,15 @@ KidsLab 应该是一组孩子打开就想玩的交互课件，而不是题库或
 
 - 主站课程浏览：`index.html`、`assets/js/app.js` 支持学段、年级、分类、搜索、双语、主题、强调色与置顶课件。
 - 静态构建发布：`scripts/build.mjs` 校验 `course.json`、压缩资源、生成 `courseware/index.json`；`Deploy site` workflow 在 `main` 推送后构建，并同步发布到 GitHub Pages 与 Cloudflare Pages（<https://kidslab.talkincode.net/>）。
-- 课件源码库：当前 `src/` 下有 110 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
+- 课件源码库：当前 `src/` 下有 111 个课件目录，其中小学规划内按 ID 直接完成 82 个，初高中两轮规划内已上线 16 个。
 - 小学课件规划：`docs/courseware-plan/` 覆盖数学、编程、逻辑、科学 82 个小学目标课件（`pattern-caterpillar`、`magnet-hockey` 已于 2026-12 作为过时粗糙课件下线并移出规划）。
 - 学段战略（方案 B）：初高中入口保持可见，产品语言与小学游戏叙事分开；决策记录在 [`README.md`](./README.md)，初中物理试点路径见 [`junior-physics.md`](./junior-physics.md)。
 - 课件模板：`docs/courseware-template/` 提供双语、主题、静态独立课件起点。
-- Three.js 3D 化（2026-12-24 实查）：110 个课件中 72 个为 Three.js 3D（物理 10/10、化学 3/3、科学 24/24、逻辑 11/17、数学 14/35、编程 9/20、精选 1/1），其余 38 个为 2D / Canvas 课件；Three.js 及附加模块全部放在各课件本地 `vendor/`，零 CDN。
-- 引导演示（2026-12-24 实查）：49 个 3D 课件内置 `#demoCard` 分步演示卡，用「这是什么 / 怎么玩」标签引导；有难度的精致 3D 课件翻新时应补齐。
-- 共享 BGM（2026-12-24 实查）：`assets/audio/bgm/` 10 首原创无缝循环 OGG，由 `scripts/bgm/catalog.json` 分配；89 个课件由 SDK `window.cool.bgm` 托管，18 个课件自管播放器播放共享主题，`welcome`、`huarong-dao`、`venn-port` 保留专属配乐。
-- 知识断言（2026-12-24 实查）：104 个课件有 `facts.md`，`scripts/facts-legacy.json` 存量债务剩 6 个（`iffy-zoo`、`loop-band`、`magic-cube`、`robot-breakfast`、`sort-olympics`、`welcome`）。
-- 自动化测试（2026-12-24 实查）：`npm run test:unit` 578 项全部通过；`tests/e2e/` 有 96 个 Playwright spec 文件，桌面与手机两档，在本地提交前运行。
+- Three.js 3D 化（2026-12-24 实查）：111 个课件中 73 个为 Three.js 3D（物理 10/10、化学 3/3、科学 24/24、逻辑 11/17、数学 14/35、编程 10/21、精选 1/1），其余 38 个为 2D / Canvas 课件；Three.js 及附加模块全部放在各课件本地 `vendor/`，零 CDN。
+- 引导演示（2026-12-24 实查）：50 个 3D 课件内置 `#demoCard` 分步演示卡，用「这是什么 / 怎么玩」标签引导；有难度的精致 3D 课件翻新时应补齐。
+- 共享 BGM（2026-12-24 实查）：`assets/audio/bgm/` 10 首原创无缝循环 OGG，由 `scripts/bgm/catalog.json` 分配；90 个课件由 SDK `window.cool.bgm` 托管，18 个课件自管播放器播放共享主题，`welcome`、`huarong-dao`、`venn-port` 保留专属配乐。
+- 知识断言（2026-12-24 实查）：105 个课件有 `facts.md`，`scripts/facts-legacy.json` 存量债务剩 6 个（`iffy-zoo`、`loop-band`、`magic-cube`、`robot-breakfast`、`sort-olympics`、`welcome`）。
+- 自动化测试（2026-12-24 实查）：`npm run test:unit` 585 项全部通过；`tests/e2e/` 有 97 个 Playwright spec 文件，桌面与手机两档，在本地提交前运行。
 - 交互音效：当前游戏课件含语义交互音效与静音控制（含新建 `cpu-lab` 与 `mini-pyramid`）；`huarong-dao` 与 `venn-port` 使用 ScoreKit 循环配乐和通关短曲；存量改进优先级见 `docs/courseware-audio-audit.md`。
 - 行为分析：`docs/analytics.md`、`scripts/track.js`、`cloudflare/analytics/` 提供可选埋点链路。
 
@@ -286,6 +286,7 @@ Agent 每次完成计划项后必须同步更新：
 | `cpu-lab` 电脑原理实验室 | programming | primary/junior · `g4-g9` | 计算机组成/冯·诺依曼与取指-译码-执行扩展，不计入小学 82 项规划 ID；2026-12 已升级为全屏 Three.js 3D 微型电脑主板（16 格 RAM、CU+PC/IR+时钟晶振、ALU 棱镜、ACC/Z 寄存器胶囊、OUT 屏与地址/数据/控制三色总线光包），8 位示教指令集（LOAD/ADD/SUB/STORE/JMP/JZ/OUT/HALT），加法/倒计时循环/连加乘法 3 个程序可改内存输入，微步/整条指令/自动运行，实验记录本 3 条闭环；`facts.md` 已补齐 |
 | `esp32-lab` ESP32 原理实验室 | programming | primary/junior · `g4-g9` | 物联网与嵌入式微控制器原理扩展，不计入小学 82 项规划 ID；2026-12 新建全屏 Three.js 3D 物联网硬件工作台（ESP32-DevKit、可掀盖透视 ESP-WROOM-32 屏蔽罩、双核 Xtensa LX6、2.4 GHz Wi-Fi/BLE 射频、PCB 蛇形天线与电磁波环、30-pin GPIO 功能高亮、温光传感器 OLED、PWM 调光灯、温控智能风扇与云端节点），支持结构拆解、实时示波器信号实验、双核联网发包与 Deep Sleep（160 mA vs 10 µA）功耗对比，内置 5 步双语引导演示；`facts.md` 已补齐 |
 | `raspberry-pi-lab` 树莓派原理实验室 | programming | primary/junior · `g4-g9` | 物联网与单板计算机原理扩展，不计入小学 82 项规划 ID；2026-12 新建全屏 Three.js 3D 创客单板机工作台（Raspberry Pi 5/4B 经典形态、可透视 Broadcom 四核 ARM SoC 与实时负载均衡发光柱、LPDDR4X 8 GB 内存、RP1 I/O 桥、Wi-Fi/BT 屏蔽罩、40-pin 彩色编码 3.3 V GPIO 排针、MicroSD 卡槽、双 Micro-HDMI 与实时 Canvas 渲染 Linux 桌面/启动日志显示器、CSI 摄像头模块、红绿灯传感小板与千兆以太网路由），支持结构拆解、四阶段 Linux 启动与四核多任务并行、树莓派（SBC）vs 单片机（ESP32）四场景对比，内置 5 步双语引导演示与 `craft-workshop` BGM；`facts.md` 已补齐 |
+| `sensor-lab` 传感器原理实验室 | programming | primary/junior · `g4-g9` | 物联网传感与模数转换原理扩展，不计入小学 82 项规划 ID；2026-12 新建全屏 Three.js 3D 四级传感信号链实验台（物理激励区 → 中心传感器微距透视台 → 带实时 Canvas 示波器与 12 位二进制 LED 的 ADC 量化台 → MCU 决策与智能灯/蜂鸣警示灯/排风散热扇执行器联动区），支持光敏电阻（LDR）、NTC 热敏电阻、超声波测距（HC-SR04）、VOC 气体电子鼻（MOX）与 MEMS 倾角/加速度计（IMU）五大传感器切换与 X-Ray 拆壳透视，支持 4/8/12-bit ADC 量化与平滑滤波对比及智能阈值联动，内置 5 步双语引导演示与 `crystal-alchemy` BGM；`facts.md` 已补齐 |
 | `neural-net-lab` 神经网络游乐场 | programming | primary/junior/senior · `g5-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 决策地形，亲手训练 0–2 层隐藏层的小神经网络，对比 0 层与 1 层能否解开环岛/螺旋；2026-12 已补齐 5 步中英双语流程化引导演示（含「这是什么 / 怎么玩」标签、自动推进/手动暂停、交互平滑接管与退出无痕恢复）；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
 | `llm-next-word-lab` 大模型接龙实验室 | programming | primary/junior/senior · `g4-g12` | 现代 AI 方向新课件：全屏 Three.js 3D 概率发射台，带温度 Softmax、Top-K 截断、香农熵、按真实概率采样接龙（太空/森林/侦探三场景各 4 步分支）、幽灵对照快照与实验记录本；2026-12 已补齐 5 步中英双语流程化引导演示（含「这是什么 / 怎么玩」标签、低温幽灵对照演示、自动推进/手动暂停、交互平滑接管与退出无痕恢复）；规划外科创扩展，不计入小学 82 项或初高中 46 项规划 ID |
 

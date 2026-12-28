@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>🎛️ 传感器原理实验室 · KidsLab</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch { /* private mode */ }
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D IoT Sensor Signal-Chain Workbench"></canvas>
+  <div id="nogl" class="nogl" hidden>
+    <p data-t="noWebgl">需要开启 WebGL 才能加载 3D 传感器原理实验台。</p>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="bar">
+    <div class="bar__left">
+      <a class="pill pill--icon" href="../../index.html" aria-label="KidsLab" title="KidsLab">🏠</a>
+      <h1 class="bar__title">🎛️ <span data-t="title">传感器原理实验室</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--accent" id="demoBtn" type="button" aria-pressed="false">▶ <span data-t="demoBtn">完整演示</span></button>
+      <button class="pill" id="xrayQuickBtn" type="button" aria-pressed="false">🔍 <span data-t="xrayBtn">微距透视</span></button>
+      <button class="pill pill--icon" id="sfxBtn" type="button" aria-pressed="true" title="SFX">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" title="Theme">☀️</button>
+      <button class="pill pill--icon" id="langBtn" type="button" title="Language">EN</button>
+    </div>
+  </header>
+
+  <!-- Compact Live Telemetry HUD -->
+  <section class="hud" aria-label="Signal Chain Telemetry">
+    <div class="hud__chip" id="physChip">
+      <span id="physText">☀️ 260 Lux</span>
+    </div>
+    <div class="hud__chip" id="adcChip">
+      <span id="adcText">⚡ 0.89 V → #1104 (12-bit)</span>
+    </div>
+    <div class="hud__chip" id="actChip" data-triggered="false">
+      <span class="dot" id="actDot"></span>
+      <span id="actText">执行器待机</span>
+    </div>
+  </section>
+
+  <!-- Guided 5-Step Demo Card -->
+  <section class="demo-card" id="demoCard" hidden aria-live="polite" aria-label="Guided demo">
+    <div class="demo-card__head">
+      <span class="demo-card__badge" id="demoBadge">步骤 1 / 5</span>
+      <strong class="demo-card__title" id="demoTitle">四级传感信号链全景</strong>
+      <button class="demo-card__close" id="demoCloseBtn" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="demo-card__tags">
+      <p class="demo-line"><span class="demo-tag" data-t="tagWhat">这是什么</span> <span id="demoWhat"></span></p>
+      <p class="demo-line"><span class="demo-tag demo-tag--play" data-t="tagHow">怎么玩</span> <span id="demoHow"></span></p>
+    </div>
+    <div class="demo-card__foot">
+      <div class="demo-dots" id="demoDots"></div>
+      <div class="demo-nav">
+        <button class="btn-sm" id="demoPrevBtn" type="button" data-t="prev">上一步</button>
+        <button class="btn-sm btn-sm--accent" id="demoNextBtn" type="button" data-t="next">下一步</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right Control Rail / Mobile Bottom Drawer -->
+  <aside class="rail" id="rail" aria-label="Lab Controls">
+    <button class="rail__handle" id="panelHandle" type="button" aria-expanded="true">
+      <span class="rail__handle-label">🎛️ <span data-t="panelTitle">传感实验台控制</span></span>
+      <span class="rail__chevron" id="panelChevron">▾</span>
+    </button>
+
+    <div class="rail__body" id="railBody">
+      <!-- Camera Presets -->
+      <div class="cam-row" id="camButtons" role="group" aria-label="Camera views">
+        <button class="chip" type="button" data-cam="overview" aria-pressed="true" data-t="camOverview">全景信号链</button>
+        <button class="chip" type="button" data-cam="sensor" aria-pressed="false" data-t="camSensor">传感器微距</button>
+        <button class="chip" type="button" data-cam="adc" aria-pressed="false" data-t="camAdc">ADC 转换台</button>
+        <button class="chip" type="button" data-cam="actuator" aria-pressed="false" data-t="camActuator">执行器联动</button>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button" role="tab" data-tab="sensors" aria-selected="true" data-t="tabSensors">五大传感器</button>
+        <button class="tab" type="button" role="tab" data-tab="adc" aria-selected="false" data-t="tabAdc">ADC 实验室</button>
+        <button class="tab" type="button" role="tab" data-tab="trigger" aria-selected="false" data-t="tabTrigger">阈值联动</button>
+      </div>
+
+      <!-- TAB 1: Five Sensors & X-Ray -->
+      <div class="pane" id="pane-sensors">
+        <div class="sensor-grid" id="sensorButtons" role="group" aria-label="Sensor selector">
+          <button class="sensor-btn" type="button" data-sensor="ldr" aria-pressed="true">☀️ <span data-t="sLdr">光敏电阻</span></button>
+          <button class="sensor-btn" type="button" data-sensor="ntc" aria-pressed="false">🌡️ <span data-t="sNtc">NTC 温度</span></button>
+          <button class="sensor-btn" type="button" data-sensor="ultrasonic" aria-pressed="false">📡 <span data-t="sUltra">超声波测距</span></button>
+          <button class="sensor-btn" type="button" data-sensor="voc" aria-pressed="false">🧪 <span data-t="sVoc">VOC 气体</span></button>
+          <button class="sensor-btn" type="button" data-sensor="mems" aria-pressed="false">📐 <span data-t="sMems">MEMS 倾角</span></button>
+        </div>
+
+        <div class="control-box">
+          <div class="control-box__head">
+            <label for="physSlider" id="physSliderLabel">光照强度</label>
+            <strong class="mono" id="physSliderVal">260 Lux</strong>
+          </div>
+          <input id="physSlider" class="slider" type="range" min="0" max="1000" step="10" value="260" />
+          <div class="row-actions">
+            <button class="btn-full" id="xrayPanelBtn" type="button" aria-pressed="false">🔍 <span data-t="toggleXray">开启微距透视 (X-Ray)</span></button>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-card__k" id="elecMetricLabel">敏感电阻</span>
+            <strong class="metric-card__v mono" id="elecMetricVal">2.1 kΩ</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-card__k" data-t="analogVolt">模拟输出电压</span>
+            <strong class="metric-card__v mono" id="analogVoltVal">0.89 V</strong>
+          </div>
+        </div>
+
+        <div class="info-card" id="stageInfoCard">
+          <div class="info-card__head">
+            <strong id="stageTitle">② 传感器敏感元件</strong>
+            <span class="info-badge" id="stageHint" data-t="click3dHint">点击 3D 环节可切换</span>
+          </div>
+          <p class="info-card__p" id="stageWhat"></p>
+          <p class="info-card__note" id="stageHow"></p>
+        </div>
+      </div>
+
+      <!-- TAB 2: Analog-to-Digital ADC Lab -->
+      <div class="pane" id="pane-adc" hidden>
+        <div class="control-box">
+          <div class="control-box__head">
+            <span data-t="adcResolution">ADC 量化位宽</span>
+            <strong class="mono" id="adcLevelsText">4096 级</strong>
+          </div>
+          <div class="adc-row" id="adcBitButtons" role="group" aria-label="ADC bit depth">
+            <button class="chip" type="button" data-bits="4" aria-pressed="false">4-bit (16)</button>
+            <button class="chip" type="button" data-bits="8" aria-pressed="false">8-bit (256)</button>
+            <button class="chip" type="button" data-bits="12" aria-pressed="true">12-bit (4096)</button>
+          </div>
+          <div class="row-actions">
+            <button class="btn-full" id="filterToggleBtn" type="button" aria-pressed="true">〰️ <span id="filterToggleText">平滑滤波：已开启</span></button>
+          </div>
+        </div>
+
+        <div class="scope-box">
+          <div class="scope-box__legend">
+            <span><i class="leg leg--analog"></i> <span data-t="legAnalog">连续模拟波</span></span>
+            <span><i class="leg leg--quant"></i> <span data-t="legQuant">ADC 阶梯波</span></span>
+          </div>
+          <canvas id="miniScope" width="320" height="128" aria-label="ADC waveform oscilloscope"></canvas>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-card__k" data-t="lsbLabel">最小步长 (1 LSB)</span>
+            <strong class="metric-card__v mono" id="lsbVal">0.81 mV</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-card__k" data-t="codeLabel">数字编码 / 量化电压</span>
+            <strong class="metric-card__v mono" id="codeVal">#1104 · 0.89 V</strong>
+          </div>
+        </div>
+
+        <div class="binary-box">
+          <span class="binary-box__k" data-t="binaryLabel">二进制比特流</span>
+          <code class="binary-box__v mono" id="binaryVal">010001010000</code>
+        </div>
+      </div>
+
+      <!-- TAB 3: Smart Threshold & Actuator Challenge -->
+      <div class="pane" id="pane-trigger" hidden>
+        <div class="rule-banner" id="ruleBanner">光照低于阈值 → 自动开启智能照明灯</div>
+
+        <div class="control-box">
+          <div class="control-box__head">
+            <label for="triggerPhysSlider" id="triggerPhysLabel">当前环境值</label>
+            <strong class="mono" id="triggerPhysVal">260 Lux</strong>
+          </div>
+          <input id="triggerPhysSlider" class="slider" type="range" min="0" max="1000" step="10" value="260" />
+
+          <div class="control-box__head" style="margin-top:8px;">
+            <label for="thresholdSlider" data-t="thresholdLabel">触发阈值 (Threshold)</label>
+            <strong class="mono" id="thresholdVal">200 Lux</strong>
+          </div>
+          <input id="thresholdSlider" class="slider slider--warn" type="range" min="0" max="1000" step="10" value="200" />
+
+          <div class="btn-pair">
+            <button class="btn-sm btn-sm--accent" id="testTriggerBtn" type="button" data-t="testTrigger">⚡ 模拟触发执行器</button>
+            <button class="btn-sm" id="testNormalBtn" type="button" data-t="testNormal">🌿 恢复正常状态</button>
+          </div>
+        </div>
+
+        <div class="trigger-status" id="triggerStatusBox" data-triggered="false">
+          <div class="trigger-status__head" id="triggerStatusHead">🟢 MCU 判定：未达阈值（待机）</div>
+          <p class="trigger-status__desc" id="triggerStatusDesc"></p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
