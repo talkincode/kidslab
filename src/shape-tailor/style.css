@@ -295,3 +295,14 @@ body.course-complete a.kidslab-starmap-back { display: none !important; }
   #missionPrompt { display: none; }
   #missionTitle { font-size: 18px; margin: 2px 0; }
 }
+
+#shapeReadout { white-space: nowrap; }
+@media (max-width: 960px) {
+  .readout-card { grid-template-columns: 1.55fr 1.15fr 0.75fr 0.7fr; }
+  .readout-card strong { font-size: 15px; }
+  #shapeReadout { font-size: 15px; }
+}
+
+@media (max-width: 960px) {
+  .side-panel .readout-card { padding-right: 48px; }
+}

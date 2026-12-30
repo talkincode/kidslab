@@ -278,6 +278,25 @@ function shelf(x) {
 shelf(-4.4);
 shelf(4.2);
 box(world, 1.6, 2.2, 0.12, 0xf6efe2, 0, 3.5, -5.95);
+{
+  // 量尺
+  box(world, 1.15, 0.16, 0.03, 0xf2d36b, -0.05, 4.15, -5.87, { roughness: 0.45 });
+  for (let i = 0; i < 9; i++) box(world, 0.015, i % 2 ? 0.08 : 0.05, 0.012, 0x5a3a28, -0.52 + i * 0.12, 4.18, -5.85);
+  // 图纸：平行四边形与高
+  box(world, 0.62, 0.7, 0.02, 0xfffaf0, -0.38, 3.35, -5.87);
+  const paperShape = new THREE.Shape();
+  paperShape.moveTo(-0.18, -0.16); paperShape.lineTo(0.16, -0.16); paperShape.lineTo(0.24, 0.16); paperShape.lineTo(-0.10, 0.16); paperShape.closePath();
+  const paper = new THREE.Mesh(new THREE.ShapeGeometry(paperShape), mat(0xe7a0ad, { roughness: 0.7 }));
+  paper.position.set(-0.38, 3.35, -5.85);
+  world.add(paper);
+  box(world, 0.015, 0.32, 0.012, 0x3a2a24, -0.46, 3.35, -5.84);
+  // 价目牌
+  box(world, 0.58, 0.78, 0.025, 0x3f6f62, 0.4, 3.32, -5.87);
+  box(world, 0.46, 0.08, 0.012, 0xf6efe2, 0.4, 3.55, -5.85);
+  box(world, 0.4, 0.06, 0.012, 0xf2d36b, 0.4, 3.38, -5.85);
+  box(world, 0.34, 0.06, 0.012, 0xf6efe2, 0.4, 3.22, -5.85);
+  box(world, 0.28, 0.06, 0.012, 0xe7a0ad, 0.4, 3.06, -5.85);
+}
 box(world, 1.7, 0.08, 0.16, 0x8a5734, 0, 4.55, -5.9);
 
 // table
@@ -434,6 +453,47 @@ function buildCloth() {
   cloth.position.z = 0.85;
 }
 
+const heightMarks = new THREE.Group();
+cloth.add(heightMarks);
+function dashLine(x, y0, y1) {
+  const len = Math.abs(y1 - y0);
+  const dash = 0.55, gap = 0.38;
+  let y = Math.min(y0, y1);
+  const end = Math.max(y0, y1);
+  while (y < end - 0.02) {
+    const seg = Math.min(dash, end - y);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.025, seg * SCALE), mat(0xfff8e8, { roughness: 0.35, emissive: 0x6a5a40, emissiveIntensity: 0.15 }));
+    mesh.position.set(x * SCALE, 0.09, -(y + seg / 2) * SCALE);
+    heightMarks.add(mesh);
+    y += dash + gap;
+  }
+}
+function rightAngle(x, y, dir) {
+  const s = 0.42;
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.018, s * SCALE), mat(0x2b2118));
+  a.position.set((x + dir * s / 2) * SCALE, 0.095, -(y + s) * SCALE);
+  // horizontal arm along base is along x
+  const baseArm = new THREE.Mesh(new THREE.BoxGeometry(s * SCALE, 0.018, 0.03), mat(0x2b2118));
+  baseArm.position.set((x + dir * s / 2) * SCALE, 0.095, -y * SCALE);
+  const upArm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.018, s * SCALE), mat(0x2b2118));
+  upArm.position.set((x + dir * s) * SCALE, 0.095, -(y + s / 2) * SCALE);
+  heightMarks.add(baseArm, upArm);
+}
+function buildHeightMarks() {
+  while (heightMarks.children.length) heightMarks.remove(heightMarks.children[0]);
+  const kind = mission().kind;
+  if (kind === 'parallelogram') {
+    dashLine(2, 0, 5);
+    rightAngle(2, 0, 1);
+  } else if (kind === 'triangle') {
+    dashLine(3, 0, 6);
+    rightAngle(3, 0, 1);
+  } else {
+    dashLine(2, 0, 4);
+    rightAngle(2, 0, 1);
+  }
+}
+
 function applyPieces() {
   const tMove = state.pieceT;
   for (const piece of pieces) {
@@ -474,7 +534,7 @@ const tailorLabel = addLabel();
 const customerLabel = addLabel();
 shapeLabel.prefer = [[0, -1], [-1, -1], [1, -1]];
 baseLabel.prefer = [[0, 1], [0, -1], [1, 1]];
-heightLabel.prefer = [[-1, 0], [-1, -1], [0, -1]];
+heightLabel.prefer = [[-1, 0], [-1, -1], [-1, 1], [1, 0]];
 topLabel.prefer = [[0, -1], [1, -1]];
 tailorLabel.prefer = [[0, 1], [-1, 1]];
 customerLabel.prefer = [[0, 1], [1, 1]];
@@ -604,7 +664,9 @@ function syncLabels() {
   }
   heightLabel.node.textContent = (zh ? '高 ' : 'Height ') + formatLength(m.height);
   baseLabel.getPos = () => cloth.localToWorld(new THREE.Vector3(1.3, 0.08, 0.25));
-  heightLabel.getPos = () => cloth.localToWorld(new THREE.Vector3(-0.15, 0.1, -0.7));
+  const hx = mission().kind === 'triangle' ? 3 : 2;
+  const hy = mission().kind === 'triangle' ? 3 : mission().kind === 'trapezoid' ? 2 : 2.5;
+  heightLabel.getPos = () => cloth.localToWorld(new THREE.Vector3(hx * SCALE + 0.02, 0.12, -hy * SCALE));
   topLabel.getPos = () => cloth.localToWorld(new THREE.Vector3(1.5, 0.1, -1.35));
   tailorLabel.node.textContent = t('tailor');
   tailorLabel.getPos = () => tailor.position.clone().add(new THREE.Vector3(0, 0.05, 0.4));
@@ -691,6 +753,8 @@ function render() {
   if (starMapBack) { starMapBack.hidden = state.completed; starMapBack.inert = state.completed; }
   if (state.completed) requestAnimationFrame(() => $('#playAgainBtn').focus());
   buildCloth();
+  cloth.add(heightMarks);
+  buildHeightMarks();
   applyPieces();
   syncLabels();
   applyCamera();
