@@ -179,26 +179,103 @@ function labelSprite(text, color = '#3b2a12') {
 function makeHamster() {
   const g = new THREE.Group();
   const fur = new THREE.MeshStandardMaterial({ color: 0xe0a15a, roughness: 0.6 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), fur);
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xf6d7a8, roughness: 0.65 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), fur);
   body.scale.set(1, 0.85, 1.15);
   body.position.y = 0.24;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), fur);
-  head.position.set(0, 0.42, 0.2);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), bellyMat);
+  belly.scale.set(0.9, 0.7, 0.55);
+  belly.position.set(0, 0.2, 0.2);
+  const headG = new THREE.Group();
+  headG.position.set(0, 0.42, 0.16);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), fur);
+  head.position.set(0, 0, 0.04);
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xf3c08a, roughness: 0.6 });
+  const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), cheekMat);
+  const cheekR = cheekL.clone();
+  cheekL.position.set(-0.13, -0.04, 0.16);
+  cheekR.position.set(0.13, -0.04, 0.16);
   const earMat = new THREE.MeshStandardMaterial({ color: 0xf0b7a0 });
-  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), earMat);
+  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), earMat);
   const earR = earL.clone();
-  earL.position.set(-0.12, 0.58, 0.16);
-  earR.position.set(0.12, 0.58, 0.16);
+  earL.position.set(-0.12, 0.16, -0.02);
+  earR.position.set(0.12, 0.16, -0.02);
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x24180e });
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), eyeMat);
   const eyeR = eyeL.clone();
-  eyeL.position.set(-0.07, 0.45, 0.37);
-  eyeR.position.set(0.07, 0.45, 0.37);
+  eyeL.position.set(-0.07, 0.03, 0.21);
+  eyeR.position.set(0.07, 0.03, 0.21);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc45c6a }));
-  nose.position.set(0, 0.38, 0.4);
-  g.add(body, head, earL, earR, eyeL, eyeR, nose);
+  nose.position.set(0, -0.04, 0.24);
+  headG.add(head, cheekL, cheekR, earL, earR, eyeL, eyeR, nose);
+  const footMat = new THREE.MeshStandardMaterial({ color: 0xd4896a, roughness: 0.6 });
+  const footL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), footMat);
+  const footR = footL.clone();
+  footL.scale.set(1, 0.45, 1.3);
+  footR.scale.set(1, 0.45, 1.3);
+  footL.position.set(-0.12, 0.04, 0.16);
+  footR.position.set(0.12, 0.04, 0.16);
+  g.add(body, belly, headG, footL, footR);
+  g.userData.head = headG;
   return g;
 }
+
+function woodTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c9843a';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 18; i++) {
+    g.strokeStyle = i % 2 ? 'rgba(120,70,24,0.35)' : 'rgba(232,176,96,0.35)';
+    g.lineWidth = 1 + (i % 3);
+    g.beginPath();
+    const y = 6 + i * 7;
+    g.moveTo(0, y);
+    g.bezierCurveTo(32, y + 4, 80, y - 5, 128, y + 2);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function dimSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 220; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255, 244, 214, 0.94)';
+  g.strokeStyle = '#8a5a22';
+  g.lineWidth = 7;
+  g.beginPath(); g.roundRect(8, 10, 204, 76, 18); g.fill(); g.stroke();
+  g.fillStyle = '#5a3410';
+  g.font = '800 46px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 110, 52);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(0.72, 0.32, 1);
+  sp.renderOrder = 5;
+  return sp;
+}
+
+function cellNumberSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(40, 70, 24, 0.38)';
+  g.font = '700 36px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 32, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(0.34, 0.34, 1);
+  return sp;
+}
+
 
 function buildWorld() {
   scene.background = new THREE.Color(0x8ec8e8);
@@ -215,10 +292,138 @@ function buildWorld() {
     scene.add(h);
     hamsters.push(h);
   }
-  handleMain = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x8a5a00, emissiveIntensity: 0.35, roughness: 0.35 }));
-  handleElbow = handleMain.clone();
+  handleMain = makeHandle();
+  handleElbow = makeHandle();
   scene.add(handleMain, handleElbow);
+  buildGarden();
 }
+
+function makeHandle() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x8a5a00, emissiveIntensity: 0.35, roughness: 0.28, metalness: 0.35 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), gold);
+  ball.position.y = 0.08;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 24), new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.3, metalness: 0.4 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.02;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xb8860b, roughness: 0.4 }));
+  stem.position.y = -0.12;
+  g.add(ball, ring, stem);
+  return g;
+}
+
+function buildGarden() {
+  const wood = new THREE.MeshStandardMaterial({ color: 0xb56a32, roughness: 0.6 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0xc4523a, roughness: 0.55 });
+  const hut = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.2), wood);
+  base.position.y = 0.45;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.7, 4), roof);
+  top.position.y = 1.2;
+  top.rotation.y = Math.PI / 4;
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16), new THREE.MeshStandardMaterial({ color: 0x4a2a14 }));
+  door.position.set(0, 0.38, 0.61);
+  hut.add(base, top, door);
+  hut.position.set(-5.6, 0, -3.4);
+  hut.rotation.y = 0.5;
+  scene.add(hut);
+
+  const hayMat = new THREE.MeshStandardMaterial({ color: 0xe2c15a, roughness: 0.85 });
+  [[-4.2, -4.6, 1], [5.8, -3.6, 0.85], [-6.4, 1.6, 0.7]].forEach(([x, z, sc]) => {
+    const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.7, 12), hayMat);
+    hay.rotation.z = Math.PI / 2;
+    hay.position.set(x, 0.42, z);
+    hay.scale.setScalar(sc);
+    scene.add(hay);
+  });
+
+  const petal = [0xff7aa2, 0xffd15a, 0xf4f0ff, 0xff9a4a, 0xd98cff];
+  for (let i = 0; i < 28; i++) {
+    const a = i * 2.2;
+    const r = 5.2 + (i % 5) * 0.55;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r * 0.75 - 0.4;
+    if (Math.abs(x) < 3.2 && z > -1.5 && z < 3.2) continue;
+    const fl = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.28, 5), new THREE.MeshStandardMaterial({ color: 0x3d7a38 }));
+    stem.position.y = 0.14;
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: petal[i % petal.length], roughness: 0.5 }));
+    bloom.position.y = 0.32;
+    fl.add(stem, bloom);
+    fl.position.set(x, 0, z);
+    scene.add(fl);
+  }
+
+  const can = new THREE.Group();
+  const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.42, 12), new THREE.MeshStandardMaterial({ color: 0x5aa0c8, roughness: 0.4, metalness: 0.2 }));
+  canBody.position.y = 0.22;
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0x4b8fb8 }));
+  spout.rotation.z = Math.PI / 2.6;
+  spout.position.set(0.38, 0.32, 0);
+  const grip = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x3d7394 }));
+  grip.position.set(-0.05, 0.5, 0);
+  can.add(canBody, spout, grip);
+  can.position.set(4.6, 0, 3.4);
+  scene.add(can);
+
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0xd9784a, roughness: 0.5 }));
+  bowl.position.set(3.6, 0.08, 4.1);
+  scene.add(bowl);
+  const food = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0xc9a15a }));
+  food.scale.y = 0.35;
+  food.position.set(3.6, 0.16, 4.1);
+  scene.add(food);
+
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0xd7c08a, roughness: 0.9 });
+  for (let i = 0; i < 8; i++) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.05, 8), pathMat);
+    stone.position.set(-4.8 + i * 0.15, 0.01, 4.6 - i * 0.55);
+    stone.scale.set(1.1, 1, 0.8);
+    scene.add(stone);
+  }
+
+  const fenceWood = new THREE.MeshStandardMaterial({ color: 0xc9a06a, roughness: 0.7 });
+  for (let i = 0; i < 14; i++) {
+    const x = -8 + i * 1.15;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), fenceWood);
+    post.position.set(x, 0.35, -7.2);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.06), fenceWood);
+    rail.position.set(x + 0.5, 0.42, -7.2);
+    scene.add(post, rail);
+  }
+
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x3f8a45, roughness: 0.7 });
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x7a4a28, roughness: 0.8 });
+  [[-7.2, -5.2], [7.4, -5.6], [-8.2, 2.2], [8.0, 1.4], [6.6, -1.2]].forEach(([x, z], i) => {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 7), trunkM);
+    trunk.position.y = 0.55;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.85 + (i % 2) * 0.15, 12, 10), leaf);
+    crown.position.y = 1.45;
+    crown.scale.y = 0.85;
+    tree.add(trunk, crown);
+    tree.position.set(x, 0, z);
+    scene.add(tree);
+  });
+
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  [[-3.2, 1.7, -8.2], [1.2, 2.05, -8.6], [4.6, 1.75, -8.2]].forEach(([x, y, z], i) => {
+    const cloud = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.55 + k * 0.08, 10, 8), cloudMat);
+      puff.position.set((k - 1) * 0.55, (k === 1 ? 0.18 : 0), 0);
+      puff.scale.y = 0.62;
+      cloud.add(puff);
+    }
+    cloud.position.set(x, y, z);
+    cloud.scale.setScalar(1.1 + i * 0.15);
+    scene.add(cloud);
+  });
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
+  sunBall.position.set(-5.4, 1.9, -8.4);
+  scene.add(sunBall);
+}
+
 
 function clearYard() {
   while (yard.children.length) {
@@ -231,9 +436,10 @@ function clearYard() {
 function addFence(x1, z1, x2, z2, wall) {
   const dx = x2 - x1, dz = z2 - z1;
   const len = Math.hypot(dx, dz);
+  if (!woodTex) woodTex = woodTexture();
   const mat = wall
-    ? new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: 0.7 })
-    : new THREE.MeshStandardMaterial({ color: 0xc9843a, roughness: 0.55 });
+    ? new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: 0.7, map: woodTex })
+    : new THREE.MeshStandardMaterial({ color: 0xc9843a, roughness: 0.55, map: woodTex });
   if (!wall) fenceMats.push(mat);
   const rail = new THREE.Mesh(new THREE.BoxGeometry(len, wall ? 0.7 : 0.12, wall ? 0.16 : 0.08), mat);
   rail.position.set((x1 + x2) / 2, wall ? 0.45 : 0.42, (z1 + z2) / 2);
@@ -244,10 +450,15 @@ function addFence(x1, z1, x2, z2, wall) {
     rail2.position.y = 0.22;
     yard.add(rail2);
   }
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, wall ? 0.9 : 0.62, 8), mat);
-  post.position.set(x1, wall ? 0.45 : 0.31, z1);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, wall ? 0.9 : 0.66, 8), mat);
+  post.position.set(x1, wall ? 0.45 : 0.33, z1);
   yard.add(post);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(wall ? 0.1 : 0.085, 10, 8), new THREE.MeshStandardMaterial({ color: wall ? 0x6e4a2c : 0xe0a24a, roughness: 0.45 }));
+  cap.position.set(x1, wall ? 0.94 : 0.7, z1);
+  cap.scale.y = 0.7;
+  yard.add(cap);
 }
+let woodTex = null;
 
 function rebuild() {
   clearYard();
@@ -261,6 +472,10 @@ function rebuild() {
     const tile = new THREE.Mesh(new THREE.BoxGeometry(CELL * 0.96, 0.08, CELL * 0.96), (x + y) % 2 ? grass : grass2);
     tile.position.set((x + 0.5) * CELL, 0.04, (y + 0.5) * CELL);
     yard.add(tile);
+    const mark = cellNumberSprite(String(y * state.shape.w + x + 1));
+    mark.position.set((x + 0.5) * CELL, 0.1, (y + 0.5) * CELL);
+    mark.rotation.x = -Math.PI / 2;
+    yard.add(mark);
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
       if (cells.has((x + dx) + ',' + (y + dy))) return;
       const wall = lv.kind === 'wall' && dy === -1 && y === 0;
@@ -274,6 +489,21 @@ function rebuild() {
     });
   });
   const s = state.shape;
+  const dimW = dimSprite(s.w + ' m');
+  dimW.position.set((s.w * CELL) / 2, 0.55, s.h * CELL + 0.55);
+  yard.add(dimW);
+  const dimH = dimSprite(s.h + ' m');
+  const portraitNow = camera.aspect < 0.85;
+  if (portraitNow) dimH.position.set(currentLevel().kind === 'l' ? 0.55 : 0.08, 0.95, s.h * CELL * 0.48);
+  else dimH.position.set(s.w * CELL + 0.55, 0.7, -0.35);
+  yard.add(dimH);
+  const rulerMat = new THREE.MeshBasicMaterial({ color: 0xfff4d0 });
+  const rulerW = new THREE.Mesh(new THREE.BoxGeometry(s.w * CELL, 0.025, 0.025), rulerMat);
+  rulerW.position.set((s.w * CELL) / 2, 0.12, s.h * CELL + 0.28);
+  yard.add(rulerW);
+  const rulerH = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, s.h * CELL), rulerMat);
+  rulerH.position.set(-0.28, 0.12, (s.h * CELL) / 2);
+  yard.add(rulerH);
   handleMain.position.set(s.w * CELL, 0.45, s.h * CELL);
   const showElbow = lv.kind === 'l';
   handleElbow.visible = showElbow;
@@ -298,11 +528,11 @@ function placeYard() {
   yardTurned = turned;
   const alongX = turned ? spanZ : spanX;
   const alongZ = turned ? spanX : spanZ;
-  const fit = Math.min(1, (portrait ? 3.4 : 6.4) / Math.max(alongX, 1), (portrait ? 6.4 : 4.6) / Math.max(alongZ, 1));
-  const sc = (portrait ? 1.45 : 1.55) * fit;
+  const fit = Math.min(1, (portrait ? 3.4 : 4.8) / Math.max(alongX, 1), (portrait ? 6.4 : 4.6) / Math.max(alongZ, 1));
+  const sc = (portrait ? 1.48 : 1.72) * fit;
   yardScale = sc;
   const demoLift = demo.active;
-  const wantX = portrait ? -0.05 : -1.55;
+  const wantX = portrait ? -0.05 : -0.35;
   const wantZ = portrait ? (demoLift ? -0.35 : 1.85) : (demoLift ? -1.15 : 0.15);
   yard.scale.setScalar(sc);
   yard.rotation.y = turned ? Math.PI / 2 : 0;
@@ -563,12 +793,12 @@ function stopDemo() {
 function setCameraPreset(name) {
   const portrait = camera.aspect < 0.85;
   const presets = portrait ? {
-    hero: { pos: [0.1, 10.2, 10.8], look: [0, 0.2, 1.2] },
+    hero: { pos: [0.1, 9.4, 9.6], look: [0, 0.2, 1.15] },
     fence: { pos: [0, 6.5, 7.2], look: [0, 0.3, 0.2] },
     hamsters: { pos: [0.4, 4.2, 6.2], look: [0, 0.4, 0.6] },
     top: { pos: [0, 14, 0.2], look: [0, 0, 0] },
   } : {
-    hero: { pos: [-0.2, 8.2, 10.2], look: [1.6, 0.3, 0.2] },
+    hero: { pos: [-0.3, 7.5, 9.0], look: [1.25, 0.25, 0.2] },
     fence: { pos: [0.4, 5.6, 7.4], look: [1.5, 0.4, 0] },
     hamsters: { pos: [0.6, 3.8, 6.4], look: [1.4, 0.5, 0.4] },
     top: { pos: [1.4, 13, 0.3], look: [1.4, 0, 0] },
@@ -601,8 +831,10 @@ function frame(now) {
     mat.emissiveIntensity = bad ? 0.45 + pulse * 0.55 : 0;
   });
   hamsters.forEach((h) => {
-    h.position.y = 0.08 + Math.abs(Math.sin(now / 400 + h.userData.phase)) * (state.opened ? 0.18 : 0.04);
-    h.rotation.y = Math.sin(now / 900 + h.userData.phase) * 0.25;
+    const hop = Math.abs(Math.sin(now / 520 + h.userData.phase));
+    h.position.y = 0.08 + hop * (state.opened ? 0.28 : 0.1);
+    h.rotation.y = (yardTurned ? Math.PI / 2 : 0) + Math.sin(now / 1400 + h.userData.phase) * 0.18;
+    if (h.userData.head) h.userData.head.rotation.y = Math.sin(now / 700 + h.userData.phase * 1.7) * 0.55;
   });
   controls?.update();
   renderer.render(scene, camera);
