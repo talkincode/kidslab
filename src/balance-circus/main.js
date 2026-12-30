@@ -371,10 +371,7 @@ function makePiece(piece, index, count) {
     const who = person({ coat: 0x5b4a86, mask: true, skin: 0xf0c7a0, hat: 'clown', hatColor: 0x3d3458 });
     who.scale.setScalar(0.72);
     g.add(who);
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('x', '#fff6e4', '#6b2d7a'), transparent: true }));
-    tag.scale.set(0.78, 0.4, 1);
-    tag.position.set(0, 1.55, 0.2);
-    g.add(tag);
+    // The equation label already names x; a second sprite tag sat blank beside it.
   } else {
     const crate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), mat(piece.value === 10 ? 0xe0b15a : 0xd9844a, { roughness: 0.45 }));
     crate.position.y = 0.26;
