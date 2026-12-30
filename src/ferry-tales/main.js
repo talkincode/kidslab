@@ -484,7 +484,8 @@ function buildBanks() {
     const board = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.62, 0.1, 2, 0.03), std(0xb07a42, { roughness: 0.8 })); board.position.y = 1.85; board.castShadow = true; sign.add(board);
     const face = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: false }));
     face.scale.set(1.9, 0.54, 1); face.position.set(0, 1.85, 0.07); face.center.set(0.5, 0.5); sign.add(face);
-    sign.position.set(side * (RIVER_HALF + 3.6), BANK_TOP, -3.4);
+    // 故事岸牌子往后挪，避免故事岸镜头里压住「狼」标签
+    sign.position.set(side * (RIVER_HALF + 3.6), BANK_TOP, side < 0 ? -5.2 : -3.4);
     sign.rotation.y = side * 0.45;
     bank.add(sign);
     bankSigns.push({ face, side });
@@ -557,7 +558,7 @@ function buildBoat() {
   [-0.35, 0.35].forEach((x) => { const seat = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.06, 0.8, 1, 0.02), std(0xc08a4e, { roughness: 0.75 })); seat.position.set(x, 0.46, 0); boat.root.add(seat); });
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.1, 8), std(p.woodDark)); mast.position.set(-0.55, 1.45, 0); boat.root.add(mast);
   const sailGeo = new THREE.PlaneGeometry(1.0, 1.35, 6, 6);
-  boat.sail = new THREE.Mesh(sailGeo, std(0xfbf6ea, { roughness: 0.9, side: THREE.DoubleSide }));
+  boat.sail = new THREE.Mesh(sailGeo, std(0xfbf6ea, { roughness: 0.9, side: THREE.DoubleSide, emissive: 0xf6efe0, emissiveIntensity: 0.72 }));
   boat.sail.position.set(-0.02, 1.55, 0); boat.sail.rotation.y = Math.PI / 2; boat.sail.userData.base = Float32Array.from(sailGeo.attributes.position.array);
   boat.root.add(boat.sail);
   boat.flag = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), std(0xe2557a, { side: THREE.DoubleSide })); boat.flag.position.set(-0.36, 2.45, 0); boat.root.add(boat.flag);
@@ -718,8 +719,8 @@ function rebuildCharacters() {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: 0 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; root.add(ring);
     const label = labelSprite(EMOJI[id] + ' ' + itemName(id));
-    label.position.set(0, (id === 'seeds' ? 1.75 : 1.5) + (slotOf(id) % 2) * 0.62, 0);
-    label.scale.set(1.45, 0.54, 1);
+    label.position.set(0, id === 'seeds' ? 1.62 : 1.42, 0);
+    label.scale.set(1.02, 0.4, 1);
     root.add(label);
     root.traverse((o) => { o.userData.charId = id; });
     root.scale.setScalar(1.35);
@@ -962,6 +963,32 @@ function wakeScene() {
   rafId = requestAnimationFrame(renderLoop);
 }
 let boatAnim = null;
+
+const labelAlignTmp = { label: new THREE.Vector3(), root: new THREE.Vector3(), right: new THREE.Vector3(), probe: new THREE.Vector3() };
+function alignCharLabels() {
+  if (!webglReady || !camera) return;
+  camera.updateMatrixWorld();
+  const right = labelAlignTmp.right.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  chars.forEach((c) => {
+    if (!c.label) return;
+    c.label.position.x = 0;
+    c.label.position.z = 0;
+    c.root.updateWorldMatrix(true, true);
+    const labelW = c.label.getWorldPosition(labelAlignTmp.label);
+    const rootW = c.root.getWorldPosition(labelAlignTmp.root);
+    const labelNdc = labelW.clone().project(camera);
+    const rootNdc = rootW.clone().project(camera);
+    const probeNdc = labelAlignTmp.probe.copy(labelW).add(right).project(camera);
+    const pxPerUnit = probeNdc.x - labelNdc.x;
+    if (Math.abs(pxPerUnit) < 1e-5) return;
+    const worldShift = (rootNdc.x - labelNdc.x) / pxPerUnit;
+    const desired = labelW.clone().addScaledVector(right, worldShift);
+    c.root.worldToLocal(desired);
+    c.label.position.x = desired.x;
+    c.label.position.z = desired.z;
+  });
+}
+
 function renderLoop(now) {
   rafId = null;
   if (!webglReady || document.hidden) return;
@@ -1024,6 +1051,7 @@ function renderLoop(now) {
   if (groups.map.visible) mapNodes.forEach((n) => { if (!reducedMotion) n.island.position.y = n.base.y + Math.sin(sceneClock * 1.2 + n.phase) * 0.08; });
   updateAmbient();
   controls.update();
+  alignCharLabels();
   renderer.render(scene, camera);
   if (!reducedMotion || anims.length || camAnim.active || boatAnim) rafId = requestAnimationFrame(renderLoop);
 }

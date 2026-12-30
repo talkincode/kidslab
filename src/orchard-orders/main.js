@@ -542,6 +542,8 @@ function buildCustomer() {
   boardFace.scale.set(2.4, 0.8, 1); boardFace.position.y = 1.9; orderBoard.add(boardFace);
   orderBoard.position.set(2.4, 0, cellZ(ROWS - 1) + 2.2);
   groups.customer.add(orderBoard);
+  // 挪到田地前侧偏左，避免挡住列编号，也不伸进右侧面板
+  groups.customer.position.set(-1.8, 0, 1.5);
   refreshBoard();
 }
 let orderBoard = null, boardFace = null;
@@ -586,9 +588,9 @@ function burst(pos, colors, count = 60) {
 /* ---------- camera ---------- */
 function isPortrait() { return window.innerWidth / Math.max(1, window.innerHeight) < 0.85; }
 const PORTRAIT_CAMERAS = (dl) => ({
-  hero: { pos: [-0.45, 16.2 + dl, 19.6 + dl], look: [-0.6, 0, 1.4] },
+  hero: { pos: [0, 20 + dl, 9 + dl * 0.4], look: [0, 0, 0.6] },
   top: { pos: [0.1, 25.5 + dl, 1.4], look: [0.1, 0, 0.6] },
-  customer: { pos: [0.35, 6.6, cellZ(ROWS - 1) + 18.2], look: [0.05, 0.8, cellZ(ROWS - 1) + 1.6] },
+  customer: { pos: [0, 16, 18], look: [0, 0.2, 3.4] },
   low: { pos: [-8.5, 4.2, 11.5], look: [-1.5, 0.5, 0.8] },
 });
 const camAnim = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
@@ -604,10 +606,10 @@ function presetPose(name) {
     if (portrait[name]) return portrait[name];
   }
   if (name === 'top') return { pos: [bx * 0.5 + 0.55, tiny ? 17 : narrow ? 15 : 14.6, 1.15], look: [bx * 0.5 + 0.55, 0, 0.85] };
-  if (name === 'customer') return { pos: [1.25, 4.6, cellZ(ROWS - 1) + 13.4], look: [1.05, 0.9, cellZ(ROWS - 1) + 1.4] };
+  if (name === 'customer') return { pos: [1.2, 12.5, 15.5], look: [0.6, 0.0, 3.2] };
   if (name === 'low') return { pos: [-7.5 + bx * 0.3, 3.4, 9.5], look: [-1.2 + bx * 0.6, 0.5, 0.5] };
   if (tiny) return { pos: [0, 13.5 + lift, 15.5], look: [0, 0, 1.6] };
-  return { pos: [0.4 + bx, 9.2 + lift, narrow ? 13.5 : 11.2], look: [bx * 0.5, 0.2, 1.0] };
+  return { pos: [3.6, 13.2 + lift, narrow ? 16.2 : 16.0], look: [0.6, 0.0, 1.6] };
 }
 function setCameraPreset(name, instant = false) {
   camPreset = name;
