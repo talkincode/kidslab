@@ -27,6 +27,39 @@ test.describe('hundred metro', () => {
     await expect(page.locator('#secretEquation')).toContainText('23 + 4×10 + 4×1 = 67');
   });
 
+  test('train travels smoothly along the rails and stops at the chosen station', async ({ page }) => {
+    const stage = page.locator('#stage');
+    await expect(stage).toHaveAttribute('data-train-moving', 'false');
+    const samples = await page.evaluate(async () => {
+      const canvas = document.querySelector('#stage');
+      const result = [];
+      const start = performance.now();
+      document.querySelector('.move[data-delta="10"]').click();
+      await new Promise((resolve) => {
+        function sample() {
+          result.push({
+            x: Number(canvas.dataset.trainX),
+            z: Number(canvas.dataset.trainZ),
+            moving: canvas.dataset.trainMoving === 'true',
+          });
+          if (performance.now() - start > 2500 || (result.length > 2 && canvas.dataset.trainMoving === 'false')) resolve();
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+      return result;
+    });
+    const startZ = -1.8, endZ = -1.08;
+    expect(samples.some((s) => s.moving && s.z > startZ + 0.01 && s.z < endZ - 0.01)).toBe(true);
+    for (const s of samples) {
+      expect(s.x).toBeCloseTo(-1.8, 3);
+      expect(s.z).toBeGreaterThanOrEqual(startZ - 0.001);
+      expect(s.z).toBeLessThanOrEqual(endZ + 0.001);
+    }
+    await expect(stage).toHaveAttribute('data-train-moving', 'false');
+    expect(Number(await stage.getAttribute('data-train-z'))).toBeCloseTo(endZ, 3);
+  });
+
   test('undo returns to the previous stop and demo restores state', async ({ page }) => {
     await page.locator('.move[data-delta="10"]').click();
     await expect(page.locator('#currentText')).toHaveText('33');

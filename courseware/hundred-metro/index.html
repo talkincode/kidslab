@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>百数地铁 · KidsLab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%87%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=902e6824" />
+  <link rel="stylesheet" href="style.css?v=5c9ecf47" />
   <script>
     (() => {
       try {
@@ -74,6 +74,10 @@
         <button class="tool-btn" id="resetBtn" type="button" data-t="reset">重新出发</button>
       </div>
       <div class="route-log" id="routeLog"></div>
+      <div class="line-legend">
+        <div><i class="dot dot--local"></i><i class="dot dot--express"></i><span data-t="trackLegend">轨道：橙色 ±1 慢车 · 青色 ±10 快车</span></div>
+        <div><i class="dot dot--route-local"></i><i class="dot dot--route-express"></i><span data-t="routeLegend">已走路线：粉色慢车 · 紫色快车</span></div>
+      </div>
     </div>
   </aside>
   <div class="modal" id="win" hidden>
@@ -100,6 +104,6 @@
     </div>
   </section>
   <div class="cam-hint" id="camHint" data-t="camHint">竖着坐 ±10 快车，横着坐 ±1 慢车</div>
-  <script type="module" src="main.js?v=475f8bec"></script>
+  <script type="module" src="main.js?v=020ad4f5"></script>
 </body>
 </html>

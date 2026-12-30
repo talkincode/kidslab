@@ -1280,3 +1280,12 @@ button, .pill, .level-btn, .cell, .cam-btn, .btn { font-size: 16px; }
 .route-log { margin-top: 8px; font-weight: 800; }
 .ticket { margin-top: 6px; font-weight: 800; }
 button, .pill, .cam-btn { font-size: 16px; }
+
+.line-legend { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.line-legend > div { display: flex; align-items: center; gap: 4px; }
+.line-legend .dot { display: inline-block; flex: 0 0 12px; width: 12px; height: 5px; border-radius: 3px; }
+.line-legend span { margin-left: 4px; }
+.dot--local { background: #e98545; }
+.dot--express { background: #269eaa; }
+.dot--route-local { background: #ff5d8f; }
+.dot--route-express { background: #7754e8; }
