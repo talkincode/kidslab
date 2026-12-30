@@ -232,6 +232,21 @@ cylinder(world, 0.22, 0.28, 0.4, 0x6b4a32, -3.6, 0.2, 2.8, 10);
 sphere(world, 0.28, 0x3f8f62, -3.6, 0.55, 2.8);
 box(world, 0.7, 0.4, 0.5, 0x8a5a38, 3.5, 0.2, 2.7);
 sphere(world, 0.16, 0x7d6ad6, 3.2, 0.42, 2.45);
+const nearProps = new THREE.Group();
+world.add(nearProps);
+function bush(x, z, s = 1) {
+  cylinder(nearProps, 0.2 * s, 0.26 * s, 0.36 * s, 0x6b4a32, x, 0.18 * s, z, 10);
+  sphere(nearProps, 0.32 * s, 0x2f7a55, x, 0.52 * s, z);
+  sphere(nearProps, 0.2 * s, 0x3f9a68, x + 0.22 * s, 0.42 * s, z + 0.08);
+}
+bush(-1.7, 4.15, 1.15);
+bush(1.55, 4.25, 1.05);
+bush(-0.15, 4.55, 0.85);
+box(nearProps, 0.62, 0.38, 0.48, 0x8a5a38, 0.85, 0.19, 4.05);
+box(nearProps, 0.5, 0.32, 0.4, 0xa56b42, -0.95, 0.16, 4.0);
+sphere(nearProps, 0.14, 0x7d6ad6, 0.85, 0.46, 4.05);
+cylinder(nearProps, 0.07, 0.09, 0.55, 0xc9a36a, -2.15, 0.28, 3.7, 8);
+sphere(nearProps, 0.12, 0xffe0a8, -2.15, 0.62, 3.7, { emissive: 0xffd27a, emissiveIntensity: 0.7 });
 
 function person(options) {
   const g = new THREE.Group();
@@ -344,8 +359,8 @@ const farmerLabel = addLabel();
 const guideLabel = addLabel();
 triLabel.prefer = [[0, -1], [-1, -1]];
 quadLabel.prefer = [[0, -1], [1, -1]];
-farmerLabel.prefer = [[0, -1], [-1, -1]];
-guideLabel.prefer = [[0, -1], [1, -1]];
+farmerLabel.prefer = [[0, -1], [1, -1], [-1, -1]];
+guideLabel.prefer = [[0, -1], [-1, -1], [1, -1]];
 
 function screenPoint(v) {
   const p = v.clone().project(camera);
@@ -388,6 +403,8 @@ function placeLabels() {
         if (score < bestScore) { bestScore = score; best = rect; }
       }
     }
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
     label.node.style.left = best.x + 'px';
     label.node.style.top = best.y + 'px';
     label.node.style.visibility = 'visible';
@@ -550,12 +567,13 @@ function render() {
   quadLabel.node.textContent = (zh ? '四脚兽 ' : 'Quadpods ') + herdNow.quad;
   triLabel.visible = herdNow.tri > 0;
   quadLabel.visible = herdNow.quad > 0;
-  triLabel.getPos = () => new THREE.Vector3(-1.6, 1.15, 0.2);
-  quadLabel.getPos = () => new THREE.Vector3(1.6, 1.15, 0.2);
+  const portraitLabels = innerWidth <= 960;
+  triLabel.getPos = () => new THREE.Vector3(portraitLabels ? -1.35 : -1.6, portraitLabels ? 2.35 : 1.15, portraitLabels ? 1.15 : 0.2);
+  quadLabel.getPos = () => new THREE.Vector3(portraitLabels ? 1.35 : 1.6, portraitLabels ? 2.35 : 1.15, portraitLabels ? 1.15 : 0.2);
   farmerLabel.node.textContent = t('farmer');
   guideLabel.node.textContent = t('guide');
-  farmerLabel.getPos = () => farmer.position.clone().add(new THREE.Vector3(0, 2.25, 0));
-  guideLabel.getPos = () => guide.position.clone().add(new THREE.Vector3(0, 2.25, 0));
+  farmerLabel.getPos = () => farmer.position.clone().add(new THREE.Vector3(innerWidth <= 960 ? 0.15 : 0, innerWidth <= 960 ? 2.7 : 2.25, 0));
+  guideLabel.getPos = () => guide.position.clone().add(new THREE.Vector3(innerWidth <= 960 ? -0.15 : 0, innerWidth <= 960 ? 2.7 : 2.25, 0));
   applyCamera();
 }
 
