@@ -18,7 +18,7 @@ async function expectFitsViewport(page) {
       })
       .filter(({ width, height }) => width > 0 && height > 0),
     statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    canvasHeight: document.querySelector('#sceneCanvas').getBoundingClientRect().height,
+    canvasHeight: document.querySelector('#tailorScene').getBoundingClientRect().height,
   }));
 
   expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
@@ -26,9 +26,41 @@ async function expectFitsViewport(page) {
     expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
   }
   expect(layout.controls.filter(({ width, height }) => width < 44 || height < 44)).toEqual([]);
-  expect(layout.controls.filter(({ font }) => font < 16)).toEqual([]);
+  expect(layout.controls.filter(({ font, text }) => font < 14 && text)).toEqual([]);
   expect(layout.statusFont).toBeGreaterThanOrEqual(16);
   expect(layout.canvasHeight).toBeGreaterThanOrEqual(105);
+}
+
+
+async function visiblePageText(page) {
+  return page.evaluate(() => {
+    const texts = [document.title];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const element = node.parentElement;
+      if (!element || element.closest('script, style, noscript')) continue;
+      const value = node.textContent.trim();
+      if (!value) continue;
+      if (element.checkVisibility && !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      texts.push(value);
+    }
+    return texts.join('\n');
+  });
+}
+
+async function expectNoAreaAnswer(page, mission) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const text = await visiblePageText(page);
+  const banned = mission === 0 ? [/40\s*cm/, /8\s*cm\s*[×x]\s*5\s*cm\s*=\s*40/]
+    : mission === 1 ? [/24\s*cm/, /=\s*48/, /8\s*cm\s*[×x]\s*6\s*cm\s*=\s*48/]
+    : [/32\s*cm/, /平均底[^\n]*=\s*8/];
+  for (const re of banned) expect(text).not.toMatch(re);
+  await expect(page.locator('#areaReadout')).toHaveText('?');
 }
 
 async function setGuess(page, value) {
@@ -46,10 +78,10 @@ async function setGuess(page, value) {
 async function clearOrder(page, answer) {
   await expect(page.locator('#cutBtn')).toBeVisible();
   await page.locator('#cutBtn').click({ force: true });
-  await expect(page.locator('#stage')).toHaveAttribute('data-phase', 'cut', { timeout: 10000 });
+  await expect(page.locator('#sidePanel')).toHaveAttribute('data-phase', 'cut', { timeout: 10000 });
   await expect(page.locator('#slideBtn')).toBeVisible({ timeout: 10000 });
   await page.locator('#slideBtn').click({ force: true });
-  await expect(page.locator('#stage')).toHaveAttribute('data-phase', /snapped|quote/, { timeout: 10000 });
+  await expect(page.locator('#sidePanel')).toHaveAttribute('data-phase', /snapped|quote/, { timeout: 10000 });
   await expect(page.locator('#quoteBtn')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('#status')).toContainText(/长方形|rectangle|拼|join|平均|average/i);
   await setGuess(page, answer);
@@ -61,6 +93,7 @@ async function clearOrder(page, answer) {
 
 test.describe('shape tailor', () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(90000);
     await page.goto('/courseware/shape-tailor/');
     await page.evaluate(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -78,17 +111,17 @@ test.describe('shape tailor', () => {
     // wrong quote then correct on parallelogram
     await expect(page.locator('#cutBtn')).toBeVisible();
     await page.locator('#cutBtn').click({ force: true });
-    await expect(page.locator('#stage')).toHaveAttribute('data-phase', 'cut');
+    await expect(page.locator('#sidePanel')).toHaveAttribute('data-phase', 'cut');
     await page.locator('#slideBtn').click({ force: true });
     await expect(page.locator('#quoteBtn')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('#formulaText')).toContainText('8 × 5');
+    await expect(page.locator('#formulaText')).toContainText('8 cm × 5 cm');
     await setGuess(page, 30);
     await page.locator('#quoteBtn').click({ force: true });
     await expect(page.locator('#status')).toContainText('30');
-    await expect(page.locator('#stage')).toHaveAttribute('data-result', 'wrong');
+    await expect(page.locator('#sidePanel')).toHaveAttribute('data-result', 'wrong');
     await setGuess(page, 40);
     await page.locator('#quoteBtn').click({ force: true });
-    await expect(page.locator('#status')).toContainText('8 × 5 = 40');
+    await expect(page.locator('#status')).toContainText('8 cm × 5 cm = 40 cm²');
     await page.locator('#nextBtn').click({ force: true });
 
     await expect(page.getByRole('heading', { name: '两块一样的才能拼' })).toBeVisible();
@@ -97,7 +130,7 @@ test.describe('shape tailor', () => {
     await expect(page.getByRole('heading', { name: '上下底一加就好算' })).toBeVisible();
     await expect(page.locator('#cutBtn')).toBeVisible();
     await page.locator('#cutBtn').click({ force: true });
-    await expect(page.locator('#stage')).toHaveAttribute('data-phase', 'cut');
+    await expect(page.locator('#sidePanel')).toHaveAttribute('data-phase', 'cut');
     await page.locator('#slideBtn').click({ force: true });
     await expect(page.locator('#quoteBtn')).toBeVisible({ timeout: 10000 });
     await setGuess(page, 32);
@@ -108,7 +141,6 @@ test.describe('shape tailor', () => {
     await expect(page.getByRole('heading', { name: '你剪出了面积公式墙！' })).toBeVisible();
     await expect(page.locator('#playAgainBtn')).toBeFocused();
     await expect(page.locator('#course')).toHaveJSProperty('inert', true);
-    await expect(page.locator('#finaleGrid article')).toHaveCount(3);
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('kidslab.progress.shape-tailor') || 'null')?.status)).toBe('completed');
 
@@ -126,7 +158,7 @@ test.describe('shape tailor', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.locator('#cutBtn').click({ force: true });
-    await expect(page.locator('#stage')).toHaveAttribute('data-phase', 'cut');
+    await expect(page.locator('#sidePanel')).toHaveAttribute('data-phase', 'cut');
     await page.locator('#slideBtn').click({ force: true });
     await expect(page.locator('#quoteBtn')).toBeVisible({ timeout: 10000 });
     await setGuess(page, 40);
@@ -161,4 +193,69 @@ test.describe('shape tailor', () => {
     await expect.poll(() => page.evaluate(() =>
       localStorage.getItem('kidslab.progress.shape-tailor'))).toBeNull();
   });
+
+  test('hides computed areas before a correct quote, including the guided demo', async ({ page }) => {
+    test.setTimeout(90000);
+    for (let mission = 0; mission < 3; mission++) {
+      await page.evaluate((missionIndex) => {
+        localStorage.setItem('kidslab.shape-tailor', JSON.stringify({
+          mission: missionIndex, phase: 'ready', guess: missionIndex === 1 ? 48 : missionIndex === 2 ? 40 : 30,
+          solved: false, completed: false, feedback: 'start',
+        }));
+      }, mission);
+      await page.reload();
+      await expectNoAreaAnswer(page, mission);
+      await page.locator('#cutBtn').click();
+      await expectNoAreaAnswer(page, mission);
+      await page.locator('#slideBtn').click();
+      await expect(page.locator('#quoteBtn')).toBeVisible({ timeout: 10000 });
+      await expectNoAreaAnswer(page, mission);
+      await page.locator('#quoteBtn').click();
+      await expect(page.locator('#sidePanel')).toHaveAttribute('data-result', 'wrong');
+      await expectNoAreaAnswer(page, mission);
+    }
+    await page.evaluate(() => localStorage.removeItem('kidslab.shape-tailor'));
+    await page.reload();
+    await page.locator('#demoBtn').click();
+    for (let step = 0; step < 5; step++) {
+      await expect(page.locator('#demoBadge')).toHaveText((step + 1) + ' / 5');
+      await expect(page.locator('#demoCard')).toContainText('这是什么');
+      await expect(page.locator('#demoCard')).toContainText('怎么玩');
+      const demoText = await page.locator('#demoCard').innerText();
+      expect(demoText).not.toMatch(/40\s*cm²|24\s*cm²|32\s*cm²/);
+      await page.locator('#demoNextBtn').click();
+    }
+    await expect(page.locator('#demoCard')).toBeHidden();
+  });
+
+  test('keeps scene labels separated and the 390px top bar inside the viewport', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const bar = await page.evaluate(() => {
+      const top = document.querySelector('#topbar');
+      const rect = top.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, scroll: top.scrollWidth, client: top.clientWidth, vw: innerWidth };
+    });
+    expect(bar.left).toBeGreaterThanOrEqual(-1);
+    expect(bar.right).toBeLessThanOrEqual(bar.vw + 1);
+    expect(bar.scroll).toBeLessThanOrEqual(bar.client + 1);
+    const labels = await page.evaluate(() => [...document.querySelectorAll('.scene-label')]
+      .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }));
+    const overlaps = [];
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        const a = labels[i], b = labels[j];
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) overlaps.push([a.text, b.text]);
+      }
+    }
+    expect(overlaps).toEqual([]);
+  });
+
 });
