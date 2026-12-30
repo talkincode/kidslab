@@ -132,7 +132,9 @@ function detectSoftware() {
 function std(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
 
 const mapRoot = new THREE.Group();
+const warnRoot = new THREE.Group();
 scene.add(mapRoot);
+mapRoot.add(warnRoot);
 let regionMeshes = [];
 const buckets = [];
 
@@ -214,6 +216,66 @@ function rebuildMap() {
   mapRoot.scale.setScalar(camera.aspect < 0.85 ? 0.52 : 0.82);
 }
 
+
+function warnSprite() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d3122a';
+  g.beginPath();
+  g.moveTo(64, 8);
+  g.lineTo(122, 116);
+  g.lineTo(6, 116);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#fff4c8';
+  g.lineWidth = 8;
+  g.stroke();
+  g.fillStyle = '#fff8e0';
+  g.font = '900 72px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('!', 64, 78);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp.scale.set(0.72, 0.72, 1);
+  sp.renderOrder = 5;
+  return sp;
+}
+
+function syncWarnings() {
+  while (warnRoot.children.length) {
+    const child = warnRoot.children[0];
+    warnRoot.remove(child);
+  }
+  const map = currentMap();
+  const pairs = conflictsOf(map, colors);
+  const bad = new Set(pairs.flat());
+  map.regions.forEach((region) => {
+    if (!bad.has(region.id) || !region.label) return;
+    const mark = warnSprite();
+    const px = (region.label[0] - 50) / 9;
+    const pz = (region.label[1] - 50) / 9;
+    mark.position.set(px, 0.9, pz);
+    warnRoot.add(mark);
+  });
+  pairs.forEach(([a, b]) => {
+    const ra = map.regions.find((r) => r.id === a);
+    const rb = map.regions.find((r) => r.id === b);
+    if (!ra?.label || !rb?.label) return;
+    const ax = (ra.label[0] - 50) / 9;
+    const az = (ra.label[1] - 50) / 9;
+    const bx = (rb.label[0] - 50) / 9;
+    const bz = (rb.label[1] - 50) / 9;
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(ax, 0.62, az),
+      new THREE.Vector3(bx, 0.62, bz),
+    ]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xff2040, depthTest: false }));
+    line.renderOrder = 4;
+    warnRoot.add(line);
+  });
+}
+
 function syncMap() {
   const pairs = conflictsOf(currentMap(), colors);
   const bad = new Set(pairs.flat());
@@ -227,13 +289,18 @@ function syncMap() {
     mesh.material.emissive.set(conflict ? 0xff2200 : (selectedRegion === id ? 0x443311 : 0x000000));
     mesh.material.emissiveIntensity = conflict ? 0.85 : 0.25;
     const edge = mesh.children[0];
-    if (edge?.material) edge.material.color.set(conflict ? 0xfff1a8 : 0x5c4632);
+    if (edge?.material) {
+      edge.material.color.set(conflict ? 0xff1d1d : 0x5c4632);
+      edge.material.linewidth = conflict ? 3 : 1;
+    }
+    mesh.userData.conflict = conflict;
     mesh.position.y = selectedRegion === id ? 0.12 : 0;
   });
   buckets.forEach((g) => {
     g.scale.setScalar(g.userData.color === selectedColor ? 1.18 : 1);
     g.visible = availableColors().some((c) => c.id === g.userData.color);
   });
+  syncWarnings();
 }
 
 function setCameraPreset(name) {
@@ -600,6 +667,21 @@ window.__FOUR_COLOR__ = { getState: () => ({ missionIndex, colors, demo: demo.ac
 function frame() {
   requestAnimationFrame(frame);
   if (document.hidden || !renderer) return;
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 140);
+  regionMeshes.forEach((mesh) => {
+    if (!mesh.userData.conflict) return;
+    mesh.material.emissiveIntensity = 0.55 + pulse * 0.9;
+    const edge = mesh.children[0];
+    if (edge?.material) edge.material.color.setRGB(1, 0.12 + pulse * 0.25, 0.08);
+  });
+  warnRoot.children.forEach((mark) => {
+    if (!mark.isSprite) {
+      mark.material.color.setRGB(1, 0.08 + pulse * 0.35, 0.12);
+      return;
+    }
+    mark.scale.setScalar(0.62 + pulse * 0.28);
+    mark.position.y = 0.82 + pulse * 0.16;
+  });
   controls?.update();
   renderer.render(scene, camera);
 }

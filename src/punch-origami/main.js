@@ -327,19 +327,32 @@ function buildRoom() {
   layoutRoots();
 }
 
+function portraitBoost() { return camera.aspect < 0.85; }
+function applyPacketScale() {
+  const level = LEVELS[levelIndex];
+  const folded = 1 - visualUnfold();
+  const boost = level.folds.length >= 4 ? (portraitBoost() ? 1.25 : 1.85) : level.folds.length >= 3 ? 1.3 : 1;
+  const extra = 1 + (boost - 1) * Math.max(0, Math.min(1, folded));
+  const portrait = camera.aspect < 0.85;
+  const base = portrait ? 0.92 : 1.22;
+  paperRoot.scale.setScalar(base * extra);
+}
+
 function layoutRoots() {
   const portrait = camera.aspect < 0.85;
   if (portrait) {
-    paperRoot.position.set(0.45, 0.16, -0.85);
+    const tight = LEVELS[levelIndex].folds.length >= 4;
+    paperRoot.position.set(tight ? 0.55 : 0.45, 0.16, tight ? 0.15 : -0.85);
     paperRoot.scale.setScalar(0.92);
     boardRoot.position.set(0.02, 0.08, 3.15);
     boardRoot.scale.setScalar(0.86);
   } else {
-    paperRoot.position.set(-2.55, 0.16, 0.45);
-    paperRoot.scale.setScalar(1.35);
-    boardRoot.position.set(0.85, 0.08, 0.45);
-    boardRoot.scale.setScalar(0.9);
+    paperRoot.position.set(-3.05, 0.16, 0.55);
+    paperRoot.scale.setScalar(1.22);
+    boardRoot.position.set(-0.55, 0.08, 0.45);
+    boardRoot.scale.setScalar(0.82);
   }
+  applyPacketScale();
 }
 
 let demoUnfold = 0;
@@ -353,6 +366,7 @@ function visualUnfold() {
 }
 
 function syncPaper() {
+  applyPacketScale();
   const level = LEVELS[levelIndex];
   const unfold = visualUnfold();
   const expected = expectedKeys(level);

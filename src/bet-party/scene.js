@@ -68,10 +68,12 @@ const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeMat);
 const eyeR = eyeL.clone();
 eyeL.position.set(-0.12, 1.92, 0.32);
 eyeR.position.set(0.12, 1.92, 0.32);
-const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x2c1b4a, roughness: 0.45 }));
-brim.position.y = 2.16;
+const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.42, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x2c1b4a, roughness: 0.45 }));
+brim.position.y = 2.22;
+brim.rotation.x = -0.35;
 const hat = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.05, 16), new THREE.MeshStandardMaterial({ color: 0x3a2468, roughness: 0.42 }));
-hat.position.y = 2.68;
+hat.position.set(0, 2.72, -0.12);
+hat.rotation.x = -0.42;
 const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x664400, roughness: 0.3 }));
 star.position.set(0.08, 2.85, 0.18);
 const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.55, 4, 8), robeMat);
@@ -85,6 +87,7 @@ staff.position.set(0.95, 1.15, 0.2);
 const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0x7ce7ff, emissive: 0x1a6a88, roughness: 0.25 }));
 orb.position.set(0.95, 2.35, 0.2);
 wizard.add(robe, hem, belt, head, beard, eyeL, eyeR, brim, hat, star, armL, armR, staff, orb);
+wizard.rotation.y = 0.35;
 wizard.position.set(-2.35, 0.05, 3.7);
 wizard.userData.base = true;
 scene.add(wizard);
@@ -187,20 +190,20 @@ function sync() {
     g.children[0].material.emissive = new THREE.Color(st.collideIndex === i ? 0x882200 : 0x000000);
   });
   const portrait = camera.aspect < 0.85;
-  drawerRoot.scale.setScalar(st.drawers > 16 ? (portrait ? 0.62 : 0.82) : (portrait ? 0.72 : 1));
-  drawerRoot.position.set(portrait ? 0 : 0.15, 0, portrait ? 0.15 : 0);
-  wizard.position.set(portrait ? -1.15 : -2.35, 0.05, portrait ? 4.3 : 3.7);
+  drawerRoot.scale.setScalar(st.drawers > 16 ? (portrait ? 0.7 : 0.82) : (portrait ? 0.8 : 1));
+  drawerRoot.position.set(portrait ? -0.48 : 0.15, 0, portrait ? 0.55 : 0);
+  wizard.position.set(portrait ? -1.15 : -2.55, 0.05, portrait ? 4.6 : 3.9);
 }
 
 function setCam(name) {
   const portrait = camera.aspect < 0.85;
   const presets = portrait ? {
-    hero: { pos: [0.0, 10.6, 11.2], look: [0.0, 0.3, 0.5] },
+    hero: { pos: [-0.7, 8.0, 9.8], look: [-0.5, 0.5, 1.35] },
     map: { pos: [0, 8, 8], look: [0, 0.4, 0] },
     paint: { pos: [-3, 5, 7], look: [-4, 1, 1] },
     top: { pos: [0, 16, 0.2], look: [0, 0, 0] },
   } : {
-    hero: { pos: [0.3, 7.6, 9.4], look: [-0.2, 0.5, 0.2] },
+    hero: { pos: [0.6, 4.6, 10.2], look: [-0.3, 1.15, 0.6] },
     map: { pos: [0, 6.5, 7.4], look: [-0.3, 0.4, 0] },
     paint: { pos: [-4, 4.5, 6], look: [-5, 1.2, 1.4] },
     top: { pos: [0, 14, 0.3], look: [0, 0, 0] },
