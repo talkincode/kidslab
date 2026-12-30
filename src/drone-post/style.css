@@ -285,3 +285,32 @@ canvas.stage, #brewScene { position: fixed; inset: 0; width: 100vw; height: 100v
 
 body.course-complete a.kidslab-starmap-back { display: none !important; }
 .finale__facts { display: flex; flex-direction: column; gap: 6px; align-items: center; font-weight: 800; margin: 8px 0; }
+
+.scene-label.tick {
+  font-size: 14px; padding: 0 4px; line-height: 1.35;
+  background: rgba(13, 32, 67, 0.9); color: #f4f8ff;
+  border-color: rgba(180, 215, 255, 0.38);
+}
+
+@media (max-width: 960px) {
+  .coordinate-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .coordinate-controls .axis-control { justify-content: center; gap: 3px; }
+  .coordinate-controls .axis-control small { display: none; }
+  .coordinate-controls .stepper output { min-width: 24px; text-align: center; }
+  .side-panel .card { padding-top: 5px; padding-bottom: 5px; }
+  .scene-label.tick { font-size: 12px; line-height: 1; padding: 1px 3px; }
+  .scene-label.lead { font-size: 14px; }
+}
+@media (max-width: 960px) and (max-height: 740px) {
+  .hud-strip .status-chip { padding: 3px 8px; }
+  #status { line-height: 1.25; }
+}
+
+@media (max-width: 960px) {
+  .side-panel { max-height: 41vh; }
+  .demo-card { bottom: calc(41vh + 12px); }
+}
+@media (max-width: 960px) and (max-height: 740px) {
+  .side-panel { max-height: 39vh; }
+  .demo-card { bottom: calc(39vh + 12px); }
+}
