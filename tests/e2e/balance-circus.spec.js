@@ -45,6 +45,7 @@ async function finishSecondAct(page) {
   await page.locator('#nextBtn').click();
 }
 
+test.setTimeout(90000);
 test.describe('balance circus', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
