@@ -246,9 +246,16 @@ function buildStage() {
     pieceMeshes.push(mesh);
 
     const ghost = new THREE.Mesh(geo.clone(), new THREE.MeshStandardMaterial({
-      color: 0xfff3d2, transparent: true, opacity: 0.62, roughness: 0.9, depthWrite: false,
+      color: 0x120c08, transparent: true, opacity: 0.88, roughness: 0.85, depthWrite: false,
+      emissive: 0x1a1008, emissiveIntensity: 0.15,
     }));
     ghost.position.y = 0.205;
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geo, 18),
+      new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.98 }),
+    );
+    ghost.add(edges);
+    ghost.userData.edges = edges;
     pieceRoot.add(ghost);
     ghostMeshes.push(ghost);
   });
@@ -280,9 +287,13 @@ function syncMeshes(now) {
     const target = targetPose(sceneIndex, index);
     applyPieceTransform(ghost, target, 0.205);
     ghost.visible = !piece.placed;
-    const pulse = index === hintPulse ? 0.55 + Math.sin(now / 170) * 0.18 : 0.34;
+    const pulse = index === hintPulse ? 0.82 + Math.sin(now / 170) * 0.12 : 0.86;
     ghost.material.opacity = pulse;
-    ghost.material.color.set(index === hintPulse ? 0xe0b03a : 0x24160f);
+    ghost.material.color.set(index === hintPulse ? 0x3a2208 : 0x100a07);
+    if (ghost.userData.edges) {
+      ghost.userData.edges.material.color.set(index === hintPulse ? 0xfff1b0 : 0xffd36a);
+      ghost.userData.edges.material.opacity = index === hintPulse ? 1 : 0.95;
+    }
     if (selected === index && !piece.placed) mesh.material.emissive = new THREE.Color(0x553311);
     else mesh.material.emissive = new THREE.Color(piece.placed ? 0x332208 : 0x000000);
     mesh.material.emissiveIntensity = piece.placed ? 0.35 : (selected === index ? 0.28 : 0);

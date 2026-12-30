@@ -637,7 +637,7 @@ function buildScale() {
     hanger.userData.panMesh = pan;
   });
   const plate = labelSprite(lang === 'zh' ? '等臂天平' : 'Balance', { sx: 1.15, sy: 0.36 });
-  plate.position.set(0, 0.95, 0.55); groups.scale.add(plate);
+  plate.position.set(0, 3.05, 0.42); groups.scale.add(plate);
   groups.scale.userData.plate = plate;
 }
 

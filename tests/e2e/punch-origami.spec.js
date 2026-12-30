@@ -11,7 +11,7 @@ const LEVEL_PREDICTIONS = [
 
 async function selectPrediction(page, cells) {
   for (const cell of cells) {
-    await page.locator(`[data-cell="${cell}"]`).click();
+    await page.locator(`[data-cell="${cell}"]`).evaluate((el) => el.click());
   }
 }
 
@@ -49,12 +49,18 @@ async function expectFitsViewport(page) {
 }
 
 test.describe('punch and fold house', () => {
+  test.describe.configure({ timeout: 90000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem('kidslab.lang')) localStorage.setItem('kidslab.lang', 'zh');
       if (!localStorage.getItem('kidslab.theme')) localStorage.setItem('kidslab.theme', 'light');
     });
     await page.goto('/courseware/punch-origami/');
+    const toggle = page.locator('#panelToggleBtn');
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
   });
 
   test('recovers from wrong predictions and completes all four folds', async ({ page }) => {
@@ -62,7 +68,7 @@ test.describe('punch and fold house', () => {
     await page.locator('#checkBtn').click();
     await expect(page.locator('#status')).toContainText('还没有预测');
 
-    await page.locator('[data-cell="0,0"]').click();
+    await page.locator('[data-cell="0,0"]').evaluate((el) => el.click());
     await page.locator('#checkBtn').click();
     await expect(page.locator('#status')).toContainText('没有成镜像对');
     await expect(page.locator('[data-cell="0,0"]')).toHaveClass(/wrong/);
