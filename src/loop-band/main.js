@@ -1,522 +1,734 @@
-/* ============================================================
-   循环乐队 · KidsLab 双语/主题模板
-   —— 「语言 & 主题」段落是平台约定，整段复制、按需加 key，勿改机制
-   ============================================================ */
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { LEVELS, expand, checkScore } from './model.mjs';
 
-  /* ================= 语言 & 主题 · Language & Theme ================= */
-  const I18N = {
-    zh: {
-      doc: '循环乐队 · KidsLab',
-      back: '返回平台',
-      title: '循环乐队',
-      tip0: '拖进音符和循环块，听一听，折叠重复的节奏。',
-      eyebrow: 'WebAudio 节拍编程', play: '▶️ 播放', stop: '⏹ 停止', target: '🎧 听样带',
-      levels: '闯关', free: '自由', bug: '错拍找 bug', bear: '鼓手', cat: '沙锤', frog: '贝斯', bird: '铃铛',
-      blocks: '积木池', dragHint: '点一下添加；也可以拖到乐谱或循环框里。', scoreTitle: '乐谱轨道', clear: '清空', check: '检查', save: '保存', next: '下一关', replay: '再玩一次',
-      addTarget: '现在添加到：', root: '主乐谱', loopName: (n) => `循环 ${n} 次`, loopLeft: (n) => `还剩 ${n}`, blockCount: (n) => `${n} 块`,
-      perfect: '完全正确！', close: '声音不一样，再听样带找找规律。', freeTip: '自由模式：随便拼，最多保存 3 首小歌。',
-      bugTip: '这段乐谱有一个循环次数错了。改对 N，让它和样带一样。', bugWin: '找到了！少一次/多一次就是错拍的 bug。',
-      saved: '保存好了！', loaded: '已载入小歌。', empty: '先放几个积木吧。', passTitle: '乐队合拍啦！',
-      stars3: '又准又省块，三星乐队！', stars2: '节奏正确，再少用些块可拿三星。', stars1: '节奏对了，继续挑战循环压缩！',
-      magicTitle: '魔法时刻：规律被折叠了', magicText: '32 块 → 4 块！播放一模一样，重复的规律像纸扇一样收起来了。',
-      l1: '4 个咚', l2: '咚哒循环', l3: '沙锤进来', l4: '贝斯脚步', l5: '叮咚叮咚', l6: '32→4 魔法', l7: '三层感觉', l8: '整首小歌',
-      note_boom: '咚', note_clap: '哒', note_shake: '沙', note_bass: '嗡', note_bell: '叮', note_rest: '休', loop: '重复',
-    },
-    en: {
-      doc: 'Loop Band · KidsLab',
-      back: 'Back to platform',
-      title: 'Loop Band',
-      tip0: 'Drag notes and loops, listen, then fold repeating rhythms.',
-      eyebrow: 'WebAudio rhythm coding', play: '▶️ Play', stop: '⏹ Stop', target: '🎧 Target',
-      levels: 'Levels', free: 'Free', bug: 'Find bug', bear: 'Drums', cat: 'Shaker', frog: 'Bass', bird: 'Bells',
-      blocks: 'Blocks', dragHint: 'Tap to add; or drag into the score / loop box.', scoreTitle: 'Score track', clear: 'Clear', check: 'Check', save: 'Save', next: 'Next level', replay: 'Replay',
-      addTarget: 'Adding to:', root: 'main score', loopName: (n) => `repeat ${n} ×`, loopLeft: (n) => `${n} left`, blockCount: (n) => `${n} blocks`,
-      perfect: 'Perfect match!', close: 'Not the same yet — listen again and spot the pattern.', freeTip: 'Free mode: build anything and save up to 3 songs.',
-      bugTip: 'One loop count is wrong. Fix N so it matches the target.', bugWin: 'Bug found! One repeat too few/many made the beat drift.',
-      saved: 'Saved!', loaded: 'Song loaded.', empty: 'Add some blocks first.', passTitle: 'The band is in sync!',
-      stars3: 'Accurate and tiny: 3-star band!', stars2: 'Correct rhythm. Use fewer blocks for 3 stars.', stars1: 'Rhythm solved — keep compressing loops!',
-      magicTitle: 'Magic moment: pattern folded', magicText: '32 blocks → 4 blocks! Same music, with the repeating pattern folded like a fan.',
-      l1: '4 booms', l2: 'boom-clap loop', l3: 'shaker joins', l4: 'bass steps', l5: 'ding-boom', l6: '32→4 magic', l7: 'nested groove', l8: 'whole song',
-      note_boom: 'boom', note_clap: 'clap', note_shake: 'shh', note_bass: 'bass', note_bell: 'ding', note_rest: 'rest', loop: 'repeat',
-    },
+const I18N = {
+  zh: {
+    doc: '循环乐队 · KidsLab', back: '返回平台', title: '循环乐队',
+    guidedDemo: '完整演示', demoWhatTag: '这是什么', demoHowTag: '怎么玩',
+    demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始玩',
+    play: '播放乐谱', target: '听样带', check: '检查', clear: '清空', next: '下一关', playAgain: '再组一次乐队',
+    blocks: '积木', scoreTitle: '乐谱', beatNow: '当前拍', loopNow: '循环', playedNow: '展开',
+    soundOff: '关闭声音', soundOn: '打开声音',
+    notes: { boom: '咚', clap: '哒', shake: '沙', bass: '嗡', bell: '叮', rest: '休', loop: '循环' },
+    animals: { boom: '鼓手熊', clap: '拍手猫', shake: '沙锤鸟', bass: '贝斯蛙', bell: '铃铛兔', rest: '休止' },
+    titles: ['重复的鼓点', '咚和哒交替', '沙锤加入', '贝斯脚步', '叮和咚', '长一点的重复', '循环套循环', '整首小歌'],
+    prompts: [
+      '先听样带，再用循环积木写出同样的鼓点。',
+      '样带里有两种声音交替。试着用循环把重复收起来。',
+      '样带里多了一种声音。听清楚重复的是哪一段。',
+      '贝斯也在重复。把重复的一段放进循环。',
+      '两种声音轮流出现。用循环写出同样的节奏。',
+      '这一段更长，里面还有重复。可以让循环里再放循环。',
+      '听听哪一段在重复，再决定循环怎么套。',
+      '整首小歌有重复，也有只出现一次的拍子。',
+    ],
+    ready: '舞台灯亮了。下一步先听样带，再把积木放进乐谱。',
+    added: (name, where) => '「' + name + '」加到' + where + '。下一步继续加积木，或点「播放乐谱」。',
+    inside: '循环里面', root: '主乐谱',
+    selectedLoop: '接下来的积木会放进这个循环。下一步点音符或再加一个循环。',
+    removed: '拿掉了一块积木。下一步可以继续改乐谱。',
+    changedN: (n) => '这个循环现在重复 ' + n + ' 次。下一步播放，看展开后的拍子。',
+    cleared: '乐谱清空了。下一步重新放积木。',
+    empty: '乐谱还是空的。下一步先放积木。',
+    listening: '正在播放样带。下一步听重复的规律，再写乐谱。',
+    heard: '样带播完了。下一步把积木放进乐谱，再点「播放乐谱」。',
+    beat: (k, n, name, loop) => '正在演奏第 ' + k + ' / ' + n + ' 拍：「' + name + '」。' + loop,
+    loopPass: (pass, total) => '循环第 ' + pass + ' / ' + total + ' 次。',
+    noLoop: '这一拍不在循环里。',
+    played: (n) => '乐谱播完了，展开后一共 ' + n + ' 拍。下一步点「检查」。',
+    win: (n) => '和样带一样，展开后 ' + n + ' 拍。下一步进入下一关。',
+    winLast: (n) => '和样带一样，展开后 ' + n + ' 拍。全部关卡完成。',
+    wrong: (k) => '和样带不一样，从第 ' + k + ' 拍开始对不上。下一步改乐谱或循环次数，再播放。',
+    locked: '这一关还没打开。下一步先完成前面的关卡。',
+    switched: (name) => '现在是「' + name + '」。下一步先听样带。',
+    demo: [
+      { title: '第 1 步：走进循环乐队', what: '这里是循环乐队的舞台。动物乐手会按照乐谱演奏，循环积木会让里面的节奏重复。', how: '看舞台上的乐手，再看右侧的积木和乐谱。' },
+      { title: '第 2 步：积木和循环', what: '音符积木是一拍。循环积木会把放在它里面的积木重复若干次。', how: '点积木，它会加到主乐谱。点一个循环，后面的积木就放进这个循环。' },
+      { title: '第 3 步：播放时看当前拍', what: '播放乐谱时，当前这一拍会高亮。乐手的动作对应当前声音，计数器显示第几拍和循环第几次。', how: '对照高亮积木、乐手动作和计数器，确认它们是同一拍。' },
+      { title: '第 4 步：展开后的拍数', what: '循环会把里面的节奏展开。展开后的拍数，就是乐队实际演奏的拍数。', how: '改循环次数后播放，看展开拍数怎样变化。次数由你来定。' },
+      { title: '第 5 步：开始写乐谱', what: '每一关有一段样带。你要写出播放起来一样的乐谱。', how: '点「开始玩」，先听样带，再放积木。' },
+    ],
+  },
+  en: {
+    doc: 'Loop Band · KidsLab', back: 'Back to platform', title: 'Loop Band',
+    guidedDemo: 'Full demo', demoWhatTag: 'What is this', demoHowTag: 'How to play',
+    demoPrev: 'Previous', demoNext: 'Next', demoFinish: 'Start playing',
+    play: 'Play score', target: 'Hear sample', check: 'Check', clear: 'Clear', next: 'Next level', playAgain: 'Form the band again',
+    blocks: 'Blocks', scoreTitle: 'Score', beatNow: 'Beat', loopNow: 'Loop', playedNow: 'Expanded',
+    soundOff: 'Turn sound off', soundOn: 'Turn sound on',
+    notes: { boom: 'Boom', clap: 'Clap', shake: 'Shake', bass: 'Bass', bell: 'Bell', rest: 'Rest', loop: 'Loop' },
+    animals: { boom: 'Bear drummer', clap: 'Cat clapper', shake: 'Bird shaker', bass: 'Frog bass', bell: 'Rabbit bells', rest: 'Rest' },
+    titles: ['Repeated drums', 'Boom and clap', 'Shaker joins', 'Bass steps', 'Bell and boom', 'Longer repeat', 'Loop inside loop', 'Whole song'],
+    prompts: [
+      'Hear the sample, then write the same drums with a loop.',
+      'Two sounds alternate. Try folding the repeat into a loop.',
+      'A new sound joins. Listen for the repeated part.',
+      'The bass repeats too. Put the repeated part in a loop.',
+      'Two sounds take turns. Write the same rhythm with a loop.',
+      'This phrase is longer and repeats. A loop may hold another loop.',
+      'Listen for the repeated part, then decide how loops nest.',
+      'The song has repeats and some beats that happen once.',
+    ],
+    ready: 'The stage lights are on. Next, hear the sample, then put blocks on the score.',
+    added: (name, where) => '“' + name + '” added to ' + where + '. Next, add more blocks, or play the score.',
+    inside: 'the loop', root: 'the main score',
+    selectedLoop: 'New blocks will go inside this loop. Next, tap a note or another loop.',
+    removed: 'Removed a block. Next, keep editing the score.',
+    changedN: (n) => 'This loop now repeats ' + n + ' times. Next, play and watch the expanded beats.',
+    cleared: 'The score is empty. Next, place blocks again.',
+    empty: 'The score is empty. Next, place some blocks.',
+    listening: 'Playing the sample. Next, listen for the repeat, then write the score.',
+    heard: 'The sample finished. Next, place blocks, then play the score.',
+    beat: (k, n, name, loop) => 'Playing beat ' + k + ' / ' + n + ': “' + name + '”. ' + loop,
+    loopPass: (pass, total) => 'Loop pass ' + pass + ' / ' + total + '.',
+    noLoop: 'This beat is not inside a loop.',
+    played: (n) => 'The score finished. It expanded to ' + n + ' beats. Next, tap Check.',
+    win: (n) => 'It matches the sample, ' + n + ' expanded beats. Next, go to the next level.',
+    winLast: (n) => 'It matches the sample, ' + n + ' expanded beats. All levels are done.',
+    wrong: (k) => 'It does not match the sample, starting at beat ' + k + '. Next, change the score or loop count, then play again.',
+    locked: 'This level is still locked. Next, finish the earlier levels.',
+    switched: (name) => 'Now on “' + name + '”. Next, hear the sample.',
+    demo: [
+      { title: 'Step 1: Enter the loop band', what: 'This is the loop band stage. Animal players follow the score, and a loop repeats the blocks inside it.', how: 'Look at the players, then at the blocks and score on the right.' },
+      { title: 'Step 2: Blocks and loops', what: 'A note block is one beat. A loop repeats the blocks inside it.', how: 'Tap a block to add it to the main score. Tap a loop to put later blocks inside it.' },
+      { title: 'Step 3: Watch the current beat', what: 'During playback the current beat is highlighted. The player motion and the counter match that beat.', how: 'Compare the highlighted block, the player, and the counter.' },
+      { title: 'Step 4: Expanded beats', what: 'A loop unfolds the rhythm inside it. The expanded count is how many beats the band plays.', how: 'Change a loop count, then play and watch the expanded beats. You choose the count.' },
+      { title: 'Step 5: Start writing', what: 'Each level has a sample. Write a score that plays the same way.', how: 'Tap Start playing, hear the sample, then place blocks.' },
+    ],
+  },
+};
+
+const STORAGE_KEY = 'kidslab.loop-band';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+let lang = 'zh';
+let t = (key) => I18N[lang][key] ?? key;
+let blockId = 1;
+const noteBlock = (sound) => ({ type: 'note', sound, id: 'b' + (blockId++) });
+const loopBlock = () => ({ type: 'loop', n: 2, children: [], id: 'b' + (blockId++) });
+
+function freshState() {
+  return { level: 0, unlocked: 0, completed: [], score: [], selectedLoop: null, feedback: 'ready', feedbackArgs: [], solved: false };
+}
+function loadState() {
+  const state = freshState();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.unlocked = Math.min(LEVELS.length - 1, Math.max(0, Number(saved.unlocked) || 0));
+    state.level = Math.min(state.unlocked, Math.max(0, Number(saved.level) || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < LEVELS.length) : [];
+    if (Array.isArray(saved.score)) state.score = saved.score;
+    state.solved = state.completed.includes(state.level);
+    if (typeof saved.feedback === 'string') state.feedback = saved.feedback;
+  } catch {}
+  return state;
+}
+let state = loadState();
+let demo = { active: false, step: 0, snapshot: null };
+let playing = false;
+let currentBeat = -1;
+let activeIds = new Set();
+let loopReadout = '—';
+let playToken = 0;
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed, score: state.score, feedback: state.feedback })); } catch {}
+}
+function done(i) { return state.completed.includes(i); }
+
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur, type = 'triangle', delay = 0) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+  note(name) {
+    const freq = { boom: 140, clap: 420, shake: 680, bass: 110, bell: 880, rest: 0 }[name] || 300;
+    if (freq) this.tone(freq, 0.16, name === 'boom' || name === 'bass' ? 'sine' : 'triangle');
+  },
+  select() { this.tone(520, 0.08); },
+  error() { this.tone(170, 0.16, 'sawtooth'); },
+  success() { this.tone(640, 0.12); this.tone(860, 0.16, 'triangle', 0.1); },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
+
+function detectSoftware() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#bandScene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) {
+  renderer.shadowMap.enabled = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+}
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1848);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.06, ...extra });
+}
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, segments = 16, extra = {}) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segments), mat(color, extra));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+function sphere(parent, r, color, x, y, z, extra = {}) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, extra));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+scene.add(new THREE.HemisphereLight(0xffe6c8, 0x3a2458, 1.05));
+const key = new THREE.DirectionalLight(0xfff0d0, 1.2);
+key.position.set(-2, 8, 6);
+scene.add(key);
+const spot = new THREE.PointLight(0xffd27a, 1.2, 16);
+spot.position.set(0, 4.2, 2);
+scene.add(spot);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), mat(0x6b3a32, { roughness: 0.8 }));
+floor.rotation.x = -Math.PI / 2;
+world.add(floor);
+box(world, 22, 8, 0.3, 0x3b2260, 0, 3.8, -6.2);
+box(world, 8.5, 0.35, 4.2, 0x8a4a32, 0, 0.18, -0.4);
+box(world, 8.8, 0.08, 4.4, 0xc9844a, 0, 0.38, -0.4);
+// curtains
+box(world, 1.4, 5.2, 0.3, 0x8e2448, -6.2, 3.2, -5.6);
+box(world, 1.4, 5.2, 0.3, 0x8e2448, 6.2, 3.2, -5.6);
+box(world, 12, 0.7, 0.35, 0xa83258, 0, 5.6, -5.6);
+for (let i = 0; i < 8; i++) sphere(world, 0.08, 0xffe08a, -3.5 + i, 5.15, -5.3, { emissive: 0xffc857, emissiveIntensity: 0.6 });
+// speakers and foreground
+box(world, 0.8, 1.3, 0.6, 0x2a2430, -4.2, 0.9, 1.6);
+box(world, 0.8, 1.3, 0.6, 0x2a2430, 4.2, 0.9, 1.6);
+cylinder(world, 0.22, 0.22, 0.04, 0x555, -4.2, 1.15, 1.92).rotation.x = Math.PI / 2;
+box(world, 1.1, 0.35, 0.7, 0x5a3428, -2.2, 0.18, 3.3);
+box(world, 1.1, 0.35, 0.7, 0x5a3428, 2.1, 0.18, 3.4);
+sphere(world, 0.18, 0xf0c14a, 0, 0.2, 3.6);
+
+function musician(color, ear) {
+  const g = new THREE.Group();
+  cylinder(g, 0.28, 0.34, 0.62, color, 0, 0.78, 0);
+  sphere(g, 0.34, color, 0, 1.48, 0);
+  sphere(g, 0.12, color, -0.24, 1.74, 0);
+  sphere(g, 0.12, color, 0.24, 1.74, 0);
+  sphere(g, 0.06, 0x1d1a22, -0.12, 1.52, 0.28);
+  sphere(g, 0.06, 0x1d1a22, 0.12, 1.52, 0.28);
+  sphere(g, 0.02, 0xffffff, -0.1, 1.54, 0.33);
+  sphere(g, 0.02, 0xffffff, 0.14, 1.54, 0.33);
+  sphere(g, 0.08, 0xf2c2b0, 0, 1.4, 0.3);
+  box(g, 0.12, 0.03, 0.03, 0x6a3030, 0, 1.32, 0.3);
+  box(g, 0.46, 0.28, 0.12, 0x2c2438, 0, 0.95, 0.22);
+  box(g, 0.16, 0.1, 0.06, 0xf0c14a, 0, 1.12, 0.3);
+  const armL = new THREE.Group();
+  const armR = new THREE.Group();
+  armL.position.set(-0.36, 1.02, 0);
+  armR.position.set(0.36, 1.02, 0);
+  cylinder(armL, 0.07, 0.07, 0.46, color, 0, -0.2, 0);
+  cylinder(armR, 0.07, 0.07, 0.46, color, 0, -0.2, 0);
+  g.add(armL, armR);
+  cylinder(g, 0.08, 0.09, 0.36, color, -0.12, 0.22, 0);
+  cylinder(g, 0.08, 0.09, 0.36, color, 0.12, 0.22, 0);
+  if (ear === 'drum') cylinder(g, 0.28, 0.28, 0.22, 0xc4493a, 0, 0.55, 0.42);
+  if (ear === 'bass') box(g, 0.16, 0.7, 0.12, 0x6b4226, 0.28, 0.9, 0.28);
+  g.userData = { armL, armR };
+  return g;
+}
+const players = {
+  boom: musician(0x8d5a3a, 'drum'),
+  clap: musician(0xd08a4a, 'clap'),
+  shake: musician(0x6aa0d8, 'shake'),
+  bass: musician(0x5ea36a, 'bass'),
+};
+world.add(players.boom, players.clap, players.shake, players.bass);
+let activeSound = null;
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true, prefer: [[0, -1], [-1, -1], [1, -1]] };
+  labels.push(label);
+  return label;
+}
+const playerLabels = {
+  boom: addLabel(), clap: addLabel(), shake: addLabel(), bass: addLabel(),
+};
+const beatLabel = addLabel();
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function overlaps(a, b, pad = 4) {
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + pad && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + pad;
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
   };
-
-  const LS = { lang: 'kidslab.lang', theme: 'kidslab.theme' };
-  const store = {
-    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } },
-  };
-
-  let lang = store.get(LS.lang) || (navigator.language?.startsWith('zh') ? 'zh' : 'en');
-  if (!I18N[lang]) lang = 'zh';
-  let theme = store.get(LS.theme)
-    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  if (theme !== 'light' && theme !== 'dark') theme = 'light';
-
-  /** 取当前语言文案；函数型 key 直接返回函数供调用方传参 */
-  const t = (key) => I18N[lang][key] ?? I18N.zh[key] ?? key;
-  /** 读取 CSS 主题变量（Canvas/three.js 取色必须走这里，勿硬编码） */
-  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-  const langBtn = document.getElementById('langBtn');
-  const themeBtn = document.getElementById('themeBtn');
-
-  function applyLang() {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    document.querySelectorAll('[data-t]').forEach((n) => {
-      const v = I18N[lang][n.dataset.t];
-      if (typeof v === 'string') n.textContent = v;
-    });
-    if (langBtn) langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    render(); // 语言切换后重绘动态文案
-  }
-
-  function applyTheme() {
-    document.documentElement.dataset.theme = theme;
-    if (themeBtn) themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    /* Canvas / three.js 课件监听该事件重取 cssVar 配色 */
-    dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
-    render();
-  }
-
-  langBtn?.addEventListener('click', () => {
-    lang = lang === 'zh' ? 'en' : 'zh';
-    store.set(LS.lang, lang);
-    applyLang();
-  });
-  themeBtn?.addEventListener('click', () => {
-    theme = theme === 'light' ? 'dark' : 'light';
-    store.set(LS.theme, theme);
-    applyTheme();
-  });
-
-  /* ======================= 游戏区 · Game ======================= */
-  const NOTES = {
-    boom: { icon: '🥁', animal: 'boom', key: 'note_boom', color: 'note-boom' },
-    clap: { icon: '👏', animal: 'clap', key: 'note_clap', color: 'note-clap' },
-    shake: { icon: '🌰', animal: 'shake', key: 'note_shake', color: 'note-shake' },
-    bass: { icon: '🐸', animal: 'bass', key: 'note_bass', color: 'note-bass' },
-    bell: { icon: '🔔', animal: 'bell', key: 'note_bell', color: 'note-bell' },
-    rest: { icon: '🤫', animal: 'rest', key: 'note_rest', color: 'note-rest' },
-  };
-  const LEVELS = [
-    { name: 'l1', target: ['boom','boom','boom','boom'], ideal: 2, start: [] },
-    { name: 'l2', target: 'boom clap boom clap boom clap boom clap'.split(' '), ideal: 3, start: [] },
-    { name: 'l3', target: 'boom clap shake boom clap shake boom clap shake'.split(' '), ideal: 3, start: [] },
-    { name: 'l4', target: 'bass boom clap bass boom clap bass boom clap'.split(' '), ideal: 3, start: [] },
-    { name: 'l5', target: 'bell boom bell boom bell boom bell boom'.split(' '), ideal: 3, start: [] },
-    { name: 'l6', target: Array.from({ length: 4 }, () => 'boom clap boom clap boom clap shake bell'.split(' ')).flat(), ideal: 4, start: [] },
-    { name: 'l7', target: Array.from({ length: 2 }, () => 'boom clap boom clap boom clap shake boom clap boom clap boom clap bell'.split(' ')).flat(), ideal: 5, start: [] },
-    { name: 'l8', target: 'boom clap shake bell boom clap shake bell boom boom clap rest boom clap shake bell'.split(' '), ideal: 8, start: [] },
-  ];
-  const BUG_SCORE = [{ type: 'loop', n: 3, children: [{ type: 'loop', n: 2, children: [{ type: 'note', sound: 'boom' }, { type: 'note', sound: 'clap' }] }, { type: 'note', sound: 'shake' }] }];
-  const BUG_TARGET = Array.from({ length: 4 }, () => 'boom clap boom clap shake'.split(' ')).flat();
-  const SONG_KEY = 'kidslab.loopband.songs.v1';
-
-  const $ = (s) => document.querySelector(s);
-  const palette = $('#palette');
-  const scoreZone = $('#scoreZone');
-  const statusEl = $('#status');
-  const playBtn = $('#playBtn');
-  const targetBtn = $('#targetBtn');
-  const muteBtn = $('#muteBtn');
-  const levelStrip = $('#levelStrip');
-  const starsEl = $('#stars');
-  const freeTools = $('#freeTools');
-  const playHead = $('#playHead');
-  const targetDots = $('#targetDots');
-
-  let mode = 'levels';
-  let levelIndex = 0;
-  let score = [];
-  let selectedPath = 'root';
-  let blockId = 1;
-  let activeMap = new Map();
-  let soundOn = store.get('kidslab.loopband.sound') !== 'off';
-  let audioCtx = null;
-  let noiseBuffer = null;
-  let scheduler = null;
-  let playing = false;
-  let playEvents = [];
-  let nextEvent = 0;
-  let startTime = 0;
-  let totalBeats = 1;
-  let lastBeat = -1;
-
-  const clone = (obj) => JSON.parse(JSON.stringify(obj));
-  const noteBlock = (sound) => ({ type: 'note', sound, id: `b${blockId++}` });
-  const loopBlock = () => ({ type: 'loop', n: 2, children: [], id: `b${blockId++}` });
-
-  function ensureIds(blocks) {
-    blocks.forEach((b) => {
-      b.id = b.id || `b${blockId++}`;
-      if (b.children) ensureIds(b.children);
-    });
-    return blocks;
-  }
-
-  function getSongs() {
-    try { return JSON.parse(localStorage.getItem(SONG_KEY)) || []; } catch { return []; }
-  }
-  function setSongs(v) {
-    try { localStorage.setItem(SONG_KEY, JSON.stringify(v.slice(0, 3))); } catch { /* ignore */ }
-  }
-
-  function startAudio() {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const len = audioCtx.sampleRate * 0.35;
-      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const data = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-  }
-
-  function hitAnimal(sound) {
-    const animal = document.querySelector(`.animal[data-sound="${sound}"]`) || document.querySelector('.animal[data-sound="shake"]');
-    if (!animal) return;
-    animal.classList.remove('hit');
-    void animal.offsetWidth;
-    animal.classList.add('hit');
-  }
-
-  function envGain(t0, dur, gain = 0.16) {
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    return g;
-  }
-
-  function playSound(sound, when) {
-    if (!soundOn || !audioCtx || sound === 'rest') return;
-    if (sound === 'boom') {
-      const src = audioCtx.createBufferSource();
-      const lp = audioCtx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(220, when);
-      const g = envGain(when, 0.18, 0.32);
-      src.buffer = noiseBuffer; src.connect(lp).connect(g).connect(audioCtx.destination); src.start(when); src.stop(when + 0.22);
-      const o = audioCtx.createOscillator(); const og = envGain(when, 0.16, 0.23);
-      o.type = 'sine'; o.frequency.setValueAtTime(90, when); o.frequency.exponentialRampToValueAtTime(42, when + 0.12);
-      o.connect(og).connect(audioCtx.destination); o.start(when); o.stop(when + 0.18);
-    } else if (sound === 'clap' || sound === 'shake') {
-      const src = audioCtx.createBufferSource(); const f = audioCtx.createBiquadFilter(); const g = envGain(when, sound === 'clap' ? 0.1 : 0.07, sound === 'clap' ? 0.22 : 0.13);
-      f.type = sound === 'clap' ? 'bandpass' : 'highpass'; f.frequency.value = sound === 'clap' ? 1200 : 4500;
-      src.buffer = noiseBuffer; src.connect(f).connect(g).connect(audioCtx.destination); src.start(when); src.stop(when + 0.13);
-    } else if (sound === 'bell') {
-      [1320, 1980].forEach((f, i) => { const o = audioCtx.createOscillator(); const g = envGain(when + i * 0.01, 0.42, 0.1); o.type = 'sine'; o.frequency.value = f; o.connect(g).connect(audioCtx.destination); o.start(when + i * 0.01); o.stop(when + 0.45); });
-    } else if (sound === 'bass') {
-      const o = audioCtx.createOscillator(); const g = envGain(when, 0.28, 0.2);
-      o.type = 'triangle'; o.frequency.setValueAtTime(110, when); o.frequency.exponentialRampToValueAtTime(82, when + 0.24);
-      o.connect(g).connect(audioCtx.destination); o.start(when); o.stop(when + 0.3);
-    }
-  }
-
-  function flatten(blocks, out = [], refs = []) {
-    blocks.forEach((b) => {
-      if (b.type === 'note') out.push({ sound: b.sound, refs: [...refs, { id: b.id, left: 1 }] });
-      else {
-        for (let i = 0; i < b.n; i++) flatten(b.children, out, [...refs, { id: b.id, left: b.n - i }]);
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = null, bestScore = Infinity, i = 0;
+    for (let ring = 0; ring < 6; ring++) {
+      for (const [dx, dy] of label.prefer) {
+        const gap = ring * (h * 0.6 + 4);
+        const c = {
+          x: a.x + dx * ((dx ? w / 2 + 10 : 0) + (dx ? gap : 0)),
+          y: a.y + dy * ((dy ? h / 2 + 8 : 0) + (dy ? gap : 0)),
+        };
+        const rect = { x: c.x, y: c.y, w, h };
+        let score = i++;
+        for (const o of placed) if (overlaps(rect, o)) score += 1000;
+        if (rect.x - w / 2 < area.left || rect.x + w / 2 > area.right || rect.y - h / 2 < area.top || rect.y + h / 2 > area.bottom) score += 2000;
+        if (score < bestScore) { bestScore = score; best = rect; }
       }
-    });
-    return out;
-  }
-
-  function countBlocks(blocks) {
-    return blocks.reduce((sum, b) => sum + 1 + (b.children ? countBlocks(b.children) : 0), 0);
-  }
-
-  function pathToChildren(path) {
-    if (path === 'root') return score;
-    const ids = path.split('/');
-    let arr = score;
-    for (const id of ids) {
-      const found = arr.find((b) => b.id === id);
-      if (!found || !found.children) return score;
-      arr = found.children;
     }
-    return arr;
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
   }
+}
+function placePlayers() {
+  const portrait = innerWidth <= 960;
+  if (portrait) {
+    players.boom.position.set(-1.7, 0.4, 1.7);
+    players.clap.position.set(-0.55, 0.4, 1.85);
+    players.shake.position.set(0.55, 0.4, 1.85);
+    players.bass.position.set(1.7, 0.4, 1.7);
+    Object.values(players).forEach((p) => p.scale.setScalar(0.95));
+  } else {
+    players.boom.position.set(-2.4, 0.4, 0.2);
+    players.clap.position.set(-0.8, 0.4, 0.4);
+    players.shake.position.set(0.8, 0.4, 0.4);
+    players.bass.position.set(2.4, 0.4, 0.2);
+    Object.values(players).forEach((p) => p.scale.setScalar(1));
+  }
+}
+function subjectPoints() {
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  for (const p of Object.values(players)) {
+    push(p.position.x, 0.3, p.position.z);
+    push(p.position.x, 2.3, p.position.z);
+  }
+  push(-2.4, 0.1, 3.5); push(2.3, 0.1, 3.6);
+  if (innerWidth > 960) { push(-5.5, 5.4, -5.5); push(5.5, 5.4, -5.5); }
+  return pts;
+}
+function applyCamera() {
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  placePlayers();
+  const dir = new THREE.Vector3(0, 0.38, 1).normalize();
+  const pts = subjectPoints();
+  const target = new THREE.Vector3(0, 1.2, 0.6);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+  }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return {
+      left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8,
+      top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12,
+    };
+  }
+  const width = area.right - area.left;
+  const height = area.bottom - area.top;
+  let low = 2, high = 70;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= width && b.bottom - b.top <= height) high = mid; else low = mid;
+  }
+  setDist(high * 1.02);
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  function childrenPathFor(id, blocks = score, prefix = []) {
-    for (const b of blocks) {
-      if (b.id === id) return [...prefix, id].join('/');
-      if (b.children) {
-        const p = childrenPathFor(id, b.children, [...prefix, b.id]);
-        if (p) return p;
-      }
+function setFeedback(key, args = []) { state.feedback = key; state.feedbackArgs = args; }
+function statusText() {
+  const pack = I18N[lang];
+  const value = pack[state.feedback];
+  if (typeof value === 'function') return value(...(state.feedbackArgs || []));
+  return typeof value === 'string' ? value : pack.ready;
+}
+function findLoop(id, blocks = state.score) {
+  for (const b of blocks) {
+    if (b.id === id && b.type === 'loop') return b;
+    if (b.children) {
+      const found = findLoop(id, b.children);
+      if (found) return found;
     }
-    return '';
   }
+  return null;
+}
+function removeBlock(id, blocks = state.score) {
+  const idx = blocks.findIndex((b) => b.id === id);
+  if (idx >= 0) { blocks.splice(idx, 1); return true; }
+  return blocks.some((b) => b.children && removeBlock(id, b.children));
+}
+function insertionList() {
+  if (!state.selectedLoop) return state.score;
+  const loop = findLoop(state.selectedLoop);
+  return loop ? loop.children : state.score;
+}
 
-  function addBlock(kind, path = selectedPath) {
-    startAudio();
-    const arr = pathToChildren(path);
-    arr.push(kind === 'loop' ? loopBlock() : noteBlock(kind));
-    render();
-  }
-
-  function removeBlock(id, blocks = score) {
-    const idx = blocks.findIndex((b) => b.id === id);
-    if (idx >= 0) { blocks.splice(idx, 1); return true; }
-    return blocks.some((b) => b.children && removeBlock(id, b.children));
-  }
-
-  function setLoopN(id, n, blocks = score) {
-    for (const b of blocks) {
-      if (b.id === id) { b.n = n; return true; }
-      if (b.children && setLoopN(id, n, b.children)) return true;
-    }
-    return false;
-  }
-
-  function renderPalette() {
-    palette.innerHTML = '';
-    Object.entries(NOTES).forEach(([key, n]) => {
+function renderScore(blocks, parent) {
+  blocks.forEach((b) => {
+    if (b.type === 'note') {
       const el = document.createElement('button');
-      el.type = 'button'; el.className = `block ${n.color}`; el.draggable = true; el.dataset.kind = key;
-      el.innerHTML = `<span>${n.icon}</span><span>${t(n.key)}</span>`;
-      palette.appendChild(el);
+      el.type = 'button';
+      el.className = 'note-block' + (activeIds.has(b.id) ? ' is-current' : '');
+      el.dataset.id = b.id;
+      el.textContent = t('notes')[b.sound];
+      el.disabled = playing || demo.active;
+      el.addEventListener('click', () => {
+        if (playing || demo.active) return;
+        removeBlock(b.id);
+        setFeedback('removed');
+        saveState();
+        render();
+      });
+      parent.append(el);
+    } else {
+      const wrap = document.createElement('div');
+      wrap.className = 'loop-block' + (activeIds.has(b.id) ? ' is-current' : '') + (state.selectedLoop === b.id ? ' is-selected' : '');
+      wrap.dataset.id = b.id;
+      const top = document.createElement('div');
+      top.className = 'loop-top';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'loop-pick';
+      pick.textContent = (lang === 'zh' ? '循环 ' : 'repeat ') + b.n + (lang === 'zh' ? ' 次' : '×');
+      pick.addEventListener('click', () => {
+        if (playing || demo.active) return;
+        state.selectedLoop = state.selectedLoop === b.id ? null : b.id;
+        setFeedback(state.selectedLoop ? 'selectedLoop' : 'ready');
+        render();
+      });
+      const minus = document.createElement('button');
+      minus.type = 'button';
+      minus.textContent = '−';
+      minus.addEventListener('click', () => changeN(b, -1));
+      const plus = document.createElement('button');
+      plus.type = 'button';
+      plus.textContent = '+';
+      plus.addEventListener('click', () => changeN(b, 1));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '×';
+      del.addEventListener('click', () => {
+        if (playing || demo.active) return;
+        removeBlock(b.id);
+        if (state.selectedLoop === b.id) state.selectedLoop = null;
+        setFeedback('removed');
+        saveState();
+        render();
+      });
+      top.append(pick, minus, plus, del);
+      const kids = document.createElement('div');
+      kids.className = 'loop-children';
+      renderScore(b.children, kids);
+      wrap.append(top, kids);
+      parent.append(wrap);
+    }
+  });
+}
+function changeN(block, delta) {
+  if (playing || demo.active) return;
+  block.n = Math.min(8, Math.max(1, block.n + delta));
+  setFeedback('changedN', [block.n]);
+  sound.select();
+  saveState();
+  render();
+}
+
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  LEVELS.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = String(i + 1);
+    b.className = (i === state.level ? 'is-current' : '') + (done(i) ? ' is-done' : '');
+    b.disabled = i > state.unlocked || playing;
+    b.addEventListener('click', () => {
+      if (playing || demo.active) return;
+      if (i > state.unlocked) { setFeedback('locked'); render(); return; }
+      state.level = i;
+      state.score = [];
+      state.selectedLoop = null;
+      state.solved = done(i);
+      currentBeat = -1;
+      setFeedback('switched', [t('titles')[i]]);
+      saveState();
+      render();
     });
-    const loop = document.createElement('button');
-    loop.type = 'button'; loop.className = 'block loop'; loop.draggable = true; loop.dataset.kind = 'loop';
-    loop.innerHTML = `<span>🔁</span><span>${t('loop')}</span>`;
-    palette.appendChild(loop);
-  }
+    nav.append(b);
+  });
+}
 
-  function renderBlocks(blocks, zone, path) {
-    zone.innerHTML = '';
-    zone.dataset.path = path;
-    zone.classList.toggle('selected', selectedPath === path);
-    blocks.forEach((b) => {
-      if (b.type === 'note') {
-        const n = NOTES[b.sound];
-        const el = document.createElement('div');
-        el.className = `block ${n.color}`;
-        el.dataset.id = b.id;
-        el.innerHTML = `<span>${n.icon}</span><span>${t(n.key)}</span><button class="remove" type="button" aria-label="remove">×</button>`;
-        if (activeMap.has(b.id)) el.classList.add('playing');
-        zone.appendChild(el);
-      } else {
-        const el = document.createElement('div');
-        el.className = 'block loop'; el.dataset.id = b.id;
-        if (activeMap.has(b.id)) el.classList.add('playing');
-        const left = activeMap.get(b.id);
-        el.innerHTML = `<div class="loop__top"><span class="loop__label">🔁 ${t('loopName')(b.n)}</span><span class="loop__left">${left ? t('loopLeft')(left) : ''}</span><button class="remove" type="button" aria-label="remove">×</button></div><div class="loop__n"></div><div class="dropzone" data-path="${childrenPathFor(b.id)}"></div>`;
-        const nbox = el.querySelector('.loop__n');
-        for (let i = 2; i <= 8; i++) {
-          const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = i; btn.className = i === b.n ? 'on' : ''; btn.dataset.n = i;
-          nbox.appendChild(btn);
-        }
-        zone.appendChild(el);
-        renderBlocks(b.children, el.querySelector('.dropzone'), childrenPathFor(b.id));
-      }
+function render() {
+  const zh = lang === 'zh';
+  $('#status').textContent = statusText();
+  $('#missionKicker').textContent = (zh ? '第 ' : 'Level ') + (state.level + 1) + (zh ? ' 关' : '');
+  $('#missionTitle').textContent = t('titles')[state.level];
+  $('#missionPrompt').textContent = t('prompts')[state.level];
+  const palette = $('#palette');
+  palette.innerHTML = '';
+  ['boom', 'clap', 'shake', 'bass', 'bell', 'rest', 'loop'].forEach((kind) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cmd-card';
+    b.dataset.kind = kind;
+    b.textContent = t('notes')[kind];
+    b.disabled = playing || demo.active;
+    b.addEventListener('click', () => {
+      if (playing || demo.active) return;
+      const list = insertionList();
+      list.push(kind === 'loop' ? loopBlock() : noteBlock(kind));
+      setFeedback('added', [t('notes')[kind], state.selectedLoop ? t('inside') : t('root')]);
+      sound.select();
+      saveState();
+      render();
     });
+    palette.append(b);
+  });
+  const score = $('#score');
+  score.innerHTML = '';
+  renderScore(state.score, score);
+  $('#insertHint').textContent = (zh ? '添加到：' : 'Adding to: ') + (state.selectedLoop ? (zh ? '循环里面' : 'loop') : (zh ? '主乐谱' : 'main score'));
+  const events = expand(state.score);
+  $('#beatNow').textContent = playing && currentBeat >= 0 ? (currentBeat + 1) + ' / ' + events.length : '—';
+  $('#loopNow').textContent = loopReadout;
+  $('#playedNow').textContent = String(events.length);
+  $('#nextBtn').hidden = !(state.solved && state.level < LEVELS.length - 1);
+  $('#finale').hidden = !(done(LEVELS.length - 1) && state.level === LEVELS.length - 1 && state.solved && !demo.active);
+  renderNav();
+  for (const [kind, label] of Object.entries(playerLabels)) {
+    label.node.textContent = t('animals')[kind];
+    label.getPos = () => players[kind].position.clone().add(new THREE.Vector3(0, 2.15, 0));
   }
+  beatLabel.node.textContent = playing && currentBeat >= 0 ? ((zh ? '第 ' : '') + (currentBeat + 1) + (zh ? ' 拍' : '')) : (zh ? '舞台' : 'Stage');
+  beatLabel.getPos = () => new THREE.Vector3(0, 0.7, 3.5);
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  placeLabels();
+}
 
-  function renderLevels() {
-    levelStrip.innerHTML = '';
-    LEVELS.forEach((l, i) => {
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = `levelchip ${i === levelIndex ? 'on' : ''}`; btn.dataset.level = i;
-      btn.innerHTML = `${i + 1}<small>${t(l.name)}</small>`;
-      levelStrip.appendChild(btn);
-    });
-  }
+function wait(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
-  function currentTarget() {
-    return mode === 'bug' ? BUG_TARGET : LEVELS[levelIndex].target;
-  }
-
-  function renderTargetDots() {
-    const target = currentTarget();
-    targetDots.innerHTML = target.slice(0, 36).map((s) => `<span class="dot" title="${s}"></span>`).join('');
-  }
-
-  function updateStatus(msg) {
-    const flat = flatten(score).map((e) => e.sound);
-    statusEl.textContent = msg || `${t('addTarget')} ${selectedPath === 'root' ? t('root') : t('loop')} · ${flat.length} ♪ · ${t('blockCount')(countBlocks(score))}`;
-  }
-
-  /** 每帧/每次状态变化的统一渲染入口（语言、主题切换都会调用） */
-  function render() {
-    cssVar('--ink');
-    renderPalette();
-    renderLevels();
-    renderTargetDots();
-    renderBlocks(score, scoreZone, 'root');
-    starsEl.textContent = '★'.repeat(starsForScore()) + '☆'.repeat(3 - starsForScore());
-    playBtn.textContent = playing ? t('stop') : t('play');
-    muteBtn.textContent = soundOn ? '🔊' : '🔇';
-    freeTools.hidden = mode !== 'free';
-    document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('on', tab.dataset.mode === mode));
-    updateSongSlots();
-    updateStatus();
-  }
-
-  function starsForScore() {
-    const flat = flatten(score).map((e) => e.sound);
-    if (!same(flat, currentTarget())) return 0;
-    const ideal = mode === 'bug' ? 3 : LEVELS[levelIndex].ideal;
-    const blocks = countBlocks(score);
-    if (blocks <= ideal) return 3;
-    if (blocks <= ideal + 2) return 2;
-    return 1;
-  }
-
-  function same(a, b) {
-    return a.length === b.length && a.every((v, i) => v === b[i]);
-  }
-
-  function stopPlay() {
-    if (scheduler) clearInterval(scheduler);
-    scheduler = null; playing = false; activeMap.clear(); lastBeat = -1; playHead.style.width = '0%';
+async function playEvents(events, asTarget) {
+  const token = ++playToken;
+  playing = true;
+  currentBeat = -1;
+  render();
+  for (let i = 0; i < events.length; i++) {
+    if (token !== playToken) return false;
+    currentBeat = i;
+    const ev = events[i];
+    activeIds = new Set((ev.refs || []).map((r) => r.id));
+    activeSound = ev.sound;
+    const loopRef = [...(ev.refs || [])].reverse().find((r) => r.n > 1);
+    loopReadout = loopRef ? (loopRef.pass + ' / ' + loopRef.n) : '—';
+    const loopText = loopRef ? I18N[lang].loopPass(loopRef.pass, loopRef.n) : t('noLoop');
+    if (!asTarget) setFeedback('beat', [i + 1, events.length, t('notes')[ev.sound], loopText]);
+    sound.note(ev.sound);
     render();
+    await wait(340);
   }
+  if (token !== playToken) return false;
+  playing = false;
+  activeIds = new Set();
+  activeSound = null;
+  return true;
+}
 
-  function startPlay(events, asTarget = false) {
-    startAudio();
-    if (!events.length) { updateStatus(t('empty')); return; }
-    stopPlay();
-    playEvents = events;
-    nextEvent = 0; lastBeat = -1; totalBeats = events.length;
-    startTime = audioCtx.currentTime + 0.08;
-    playing = true; playBtn.textContent = t('stop');
-    scheduler = setInterval(() => scheduleAhead(asTarget), 25);
-    scheduleAhead(asTarget);
+$('#playBtn').addEventListener('click', async () => {
+  if (playing || demo.active) return;
+  const events = expand(state.score);
+  if (!events.length) { setFeedback('empty'); sound.error(); render(); return; }
+  const finished = await playEvents(events, false);
+  if (!finished) return;
+  setFeedback('played', [events.length]);
+  render();
+});
+$('#targetBtn').addEventListener('click', async () => {
+  if (playing || demo.active) return;
+  setFeedback('listening');
+  const events = LEVELS[state.level].target.map((soundName) => ({ sound: soundName, refs: [] }));
+  const finished = await playEvents(events, true);
+  if (!finished) return;
+  setFeedback('heard');
+  render();
+});
+$('#checkBtn').addEventListener('click', () => {
+  if (playing || demo.active) return;
+  if (!expand(state.score).length) { setFeedback('empty'); sound.error(); render(); return; }
+  const result = checkScore(state.score, state.level);
+  if (result.ok) {
+    state.solved = true;
+    if (!state.completed.includes(state.level)) state.completed.push(state.level);
+    state.unlocked = Math.max(state.unlocked, Math.min(LEVELS.length - 1, state.level + 1));
+    sound.success();
+    setFeedback(state.level === LEVELS.length - 1 ? 'winLast' : 'win', [result.steps]);
+  } else {
+    sound.error();
+    setFeedback('wrong', [result.mismatch + 1]);
   }
+  saveState();
+  render();
+});
+$('#clearBtn').addEventListener('click', () => {
+  if (playing || demo.active) return;
+  state.score = [];
+  state.selectedLoop = null;
+  state.solved = false;
+  currentBeat = -1;
+  loopReadout = '—';
+  setFeedback('cleared');
+  saveState();
+  render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  if (!state.solved || state.level >= LEVELS.length - 1) return;
+  state.level += 1;
+  state.score = [];
+  state.selectedLoop = null;
+  state.solved = done(state.level);
+  setFeedback('switched', [t('titles')[state.level]]);
+  saveState();
+  render();
+});
+$('#playAgainBtn').addEventListener('click', () => {
+  state = freshState();
+  saveState();
+  render();
+});
 
-  function scheduleAhead(asTarget) {
-    if (!playing || !audioCtx) return;
-    const beatDur = 0.34;
-    while (nextEvent < playEvents.length && startTime + nextEvent * beatDur < audioCtx.currentTime + 0.1) {
-      const ev = playEvents[nextEvent];
-      const when = startTime + nextEvent * beatDur;
-      playSound(ev.sound, when);
-      setTimeout(() => {
-        activeMap.clear();
-        if (ev.refs) ev.refs.forEach((ref) => activeMap.set(ref.id || ref, ref.left || 1));
-        hitAnimal(ev.sound);
-        lastBeat = nextEvent;
-        playHead.style.width = `${Math.min(100, ((nextEvent + 1) / totalBeats) * 100)}%`;
-        renderBlocks(score, scoreZone, 'root');
-      }, Math.max(0, (when - audioCtx.currentTime) * 1000));
-      nextEvent++;
-    }
-    if (nextEvent >= playEvents.length && audioCtx.currentTime > startTime + playEvents.length * beatDur + 0.15) {
-      stopPlay();
-      if (!asTarget && mode !== 'free') checkScore(true);
-    }
-  }
-
-  function targetEvents() {
-    return currentTarget().map((sound) => ({ sound, refs: [] }));
-  }
-
-  function checkScore(fromPlay = false) {
-    const flat = flatten(score).map((e) => e.sound);
-    if (same(flat, currentTarget())) {
-      const stars = starsForScore();
-      updateStatus(`${t('perfect')} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`);
-      if (mode === 'bug') showModal('🐞', t('bugWin'), t('perfect'), false);
-      else showWin(stars);
-    } else if (!fromPlay) updateStatus(t('close'));
-  }
-
-  function showWin(stars) {
-    if (levelIndex === 5 && stars >= 1) showModal('🪄', t('magicTitle'), t('magicText'), true);
-    else showModal(stars === 3 ? '🌟' : '🎵', t('passTitle'), stars === 3 ? t('stars3') : stars === 2 ? t('stars2') : t('stars1'), true);
-    confetti();
-  }
-
-  function showModal(emoji, title, text, advance) {
-    $('#modalEmoji').textContent = emoji;
-    $('#modalTitle').textContent = title;
-    $('#modalText').textContent = text;
-    $('#modalBtn').textContent = advance ? t('next') : t('replay');
-    $('#modalBtn').dataset.advance = advance ? '1' : '0';
-    $('#modal').hidden = false;
-  }
-
-  function confetti() {
-    for (let i = 0; i < 34; i++) {
-      const c = document.createElement('i'); c.className = 'confetti';
-      c.style.left = `${Math.random() * 100}%`; c.style.animationDuration = `${1.4 + Math.random() * 1.5}s`; c.style.background = ['var(--accent)', 'var(--accent-2)', 'var(--mint)', 'var(--sky)'][i % 4];
-      document.body.appendChild(c); setTimeout(() => c.remove(), 3200);
-    }
-  }
-
-  function setMode(nextMode) {
-    mode = nextMode;
-    stopPlay();
-    selectedPath = 'root';
-    if (mode === 'bug') { score = ensureIds(clone(BUG_SCORE)); updateStatus(t('bugTip')); }
-    else { score = []; updateStatus(mode === 'free' ? t('freeTip') : t('tip0')); }
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = I18N[lang].demo[i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').innerHTML = i === 4 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+}
+function startDemo() {
+  if (playing) return;
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+  render();
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, String(sound.muted)); } catch {}
+  render();
+});
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n(I18N, {
+  onChange({ t: translate, lang: nextLang, theme }) {
+    t = translate;
+    lang = nextLang;
+    document.title = t('doc');
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+    if (demo.active) applyDemoStep(demo.step);
     render();
-  }
+  },
+});
 
-  function updateSongSlots() {
-    const slots = $('#songSlots');
-    if (!slots) return;
-    slots.innerHTML = '';
-    getSongs().forEach((song, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'mini'; b.dataset.load = i; b.textContent = `🎵 ${i + 1}`; slots.appendChild(b);
-    });
-  }
-
-  function bindEvents() {
-    document.addEventListener('pointerdown', startAudio, { once: true });
-    palette.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-kind]'); if (!b) return;
-      addBlock(b.dataset.kind);
-    });
-    palette.addEventListener('dragstart', (e) => {
-      const b = e.target.closest('[data-kind]'); if (!b) return;
-      e.dataTransfer.setData('text/plain', b.dataset.kind);
-    });
-    document.addEventListener('dragover', (e) => {
-      const z = e.target.closest('.dropzone'); if (z) { e.preventDefault(); z.classList.add('over'); }
-    });
-    document.addEventListener('dragleave', (e) => e.target.closest('.dropzone')?.classList.remove('over'));
-    document.addEventListener('drop', (e) => {
-      const z = e.target.closest('.dropzone'); if (!z) return;
-      e.preventDefault(); z.classList.remove('over'); selectedPath = z.dataset.path || 'root'; addBlock(e.dataTransfer.getData('text/plain'));
-    });
-    scoreZone.addEventListener('click', (e) => {
-      const rem = e.target.closest('.remove');
-      if (rem) { removeBlock(rem.closest('[data-id]').dataset.id); render(); return; }
-      const nbtn = e.target.closest('[data-n]');
-      if (nbtn) { setLoopN(nbtn.closest('[data-id]').dataset.id, Number(nbtn.dataset.n)); render(); return; }
-      const zone = e.target.closest('.dropzone');
-      if (zone) { selectedPath = zone.dataset.path || 'root'; render(); }
-    });
-    document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
-    levelStrip.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-level]'); if (!b) return;
-      levelIndex = Number(b.dataset.level); mode = 'levels'; score = []; selectedPath = 'root'; render();
-    });
-    playBtn.addEventListener('click', () => playing ? stopPlay() : startPlay(flatten(score)));
-    targetBtn.addEventListener('click', () => startPlay(targetEvents(), true));
-    $('#checkBtn').addEventListener('click', () => checkScore());
-    $('#clearBtn').addEventListener('click', () => { score = []; selectedPath = 'root'; stopPlay(); render(); });
-    muteBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('kidslab.loopband.sound', soundOn ? 'on' : 'off'); render(); });
-    $('#saveBtn').addEventListener('click', () => { const songs = getSongs(); songs.unshift(clone(score)); setSongs(songs); updateStatus(t('saved')); render(); });
-    $('#songSlots').addEventListener('click', (e) => { const b = e.target.closest('[data-load]'); if (!b) return; score = ensureIds(clone(getSongs()[Number(b.dataset.load)] || [])); updateStatus(t('loaded')); render(); });
-    $('#modalBtn').addEventListener('click', (e) => {
-      $('#modal').hidden = true;
-      if (e.target.dataset.advance === '1') levelIndex = (levelIndex + 1) % LEVELS.length;
-      score = []; selectedPath = 'root'; render();
-    });
-    addEventListener('resize', renderTargetDots);
-    addEventListener('themechange', renderTargetDots);
-  }
-
-  /* ============================ 启动 ============================ */
-  bindEvents();
-  applyTheme();
-  applyLang();
-})();
+resize();
+render();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  Object.entries(players).forEach(([kind, p], i) => {
+    p.position.y = 0.4 + Math.sin(now / 640 + i) * 0.02;
+    const hit = activeSound === kind || (kind === 'clap' && activeSound === 'bell');
+    const swing = hit ? Math.sin(now / 90) * 0.8 : Math.sin(now / 520 + i) * 0.1;
+    p.userData.armR.rotation.z = -0.2 + swing;
+    p.userData.armL.rotation.z = 0.2 - swing * 0.6;
+  });
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
