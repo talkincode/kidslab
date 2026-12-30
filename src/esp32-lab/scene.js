@@ -15,9 +15,17 @@ const PIN_COLORS = {
 
 const CAMERAS = {
   overview: { pos: [2.2, 8.8, 11.6], target: [1.5, 0.35, -0.2] },
-  xray:     { pos: [1.1, 4.1, 2.3], target: [0.0, 0.65, -1.1] },
-  gpio:     { pos: [3.2, 4.2, 5.9], target: [0.8, 0.35, 0.9] },
-  wifi:     { pos: [-2.4, 4.8, 3.8], target: [-2.1, 0.95, -1.85] },
+  xray:     { pos: [1.75, 4.5, 2.1], target: [0.8, 0.6, -1.25] },
+  gpio:     { pos: [2.3, 8.4, 10.0], target: [2.1, 0.3, 0.0] },
+  wifi:     { pos: [0.9, 6.6, 3.4], target: [-0.9, 0.6, -2.0] },
+};
+
+// Portrait phones: pull back and centre so the whole bench fits the narrow width
+const PORTRAIT_CAMERAS = {
+  overview: { pos: [0.0, 19.5, 24.5], target: [0.0, 0.2, -0.3] },
+  xray:     { pos: [0.4, 8.4, 4.4], target: [0.0, 0.55, -1.2] },
+  gpio:     { pos: [0.2, 10.4, 12.6], target: [0.0, 0.3, 0.1] },
+  wifi:     { pos: [-1.0, 14.5, 8.6], target: [-1.0, 0.5, -1.6] },
 };
 
 const PART_CAMERAS = {
@@ -81,57 +89,98 @@ function makeMatTexture(isDark) {
 
 function makePcbTexture() {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 1024;
+  c.width = 1024;
+  c.height = 2048;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0e1b2a';
-  ctx.fillRect(0, 0, 512, 1024);
+  const g = ctx.createLinearGradient(0, 0, 1024, 2048);
+  g.addColorStop(0, '#10243a');
+  g.addColorStop(0.5, '#0d1d30');
+  g.addColorStop(1, '#0b1929');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 2048);
 
-  // Copper trace lines
-  ctx.strokeStyle = '#1b3a57';
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 15; i++) {
-    const y = 140 + i * 50;
-    ctx.beginPath();
-    ctx.moveTo(58, y);
-    ctx.lineTo(140, y);
-    ctx.lineTo(185, y - 16);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(454, y);
-    ctx.lineTo(372, y);
-    ctx.lineTo(327, y - 16);
-    ctx.stroke();
+  for (let i = 0; i < 1400; i++) {
+    const x = (i * 97.13) % 1024;
+    const y = (i * 53.71) % 2048;
+    ctx.fillStyle = i % 3 ? 'rgba(120,170,220,0.025)' : 'rgba(0,0,0,0.05)';
+    ctx.fillRect(x, y, 3, 3);
   }
 
-  // Silkscreen labels
-  ctx.fillStyle = '#dbeafe';
-  ctx.font = 'bold 17px ui-monospace, monospace';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const trace = (pts, color = '#1f4668', w = 6) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+  };
+  for (let i = 0; i < 15; i++) {
+    const y = 280 + i * 100;
+    trace([[116, y], [280, y], [370, y - 32], [470, y - 32]], '#1d4263', 6);
+    trace([[908, y], [744, y], [654, y - 32], [560, y - 32]], '#1d4263', 6);
+    for (const x of [116, 908]) {
+      ctx.fillStyle = '#c9a227';
+      ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0b1929';
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  trace([[470, 1760], [470, 1560], [430, 1520], [430, 1300]], '#23507a', 7);
+  trace([[556, 1760], [556, 1560], [596, 1520], [596, 1300]], '#23507a', 7);
+  trace([[300, 1700], [300, 1500], [340, 1460]], '#23507a', 6);
+  trace([[724, 1700], [724, 1500], [684, 1460]], '#23507a', 6);
+  ctx.fillStyle = '#b08d1e';
+  for (let i = 0; i < 26; i++) {
+    const x = 400 + ((i * 61) % 230);
+    const y = 1330 + ((i * 37) % 420);
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  const passive = (x, y, horiz, body) => {
+    ctx.save();
+    ctx.translate(x, y);
+    if (!horiz) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = '#c8cdd6'; ctx.fillRect(-22, -9, 12, 18); ctx.fillRect(10, -9, 12, 18);
+    ctx.fillStyle = body; ctx.fillRect(-11, -10, 22, 20);
+    ctx.restore();
+  };
+  [[250, 1660, true, '#3b2f2f'], [300, 1600, false, '#7c5a2a'], [770, 1650, true, '#3b2f2f'],
+   [724, 1590, false, '#7c5a2a'], [512, 1700, true, '#2b3a55'], [200, 1300, false, '#3b2f2f'],
+   [830, 1300, false, '#3b2f2f']].forEach((p) => passive(...p));
+
+  ctx.fillStyle = '#e6f0ff';
+  ctx.font = 'bold 34px ui-monospace, monospace';
   ctx.textAlign = 'left';
-  const leftLabels = GPIO_PINS.filter((p) => p.side === 'left').map((p) => p.label);
-  const rightLabels = GPIO_PINS.filter((p) => p.side === 'right').map((p) => p.label);
-  leftLabels.forEach((lbl, i) => {
-    ctx.fillText(lbl, 76, 145 + i * 50);
-  });
+  GPIO_PINS.filter((p) => p.side === 'left').forEach((p, i) => ctx.fillText(p.label, 152, 290 + i * 100));
   ctx.textAlign = 'right';
-  rightLabels.forEach((lbl, i) => {
-    ctx.fillText(lbl, 436, 145 + i * 50);
-  });
+  GPIO_PINS.filter((p) => p.side === 'right').forEach((p, i) => ctx.fillText(p.label, 872, 290 + i * 100));
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath(); ctx.moveTo(116, 246); ctx.lineTo(104, 226); ctx.lineTo(128, 226); ctx.closePath(); ctx.fill();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#93c5fd';
-  ctx.font = 'bold 22px ui-monospace, monospace';
-  ctx.fillText('ESP32-DevKit', 256, 700);
-  ctx.font = '15px ui-monospace, monospace';
+  ctx.fillStyle = '#a9cdf5';
+  ctx.font = 'bold 46px ui-monospace, monospace';
+  ctx.fillText('ESP32-DevKitC', 512, 1400);
+  ctx.font = '26px ui-monospace, monospace';
+  ctx.fillStyle = '#7fa6cf';
+  ctx.fillText('ESP-WROOM-32 · 3V3 LOGIC', 512, 1442);
+  ctx.fillStyle = '#dbeafe';
+  ctx.font = 'bold 30px ui-monospace, monospace';
+  ctx.fillText('EN', 284, 1852);
+  ctx.fillText('BOOT', 740, 1852);
+  ctx.font = '26px ui-monospace, monospace';
   ctx.fillStyle = '#cbd5e1';
-  ctx.fillText('EN', 142, 926);
-  ctx.fillText('BOOT', 370, 926);
-  ctx.fillText('USB-C 5V→3.3V', 256, 975);
+  ctx.fillText('USB-C  5V → 3.3V', 512, 1950);
+  ctx.fillStyle = '#fca5a5';
+  ctx.fillText('PWR', 320, 1930);
+  ctx.fillStyle = '#93c5fd';
+  ctx.fillText('IO2', 704, 1930);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -256,14 +305,19 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
   camera.position.set(...CAMERAS.overview.pos);
+  const startPortrait = (canvas.clientWidth || window.innerWidth) / (canvas.clientHeight || window.innerHeight) < 0.8;
+  if (startPortrait) camera.position.set(...PORTRAIT_CAMERAS.overview.pos);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 2.6;
-  controls.maxDistance = 18;
+  controls.maxDistance = 34;
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.target.set(...CAMERAS.overview.target);
+  if (startPortrait) {
+    controls.target.set(...PORTRAIT_CAMERAS.overview.target);
+  }
   controls.update();
 
   // Lighting
@@ -490,9 +544,40 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   muxBar.position.set(0.05, 0.09, 0.86);
   wroomGroup.add(muxBar);
 
+  // Floating bilingual-neutral chip labels, shown only while the shield is lifted
+  const chipLabels = [];
+  function makeChipLabel(text, color) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 72;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(8,16,28,0.82)';
+    ctx.beginPath(); ctx.roundRect(4, 4, 248, 64, 18); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(4, 4, 248, 64, 18); ctx.stroke();
+    ctx.fillStyle = '#f1f5f9';
+    ctx.font = 'bold 34px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 38);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+    sp.scale.set(0.46, 0.13, 1);
+    sp.renderOrder = 5;
+    sp.visible = false;
+    chipLabels.push(sp);
+    return sp;
+  }
+  const lblCore0 = makeChipLabel('Core 0', '#22d3ee'); lblCore0.position.set(-0.62, 0.66, 0.66); wroomGroup.add(lblCore0);
+  const lblCore1 = makeChipLabel('Core 1', '#34d399'); lblCore1.position.set(0.0, 0.98, 0.8); wroomGroup.add(lblCore1);
+  const lblRf = makeChipLabel('Wi-Fi/BLE', '#a5b4fc'); lblRf.position.set(-0.86, 0.66, -0.5); wroomGroup.add(lblRf);
+  const lblFlash = makeChipLabel('Flash 4MB', '#2dd4bf'); lblFlash.position.set(1.08, 0.6, 0.46); wroomGroup.add(lblFlash);
+  const lblSram = makeChipLabel('SRAM', '#5eead4'); lblSram.position.set(1.02, 0.8, -0.26); wroomGroup.add(lblSram);
+  const lblMux = makeChipLabel('GPIO MUX', '#fbbf24'); lblMux.position.set(0.12, 0.44, 1.24); wroomGroup.add(lblMux);
+
   // ---- METAL RF SHIELD CAN (Hinged for X-Ray Lift) ----
   const shieldPivot = new THREE.Group();
-  shieldPivot.position.set(-0.86, 0.05, 0.18);
+  shieldPivot.position.set(0, 0.05, 0.18);
+  const shieldHome = shieldPivot.position.clone();
   wroomGroup.add(shieldPivot);
   const shieldTex = makeShieldTexture();
   const shieldSideMat = new THREE.MeshStandardMaterial({
@@ -505,7 +590,19 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     new THREE.BoxGeometry(1.72, 0.34, 1.78),
     [shieldSideMat, shieldSideMat, shieldTopMat, shieldSideMat, shieldSideMat, shieldSideMat],
   );
-  shieldCan.position.set(0.86, 0.18, 0);
+  shieldCan.position.set(0, 0.18, 0);
+  // shield rim / seam detail
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.9, transparent: true, opacity: 1 });
+  [[0, 0.885, 1.7, 0.03], [0, -0.885, 1.7, 0.03]].forEach(([x, z, w, d]) => {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), rimMat);
+    rim.position.set(x, -0.12, z);
+    shieldCan.add(rim);
+  });
+  [-0.855, 0.855].forEach((x) => {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 1.78), rimMat);
+    rim.position.set(x, -0.12, 0);
+    shieldCan.add(rim);
+  });
   shieldPivot.add(shieldCan);
   // Clicking closed shield inspects CPU / opens view
   shieldCan.userData.partId = 'cpu';
@@ -590,6 +687,16 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   );
   dhtBox.position.set(-0.42, 0.34, -0.32);
   sensorGroup.add(dhtBox);
+  for (let i = 0; i < 4; i++) {
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.012), new THREE.MeshStandardMaterial({ color: 0x082f49, roughness: 0.7 }));
+    slit.position.set(-0.42, 0.2 + i * 0.1, -0.095);
+    sensorGroup.add(slit);
+  }
+  [-0.62, -0.42, -0.22].forEach((x) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), metalMat);
+    leg.position.set(x, 0.08, -0.32);
+    sensorGroup.add(leg);
+  });
 
   // Light sensor dome
   const ldrMat = new THREE.MeshStandardMaterial({
@@ -637,14 +744,31 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   ledGroup.add(ledBase);
 
   const pwmLedMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
+    color: 0x0c4a6e,
     emissive: 0x0ea5e9,
     emissiveIntensity: 1.5,
-    roughness: 0.18,
-    metalness: 0.05,
+    roughness: 0.12,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.92,
   });
-  const pwmLedDome = new THREE.Mesh(new THREE.SphereGeometry(0.39, 24, 18), pwmLedMat);
-  pwmLedDome.position.set(0, 0.44, -0.05);
+  const pwmLedDome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18), pwmLedMat);
+  const ledBody = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.34, 24), pwmLedMat);
+  ledBody.position.set(0, 0.3, -0.05);
+  ledGroup.add(ledBody);
+  const ledFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 24), pwmLedMat);
+  ledFlange.position.set(0, 0.15, -0.05);
+  ledGroup.add(ledFlange);
+  [-0.08, 0.08].forEach((dx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.025), metalMat);
+    leg.position.set(dx, 0.08, 0.3);
+    ledGroup.add(leg);
+  });
+  const ledResistor = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 12), new THREE.MeshStandardMaterial({ color: 0xd6c39a, roughness: 0.6 }));
+  ledResistor.rotation.z = Math.PI / 2;
+  ledResistor.position.set(-0.5, 0.11, 0.42);
+  ledGroup.add(ledResistor);
+  pwmLedDome.position.set(0, 0.47, -0.05);
   ledGroup.add(pwmLedDome);
 
   const ledHaloMat = new THREE.MeshBasicMaterial({
@@ -706,6 +830,21 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     fanRotor.add(pivot);
   }
 
+  const grilleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+  for (let i = 0; i < 6; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.18, 0.02), grilleMat);
+    spoke.position.set(0, 0.84, 0);
+    spoke.rotation.y = -0.35;
+    spoke.rotateZ((i * Math.PI) / 6);
+    spoke.translateZ(0.14);
+    fanGroup.add(spoke);
+  }
+  const grilleHub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 14), grilleMat);
+  grilleHub.rotation.x = Math.PI / 2;
+  grilleHub.rotation.y = -0.35;
+  grilleHub.position.set(Math.sin(-0.35) * 0.14, 0.84, Math.cos(-0.35) * 0.14);
+  fanGroup.add(grilleHub);
+
   const fanStatusMat = new THREE.MeshStandardMaterial({
     color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.2,
   });
@@ -715,6 +854,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   tagPart(fanGroup, 'fan');
 
   // ==================== PERIPHERAL 4: WI-FI ROUTER & CLOUD NODE ====================
+  const routerLeds = [];
   const cloudGroup = new THREE.Group();
   cloudGroup.position.set(-4.25, 0.16, -2.15);
   scene.add(cloudGroup);
@@ -728,6 +868,18 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   );
   routerBody.position.set(0, 0.15, 0.15);
   cloudGroup.add(routerBody);
+
+  [0x22c55e, 0x22c55e, 0x38bdf8, 0xf59e0b].forEach((col, i) => {
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.03), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 }));
+    led.position.set(-0.45 + i * 0.2, 0.2, 0.73);
+    cloudGroup.add(led);
+    routerLeds.push(led);
+  });
+  for (let i = 0; i < 7; i++) {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.01, 0.5), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 }));
+    vent.position.set(-0.45 + i * 0.15, 0.295, 0.05);
+    cloudGroup.add(vent);
+  }
 
   // Dual router antennas
   [-0.64, 0.64].forEach((x) => {
@@ -781,6 +933,21 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     );
     scene.add(tube);
 
+    const plugMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.55, metalness: 0.1 });
+    [0, 1].forEach((u) => {
+      const p = curve.getPointAt(u);
+      const tan = curve.getTangentAt(u);
+      const plug = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.2, 0.11, 2, 0.02), plugMat);
+      plug.position.copy(p);
+      plug.position.y -= 0.06;
+      plug.rotation.y = Math.atan2(tan.x, tan.z);
+      scene.add(plug);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.035, 0.116), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }));
+      band.position.copy(plug.position);
+      band.position.y += 0.06;
+      scene.add(band);
+    });
+
     const beadMat = new THREE.MeshBasicMaterial({ color: pulseColor });
     const bead = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), beadMat);
     scene.add(bead);
@@ -805,6 +972,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   const wifiPackets = [];
 
   function spawnWifiBurst() {
+    if (telemetry?.sleeping) return;
     // 2 expanding RF wave rings from PCB meander antenna
     for (let i = 0; i < 2; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -817,11 +985,13 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       rfWaves.push({ mesh: ring, mat, age: -i * 0.18, duration: 1.15 });
     }
     // 1 glowing Wi-Fi packet orb arcing from antenna to cloud node
-    const mat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), mat);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd9fbff });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), mat);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38, depthWrite: false }));
+    orb.add(glow);
     orb.position.copy(antennaOrigin);
     scene.add(orb);
-    wifiPackets.push({ mesh: orb, age: 0, duration: 1.05 });
+    wifiPackets.push({ mesh: orb, age: 0, duration: 1.6 });
   }
 
   // ==================== SELECTION HIGHLIGHT RING ====================
@@ -835,6 +1005,20 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   // ==================== CAMERA SMOOTH TRANSITION ====================
   let camAnim = null;
+  let currentView = 'overview';
+  const portrait = () => camera.aspect < 0.8;
+  function viewPreset(view) {
+    const table = portrait() ? PORTRAIT_CAMERAS : CAMERAS;
+    return table[view] || table.overview;
+  }
+  function partPreset(partId) {
+    const base = PART_CAMERAS[partId] || CAMERAS.overview;
+    if (!portrait()) return base;
+    // pull portrait close-ups back so the focused part stays fully in frame
+    const t = base.target;
+    return { pos: base.pos.map((v, i) => t[i] + (v - t[i]) * 1.55), target: t };
+  }
+
   function animateCamera(preset, duration = 0.65) {
     if (!preset) return;
     camAnim = {
@@ -900,6 +1084,10 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   function syncState(state) {
     currentState = state;
     telemetry = computeTelemetry(state);
+    if (telemetry.sleeping) {
+      while (rfWaves.length) { const w = rfWaves.pop(); scene.remove(w.mesh); w.mesh.geometry.dispose(); w.mat.dispose(); }
+      while (wifiPackets.length) { const p = wifiPackets.pop(); scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); p.mesh.children.forEach((ch) => { ch.geometry.dispose(); ch.material.dispose(); }); }
+    }
 
     // Update pin group highlights
     pinMeshes.forEach(({ pin, glowMat }) => {
@@ -942,9 +1130,15 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
     if (w === 0 || h === 0) return;
+    const wasPortrait = camera.aspect < 0.8;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    if (wasPortrait !== portrait() && !camAnim && renders < 3) {
+      const p = viewPreset(currentView);
+      camera.position.set(...p.pos);
+      controls.target.set(...p.target);
+    }
   }
   window.addEventListener('resize', resize);
   resize();
@@ -961,6 +1155,13 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     lastTime = now;
     const tSec = now * 0.001;
 
+    // Keep fog relative to camera distance so pulled-back portrait views stay clear
+    if (scene.fog) {
+      const camDist = camera.position.distanceTo(controls.target);
+      scene.fog.near = Math.max(17, camDist + 1);
+      scene.fog.far = scene.fog.near + 17;
+    }
+
     // Camera animation
     if (camAnim) {
       camAnim.elapsed += dt;
@@ -976,12 +1177,22 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       // Smooth shield lift/open for X-Ray
       const targetOpen = currentState.xray ? 1 : 0;
       shieldOpenProgress += (targetOpen - shieldOpenProgress) * Math.min(1, dt * 7);
-      shieldPivot.rotation.z = shieldOpenProgress * 1.48;
-      shieldPivot.position.y = 0.05 + shieldOpenProgress * 0.34;
-      const shieldOpacity = 1 - shieldOpenProgress * 0.78;
+      shieldPivot.position.set(
+        shieldHome.x - shieldOpenProgress * 1.55,
+        shieldHome.y + shieldOpenProgress * 1.25,
+        shieldHome.z - shieldOpenProgress * 0.15,
+      );
+      shieldPivot.rotation.z = shieldOpenProgress * 0.42;
+      shieldPivot.rotation.x = -shieldOpenProgress * 0.28;
+      const shieldOpacity = Math.max(0, 1 - shieldOpenProgress * 1.15);
       shieldSideMat.opacity = shieldOpacity;
       shieldTopMat.opacity = shieldOpacity;
-      shieldCan.visible = shieldOpenProgress < 0.96 || shieldOpacity > 0.2;
+      rimMat.opacity = shieldOpacity;
+      shieldCan.visible = shieldOpacity > 0.02;
+      chipLabels.forEach((sp) => {
+        sp.material.opacity = Math.max(0, (shieldOpenProgress - 0.35) / 0.65) * (telemetry.sleeping ? 0.55 : 1);
+        sp.visible = sp.material.opacity > 0.02;
+      });
 
       // Core 0 & Core 1 pulse
       const sleeping = telemetry.sleeping;
@@ -1029,6 +1240,8 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
         }
       });
 
+      routerLeds.forEach((led, i) => { led.material.emissiveIntensity = sleeping ? 0.05 : (i === 2 ? 0.5 + 0.9 * (Math.sin(tSec * 6) > 0 ? 1 : 0.2) : 1.2); });
+
       // Cloud float & flash
       cloudOrbGroup.position.y = 1.55 + Math.sin(tSec * 2.2) * 0.08;
       cloudRing.rotation.z = tSec * 0.65;
@@ -1068,6 +1281,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
         scene.remove(pkt.mesh);
         pkt.mesh.geometry.dispose();
         pkt.mesh.material.dispose();
+        pkt.mesh.children.forEach((ch) => { ch.geometry.dispose(); ch.material.dispose(); });
         wifiPackets.splice(i, 1);
         cloudFlash = 1;
       } else {
@@ -1098,10 +1312,21 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     syncState,
     applyTheme,
     spawnWifiBurst,
-    setCamera(view) { animateCamera(CAMERAS[view] || CAMERAS.overview); },
-    focusPart(partId) { animateCamera(PART_CAMERAS[partId] || CAMERAS.overview); },
+    setCamera(view) { currentView = view; animateCamera(viewPreset(view)); },
+    focusPart(partId) { animateCamera(partPreset(partId)); },
     partScreen,
     get renders() { return renders; },
+    debug() {
+      return {
+        shieldOpen: shieldOpenProgress,
+        rfWaves: rfWaves.length,
+        packets: wifiPackets.length,
+        ledEmissive: pwmLedMat.emissiveIntensity,
+        fanAngle: fanRotor.rotation.z,
+        sleeping: Boolean(telemetry?.sleeping),
+        portrait: portrait(),
+      };
+    },
     dispose() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);

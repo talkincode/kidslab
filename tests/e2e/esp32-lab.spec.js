@@ -9,7 +9,7 @@ async function ensurePanelOpen(page) {
 }
 
 test.describe('ESP32 Principles Lab 3D workbench', () => {
-  test.describe.configure({ timeout: 360000 });
+  test.describe.configure({ timeout: 90000 });
 
   let errors;
   test.beforeEach(async ({ page }) => {
@@ -126,5 +126,85 @@ test.describe('ESP32 Principles Lab 3D workbench', () => {
     await expect(page.locator('.bar__title')).toContainText('ESP32 Principles Lab');
 
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('ESP32 lab refinement checks', () => {
+  test.describe.configure({ timeout: 90000 });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const flag = 'kidslab.e2e.esp32-lab.init';
+      if (sessionStorage.getItem(flag)) return;
+      localStorage.setItem('kidslab.lang', 'zh');
+      localStorage.setItem('kidslab.theme', 'dark');
+      localStorage.setItem('kidslab.esp32-lab.sfx', '0');
+      sessionStorage.setItem(flag, 'true');
+    });
+    await page.goto(URL);
+    await expect(page.locator('#scene')).toBeVisible();
+  });
+
+  test('portrait boot renders WebGL, xray view lifts shield, demo exit restores prior state', async ({ page }) => {
+    const vp = page.viewportSize();
+    await expect(page.locator('#nogl')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__esp32Scene?.renders ?? 0)).toBeGreaterThan(2);
+    if (vp.width <= 760) {
+      expect(await page.evaluate(() => window.__esp32Scene.debug().portrait)).toBe(true);
+      // bottom view buttons stay clear of the music toggle and inside the viewport
+      const fit = await page.evaluate(() => {
+        const nav = document.querySelector('.views');
+        const last = nav.querySelector('button:last-child').getBoundingClientRect();
+        return { fits: nav.scrollWidth <= nav.clientWidth + 1, lastRight: last.right, navRight: nav.getBoundingClientRect().right };
+      });
+      expect(fit.fits).toBe(true);
+      expect(fit.lastRight).toBeLessThanOrEqual(fit.navRight + 1);
+      const langRight = await page.evaluate(() => document.getElementById('langBtn').getBoundingClientRect().right);
+      expect(langRight).toBeLessThanOrEqual(vp.width);
+    }
+
+    await page.locator('button[data-view="xray"]').click();
+    await expect(page.locator('#xrayQuickBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => window.__esp32Scene.debug().shieldOpen)).toBeGreaterThan(0.9);
+
+    await page.locator('button[data-view="gpio"]').click();
+    const before = await page.evaluate(() => ({
+      view: document.querySelector('.pill--view[aria-pressed="true"]').dataset.view,
+      xray: document.getElementById('xrayQuickBtn').getAttribute('aria-pressed'),
+    }));
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    for (let i = 0; i < 4; i++) await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#powerChip')).toHaveAttribute('data-state', 'sleep');
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#powerChip')).toHaveAttribute('data-state', 'active');
+    const after = await page.evaluate(() => ({
+      view: document.querySelector('.pill--view[aria-pressed="true"]').dataset.view,
+      xray: document.getElementById('xrayQuickBtn').getAttribute('aria-pressed'),
+    }));
+    expect(after).toEqual(before);
+  });
+
+  test('PWM slider drives LED glow and Deep Sleep clears radio waves and packets', async ({ page }) => {
+    await ensurePanelOpen(page);
+    await page.locator('button[data-mode="signal"]').click();
+    await page.locator('#pwmRange').fill('0');
+    await expect.poll(() => page.evaluate(() => window.__esp32Scene.debug().ledEmissive)).toBeLessThan(0.2);
+    await page.locator('#pwmRange').fill('100');
+    await expect.poll(() => page.evaluate(() => window.__esp32Scene.debug().ledEmissive)).toBeGreaterThan(2);
+
+    await page.locator('button[data-mode="iot"]').click();
+    await page.locator('#sendPacketBtn').click();
+    await expect.poll(() => page.evaluate(() => {
+      const d = window.__esp32Scene.debug();
+      return d.rfWaves + d.packets;
+    })).toBeGreaterThan(0);
+    await page.locator('#sleepBtn').click();
+    await expect.poll(() => page.evaluate(() => {
+      const d = window.__esp32Scene.debug();
+      return d.sleeping && d.rfWaves === 0 && d.packets === 0;
+    })).toBe(true);
+    await expect(page.locator('#sendPacketBtn')).toBeDisabled();
   });
 });

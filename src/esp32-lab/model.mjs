@@ -175,7 +175,7 @@ export const COMPONENTS = Object.freeze({
     id: 'led',
     camera: 'gpio',
     needsXray: false,
-    name: { zh: 'RGB LED / PWM 调光模块', en: 'RGB LED / PWM Dimmer Module' },
+    name: { zh: 'PWM 调光 LED 模块', en: 'PWM Dimmable LED Module' },
     tag: { zh: 'PWM 脉宽调制输出', en: 'PWM Pulse-Width Output' },
     what: {
       zh: '接在 GPIO PWM 引脚上的发光模块，用来直观演示数字引脚如何控制“连续明暗变化”。',

@@ -68,6 +68,9 @@ const I18N = {
     viewXray: '掀盖特写',
     viewGpio: 'GPIO 外设',
     viewWifi: '天线射频',
+    titleShort: 'ESP32 原理实验室',
+    demoBtnShort: '演示', demoStopShort: '退出', xrayBtnShort: '掀盖', xrayCloseShort: '合上',
+    viewOverviewShort: '全景', viewXrayShort: '掀盖', viewGpioShort: 'GPIO', viewWifiShort: '射频',
     footTip: '拖动旋转 · 滚轮缩放 · 点击 3D 芯片或模块查看原理',
     noWebgl: '需要开启 WebGL 才能加载 3D ESP32 实验台。',
     hudActive: '活跃联网',
@@ -141,6 +144,9 @@ const I18N = {
     viewXray: 'X-Ray Chip',
     viewGpio: 'GPIO & Wires',
     viewWifi: 'Antenna RF',
+    titleShort: 'ESP32 Lab',
+    demoBtnShort: 'Demo', demoStopShort: 'Exit', xrayBtnShort: 'X-Ray', xrayCloseShort: 'Close',
+    viewOverviewShort: 'Bench', viewXrayShort: 'X-Ray', viewGpioShort: 'GPIO', viewWifiShort: 'RF',
     footTip: 'Drag to orbit · Scroll to zoom · Click any 3D chip or module',
     noWebgl: 'WebGL is required to view the 3D ESP32 workbench.',
     hudActive: 'Active Wi-Fi',
@@ -199,6 +205,7 @@ function setMode(mode) {
 
 function setActiveView(view) {
   activeView = view;
+  if (view === 'xray' && !state.xray) state = { ...state, xray: true };
   document.querySelectorAll('.pill--view').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.view === view));
   });
@@ -271,6 +278,9 @@ function renderAll() {
     const key = el.dataset.t;
     if (key) el.textContent = t(key);
   });
+  document.querySelectorAll('.pill--view > span[data-t], .bar .pill > span[data-t], .bar__title > span[data-t]').forEach((el) => {
+    el.dataset.short = t(el.dataset.t + 'Short');
+  });
 
   // Top bar buttons
   $('langBtn').textContent = lang === 'zh' ? 'EN' : '中';
@@ -281,9 +291,11 @@ function renderAll() {
 
   $('demoBtn').setAttribute('aria-pressed', String(demoActive));
   $('demoBtn').querySelector('span').textContent = t(demoActive ? 'demoStop' : 'demoBtn');
+  $('demoBtn').querySelector('span').dataset.short = t(demoActive ? 'demoStopShort' : 'demoBtnShort');
 
   $('xrayQuickBtn').setAttribute('aria-pressed', String(state.xray));
   $('xrayQuickBtn').querySelector('span').textContent = t(state.xray ? 'xrayClose' : 'xrayBtn');
+  $('xrayQuickBtn').querySelector('span').dataset.short = t(state.xray ? 'xrayCloseShort' : 'xrayBtnShort');
   $('xrayPanelBtn').setAttribute('aria-pressed', String(state.xray));
   $('xrayPanelBtn').textContent = t(state.xray ? 'closeShield' : 'openShield');
 
@@ -405,7 +417,14 @@ function applyDemoStep(index, isManual = false) {
   if (demoAutoEnabled) scheduleAutoAdvance();
 }
 
+let demoSnapshot = null;
+
 function startDemo() {
+  demoSnapshot = {
+    state: { ...state },
+    view: activeView,
+    panelOpen: $('panelHandle').getAttribute('aria-expanded') === 'true',
+  };
   demoActive = true;
   demoAutoEnabled = true;
   if (isMobile()) setPanelOpen(false);
@@ -418,6 +437,13 @@ function stopDemo() {
   demoActive = false;
   clearDemoTimer();
   $('demoCard').hidden = true;
+  if (demoSnapshot) {
+    state = { ...demoSnapshot.state };
+    setMode(state.mode);
+    setActiveView(demoSnapshot.view);
+    if (!isMobile()) setPanelOpen(demoSnapshot.panelOpen);
+    demoSnapshot = null;
+  }
   renderAll();
 }
 
@@ -539,6 +565,7 @@ document.querySelectorAll('.pill--view').forEach((btn) => {
   btn.addEventListener('click', () => {
     audio.click();
     setActiveView(btn.dataset.view);
+    renderAll();
   });
 });
 
