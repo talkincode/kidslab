@@ -89,6 +89,13 @@ describe('raspberry-pi-lab domain model', () => {
     assert.equal(getScenarioComparison('cameraVision').winner, 'sbc');
     assert.equal(getScenarioComparison('desktopAndWeb').winner, 'sbc');
     assert.equal(getScenarioComparison('realtimeMotor').winner, 'mcu');
+    for (const sc of Object.values(COMPARE_SCENARIOS)) {
+      for (const side of [sc.rpi, sc.esp32]) {
+        for (const key of ['cpu', 'ram', 'os', 'power', 'fit']) {
+          assert.ok(side[key].zh && side[key].en, 'missing bilingual ' + sc.id + '.' + key);
+        }
+      }
+    }
   });
 
   it('provides a complete 5-step bilingual guided demo', () => {

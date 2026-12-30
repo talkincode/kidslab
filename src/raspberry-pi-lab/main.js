@@ -123,6 +123,7 @@ let demoActive = false;
 let demoIndex = 0;
 let demoTimer = 0;
 let demoManualPaused = false;
+let demoSnapshot = null;
 let sceneApi = null;
 
 function getLang() {
@@ -329,8 +330,8 @@ function renderAll() {
   $('cmpEsp').classList.toggle('is-winner', cmp.winner === 'mcu');
   $('cmpRpiFit').textContent = cmp.rpi.fit[lang];
   $('cmpEspFit').textContent = cmp.esp32.fit[lang];
-  $('cmpRpiList').innerHTML = [cmp.rpi.cpu, cmp.rpi.ram, cmp.rpi.os, cmp.rpi.power].map((v) => '<li>' + v + '</li>').join('');
-  $('cmpEspList').innerHTML = [cmp.esp32.cpu, cmp.esp32.ram, cmp.esp32.os, cmp.esp32.power].map((v) => '<li>' + v + '</li>').join('');
+  $('cmpRpiList').innerHTML = [cmp.rpi.cpu, cmp.rpi.ram, cmp.rpi.os, cmp.rpi.power].map((v) => '<li>' + (typeof v === 'string' ? v : v[lang]) + '</li>').join('');
+  $('cmpEspList').innerHTML = [cmp.esp32.cpu, cmp.esp32.ram, cmp.esp32.os, cmp.esp32.power].map((v) => '<li>' + (typeof v === 'string' ? v : v[lang]) + '</li>').join('');
 
   // Guided demo card
   const demoCard = $('demoCard');
@@ -392,6 +393,10 @@ function applyDemoStep(index, manual = false) {
 }
 
 function startDemo() {
+  demoSnapshot = {
+    state: structuredClone(state),
+    panelExpanded: $('panelHandle').getAttribute('aria-expanded') === 'true',
+  };
   demoActive = true;
   demoManualPaused = false;
   if (window.innerWidth <= 760) setPanelExpanded(false);
@@ -402,6 +407,12 @@ function startDemo() {
 function stopDemo() {
   demoActive = false;
   clearDemoTimer();
+  if (demoSnapshot) {
+    state = demoSnapshot.state;
+    setPanelExpanded(demoSnapshot.panelExpanded);
+    if (sceneApi) sceneApi.setCameraPreset(state.cam || 'overview');
+    demoSnapshot = null;
+  }
   renderAll();
 }
 
@@ -430,7 +441,8 @@ function wireEvents() {
   function toggleXray() {
     const next = !state.xray;
     audio.xray(next);
-    state = { ...state, xray: next, selectedPart: 'soc' };
+    const nextCam = next ? 'soc' : state.cam;
+    state = { ...state, xray: next, selectedPart: 'soc', cam: nextCam };
     if (next && sceneApi) sceneApi.setCameraPreset('soc');
     renderAll();
   }

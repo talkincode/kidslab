@@ -9,7 +9,7 @@ async function ensurePanelOpen(page) {
 }
 
 test.describe('Raspberry Pi Principles Lab 3D workbench', () => {
-  test.describe.configure({ timeout: 360000 });
+  test.describe.configure({ timeout: 90000 });
 
   let errors;
   test.beforeEach(async ({ page }) => {
@@ -80,18 +80,21 @@ test.describe('Raspberry Pi Principles Lab 3D workbench', () => {
     await page.locator('#demoNextBtn').click();
     await expect(page.locator('#demoBadge')).toContainText('5 / 5');
 
-    // Finish demo
+    // Finish demo -> restores pre-demo tab & X-Ray state
     await page.locator('#demoNextBtn').click();
     await expect(page.locator('#demoCard')).toBeHidden();
+    await expect(page.locator('#xrayQuickBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.tab[data-tab="parts"]')).toHaveAttribute('aria-selected', 'true');
     expect(errors).toEqual([]);
   });
 
   test('X-Ray SoC, Linux boot & quad-core tasks, SBC vs MCU compare, theme & language all work', async ({ page }) => {
     await ensurePanelOpen(page);
 
-    // X-Ray & part selection
+    // X-Ray & part selection (syncs SoC camera button)
     await page.locator('#xrayQuickBtn').click();
     await expect(page.locator('#xrayQuickBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.cam-btn[data-cam="soc"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#partButtons button[data-part="ram"]').click();
     await expect(page.locator('#partName')).toContainText('LPDDR4X');
     await page.locator('#pinFilterButtons button[data-pin="i2c"]').click();
@@ -126,6 +129,8 @@ test.describe('Raspberry Pi Principles Lab 3D workbench', () => {
     await page.locator('#langBtn').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('.bar__title')).toContainText('Raspberry Pi Lab');
+    const enBullets = await page.locator('#cmpRpiList').textContent();
+    expect(enBullets).not.toMatch(/[\u4e00-\u9fff]/);
 
     expect(errors).toEqual([]);
   });

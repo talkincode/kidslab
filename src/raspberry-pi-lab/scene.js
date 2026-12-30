@@ -5,21 +5,111 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { GPIO_PINS, BOOT_STAGES } from './model.mjs';
 
 const CAM_PRESETS = {
-  overview: { pos: [-0.2, 7.6, 9.8], target: [1.15, 0.42, -0.15] },
-  soc:      { pos: [-0.9, 3.65, 2.35], target: [-0.35, 0.55, -0.35] },
-  gpio:     { pos: [1.1, 3.9, -0.25], target: [0.15, 0.55, -2.35] },
-  ports:    { pos: [4.2, 4.1, 5.2], target: [1.2, 0.55, 0.45] },
+  overview: { pos: [-0.35, 8.0, 11.2], target: [1.35, 0.42, 0.15] },
+  soc:      { pos: [-0.85, 3.6, 2.3], target: [-0.35, 0.55, -0.35] },
+  gpio:     { pos: [1.15, 3.95, -0.15], target: [0.15, 0.55, -2.35] },
+  ports:    { pos: [4.5, 4.2, 5.6], target: [1.35, 0.55, 0.65] },
+};
+
+const PORTRAIT_CAMERAS = {
+  overview: { pos: [-0.1, 13.8, 16.5], target: [-0.15, 0.35, 0.1] },
+  soc:      { pos: [-0.6, 5.6, 4.2], target: [-0.35, 0.52, -0.3] },
+  gpio:     { pos: [0.8, 6.4, 2.4], target: [0.1, 0.5, -2.2] },
+  ports:    { pos: [4.8, 6.8, 8.2], target: [1.2, 0.5, 0.55] },
 };
 
 const PART_CAMERAS = {
-  soc:     { pos: [-0.9, 3.55, 2.25], target: [-0.35, 0.58, -0.05] },
-  ram:     { pos: [-1.2, 3.55, 1.35], target: [-0.35, 0.52, -1.1] },
+  soc:     { pos: [-0.85, 3.55, 2.25], target: [-0.35, 0.58, -0.05] },
+  ram:     { pos: [-1.15, 3.55, 1.35], target: [-0.35, 0.52, -1.1] },
   sd:      { pos: [-5.1, 3.2, 2.4], target: [-2.85, 0.35, 0.05] },
-  gpio:    { pos: [0.9, 3.9, -0.15], target: [0.1, 0.55, -2.25] },
-  hdmi:    { pos: [-2.4, 4.1, 2.4], target: [-3.4, 1.35, -2.3] },
-  camera:  { pos: [1.9, 3.4, 5.9], target: [1.25, 0.55, 2.85] },
-  network: { pos: [5.4, 3.8, 4.6], target: [3.2, 0.6, 0.9] },
+  gpio:    { pos: [0.95, 3.9, -0.1], target: [0.1, 0.55, -2.25] },
+  hdmi:    { pos: [-2.1, 4.1, 2.7], target: [-3.4, 1.35, -2.3] },
+  camera:  { pos: [1.9, 3.4, 5.9], target: [1.15, 0.55, 2.95] },
+  network: { pos: [5.4, 3.9, 5.2], target: [3.1, 0.55, 1.35] },
 };
+
+const PORTRAIT_PART_CAMERAS = {
+  soc:     { pos: [-0.6, 5.4, 4.0], target: [-0.35, 0.55, -0.05] },
+  ram:     { pos: [-0.9, 5.4, 3.0], target: [-0.35, 0.52, -1.05] },
+  sd:      { pos: [-5.6, 5.2, 4.6], target: [-2.6, 0.35, 0.05] },
+  gpio:    { pos: [0.7, 6.2, 2.3], target: [0.1, 0.55, -2.25] },
+  hdmi:    { pos: [-1.8, 5.8, 5.2], target: [-3.6, 1.3, -2.3] },
+  camera:  { pos: [1.6, 5.2, 7.8], target: [1.15, 0.55, 2.85] },
+  network: { pos: [5.8, 6.2, 7.6], target: [2.8, 0.55, 1.35] },
+};
+
+function isPortrait() {
+  return window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+}
+
+function createFlatRibbonGeometry(curve, width = 0.42, segments = 24) {
+  const pts = curve.getPoints(segments);
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const tangent = new THREE.Vector3();
+  const side = new THREE.Vector3();
+
+  for (let i = 0; i <= segments; i++) {
+    const p = pts[i];
+    if (i < segments) tangent.subVectors(pts[i + 1], p).normalize();
+    else tangent.subVectors(p, pts[i - 1]).normalize();
+    side.crossVectors(tangent, up).normalize();
+    if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+    side.multiplyScalar(width * 0.5);
+
+    positions.push(p.x - side.x, p.y - side.y, p.z - side.z);
+    positions.push(p.x + side.x, p.y + side.y, p.z + side.z);
+    const v = i / segments;
+    uvs.push(0, v, 1, v);
+    if (i < segments) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeBreadboardTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Power rails (red + / blue -)
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(20, 22, 472, 4);
+  ctx.fillRect(20, 230, 472, 4);
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(20, 38, 472, 4);
+  ctx.fillRect(20, 214, 472, 4);
+
+  // Center trench
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(20, 120, 472, 16);
+
+  // Tie-point pinholes
+  ctx.fillStyle = '#334155';
+  for (let x = 28; x <= 484; x += 16) {
+    for (const y of [62, 78, 94, 110, 146, 162, 178, 194]) {
+      ctx.fillRect(x, y, 5, 5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function makeMatTexture(isDark) {
   const c = document.createElement('canvas');
@@ -342,7 +432,8 @@ export function createScene(canvas, { onSelectPart } = {}) {
   renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0c1726');
+  scene.background = new THREE.Color('#0b1322');
+  scene.fog = new THREE.Fog('#0b1322', 16, 36);
 
   let pmrem = null;
   if (!isSoftware) {
@@ -351,15 +442,16 @@ export function createScene(canvas, { onSelectPart } = {}) {
   }
 
   const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
-  camera.position.set(...CAM_PRESETS.overview.pos);
+  const initCam = (isPortrait() ? PORTRAIT_CAMERAS : CAM_PRESETS).overview;
+  camera.position.set(...initCam.pos);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = Math.PI * 0.46;
   controls.minDistance = 2.6;
-  controls.maxDistance = 16.5;
-  controls.target.set(...CAM_PRESETS.overview.target);
+  controls.maxDistance = 26;
+  controls.target.set(...initCam.target);
 
   const hemi = new THREE.HemisphereLight('#e0f2fe', '#1e293b', 1.15);
   scene.add(hemi);
@@ -372,7 +464,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   let matTex = makeMatTexture(true);
   const matMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(20, 16),
+    new THREE.PlaneGeometry(36, 30),
     new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.86, metalness: 0.04 }),
   );
   matMesh.rotation.x = -Math.PI / 2;
@@ -522,11 +614,30 @@ export function createScene(canvas, { onSelectPart } = {}) {
   registerPickable(rp1Chip, 'network');
 
   const pmicChip = new THREE.Mesh(
-    new RoundedBoxGeometry(0.45, 0.08, 0.45, 2, 0.015),
-    new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.45, metalness: 0.3 }),
+    new RoundedBoxGeometry(0.46, 0.09, 0.46, 2, 0.015),
+    new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.42, metalness: 0.32 }),
   );
-  pmicChip.position.set(-2.05, 0.11, 0.92);
+  pmicChip.position.set(-2.12, 0.11, 0.25);
   boardGroup.add(pmicChip);
+
+  // Iconic Pi 5 physical power button + SMD inductors & crystal oscillator
+  const pwrBtn = new THREE.Mesh(
+    new RoundedBoxGeometry(0.18, 0.09, 0.26, 2, 0.02),
+    new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.65 }),
+  );
+  pwrBtn.position.set(-2.78, 0.11, 0.86);
+  boardGroup.add(pwrBtn);
+
+  const smdCoilMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.55 });
+  const smdGoldMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.3, metalness: 0.8 });
+  [[-1.58, 0.52], [-1.58, 0.82], [-1.25, 0.68], [0.45, -0.58], [0.45, -0.82]].forEach(([cx, cz]) => {
+    const coil = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.22), smdCoilMat);
+    coil.position.set(cx, 0.11, cz);
+    boardGroup.add(coil);
+  });
+  const xtal = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.14), smdGoldMat);
+  xtal.position.set(0.52, 0.1, 0.72);
+  boardGroup.add(xtal);
 
   const wifiTex = makeChipLabelTexture('#d1d5db', '#334155', 'Wi-Fi 5', 'BT 5.0');
   const wifiCan = new THREE.Mesh(
@@ -621,6 +732,25 @@ export function createScene(canvas, { onSelectPart } = {}) {
   const usbc = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.18, 0.34, 2, 0.04), metalPortMat);
   usbc.position.set(-2.12, 0.16, 1.82);
   boardGroup.add(usbc);
+  const usbcPlug = new THREE.Mesh(
+    new RoundedBoxGeometry(0.32, 0.16, 0.44, 2, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45, metalness: 0.25 }),
+  );
+  usbcPlug.position.set(-2.12, 0.16, 2.15);
+  boardGroup.add(usbcPlug);
+  const usbcCable = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.12, 0.36, 2.32),
+        new THREE.Vector3(-2.45, 0.12, 3.25),
+        new THREE.Vector3(-4.2, 0.06, 4.15),
+        new THREE.Vector3(-6.4, 0.06, 4.8),
+      ]),
+      24, 0.055, 8, false,
+    ),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55 }),
+  );
+  scene.add(usbcCable);
 
   const hdmiPortsGroup = new THREE.Group();
   [-1.22, -0.46].forEach((hx) => {
@@ -775,15 +905,15 @@ export function createScene(canvas, { onSelectPart } = {}) {
   registerPickable(camGroup, 'camera');
 
   const csiCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.78, 0.44, 1.5),
-    new THREE.Vector3(0.95, 0.55, 2.25),
-    new THREE.Vector3(1.12, 0.32, 3.15),
+    new THREE.Vector3(0.78, 0.39, 1.56),
+    new THREE.Vector3(0.86, 0.56, 2.05),
+    new THREE.Vector3(1.02, 0.42, 2.68),
+    new THREE.Vector3(1.15, 0.34, 3.24),
   ]);
   const csiRibbon = new THREE.Mesh(
-    new THREE.TubeGeometry(csiCurve, 20, 0.04, 4, false),
-    new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.55 }),
+    createFlatRibbonGeometry(csiCurve, 0.44, 24),
+    new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.48, metalness: 0.06, side: THREE.DoubleSide }),
   );
-  csiRibbon.scale.set(2.4, 0.25, 1);
   scene.add(csiRibbon);
 
   // === PERIPHERAL 3: 40-PIN GPIO TRAFFIC LIGHT BREAKOUT ===
@@ -791,12 +921,22 @@ export function createScene(canvas, { onSelectPart } = {}) {
   breadGroup.position.set(0.85, 0, -3.45);
   scene.add(breadGroup);
 
+  const bbTex = makeBreadboardTexture();
+  const bbSideMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.55 });
+  const bbTopMat = new THREE.MeshStandardMaterial({ map: bbTex, roughness: 0.52 });
   const breadboard = new THREE.Mesh(
     new RoundedBoxGeometry(2.55, 0.18, 1.25, 3, 0.03),
-    new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55, metalness: 0.05 }),
+    [bbSideMat, bbSideMat, bbTopMat, bbSideMat, bbSideMat, bbSideMat],
   );
   breadboard.position.y = 0.09;
   breadGroup.add(breadboard);
+  const resMat = new THREE.MeshStandardMaterial({ color: '#d6a168', roughness: 0.5 });
+  [-0.78, -0.3, 0.18].forEach((rx) => {
+    const res = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), resMat);
+    res.rotation.x = Math.PI / 2;
+    res.position.set(rx, 0.21, -0.25);
+    breadGroup.add(res);
+  });
 
   const trafficColors = ['#ef4444', '#facc15', '#22c55e'];
   const trafficMats = [];
@@ -841,8 +981,8 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   // === PERIPHERAL 4: GIGABIT ETHERNET ROUTER ===
   const routerGroup = new THREE.Group();
-  routerGroup.position.set(4.85, 0, 1.45);
-  routerGroup.rotation.y = -0.35;
+  routerGroup.position.set(4.15, 0, 2.55);
+  routerGroup.rotation.y = -0.55;
   scene.add(routerGroup);
 
   const routerBody = new THREE.Mesh(
@@ -872,8 +1012,8 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   const ethCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(3.08, 0.55, 1.15),
-    new THREE.Vector3(3.65, 0.38, 1.28),
-    new THREE.Vector3(4.15, 0.22, 1.4),
+    new THREE.Vector3(3.68, 0.36, 1.55),
+    new THREE.Vector3(3.92, 0.22, 2.15),
   ]);
   const ethCable = new THREE.Mesh(
     new THREE.TubeGeometry(ethCurve, 18, 0.055, 8, false),
@@ -932,7 +1072,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
         new THREE.Vector3(0.25, 0.42, 0.15),
         new THREE.Vector3(1.25, 0.48, 0.55),
         new THREE.Vector3(2.85, 0.62, 1.15),
-        new THREE.Vector3(4.3, 0.35, 1.4),
+        new THREE.Vector3(3.95, 0.32, 2.25),
       ]),
     },
   };
@@ -967,21 +1107,25 @@ export function createScene(canvas, { onSelectPart } = {}) {
     network: { pos: [2.68, 0.34, 0.25], scale: 1.35 },
   };
 
-  const camGoalPos = new THREE.Vector3(...CAM_PRESETS.overview.pos);
-  const camGoalTarget = new THREE.Vector3(...CAM_PRESETS.overview.target);
+  const camGoalPos = new THREE.Vector3(...initCam.pos);
+  const camGoalTarget = new THREE.Vector3(...initCam.target);
+  let activePresetName = 'overview';
   let camLerping = false;
 
   controls.addEventListener('start', () => { camLerping = false; });
 
   function setCameraPreset(presetName) {
-    const p = CAM_PRESETS[presetName] || CAM_PRESETS.overview;
+    activePresetName = presetName || 'overview';
+    const map = isPortrait() ? PORTRAIT_CAMERAS : CAM_PRESETS;
+    const p = map[activePresetName] || map.overview;
     camGoalPos.set(...p.pos);
     camGoalTarget.set(...p.target);
     camLerping = true;
   }
 
   function focusPart(partId) {
-    const p = PART_CAMERAS[partId];
+    const map = isPortrait() ? PORTRAIT_PART_CAMERAS : PART_CAMERAS;
+    const p = map[partId];
     if (!p) return;
     camGoalPos.set(...p.pos);
     camGoalTarget.set(...p.target);
@@ -1015,7 +1159,9 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   function setTheme(theme) {
     const isDark = theme === 'dark';
-    scene.background = new THREE.Color(isDark ? '#0b1322' : '#d9edf7');
+    const bgHex = isDark ? '#0b1322' : '#d9edf7';
+    scene.background = new THREE.Color(bgHex);
+    if (scene.fog) scene.fog.color.set(bgHex);
     const nextTex = makeMatTexture(isDark);
     matMesh.material.map = nextTex;
     matMesh.material.needsUpdate = true;
@@ -1070,6 +1216,11 @@ export function createScene(canvas, { onSelectPart } = {}) {
       if (camera.position.distanceTo(camGoalPos) < 0.04) camLerping = false;
     }
     controls.update();
+    if (scene.fog) {
+      const d = camera.position.distanceTo(controls.target);
+      scene.fog.near = Math.max(12, d * 1.15);
+      scene.fog.far = Math.max(28, d * 2.45);
+    }
 
     const targetLidY = currentState.xray ? 1.18 : 0.14;
     const targetLidOp = currentState.xray ? 0.24 : 1.0;
