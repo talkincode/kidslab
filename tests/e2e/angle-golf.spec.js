@@ -61,6 +61,10 @@ test.describe('angle golf', () => {
       localStorage.removeItem('kidslab.sound.muted');
     });
     await page.goto('/courseware/angle-golf/');
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const toggle = page.locator('#panelToggleBtn');
+      if (await toggle.isVisible()) await toggle.click();
+    }
   });
 
   test('recovers from a miss and completes all three holes', async ({ page }) => {
@@ -139,6 +143,10 @@ test.describe('angle golf', () => {
       localStorage.setItem('kidslab.angle-golf', JSON.stringify({ unlocked: 2, completed: [0, 1] }));
     });
     await page.reload();
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const toggle = page.locator('#panelToggleBtn');
+      if (await toggle.isVisible()) await toggle.click();
+    }
     for (let index = 0; index < 3; index += 1) {
       await page.locator('#holeNav button').nth(index).click();
       await expectMissionFits(page);
