@@ -21,6 +21,10 @@ test.describe('rolling park', () => {
       localStorage.setItem('kidslab.theme', 'light');
     });
     await page.goto('/courseware/rolling-park/');
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const toggle = page.locator('#panelToggleBtn');
+      if (await toggle.isVisible()) await toggle.click();
+    }
   });
 
   /* 探究合同 M3 的两条判据：实测并排留存，且课件不抢在孩子之前说出规律 */
@@ -64,6 +68,10 @@ test.describe('rolling park', () => {
 
   test('深链直达猜想态，粗略估计也算数，切换语言保留记录', async ({ page }) => {
     await page.goto('/courseware/rolling-park/?state=guess');
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const toggle = page.locator('#panelToggleBtn');
+      if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    }
     await expect(page.locator('#recordTable .row')).toHaveCount(4);
     await expect(page.locator('#guessRow')).toBeVisible();
     await expect(page.locator('#piBadge')).not.toHaveClass(/awake/);

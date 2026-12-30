@@ -3,86 +3,109 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🎡 滚轮乐园 · KidsLab</title>
+  <title>滚轮乐园 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A1%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        const theme = localStorage.getItem('kidslab.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang') || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
+  <canvas id="stage" aria-label="滚轮乐园"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 乐园。可以用右侧面板继续玩。<br />WebGL is not available. Use the side panel.</div>
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🎡 <span data-t="title">滚轮乐园</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🎡</span> <span data-t="title">滚轮乐园</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🎡 <span data-t="controls">乐园台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="wrap">
-    <section class="card intro">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">圆的周长与面积</p>
-        <h2 data-t="hero">把 π 亲手滚出来</h2>
-        <p class="tip" id="tip" data-t="tip0">车轮蘸了颜料：拖动它或点「滚一圈」，看看滚一圈能画出多长的线。</p>
+  <section class="hud-strip" aria-label="滚轮读数">
+    <div class="hud-chip hud-chip--accent"><span class="hud-chip__label" data-t="modeLabel">模式</span><strong class="hud-chip__val" id="modeText">A</strong></div>
+    <div class="hud-chip"><span class="hud-chip__label" data-t="recordLabel">实测</span><strong class="hud-chip__val" id="recordCount">0/3</strong></div>
+    <div class="hud-chip"><span class="hud-chip__label" id="piBadge">π</span><strong class="hud-chip__val" id="piState">?</strong></div>
+  </section>
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="wheel" data-t="camWheel">车轮</button>
+    <button class="cam-btn" type="button" data-cam="track" data-t="camTrack">跑道</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+  <aside class="side-panel" id="sidePanel" aria-label="乐园台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="workbench">乐园台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起乐园台">✕</button>
+    </div>
+    <div class="card mission-card">
+      <div class="card-row"><span class="field-label" data-t="eyebrow">圆的周长与面积</span><span class="chapter-stamp-mini" id="missionNumber">A</span></div>
+      <h2 class="mission-title" id="heroTitle" data-t="hero">把 π 亲手滚出来</h2>
+      <p class="tip" id="tip">车轮蘸了颜料：拖动它或点「滚一圈」，看看滚一圈能画出多长的线。</p>
+      <nav class="chapters scene-tabs" id="modeStrip" aria-label="模式">
+        <button class="chapter-btn is-active" type="button" data-mode="roll" data-t="tabRoll">A 滚出 π</button>
+        <button class="chapter-btn" type="button" data-mode="area" data-t="tabArea">B 拼出面积</button>
+        <button class="chapter-btn" type="button" data-mode="challenge" data-t="tabChallenge">C 算路程</button>
+      </nav>
+    </div>
+    <div class="card mode-panel" id="rollPanel">
+      <h3 data-t="rollTitle">滚出 π</h3>
+      <label class="control"><span data-t="radius">车轮大小</span><input id="radius" type="range" min="35" max="95" value="60" /></label>
+      <div class="buttons"><button class="btn" id="autoRoll" type="button" data-t="autoRoll">滚一圈</button><button class="btn btn--ghost" id="squareRoll" type="button" data-t="squareRoll">方轮试试</button></div>
+      <p class="mini" id="ratioText">—</p>
+      <div class="table" id="recordTable"></div>
+      <div class="guess" id="guessCard" hidden>
+        <p class="guess__ask" id="guessAsk">—</p>
+        <div class="guess__row" id="guessRow" hidden>
+          <input class="answer guess__input" id="guessInput" inputmode="decimal" aria-labelledby="guessAsk" />
+          <button class="btn" id="guessBtn" type="button" data-t="guessBtn">就是它！</button>
+        </div>
+        <p class="guess__out" id="guessOut" hidden></p>
       </div>
-      <div class="pi-badge" id="piBadge">π</div>
-    </section>
-
-    <nav class="tabs" aria-label="modes">
-      <button class="tab on" type="button" data-mode="roll" data-t="tabRoll">A 滚出 π</button>
-      <button class="tab" type="button" data-mode="area" data-t="tabArea">B 拼出面积</button>
-      <button class="tab" type="button" data-mode="challenge" data-t="tabChallenge">C 算路程</button>
-    </nav>
-
-    <section class="studio">
-      <div class="stage card">
-        <canvas id="stage" width="900" height="560" aria-label="rolling park canvas"></canvas>
-      </div>
-      <aside class="panel card">
-        <div class="mode-panel" id="rollPanel">
-          <h3 data-t="rollTitle">滚出 π</h3>
-          <label class="control"><span data-t="radius">车轮大小</span><input id="radius" type="range" min="35" max="95" value="60" /></label>
-          <div class="buttons"><button class="btn" id="autoRoll" type="button" data-t="autoRoll">滚一圈</button><button class="btn btn--ghost" id="squareRoll" type="button" data-t="squareRoll">方轮试试</button></div>
-          <p class="mini" id="ratioText">—</p>
-          <div class="table" id="recordTable"></div>
-          <div class="guess" id="guessCard" hidden>
-            <p class="guess__ask" id="guessAsk">—</p>
-            <div class="guess__row" id="guessRow" hidden>
-              <input class="answer guess__input" id="guessInput" inputmode="decimal" aria-labelledby="guessAsk" />
-              <button class="btn" id="guessBtn" type="button" data-t="guessBtn">就是它！</button>
-            </div>
-            <p class="guess__out" id="guessOut" hidden></p>
-          </div>
-        </div>
-        <div class="mode-panel" id="areaPanel" hidden>
-          <h3 data-t="areaTitle">拼出面积</h3>
-          <label class="control"><span data-t="slices">切几片</span><input id="slices" type="range" min="8" max="32" step="8" value="16" /></label>
-          <div class="buttons"><button class="btn" id="sliceBtn" type="button" data-t="slice">切开</button><button class="btn" id="rearrangeBtn" type="button" data-t="rearrange">拼成长方形</button></div>
-          <p class="formula" id="formulaText">A = πr²</p>
-        </div>
-        <div class="mode-panel" id="challengePanel" hidden>
-          <h3 data-t="challengeTitle">算路程</h3>
-          <p class="question" id="questionText">—</p>
-          <input class="answer" id="answer" inputmode="decimal" />
-          <select class="answer" id="wheelChoice" hidden></select>
-          <div class="buttons"><button class="btn" id="verifyBtn" type="button" data-t="verify">看结果</button><button class="btn btn--ghost" id="nextQBtn" type="button" data-t="nextQ">下一题</button></div>
-          <p class="score" id="scoreText">0/6</p>
-        </div>
-      </aside>
-    </section>
-  </main>
-
-  <script src="main.js"></script>
+    </div>
+    <div class="card mode-panel" id="areaPanel" hidden>
+      <h3 data-t="areaTitle">拼出面积</h3>
+      <label class="control"><span data-t="slices">切几片</span><input id="slices" type="range" min="8" max="32" step="8" value="16" /></label>
+      <div class="buttons"><button class="btn" id="sliceBtn" type="button" data-t="slice">切开</button><button class="btn" id="rearrangeBtn" type="button" data-t="rearrange">拼成长方形</button></div>
+      <p class="formula" id="formulaText">A = πr²</p>
+    </div>
+    <div class="card mode-panel" id="challengePanel" hidden>
+      <h3 data-t="challengeTitle">算路程</h3>
+      <p class="question" id="questionText">—</p>
+      <input class="answer" id="answer" inputmode="decimal" />
+      <select class="answer" id="wheelChoice" hidden></select>
+      <div class="buttons"><button class="btn" id="verifyBtn" type="button" data-t="verify">看结果</button><button class="btn btn--ghost" id="nextQBtn" type="button" data-t="nextQ">下一题</button></div>
+      <p class="score" id="scoreText">0/6</p>
+    </div>
+  </aside>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag" data-t="demoWhatTag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+  <div class="cam-hint" id="camHint" data-t="camHint">拖动车轮或点「滚一圈」，看颜料线有几个直径长</div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
