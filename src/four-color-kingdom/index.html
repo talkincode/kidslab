@@ -4,102 +4,136 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>四色王国 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%84%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="chip chip--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🎨</span> <span data-t="title">四色王国</span></h1>
-    <div class="topbar__actions">
-      <button class="chip chip--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="chip chip--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="chip chip--lang" id="langBtn" type="button">EN</button>
+<body data-state="predict">
+  <canvas id="stage" aria-label="可点击上色的王国地图"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 王国地图。可以用右侧颜料台继续玩。<br />WebGL is not available. Use the paint desk.</div>
+
+  <header class="bar">
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🎨</span> <span data-t="title">四色王国</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🎨 <span data-t="controls">颜料台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="course" id="course">
-    <section class="brief card">
-      <div class="brief__number"><small>MAP</small><strong id="missionNumber">01</strong></div>
-      <div class="brief__copy">
-        <p id="missionKicker">迎宾图 · 先会分邻居</p>
-        <h2 id="missionTitle">相邻领地，不能同色</h2>
-        <p id="missionText" hidden>点一块领地，再点颜料桶。共享边界的邻居必须换颜色。</p>
+  <section class="hud-strip" aria-label="王国读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="room">地图</span>
+      <strong class="hud-chip__val" id="levelNumber">01</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="picked">已上色</span>
+      <strong class="hud-chip__val"><b id="pickedCount">0</b>/<b id="targetCount">2</b></strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="foldsHud">颜料</span>
+      <strong class="hud-chip__val" id="foldCount">1</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="map" data-t="camMap">地图</button>
+    <button class="cam-btn" type="button" data-cam="paint" data-t="camPaint">颜料</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <div class="game-shell" id="course" hidden aria-hidden="true"></div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="颜料台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="workbench">颜料台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起颜料台">✕</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionKicker">第一间 · 半折门廊</span>
+        <span class="chapter-stamp-mini" id="missionNumber">F-01</span>
       </div>
-      <nav class="mission-nav" id="missionNav" aria-label="王国地图任务"></nav>
-    </section>
+      <h2 class="mission-title" id="missionTitle">一折以后，孔会去哪？</h2>
+      <p class="tip" id="missionText">纸的右半边向左合上，黑点是打孔位置。</p>
+      <nav class="chapters scene-tabs" id="missionNav" aria-label="王国地图任务"></nav>
+    </div>
 
-    <section class="workspace">
-      <section class="atlas card">
-        <div class="atlas__status">
-          <p id="status" role="status" aria-live="polite">点领地，再点颜料。</p>
-          <div class="meters" aria-label="上色进度">
-            <div class="meter">
-              <span data-t="painted">已上色</span>
-              <strong><b id="paintedCount">0</b>/<b id="regionCount">4</b></strong>
-            </div>
-            <div class="meter">
-              <span data-t="buckets">颜料桶</span>
-              <strong><b id="usedColors">0</b>/<b id="budgetCount">4</b></strong>
-            </div>
-            <div class="meter meter--coin">
-              <span data-t="treasury">国库</span>
-              <strong id="coinText">🪙 4</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="map-shell" id="mapShell">
-          <div class="map-glow" aria-hidden="true"></div>
-          <svg class="kingdom-map" id="kingdomMap" viewBox="0 0 100 100" role="img" aria-label="王国地图"></svg>
-          <div class="map-stamp" aria-hidden="true"><span>FOUR</span><b>COLORS</b></div>
-        </div>
-
-        <div class="conflict-strip" id="conflictStrip" hidden></div>
-      </section>
-
-      <aside class="desk card">
-        <div class="desk__head">
-          <div>
-            <p id="deskKicker">ROYAL PAINT DESK / 宫廷颜料台</p>
-            <strong id="deskTitle">选色 · 上色 · 交卷</strong>
-          </div>
-          <span aria-hidden="true">👑</span>
-        </div>
-
-        <p class="panel-label" id="paletteLabel" data-t="paletteGuide" hidden>点领地，再点颜料桶。预算内越少越好。</p>
+    <div class="card">
+      <p class="status" id="status" role="status" aria-live="polite">在展开图上点出你预测的孔。</p>
+      <div class="atlas" id="atlas">
+        <div class="region-list" id="regionList" aria-label="王国地图"></div>
+      </div>
+      <div class="desk" id="desk">
         <div class="palette" id="palette" role="listbox" aria-label="颜料桶"></div>
-
-        <div class="rule-card" id="ruleCard" hidden>
-          <span aria-hidden="true">📜</span>
-          <p id="ruleText">共享边界的领地不能同色；只碰角点的可以同色。</p>
-        </div>
-
-        <div class="insight" id="insightCard" hidden>
-          <span id="lessonIcon" aria-hidden="true">4</span>
-          <p id="lessonText">先给中间的领地上色，邻居就自动被「挤」开。</p>
-        </div>
-
-        <div class="desk__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-          <button class="secondary" id="clearBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="clear">清空重画</span></button>
-          <button class="primary" id="checkBtn" type="button"><span data-t="check">呈上地图</span> <span aria-hidden="true">→</span></button>
-          <button class="primary" id="nextBtn" type="button" hidden><span data-t="next">下一张地图</span> <span aria-hidden="true">→</span></button>
-        </div>
-      </aside>
-    </section>
-  </main>
+        <div class="conflict-strip" id="conflictStrip" hidden></div>
+        <div class="rule-card" id="ruleCard" hidden><p id="ruleText"></p></div>
+        <div class="insight" id="insightCard" hidden><p id="lessonText"></p></div>
+      </div>
+      <div class="control__actions">
+        <button class="secondary btn" id="clearBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="clear">清空</span></button>
+        <button class="secondary btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">提示</span></button>
+        <button class="action btn btn--primary" id="checkBtn" type="button"><span data-t="check">检查预测</span></button>
+        <button class="action action--next btn btn--primary" id="nextBtn" type="button" hidden><span data-t="next">下一间</span> →</button>
+      </div>
+    </div>
+  </aside>
 
   <div class="modal" id="completeModal" hidden>
     <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="medal" aria-hidden="true">🎨<i></i></div>
-      <p data-t="finalKicker">四张王国地图全部上色</p>
-      <h2 id="completeTitle" data-t="finalTitle">你摸到了四色定理的手感！</h2>
-      <p data-t="finalText">相邻不同色、预算能压到 3 或 4，再刁钻的平面地图也不会逼你拿出第五桶颜料。</p>
-      <button class="primary" id="playAgainBtn" type="button" data-t="playAgain">再巡一遍王国</button>
+      <p data-t="finalKicker">一孔，四次镜像</p>
+      <h2 id="completeTitle" data-t="finalTitle">纸上开出了十六朵花！</h2>
+      <p data-t="finalText">你没有靠猜，而是在脑中把每一道颜料倒着展开。</p>
+      <button class="action btn btn--primary" id="playAgainBtn" type="button" data-t="playAgain">再折一次</button>
     </section>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">点地图上的领地涂色 · 拖空白处转动王国 · 相邻同色会立刻标出</div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

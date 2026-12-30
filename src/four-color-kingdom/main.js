@@ -1,1099 +1,592 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { COLORS, MAPS, I18N, parsePath, conflictsOf, usedColors } from './model.mjs';
 
-  const SAVE_KEY = 'kidslab.four-color-kingdom';
-  const SOUND_KEY = 'kidslab.sound.muted';
+const EXTRA = {
+  zh: { demoStart: '完整演示', controls: '颜料台', workbench: '颜料台', room: '地图', picked: '已上色', foldsHud: '颜料', camHero: '全景', camMap: '地图', camPaint: '颜料', camTop: '俯瞰', camHint: '点地图上的领地涂色 · 拖空白处转动王国 · 相邻同色会立刻标出', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始涂色', clear: '清空重画', hint: '轻提示', check: '呈上地图', next: '下一张地图' },
+  en: { demoStart: 'Guided demo', controls: 'Paint', workbench: 'Paint desk', room: 'Map', picked: 'Painted', foldsHud: 'Colors', camHero: 'Overview', camMap: 'Map', camPaint: 'Paint', camTop: 'Top', camHint: 'Tap a territory to paint · Drag empty space to orbit · Neighbor conflicts show immediately', demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Start painting', clear: 'Clear map', hint: 'Hint', check: 'Present map', next: 'Next map' },
+};
+const MISSIONS = [
+  { map: 0, kicker: 'm1Kicker', title: 'm1Title', text: 'm1Text', lesson: 'm1Lesson', hint: 'm1Hint', rule: 'm1Rule', ready: 'm1Ready' },
+  { map: 1, kicker: 'm2Kicker', title: 'm2Title', text: 'm2Text', lesson: 'm2Lesson', hint: 'm2Hint', rule: 'm2Rule', ready: 'm2Ready' },
+  { map: 2, kicker: 'm3Kicker', title: 'm3Title', text: 'm3Text', lesson: 'm3Lesson', hint: 'm3Hint', rule: 'm3Rule', ready: 'm3Ready' },
+  { map: 3, kicker: 'm4Kicker', title: 'm4Title', text: 'm4Text', lesson: 'm4Lesson', hint: 'm4Hint', rule: 'm4Rule', ready: 'm4Ready' },
+];
 
-  const COLORS = [
-    { id: 'rose', css: 'var(--rose)', hex: '#ef476f' },
-    { id: 'sun', css: 'var(--sun)', hex: '#ffd166' },
-    { id: 'mint', css: 'var(--mint)', hex: '#06d6a0' },
-    { id: 'sky', css: 'var(--sky)', hex: '#118ab2' },
-    { id: 'grape', css: 'var(--grape)', hex: '#9b5de5' },
-  ];
+const SAVE_KEY = 'kidslab.four-color-kingdom';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+let lang = localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh';
+let theme = localStorage.getItem('kidslab.theme') === 'dark' ? 'dark' : 'light';
+const t = (key, ...args) => {
+  const extra = EXTRA[lang][key];
+  if (extra !== undefined) return extra;
+  const v = I18N[lang][key];
+  return typeof v === 'function' ? v(...args) : (v ?? key);
+};
 
-  const I18N = {
-    zh: {
-      doc: '四色王国 · KidsLab',
-      back: '返回平台',
-      title: '四色王国',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      themeLabel: '切换主题',
-      painted: '已上色',
-      buckets: '颜料桶',
-      treasury: '国库',
-      paletteGuide: '点领地，再点颜料桶。预算内越少越好。',
-      hint: '轻提示',
-      clear: '清空重画',
-      check: '呈上地图',
-      next: '下一张地图',
-      finalKicker: '四张王国地图全部上色',
-      finalTitle: '你摸到了四色定理的手感！',
-      finalText: '相邻不同色、预算能压到 3 或 4，再刁钻的平面地图也不会逼你拿出第五桶颜料。',
-      playAgain: '再巡一遍王国',
-      missionsLabel: '王国地图任务',
-      mapLabel: '王国地图',
-      paletteLabel: '颜料桶',
-      lockedMission: '先完成前一张地图',
-      coins: (n) => `🪙 ${n}`,
-      colorNames: {
-        rose: '玫瑰红',
-        sun: '阳光黄',
-        mint: '薄荷绿',
-        sky: '天空蓝',
-        grape: '葡萄紫',
-      },
-      colorHint: {
-        rose: '第 1 桶',
-        sun: '第 2 桶',
-        mint: '第 3 桶',
-        sky: '第 4 桶',
-        grape: '超额桶',
-      },
-      regionNames: {
-        crown: '王城',
-        north: '北境',
-        east: '东湾',
-        south: '南原',
-        west: '西岭',
-        lake: '镜湖',
-        harbor: '港湾',
-        orchard: '果园',
-        mine: '矿脉',
-        marsh: '湿地',
-        peak: '雪峰',
-        fort: '边堡',
-        delta: '河口',
-        grove: '密林',
-        lord: '领主城',
-        plain: '麦田',
-        coast: '海岸',
-        ridge: '山脊',
-        isle: '小岛',
-        core: '中枢',
-        a: '赤原',
-        b: '青丘',
-        c: '白沙',
-        d: '紫谷',
-        e: '金岸',
-        f: '翠湾',
-        g: '墨林',
-      },
-      m1Kicker: '迎宾图 · 先会分邻居',
-      m1Title: '相邻领地，不能同色',
-      m1Text: '点一块领地，再点颜料桶。共享边界的邻居必须换颜色。',
-      m1Lesson: '四个领地两两相邻时，正好需要四种颜色。',
-      m1Hint: '中间王城先上色；东、西、南三块外环彼此也相邻，必须再各用一色。',
-      m1Rule: '共享边界的领地不能同色；只碰角点的可以同色。',
-      m1Ready: '点领地，再点颜料。',
-      m2Kicker: '紧预算 · 三桶够不够？',
-      m2Title: '国库只批了三桶颜料',
-      m2Text: '这张图看起来花，其实三色就能涂满。超预算交不了卷。',
-      m2Lesson: '不是每张图都要四色——有的图三色就够。',
-      m2Hint: '先涂中心镜湖，外圈四个领地隔一个涂同色——像棋盘，第三色留给和两边都挨着的冲突处。',
-      m2Rule: '预算 3 桶：用到第 4 色就超支，呈卷会被退回。',
-      m2Ready: '三桶够不够？',
-      m3Kicker: '刁民领主 · 指定天空蓝',
-      m3Title: '领主城必须是天空蓝',
-      m3Text: '有一块领地被点名了。从固定色开始，把邻居全部排开。',
-      m3Lesson: '固定一色等于加约束：先锁定它，再给邻居让路。',
-      m3Hint: '领主城已是天空蓝。先把它的邻居涂成另外三种，再填远处。',
-      m3Rule: '领主城已锁定天空蓝，不能改色，邻居也不能再用蓝。',
-      m3Ready: '从领主城的邻居开始。',
-      m4Kicker: '终极图 · 四色永远够',
-      m4Title: '这张图逼你掏第五桶吗？',
-      m4Text: '看起来很挤。先别开超额桶——重排之后，四色一定够。',
-      m4Lesson: '平面地图最多四色就够：这是四色定理的手感。',
-      m4Hint: '超额的葡萄紫先别碰。把地图分成「棋盘块」，冲突处再插入第 3、第 4 色。',
-      m4Rule: '预算 4 桶。第五桶（葡萄紫）是诱饵——真正的解用不到它。',
-      m4Ready: '四色够不够？',
-      paintedRegion: (name, color) => `${name} 刷成了${color}。`,
-      erasedRegion: (name) => `${name} 的颜色擦掉了。`,
-      fixedBlock: '领主城被法令锁住了，不能改色。',
-      budgetBlock: (n) => `预算只有 ${n} 桶。先改用已开的颜色，或重排邻居。`,
-      overBudgetLive: (n) => `已开 ${n} 桶，超过预算啦。改掉一种颜色再呈卷。`,
-      conflictLive: (a, b) => `${a} 和 ${b} 贴着边却同色，领主要吵翻了。`,
-      incomplete: '还有空白领地。先把地图涂满。',
-      conflictSubmit: '还有相邻同色。红圈标出的领地需要换色。',
-      overBudgetSubmit: (n, b) => `用了 ${n} 桶，超过预算 ${b}。省一点再呈卷。`,
-      fixedFail: '领主城必须保持天空蓝。',
-      success: (used, budget, coins) => `过关！用了 ${used}/${budget} 桶，国库剩 🪙 ${coins}。`,
-      cleared: '颜料全部收回，地图又变空白了。',
-      deskTitlePaint: '选色 · 上色 · 交卷',
-      deskTitleDone: '本图已盖章通过',
-      conflictPair: (a, b) => `${a} ↔ ${b}`,
-    },
-    en: {
-      doc: 'Four-Color Kingdom · KidsLab',
-      back: 'Back to platform',
-      title: 'Four-Color Kingdom',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      themeLabel: 'Switch theme',
-      painted: 'Painted',
-      buckets: 'Buckets',
-      treasury: 'Treasury',
-      paletteGuide: 'Tap a region, then a paint bucket. Fewer colors save more coins.',
-      hint: 'Small hint',
-      clear: 'Clear map',
-      check: 'Present the map',
-      next: 'Next map',
-      finalKicker: 'ALL FOUR KINGDOM MAPS COLORED',
-      finalTitle: 'You Felt the Four-Color Theorem!',
-      finalText: 'Keep neighbors different, squeeze the budget to 3 or 4, and no planar map will force a fifth bucket.',
-      playAgain: 'Tour the kingdom again',
-      missionsLabel: 'Kingdom map missions',
-      mapLabel: 'Kingdom map',
-      paletteLabel: 'Paint buckets',
-      lockedMission: 'Finish the previous map first',
-      coins: (n) => `🪙 ${n}`,
-      colorNames: {
-        rose: 'Rose',
-        sun: 'Sunshine',
-        mint: 'Mint',
-        sky: 'Sky',
-        grape: 'Grape',
-      },
-      colorHint: {
-        rose: 'Bucket 1',
-        sun: 'Bucket 2',
-        mint: 'Bucket 3',
-        sky: 'Bucket 4',
-        grape: 'Extra bucket',
-      },
-      regionNames: {
-        crown: 'Crown City',
-        north: 'North',
-        east: 'East Bay',
-        south: 'South Plain',
-        west: 'West Ridge',
-        lake: 'Mirror Lake',
-        harbor: 'Harbor',
-        orchard: 'Orchard',
-        mine: 'Mines',
-        marsh: 'Marsh',
-        peak: 'Snow Peak',
-        fort: 'Border Fort',
-        delta: 'Delta',
-        grove: 'Grove',
-        lord: "Lord's Keep",
-        plain: 'Wheat Field',
-        coast: 'Coast',
-        ridge: 'Ridge',
-        isle: 'Isle',
-        core: 'Core',
-        a: 'Redland',
-        b: 'Green Hill',
-        c: 'White Sand',
-        d: 'Purple Vale',
-        e: 'Gold Shore',
-        f: 'Jade Bay',
-        g: 'Inkwood',
-      },
-      m1Kicker: 'WELCOME MAP · LEARN NEIGHBORS',
-      m1Title: 'Neighbors Cannot Share a Color',
-      m1Text: 'Tap a region, then a paint bucket. Regions that share a border need different colors.',
-      m1Lesson: 'When four regions all touch each other, you need exactly four colors.',
-      m1Hint: 'Color Crown City first. East, West, and South all touch each other too, so each needs its own color.',
-      m1Rule: 'Shared borders need different colors. Touching only at a corner is fine.',
-      m1Ready: 'Tap land, then paint.',
-      m2Kicker: 'TIGHT BUDGET · ONLY THREE?',
-      m2Title: 'The Treasury Approved Three Buckets',
-      m2Text: 'This map looks busy, but three colors are enough. Over budget maps get rejected.',
-      m2Lesson: 'Not every map needs four colors — some are happy with three.',
-      m2Hint: 'Paint Mirror Lake first, then alternate the four outer lands like a checkerboard. Use the third color only where both neighbors block you.',
-      m2Rule: 'Budget: 3 buckets. A fourth color overspends and fails the review.',
-      m2Ready: 'Can three colors do it?',
-      m3Kicker: 'STUBBORN LORD · SKY BLUE ONLY',
-      m3Title: "The Lord's Keep Must Stay Sky Blue",
-      m3Text: 'One region is locked. Start from that fixed color and push neighbors apart.',
-      m3Lesson: 'A fixed color is a constraint: lock it first, then free the neighbors.',
-      m3Hint: "The keep is sky blue. Color its neighbors with the other three, then fill the far lands.",
-      m3Rule: "The keep is locked sky blue. Neighbors cannot reuse blue.",
-      m3Ready: 'Start with the keep’s neighbors.',
-      m4Kicker: 'FINAL MAP · FOUR ALWAYS WORK',
-      m4Title: 'Will This Map Force a Fifth Bucket?',
-      m4Text: 'It looks cramped. Skip the extra bucket — with a better plan, four colors always work.',
-      m4Lesson: 'Every planar map needs at most four colors. That is the four-color theorem feel.',
-      m4Hint: 'Leave grape alone. Block the map into groups, then insert a 3rd and 4th color only at conflicts.',
-      m4Rule: 'Budget: 4 buckets. The fifth grape bucket is bait — real solutions never need it.',
-      m4Ready: 'Are four colors enough?',
-      paintedRegion: (name, color) => `${name} is now ${color}.`,
-      erasedRegion: (name) => `${name} is blank again.`,
-      fixedBlock: "The lord's decree locks this keep. Color cannot change.",
-      budgetBlock: (n) => `Budget is only ${n} buckets. Reuse an opened color or recolor neighbors.`,
-      overBudgetLive: (n) => `${n} buckets are open — over budget. Recolor before presenting.`,
-      conflictLive: (a, b) => `${a} and ${b} share a border in the same color. The lords will quarrel.`,
-      incomplete: 'Blank lands remain. Finish the whole map first.',
-      conflictSubmit: 'Neighbor conflicts remain. Recolor the lands marked in red.',
-      overBudgetSubmit: (n, b) => `Used ${n} buckets, over the budget of ${b}. Save paint and try again.`,
-      fixedFail: "The lord's keep must stay sky blue.",
-      success: (used, budget, coins) => `Passed! Used ${used}/${budget} buckets. Treasury keeps 🪙 ${coins}.`,
-      cleared: 'All paint returned. The map is blank again.',
-      deskTitlePaint: 'Pick · Paint · Present',
-      deskTitleDone: 'This map is sealed',
-      conflictPair: (a, b) => `${a} ↔ ${b}`,
-    },
-  };
+const els = {
+  canvas: $('#stage'), nogl: $('#nogl'), demoBtn: $('#demoBtn'), panelToggleBtn: $('#panelToggleBtn'), panelCloseBtn: $('#panelCloseBtn'),
+  soundBtn: $('#soundBtn'), themeBtn: $('#themeBtn'), langBtn: $('#langBtn'), sidePanel: $('#sidePanel'),
+  missionNumber: $('#missionNumber'), missionKicker: $('#missionKicker'), missionTitle: $('#missionTitle'), missionText: $('#missionText'),
+  missionNav: $('#missionNav'), status: $('#status'), regionList: $('#regionList'), palette: $('#palette'),
+  conflictStrip: $('#conflictStrip'), ruleCard: $('#ruleCard'), ruleText: $('#ruleText'), insightCard: $('#insightCard'), lessonText: $('#lessonText'),
+  clear: $('#clearBtn'), hint: $('#hintBtn'), check: $('#checkBtn'), next: $('#nextBtn'),
+  modal: $('#completeModal'), playAgain: $('#playAgainBtn'), camPresets: $('#camPresets'), course: $('#course'),
+  demoCard: $('#demoCard'), demoBadge: $('#demoBadge'), demoProgress: $('#demoProgress'),
+  demoCloseBtn: $('#demoCloseBtn'), demoTitle: $('#demoTitle'), demoWhat: $('#demoWhat'), demoHow: $('#demoHow'),
+  demoPrevBtn: $('#demoPrevBtn'), demoNextBtn: $('#demoNextBtn'),
+  pickedCount: $('#pickedCount'), targetCount: $('#targetCount'), foldCount: $('#foldCount'),
+};
 
-  /* ---------- Maps ----------
-     adjacency is undirected; paths in viewBox 0..100
-  */
-  const MAPS = [
-    {
-      // K4: crown + three outer wedges (east/west/south) that all pairwise share a border
-      id: 'welcome',
-      budget: 4,
-      showExtra: false,
-      startCoins: 4,
-      fixed: {},
-      regions: [
-        {
-          id: 'crown',
-          d: 'M50 44 L60 54 L50 62 L40 54 Z',
-          label: [50, 53],
-          neighbors: ['east', 'west', 'south'],
-        },
-        {
-          // top-right wedge: outer N→SE plus crown top/right edges
-          id: 'east',
-          d: 'M50 8 L90 88 L60 54 L50 44 Z',
-          label: [68, 42],
-          neighbors: ['crown', 'west', 'south'],
-        },
-        {
-          // top-left wedge: outer N→SW plus crown top/left edges
-          id: 'west',
-          d: 'M50 8 L50 44 L40 54 L10 88 Z',
-          label: [32, 42],
-          neighbors: ['crown', 'east', 'south'],
-        },
-        {
-          // bottom wedge: outer SE→SW plus crown right/bottom/left edges
-          id: 'south',
-          d: 'M90 88 L10 88 L40 54 L50 62 L60 54 Z',
-          label: [50, 80],
-          neighbors: ['crown', 'east', 'west'],
-        },
-      ],
-    },
-    {
-      // Wheel with 4 outer lands (even cycle) + center => χ = 3
-      id: 'budget3',
-      budget: 3,
-      showExtra: false,
-      startCoins: 3,
-      fixed: {},
-      regions: [
-        {
-          id: 'lake',
-          d: 'M40 40 H60 V60 H40 Z',
-          label: [50, 50],
-          neighbors: ['harbor', 'orchard', 'mine', 'peak'],
-        },
-        {
-          id: 'harbor',
-          d: 'M18 10 H82 L60 40 H40 Z',
-          label: [50, 24],
-          neighbors: ['lake', 'orchard', 'peak'],
-        },
-        {
-          id: 'orchard',
-          d: 'M82 10 L92 50 L60 60 V40 Z',
-          label: [76, 38],
-          neighbors: ['lake', 'harbor', 'mine'],
-        },
-        {
-          id: 'mine',
-          d: 'M92 50 L82 90 H18 L40 60 H60 Z',
-          label: [50, 76],
-          neighbors: ['lake', 'orchard', 'peak'],
-        },
-        {
-          id: 'peak',
-          d: 'M18 10 L40 40 V60 L18 90 L8 50 Z',
-          label: [22, 50],
-          neighbors: ['lake', 'harbor', 'mine'],
-        },
-      ],
-    },
-    {
-      // Lord keep fixed sky-blue at top-center; core touches every land
-      id: 'lord',
-      budget: 4,
-      showExtra: false,
-      startCoins: 4,
-      fixed: { lord: 'sky' },
-      regions: [
-        {
-          id: 'lord',
-          d: 'M36 12 H64 V36 H36 Z',
-          label: [50, 24],
-          neighbors: ['plain', 'coast', 'core'],
-          badge: '👑',
-        },
-        {
-          id: 'plain',
-          d: 'M10 12 H36 V36 L28 48 H10 Z',
-          label: [22, 28],
-          neighbors: ['lord', 'core', 'isle'],
-        },
-        {
-          id: 'coast',
-          d: 'M64 12 H90 V48 H72 L64 36 Z',
-          label: [78, 28],
-          neighbors: ['lord', 'core', 'ridge'],
-        },
-        {
-          id: 'isle',
-          d: 'M10 48 H28 L36 60 V88 H10 Z',
-          label: [22, 68],
-          neighbors: ['plain', 'core', 'ridge'],
-        },
-        {
-          id: 'ridge',
-          d: 'M72 48 H90 V88 H64 V60 L72 48 Z',
-          label: [78, 68],
-          neighbors: ['coast', 'core', 'isle'],
-        },
-        {
-          // Plus-shaped heartland touching lord + four outer lands
-          id: 'core',
-          d: 'M36 36 H64 V48 H72 V60 H64 V88 H36 V60 H28 V48 H36 Z',
-          label: [50, 58],
-          neighbors: ['lord', 'plain', 'coast', 'isle', 'ridge'],
-        },
-      ],
-    },
-    {
-      // Busy 7-region planar map, χ = 4. Grape bucket is bait.
-      id: 'devil',
-      budget: 4,
-      showExtra: true,
-      startCoins: 4,
-      fixed: {},
-      regions: [
-        {
-          id: 'a',
-          d: 'M10 10 H42 L36 38 H14 Z',
-          label: [26, 22],
-          neighbors: ['b', 'd', 'g'],
-        },
-        {
-          id: 'b',
-          d: 'M42 10 H72 L66 32 L50 38 L36 38 Z',
-          label: [54, 22],
-          neighbors: ['a', 'c', 'd', 'e'],
-        },
-        {
-          id: 'c',
-          d: 'M72 10 H90 V42 L74 50 L66 32 Z',
-          label: [80, 28],
-          neighbors: ['b', 'e', 'f'],
-        },
-        {
-          id: 'd',
-          d: 'M14 38 H50 L46 60 H18 L14 50 Z',
-          label: [32, 48],
-          neighbors: ['a', 'b', 'e', 'g'],
-        },
-        {
-          id: 'e',
-          d: 'M50 38 L66 32 L74 50 L60 70 L46 60 Z',
-          label: [60, 50],
-          neighbors: ['b', 'c', 'd', 'f', 'g'],
-        },
-        {
-          id: 'f',
-          d: 'M74 50 L90 42 V88 H60 L60 70 Z',
-          label: [78, 66],
-          neighbors: ['c', 'e', 'g'],
-        },
-        {
-          id: 'g',
-          d: 'M10 50 L18 50 L18 60 L46 60 L60 70 L60 88 H10 Z',
-          label: [30, 74],
-          neighbors: ['a', 'd', 'e', 'f'],
-        },
-      ],
-    },
-  ];
+let missionIndex = 0;
+let unlocked = 0;
+let completed = new Set();
+let colors = {};
+let selectedRegion = null;
+let selectedColor = 'rose';
+let statusMessage = { key: 'm1Ready', tone: '', args: [] };
+let flashConflicts = new Set();
+let showRule = false;
+let showLesson = false;
+let webglReady = false;
+let softwareGL = false;
+const demo = { active: false, step: 0, saved: null };
 
-  const MISSIONS = [
-    {
-      code: '01',
-      kicker: 'm1Kicker',
-      title: 'm1Title',
-      text: 'm1Text',
-      lesson: 'm1Lesson',
-      hint: 'm1Hint',
-      rule: 'm1Rule',
-      ready: 'm1Ready',
-      map: 0,
-    },
-    {
-      code: '02',
-      kicker: 'm2Kicker',
-      title: 'm2Title',
-      text: 'm2Text',
-      lesson: 'm2Lesson',
-      hint: 'm2Hint',
-      rule: 'm2Rule',
-      ready: 'm2Ready',
-      map: 1,
-    },
-    {
-      code: '03',
-      kicker: 'm3Kicker',
-      title: 'm3Title',
-      text: 'm3Text',
-      lesson: 'm3Lesson',
-      hint: 'm3Hint',
-      rule: 'm3Rule',
-      ready: 'm3Ready',
-      map: 2,
-    },
-    {
-      code: '04',
-      kicker: 'm4Kicker',
-      title: 'm4Title',
-      text: 'm4Text',
-      lesson: 'm4Lesson',
-      hint: 'm4Hint',
-      rule: 'm4Rule',
-      ready: 'm4Ready',
-      map: 3,
-    },
-  ];
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  unlocked = Math.min(3, Math.max(0, Number(saved.unlocked) || 0));
+  completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter((v) => Number.isInteger(v) && v >= 0 && v <= 3) : []);
+} catch { unlocked = 0; completed = new Set(); }
+if (completed.has(3)) missionIndex = 3;
 
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    course: $('#course'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    paintedCount: $('#paintedCount'),
-    regionCount: $('#regionCount'),
-    usedColors: $('#usedColors'),
-    budgetCount: $('#budgetCount'),
-    coinText: $('#coinText'),
-    kingdomMap: $('#kingdomMap'),
-    conflictStrip: $('#conflictStrip'),
-    deskKicker: $('#deskKicker'),
-    deskTitle: $('#deskTitle'),
-    palette: $('#palette'),
-    ruleCard: $('#ruleCard'),
-    insightCard: $('#insightCard'),
-    ruleText: $('#ruleText'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    hint: $('#hintBtn'),
-    clear: $('#clearBtn'),
-    check: $('#checkBtn'),
-    next: $('#nextBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
+const sound = {
+  muted: false, context: null,
+  load() { try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); } catch { this.muted = false; } },
+  ensure() {
+    if (this.muted) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { this.context ||= new AC(); if (this.context.state === 'suspended') this.context.resume().catch(() => {}); return this.context; } catch { return null; }
+  },
+  setMuted(v) { this.muted = v; try { localStorage.setItem(SOUND_KEY, v ? '1' : '0'); } catch {} },
+  tone(f, d, vol, type = 'triangle', delay = 0) {
+    const c = this.ensure(); if (!c) return;
+    const start = c.currentTime + delay;
+    const o = c.createOscillator(); const g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), start + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + d);
+    o.connect(g).connect(c.destination); o.start(start); o.stop(start + d + 0.02);
+  },
+  pick() { this.tone(420, 0.08, 0.02); },
+  paint() { this.tone(520, 0.1, 0.025, 'sine'); },
+  error() { this.tone(170, 0.16, 0.03, 'sawtooth'); },
+  correct() { [440, 554, 659].forEach((f, i) => this.tone(f, 0.2, 0.03, 'sine', i * 0.07)); },
+  finale() { [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.28, 0.03, 'sine', i * 0.08)); },
+};
+sound.load();
 
-  let t = (key) => key;
-  let language = 'zh';
-  let missionIndex = 0;
-  let unlocked = 0;
-  let completed = new Set();
-  let colors = {}; // regionId -> colorId
-  let selectedRegion = null;
-  let selectedColor = 'rose';
-  let statusMessage = { key: 'm1Ready', tone: '', args: [] };
-  let flashConflicts = new Set();
-  let showRule = false;
-  let showLesson = false;
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] })); } catch {} }
+function currentMission() { return MISSIONS[missionIndex]; }
+function currentMap() { return MAPS[currentMission().map]; }
+function regionName(id) { return I18N[lang].regionNames?.[id] || id; }
+function colorName(id) { return I18N[lang].colorNames?.[id] || id; }
+function setStatus(key, tone = '', ...args) { statusMessage = { key, tone, args }; }
+function availableColors() { return COLORS.filter((c) => currentMap().showExtra || c.id !== 'grape'); }
 
+function applyFixedColors() { colors = { ...currentMap().fixed }; }
+function resetMissionState(keepStatus = false) {
+  applyFixedColors();
+  selectedRegion = null;
+  selectedColor = availableColors()[0]?.id || 'rose';
+  flashConflicts = new Set();
+  showRule = false;
+  showLesson = false;
+  if (!keepStatus) setStatus(currentMission().ready);
+}
+
+const canvas = els.canvas;
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { els.nogl.hidden = false; }
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+const controls = renderer ? new OrbitControls(camera, canvas) : null;
+if (controls) {
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 6;
+  controls.maxDistance = 26;
+  controls.enablePan = false;
+}
+function detectSoftware() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(3, Math.max(0, Number(saved.unlocked) || 0));
-    completed = new Set(Array.isArray(saved.completed)
-      ? saved.completed.filter((value) => Number.isInteger(value) && value >= 0 && value <= 3)
-      : []);
-  } catch {
-    unlocked = 0;
-    completed = new Set();
-  }
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(raw || ''));
+  } catch { return false; }
+}
+function std(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
 
-  let restoreCompletion = completed.has(3);
-  if (restoreCompletion) {
-    missionIndex = 3;
-  }
+const mapRoot = new THREE.Group();
+scene.add(mapRoot);
+let regionMeshes = [];
+const buckets = [];
 
-  class SoundEngine {
-    constructor() {
-      try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); }
-      catch { this.muted = false; }
-      this.context = null;
-      this.sources = new Set();
-    }
+function buildWorld() {
+  scene.background = new THREE.Color(theme === 'dark' ? 0x142033 : 0xd7ecf2);
+  scene.add(new THREE.HemisphereLight(0xfff8ee, 0x6d8a72, 1.05));
+  const key = new THREE.DirectionalLight(0xfff4dc, 1.15);
+  key.position.set(5, 10, 6);
+  scene.add(key);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(16, 48), std(theme === 'dark' ? 0x1d3340 : 0x8fbf7a));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.35;
+  scene.add(ground);
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 7.1, 0.55, 48), std(0xc2a06a));
+  island.position.y = -0.12;
+  scene.add(island);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(15, 48), std(0x4aa3c7, { transparent: true, opacity: 0.55 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -0.28;
+  scene.add(water);
 
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
-    }
-
-    tone(frequency, duration, volume, type = 'sine', delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      this.sources.add(oscillator);
-      oscillator.addEventListener('ended', () => this.sources.delete(oscillator), { once: true });
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
-
-    pick() {
-      this.tone(420, 0.07, 0.016, 'triangle');
-    }
-
-    paint() {
-      this.tone(520, 0.09, 0.02, 'sine');
-      this.tone(680, 0.1, 0.014, 'triangle', 0.04);
-    }
-
-    correct() {
-      [392, 523, 659].forEach((frequency, index) =>
-        this.tone(frequency, 0.18, 0.022, 'triangle', index * 0.05));
-    }
-
-    error() {
-      this.tone(160, 0.14, 0.026, 'sawtooth');
-      this.tone(110, 0.18, 0.02, 'sawtooth', 0.06);
-    }
-
-    finale() {
-      [330, 440, 554, 659, 880].forEach((frequency, index) =>
-        this.tone(frequency, 0.3, 0.024, 'triangle', index * 0.065));
-    }
-
-    setMuted(value) {
-      this.muted = value;
-      try { localStorage.setItem(SOUND_KEY, value ? '1' : '0'); } catch { /* ignore */ }
-      if (value && this.context) {
-        this.sources.forEach((source) => {
-          try { source.stop(); } catch { /* ignore */ }
-        });
-        this.sources.clear();
-      }
-    }
-  }
-
-  const sound = new SoundEngine();
-
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] }));
-    } catch { /* ignore */ }
-  }
-
-  function currentMission() {
-    return MISSIONS[missionIndex];
-  }
-
-  function currentMap() {
-    return MAPS[currentMission().map];
-  }
-
-  function regionName(id) {
-    return t('regionNames')[id] || id;
-  }
-
-  function colorName(id) {
-    return t('colorNames')[id] || id;
-  }
-
-  function setStatus(key, tone = '', ...args) {
-    statusMessage = { key, tone, args };
-    paintStatus();
-  }
-
-  function paintStatus() {
-    const { key, tone, args } = statusMessage;
-    el.status.textContent = t(key, ...args);
-    el.status.classList.toggle('is-good', tone === 'good');
-    el.status.classList.toggle('is-bad', tone === 'bad');
-  }
-
-  function usedColorSet() {
-    return new Set(Object.values(colors).filter(Boolean));
-  }
-
-  function coinsLeft() {
-    const map = currentMap();
-    return Math.max(0, map.startCoins - usedColorSet().size);
-  }
-
-  function conflicts() {
-    const map = currentMap();
-    const pairs = [];
-    const seen = new Set();
-    map.regions.forEach((region) => {
-      const color = colors[region.id];
-      if (!color) return;
-      region.neighbors.forEach((neighborId) => {
-        if (colors[neighborId] !== color) return;
-        const key = [region.id, neighborId].sort().join('|');
-        if (seen.has(key)) return;
-        seen.add(key);
-        pairs.push([region.id, neighborId]);
-      });
-    });
-    return pairs;
-  }
-
-  function applyFixedColors() {
-    const map = currentMap();
-    colors = { ...map.fixed };
-  }
-
-  function resetMissionState(keepStatus = false) {
-    applyFixedColors();
-    selectedRegion = null;
-    const available = availableColors();
-    selectedColor = available[0]?.id || 'rose';
-    flashConflicts = new Set();
-    showRule = false;
-    showLesson = false;
-    if (!keepStatus) {
-      setStatus(currentMission().ready);
-    }
-  }
-
-  function availableColors() {
-    const map = currentMap();
-    return COLORS.filter((color) => map.showExtra || color.id !== 'grape');
-  }
-
-  function selectRegion(regionId) {
-    if (completed.has(missionIndex)) return;
-    const map = currentMap();
-    if (map.fixed[regionId]) {
-      sound.error();
-      setStatus('fixedBlock', 'bad');
-      return;
-    }
-    selectedRegion = regionId;
-    sound.pick();
-    if (selectedColor) {
-      paintSelected();
-      return;
-    }
-    render();
-  }
-
-  function selectColor(colorId) {
-    if (completed.has(missionIndex)) return;
-    const allowed = availableColors().some((color) => color.id === colorId);
-    if (!allowed) return;
-    selectedColor = colorId;
-    sound.pick();
-    if (selectedRegion) {
-      paintSelected();
-      return;
-    }
-    render();
-  }
-
-  function paintSelected() {
-    if (!selectedRegion || !selectedColor || completed.has(missionIndex)) return;
-    const map = currentMap();
-    if (map.fixed[selectedRegion]) {
-      sound.error();
-      setStatus('fixedBlock', 'bad');
-      return;
-    }
-
-    const previous = colors[selectedRegion];
-    const nextColors = { ...colors, [selectedRegion]: selectedColor };
-    const nextUsed = new Set(Object.values(nextColors).filter(Boolean));
-
-    if (nextUsed.size > map.budget && !usedColorSet().has(selectedColor)) {
-      sound.error();
-      setStatus('budgetBlock', 'bad', map.budget);
-      render();
-      return;
-    }
-
-    colors = nextColors;
-    sound.paint();
-    window.cool?.track?.('paint-region', {
-      mission: missionIndex,
-      region: selectedRegion,
-      color: selectedColor,
-      used: nextUsed.size,
-    });
-
-    const conflictPairs = conflicts().filter((pair) => pair.includes(selectedRegion));
-    flashConflicts = new Set(conflictPairs.flat());
-    if (conflictPairs.length) {
-      const [a, b] = conflictPairs[0];
-      setStatus('conflictLive', 'bad', regionName(a), regionName(b));
-    } else if (nextUsed.size > map.budget) {
-      setStatus('overBudgetLive', 'bad', nextUsed.size);
-    } else if (previous === selectedColor) {
-      setStatus('paintedRegion', '', regionName(selectedRegion), colorName(selectedColor));
-    } else {
-      setStatus('paintedRegion', '', regionName(selectedRegion), colorName(selectedColor));
-    }
-    render();
-  }
-
-  function clearMap() {
-    if (completed.has(missionIndex)) return;
-    resetMissionState(true);
-    sound.pick();
-    setStatus('cleared');
-    window.cool?.track?.('clear-map', { mission: missionIndex });
-    render();
-  }
-
-  function validateMap() {
-    const map = currentMap();
-    const missing = map.regions.some((region) => !colors[region.id]);
-    if (missing) {
-      sound.error();
-      setStatus('incomplete', 'bad');
-      return false;
-    }
-
-    for (const [regionId, colorId] of Object.entries(map.fixed)) {
-      if (colors[regionId] !== colorId) {
-        sound.error();
-        setStatus('fixedFail', 'bad');
-        return false;
-      }
-    }
-
-    const used = usedColorSet().size;
-    if (used > map.budget) {
-      sound.error();
-      setStatus('overBudgetSubmit', 'bad', used, map.budget);
-      return false;
-    }
-
-    const pairs = conflicts();
-    if (pairs.length) {
-      flashConflicts = new Set(pairs.flat());
-      sound.error();
-      showRule = true;
-      setStatus('conflictSubmit', 'bad');
-      render();
-      return false;
-    }
-
-    return true;
-  }
-
-  function completeMission() {
-    completed.add(missionIndex);
-    unlocked = Math.max(unlocked, Math.min(3, missionIndex + 1));
-    save();
-    const map = currentMap();
-    const used = usedColorSet().size;
-    const coins = Math.max(0, map.startCoins - used);
-    showLesson = true;
-    setStatus('success', 'good', used, map.budget, coins);
-    selectedRegion = null;
-    flashConflicts = new Set();
-
-    if (missionIndex === 3) {
-      sound.finale();
-      window.cool?.complete?.();
-      window.cool?.track?.('complete-four-color-kingdom', { used });
-      setTimeout(showCompletion, 280);
-    } else {
-      sound.correct();
-      window.cool?.stage?.(`four-color-${missionIndex + 1}`);
-      window.cool?.track?.('complete-map', { mission: missionIndex, used });
-    }
-    render();
-  }
-
-  function checkMap() {
-    if (completed.has(missionIndex)) return;
-    if (!validateMap()) return;
-    completeMission();
-  }
-
-  function showCompletion() {
-    el.course.inert = true;
-    el.modal.hidden = false;
-    el.playAgain.focus();
-  }
-
-  function switchMission(index) {
-    if (index > unlocked && !completed.has(index)) return;
-    missionIndex = index;
-    resetMissionState();
-    window.cool?.stage?.(`four-color-${missionIndex + 1}`);
-    render();
-  }
-
-  function fillMap() {
-    const map = currentMap();
-    const svg = el.kingdomMap;
-    svg.setAttribute('aria-label', t('mapLabel'));
-    svg.innerHTML = '';
-
-    const sea = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    sea.setAttribute('x', '0');
-    sea.setAttribute('y', '0');
-    sea.setAttribute('width', '100');
-    sea.setAttribute('height', '100');
-    sea.setAttribute('fill', 'transparent');
-    svg.appendChild(sea);
-
-    map.regions.forEach((region) => {
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', region.d);
-      path.setAttribute('data-region', region.id);
-      path.classList.add('region');
-      if (selectedRegion === region.id) path.classList.add('is-selected');
-      if (flashConflicts.has(region.id)) path.classList.add('is-conflict');
-      if (map.fixed[region.id]) path.classList.add('is-fixed');
-
-      const colorId = colors[region.id];
-      if (colorId) {
-        const color = COLORS.find((item) => item.id === colorId);
-        path.setAttribute('fill', color?.hex || 'var(--map-land)');
-      } else {
-        path.setAttribute('fill', 'var(--map-land)');
-      }
-
-      path.setAttribute('tabindex', completed.has(missionIndex) ? '-1' : '0');
-      path.setAttribute('role', 'button');
-      path.setAttribute('aria-label', regionName(region.id));
-      path.addEventListener('click', () => selectRegion(region.id));
-      path.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          selectRegion(region.id);
-        }
-      });
-      svg.appendChild(path);
-
-      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      label.setAttribute('x', String(region.label[0]));
-      label.setAttribute('y', String(region.label[1]));
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('dominant-baseline', 'middle');
-      label.classList.add('region-label');
-      label.textContent = regionName(region.id);
-      svg.appendChild(label);
-
-      if (region.badge) {
-        const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        badge.setAttribute('x', String(region.label[0]));
-        badge.setAttribute('y', String(region.label[1] - 6));
-        badge.setAttribute('text-anchor', 'middle');
-        badge.classList.add('castle');
-        badge.textContent = region.badge;
-        svg.appendChild(badge);
-      }
-    });
-  }
-
-  function fillPalette() {
-    const map = currentMap();
-    const used = usedColorSet();
-    el.palette.setAttribute('aria-label', t('paletteLabel'));
-    el.palette.innerHTML = '';
-
-    availableColors().forEach((color) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'swatch';
-      button.dataset.color = color.id;
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', selectedColor === color.id ? 'true' : 'false');
-      if (used.has(color.id)) button.classList.add('is-used');
-      if (color.id === 'grape') button.classList.add('is-bait');
-
-      const lockedNew = !used.has(color.id) && used.size >= map.budget && selectedColor !== color.id;
-      // still allow selecting already-used or currently selected; block opening brand-new beyond budget via paintSelected
-      button.innerHTML = `
-        <span class="swatch__blob" style="background:${color.hex}"></span>
-        <span class="swatch__meta">
-          <span>${t('colorNames')[color.id]}</span>
-          <small>${t('colorHint')[color.id]}</small>
-        </span>
-      `;
-      button.addEventListener('click', () => selectColor(color.id));
-      if (completed.has(missionIndex)) button.disabled = true;
-      if (lockedNew && color.id === 'grape') {
-        // grape remains clickable so kids can hear the budget block feedback
-      }
-      el.palette.appendChild(button);
-    });
-  }
-
-  function fillNav() {
-    el.missionNav.setAttribute('aria-label', t('missionsLabel'));
-    el.missionNav.innerHTML = '';
-    MISSIONS.forEach((mission, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = mission.code;
-      button.setAttribute('aria-current', index === missionIndex ? 'true' : 'false');
-      const isLocked = index > unlocked && !completed.has(index);
-      button.disabled = isLocked;
-      button.title = isLocked ? t('lockedMission') : t(mission.title);
-      button.addEventListener('click', () => switchMission(index));
-      el.missionNav.appendChild(button);
-    });
-  }
-
-  function fillConflicts() {
-    const pairs = conflicts();
-    if (!pairs.length) {
-      el.conflictStrip.hidden = true;
-      el.conflictStrip.innerHTML = '';
-      return;
-    }
-    el.conflictStrip.hidden = false;
-    el.conflictStrip.innerHTML = pairs.map(([a, b]) =>
-      `<span class="conflict-chip">${t('conflictPair', regionName(a), regionName(b))}</span>`).join('');
-  }
-
-  function renderControls() {
-    const muted = sound.muted;
-    el.sound.textContent = muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-pressed', muted ? 'true' : 'false');
-    el.sound.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-    el.theme.textContent = document.documentElement.getAttribute('data-theme') === 'light' ? '🌙' : '☀️';
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-    el.lang.textContent = language === 'zh' ? 'EN' : '中';
-  }
-
-  function render() {
-    const mission = currentMission();
-    const map = currentMap();
-    const used = usedColorSet().size;
-    const painted = map.regions.filter((region) => colors[region.id]).length;
-    const done = completed.has(missionIndex);
-
-    el.missionNumber.textContent = mission.code;
-    el.missionKicker.textContent = t(mission.kicker);
-    el.missionTitle.textContent = t(mission.title);
-    el.missionText.textContent = t(mission.text);
-    el.ruleText.textContent = t(mission.rule);
-    el.lessonText.textContent = t(mission.lesson);
-    if (el.ruleCard) el.ruleCard.hidden = !showRule;
-    if (el.insightCard) el.insightCard.hidden = !showLesson;
-    el.lessonIcon.textContent = String(map.budget);
-    el.deskTitle.textContent = done ? t('deskTitleDone') : t('deskTitlePaint');
-
-    el.paintedCount.textContent = String(painted);
-    el.regionCount.textContent = String(map.regions.length);
-    el.usedColors.textContent = String(used);
-    el.budgetCount.textContent = String(map.budget);
-    el.coinText.textContent = t('coins', coinsLeft());
-
-    el.check.hidden = done;
-    el.next.hidden = !done || missionIndex >= 3;
-    el.clear.disabled = done;
-    el.hint.disabled = false;
-    el.check.disabled = done;
-
-    fillNav();
-    fillMap();
-    fillPalette();
-    fillConflicts();
-    paintStatus();
-    renderControls();
-    document.title = t('doc');
-  }
-
-  el.hint.addEventListener('click', () => {
-    sound.pick();
-    showRule = true;
-    showLesson = true;
-    setStatus(currentMission().hint);
-    render();
+  COLORS.forEach((color, i) => {
+    const g = new THREE.Group();
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.55, 18), std(color.hex));
+    cup.position.y = 0.3;
+    const paint = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 18), std(color.hex, { roughness: 0.3 }));
+    paint.position.y = 0.58;
+    g.add(cup, paint);
+    g.userData.color = color.id;
+    g.position.set(-2.4 + i * 1.2, 0.2, 5.3);
+    g.userData.baseX = -2.4 + i * 1.2;
+    scene.add(g);
+    buckets.push(g);
   });
-  el.clear.addEventListener('click', clearMap);
-  el.check.addEventListener('click', checkMap);
-  el.next.addEventListener('click', () => switchMission(Math.min(3, missionIndex + 1)));
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    renderControls();
-    if (!sound.muted) sound.pick();
-  });
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.playAgain.addEventListener('click', () => {
-    el.modal.hidden = true;
-    el.course.inert = false;
-    missionIndex = 0;
-    unlocked = 0;
-    completed.clear();
-    save();
-    resetMissionState();
-    window.cool?.stage?.('four-color-1');
-    render();
-    el.check.focus();
-  });
+  rebuildMap();
+}
 
+function rebuildMap() {
+  regionMeshes.forEach((m) => mapRoot.remove(m));
+  regionMeshes = [];
+  const map = currentMap();
+  map.regions.forEach((region) => {
+    const pts = parsePath(region.d);
+    const shape = new THREE.Shape();
+    pts.forEach(([x, y], i) => {
+      const px = (x - 50) / 9;
+      const py = (50 - y) / 9;
+      if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+    });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.38, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 1 });
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, std(0xf4efe4));
+    mesh.userData.region = region.id;
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: 0x5c4632 }));
+    mesh.add(edges);
+    mapRoot.add(mesh);
+    regionMeshes.push(mesh);
+  });
+  mapRoot.position.set(camera.aspect < 0.85 ? 0 : -1.1, 0.18, -0.4);
+  mapRoot.scale.setScalar(camera.aspect < 0.85 ? 0.52 : 0.82);
+}
+
+function syncMap() {
+  const pairs = conflictsOf(currentMap(), colors);
+  const bad = new Set(pairs.flat());
+  regionMeshes.forEach((mesh) => {
+    const id = mesh.userData.region;
+    const color = colors[id];
+    const hex = COLORS.find((c) => c.id === color)?.hex || '#f4efe4';
+    mesh.material.color.set(hex);
+    mesh.material.emissive = mesh.material.emissive || new THREE.Color(0x000000);
+    const conflict = bad.has(id) || flashConflicts.has(id);
+    mesh.material.emissive.set(conflict ? 0xff2200 : (selectedRegion === id ? 0x443311 : 0x000000));
+    mesh.material.emissiveIntensity = conflict ? 0.85 : 0.25;
+    const edge = mesh.children[0];
+    if (edge?.material) edge.material.color.set(conflict ? 0xfff1a8 : 0x5c4632);
+    mesh.position.y = selectedRegion === id ? 0.12 : 0;
+  });
+  buckets.forEach((g) => {
+    g.scale.setScalar(g.userData.color === selectedColor ? 1.18 : 1);
+    g.visible = availableColors().some((c) => c.id === g.userData.color);
+  });
+}
+
+function setCameraPreset(name) {
+  const portrait = camera.aspect < 0.85;
+  const presets = portrait ? {
+    hero: { pos: [0, 12.5, 11.2], look: [0, 0, 0.4] },
+    map: { pos: [0, 9.5, 7.5], look: [0, 0, -0.2] },
+    paint: { pos: [0, 7, 10], look: [0, 0, 3.5] },
+    top: { pos: [0, 16, 0.2], look: [0, 0, 0] },
+  } : {
+    hero: { pos: [-0.6, 9.2, 10.4], look: [-0.8, 0.1, 0.2] },
+    map: { pos: [-0.7, 7.4, 7.2], look: [-0.7, 0.2, -0.2] },
+    paint: { pos: [0, 5.5, 9.5], look: [0, 0.2, 4.2] },
+    top: { pos: [-0.4, 14, 0.2], look: [-0.4, 0, 0] },
+  };
+  const p = presets[name] || presets.hero;
+  camera.position.set(...p.pos);
+  if (controls) { controls.target.set(...p.look); controls.update(); }
+  else camera.lookAt(...p.look);
+  els.camPresets.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.cam === name));
+}
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  if (renderer) {
+    renderer.setPixelRatio(softwareGL ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+  if (regionMeshes.length) mapRoot.position.set(camera.aspect < 0.85 ? 0 : -1.1, 0.18, -0.4);
+  buckets.forEach((g, i) => {
+    const portrait = camera.aspect < 0.85;
+    g.position.x = portrait ? -1.5 + i * 1.0 : -2.4 + i * 1.2;
+    g.scale.setScalar(portrait ? 0.85 : 1);
+  });
+  mapRoot.scale.setScalar(camera.aspect < 0.85 ? 0.52 : 0.82);
+  setCameraPreset(els.camPresets.querySelector('.cam-btn.is-active')?.dataset.cam || 'hero');
+}
+
+function selectRegion(regionId) {
+  if (demo.active || completed.has(missionIndex)) return;
+  if (currentMap().fixed[regionId]) { sound.error(); setStatus('fixedBlock', 'bad'); render(); return; }
+  selectedRegion = regionId;
+  sound.pick();
+  if (selectedColor) paintSelected();
+  else render();
+}
+function selectColor(colorId) {
+  if (demo.active || completed.has(missionIndex)) return;
+  if (!availableColors().some((c) => c.id === colorId)) return;
+  selectedColor = colorId;
+  sound.pick();
+  if (selectedRegion) paintSelected();
+  else render();
+}
+function paintSelected() {
+  if (!selectedRegion || !selectedColor || completed.has(missionIndex)) return;
+  if (currentMap().fixed[selectedRegion]) { sound.error(); setStatus('fixedBlock', 'bad'); render(); return; }
+  const map = currentMap();
+  const previous = colors[selectedRegion];
+  const nextColors = { ...colors, [selectedRegion]: selectedColor };
+  const nextUsed = usedColors(nextColors);
+  if (nextUsed.size > map.budget && !usedColors(colors).has(selectedColor)) {
+    sound.error();
+    setStatus('budgetBlock', 'bad', map.budget);
+    render();
+    return;
+  }
+  colors = nextColors;
+  sound.paint();
+  const conflictPairs = conflictsOf(map, colors).filter((pair) => pair.includes(selectedRegion));
+  flashConflicts = new Set(conflictPairs.flat());
+  if (conflictPairs.length) {
+    const [a, b] = conflictPairs[0];
+    setStatus('conflictLive', 'bad', regionName(a), regionName(b));
+  } else setStatus('paintedRegion', '', regionName(selectedRegion), colorName(selectedColor));
+  void previous;
+  render();
+}
+function clearMap() {
+  if (completed.has(missionIndex) || demo.active) return;
+  resetMissionState(true);
+  setStatus('cleared');
+  render();
+}
+function validateMap() {
+  const map = currentMap();
+  if (map.regions.some((r) => !colors[r.id])) { sound.error(); setStatus('incomplete', 'bad'); render(); return false; }
+  for (const [id, color] of Object.entries(map.fixed)) {
+    if (colors[id] !== color) { sound.error(); setStatus('fixedFail', 'bad'); render(); return false; }
+  }
+  const used = usedColors(colors).size;
+  if (used > map.budget) { sound.error(); setStatus('overBudgetSubmit', 'bad', used, map.budget); render(); return false; }
+  const pairs = conflictsOf(map, colors);
+  if (pairs.length) { flashConflicts = new Set(pairs.flat()); sound.error(); showRule = true; setStatus('conflictSubmit', 'bad'); render(); return false; }
+  return true;
+}
+function completeMission() {
+  completed.add(missionIndex);
+  unlocked = Math.max(unlocked, Math.min(3, missionIndex + 1));
+  save();
+  const map = currentMap();
+  const used = usedColors(colors).size;
+  const coins = Math.max(0, map.startCoins - used);
+  showLesson = true;
+  setStatus('success', 'good', used, map.budget, coins);
+  selectedRegion = null;
+  flashConflicts = new Set();
+  if (missionIndex === 3) {
+    sound.finale();
+    window.cool?.complete?.();
+    setTimeout(() => { if (!demo.active) { els.modal.hidden = false; els.course.inert = true; els.playAgain.focus(); } }, 280);
+  } else {
+    sound.correct();
+    window.cool?.stage?.('four-color-' + (missionIndex + 1));
+  }
+  render();
+}
+function checkMap() {
+  if (completed.has(missionIndex) || demo.active) return;
+  if (!validateMap()) return;
+  completeMission();
+}
+function switchMission(index) {
+  if (demo.active) return;
+  if (index > unlocked && !completed.has(index)) return;
+  missionIndex = index;
   resetMissionState();
-  if (!restoreCompletion) {
-    window.cool?.stage?.('four-color-1');
-  }
+  rebuildMap();
+  window.cool?.stage?.('four-color-' + (index + 1));
+  render();
+}
 
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang }) {
-      t = translate;
-      language = lang;
-      // Re-bind function-style nested dictionaries after language switch
-      render();
-      if (restoreCompletion) {
-        restoreCompletion = false;
-        // restore a valid finished map coloring so the board looks complete
-        autoSolve(currentMap());
-        setStatus('success', 'good', usedColorSet().size, currentMap().budget, coinsLeft());
-        showCompletion();
-      }
-    },
+function renderNav() {
+  els.missionNav.replaceChildren();
+  MISSIONS.forEach((_, index) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'level-btn' + (index === missionIndex ? ' current' : '');
+    b.textContent = String(index + 1).padStart(2, '0');
+    b.disabled = index > unlocked && !completed.has(index);
+    b.addEventListener('click', () => switchMission(index));
+    els.missionNav.append(b);
   });
+}
+function renderRegions() {
+  els.regionList.replaceChildren();
+  currentMap().regions.forEach((region) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'region-btn';
+    b.dataset.region = region.id;
+    b.textContent = regionName(region.id);
+    b.addEventListener('click', () => selectRegion(region.id));
+    els.regionList.append(b);
+  });
+}
+function renderPalette() {
+  els.palette.replaceChildren();
+  availableColors().forEach((color) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'paint-btn' + (selectedColor === color.id ? ' is-active' : '');
+    b.dataset.color = color.id;
+    b.style.background = color.hex;
+    b.textContent = colorName(color.id);
+    b.setAttribute('aria-label', colorName(color.id));
+    b.addEventListener('click', () => selectColor(color.id));
+    els.palette.append(b);
+  });
+}
 
-  /** Greedy solve for restore / sanity; not exposed to player */
-  function autoSolve(map) {
-    const order = [...map.regions].sort((a, b) => b.neighbors.length - a.neighbors.length);
-    const palette = availableColors().map((color) => color.id).filter((id) => id !== 'grape' || map.showExtra);
-    const limited = palette.slice(0, map.budget);
-    colors = { ...map.fixed };
-    for (const region of order) {
-      if (colors[region.id]) continue;
-      const forbidden = new Set(region.neighbors.map((id) => colors[id]).filter(Boolean));
-      const choice = limited.find((id) => !forbidden.has(id));
-      colors[region.id] = choice || limited[0];
-    }
+function render() {
+  const mission = currentMission();
+  const map = currentMap();
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('doc');
+  document.querySelectorAll('[data-t]').forEach((node) => {
+    const value = t(node.dataset.t);
+    if (typeof value === 'string') node.textContent = value;
+  });
+  els.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
+  els.themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
+  els.soundBtn.textContent = sound.muted ? '🔇' : '🔊';
+  els.soundBtn.setAttribute('aria-pressed', String(sound.muted));
+  els.soundBtn.setAttribute('aria-label', sound.muted ? t('soundOn') : t('soundOff'));
+  els.missionNav.setAttribute('aria-label', t('missionsLabel'));
+  els.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
+  els.missionKicker.textContent = t(mission.kicker);
+  els.missionTitle.textContent = t(mission.title);
+  els.missionText.textContent = t(mission.text);
+  const args = statusMessage.args || [];
+  els.status.textContent = t(statusMessage.key, ...args);
+  els.status.className = 'status' + (statusMessage.tone === 'bad' ? ' bad' : statusMessage.tone === 'good' ? ' good' : '');
+  const painted = map.regions.filter((r) => colors[r.id]).length;
+  els.pickedCount.textContent = String(painted);
+  els.targetCount.textContent = String(map.regions.length);
+  els.foldCount.textContent = usedColors(colors).size + '/' + map.budget;
+  els.ruleText.textContent = t(mission.rule);
+  els.ruleCard.hidden = !showRule;
+  els.lessonText.textContent = t(mission.lesson);
+  els.insightCard.hidden = !showLesson;
+  els.next.hidden = !completed.has(missionIndex) || missionIndex === 3;
+  els.check.hidden = completed.has(missionIndex);
+  const pairs = conflictsOf(map, colors);
+  els.conflictStrip.hidden = pairs.length === 0;
+  els.conflictStrip.textContent = pairs.map(([a, b]) => regionName(a) + ' ↔ ' + regionName(b)).join('  ');
+  renderNav();
+  renderRegions();
+  renderPalette();
+  syncMap();
+}
+
+const demoText = {
+  zh: [
+    { title: '第 1 步：这是什么', what: '这是一座立体王国地图。每块凸起的领地都可以涂色，旁边是颜料桶。', how: '拖空白处转动王国。点「完整演示」可以随时重看。' },
+    { title: '第 2 步：相邻不能同色', what: '共享一段边界的领地是邻居。只在角上碰到的，不算相邻。', how: '先点一块领地，它会涂上当前颜料。' },
+    { title: '第 3 步：点地图涂色', what: '直接点 3D 地图上的领地，或点右侧领地名单，再用颜料桶换颜色。', how: '如果邻居颜色相同，两块领地会立刻发红，并提示相邻同色。' },
+    { title: '第 4 步：预算和锁定', what: '有的地图只许用三桶颜料。领主城堡可能已经涂好，不能改。', how: '超出预算的新颜色会被拦住。涂完后点「呈上地图」。' },
+    { title: '第 5 步：四色总够用', what: '平面地图无论多挤，四种颜色都够让相邻领地不同色。第五桶只是诱饵。', how: '退出演示后，从第一张地图开始涂。' },
+  ],
+  en: [
+    { title: 'Step 1: What is this', what: 'This is a raised kingdom map. Each territory can be painted, and paint buckets wait beside it.', how: 'Drag empty space to orbit. Tap Guided demo to watch again.' },
+    { title: 'Step 2: Neighbors differ', what: 'Regions that share a border are neighbors. Touching only at a corner does not count.', how: 'Tap a region to paint it with the current bucket.' },
+    { title: 'Step 3: Paint the map', what: 'Tap a territory on the 3D map, or use the list, then choose a bucket.', how: 'If neighbors share a color, both glow red immediately.' },
+    { title: 'Step 4: Budget and locks', what: 'Some maps allow only three buckets. The lord keep may already be painted and locked.', how: 'A new color beyond the budget is blocked. Then present the map.' },
+    { title: 'Step 5: Four colors suffice', what: 'Every planar map can be colored with four colors so neighbors differ. The fifth bucket is bait.', how: 'Leave the demo and start with the first map.' },
+  ],
+};
+function snapshot() {
+  return { missionIndex, unlocked, completed: [...completed], colors: { ...colors }, selectedRegion, selectedColor, statusMessage: { ...statusMessage, args: [...statusMessage.args] }, flashConflicts: [...flashConflicts], showRule, showLesson, modalHidden: els.modal.hidden };
+}
+function restore(saved) {
+  if (!saved) return;
+  missionIndex = saved.missionIndex; unlocked = saved.unlocked; completed = new Set(saved.completed);
+  colors = { ...saved.colors }; selectedRegion = saved.selectedRegion; selectedColor = saved.selectedColor;
+  statusMessage = saved.statusMessage; flashConflicts = new Set(saved.flashConflicts);
+  showRule = saved.showRule; showLesson = saved.showLesson; els.modal.hidden = saved.modalHidden;
+  rebuildMap(); render();
+}
+function applyDemoStep(i) {
+  demo.step = i;
+  missionIndex = i >= 4 ? 3 : 0;
+  resetMissionState();
+  if (i >= 2) { colors = { ...colors, crown: 'rose', east: 'rose' }; flashConflicts = new Set(['crown', 'east']); setStatus('conflictLive', 'bad', regionName('crown'), regionName('east')); }
+  if (i >= 3) { colors = { crown: 'rose', east: 'sun', west: 'mint', south: 'sky' }; flashConflicts = new Set(); setStatus('success', 'good', 4, 4, 0); }
+  if (i >= 4) { colors = { a: 'rose', b: 'sun', c: 'rose', d: 'mint', e: 'sky', f: 'mint', g: 'sun' }; }
+  rebuildMap();
+  const steps = demoText[lang];
+  const s = steps[demo.step];
+  els.demoBadge.textContent = (demo.step + 1) + ' / ' + steps.length;
+  els.demoTitle.textContent = s.title;
+  els.demoWhat.textContent = s.what;
+  els.demoHow.textContent = s.how;
+  els.demoProgress.querySelectorAll('.demo-seg').forEach((seg, idx) => {
+    seg.classList.toggle('is-done', idx < demo.step);
+    seg.classList.toggle('is-active', idx === demo.step);
+  });
+  els.demoPrevBtn.disabled = demo.step === 0;
+  els.demoNextBtn.innerHTML = demo.step === steps.length - 1 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+  render();
+}
+function startDemo() {
+  if (!demo.active) demo.saved = snapshot();
+  demo.active = true;
+  els.sidePanel.classList.remove('is-open');
+  els.panelToggleBtn.setAttribute('aria-expanded', 'false');
+  els.demoCard.hidden = false;
+  els.modal.hidden = true;
+  applyDemoStep(0);
+  setCameraPreset('hero');
+}
+function stopDemo() {
+  demo.active = false;
+  els.demoCard.hidden = true;
+  restore(demo.saved);
+  setCameraPreset('hero');
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || demo.active || !renderer) return;
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const bucketHits = raycaster.intersectObjects(buckets, true);
+  if (bucketHits[0]) {
+    let obj = bucketHits[0].object;
+    while (obj && !obj.userData.color) obj = obj.parent;
+    if (obj) selectColor(obj.userData.color);
+    return;
   }
-})();
+  const hits = raycaster.intersectObjects(regionMeshes, false);
+  if (hits[0]) selectRegion(hits[0].object.userData.region);
+});
+
+if (renderer) {
+  softwareGL = detectSoftware();
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  if (!softwareGL) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+  buildWorld();
+  webglReady = true;
+}
+resetMissionState();
+resize();
+window.addEventListener('resize', resize);
+els.clear.addEventListener('click', clearMap);
+els.hint.addEventListener('click', () => { if (!demo.active) { setStatus(currentMission().hint); render(); } });
+els.check.addEventListener('click', checkMap);
+els.next.addEventListener('click', () => switchMission(Math.min(3, missionIndex + 1)));
+els.soundBtn.addEventListener('click', () => { sound.setMuted(!sound.muted); render(); });
+els.langBtn.addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  try { localStorage.setItem('kidslab.lang', lang); } catch {}
+  window.cool?.preferences?.setLang?.(lang);
+  render();
+});
+els.themeBtn.addEventListener('click', () => {
+  theme = theme === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('kidslab.theme', theme); } catch {}
+  window.cool?.preferences?.setTheme?.(theme);
+  document.documentElement.dataset.theme = theme;
+  if (scene.background) scene.background.set(theme === 'dark' ? 0x142033 : 0xd7ecf2);
+  render();
+});
+els.playAgain.addEventListener('click', () => {
+  els.modal.hidden = true;
+  els.course.inert = false;
+  completed = new Set();
+  unlocked = 0;
+  missionIndex = 0;
+  save();
+  resetMissionState();
+  rebuildMap();
+  render();
+});
+els.demoBtn.addEventListener('click', () => { if (demo.active) stopDemo(); else startDemo(); });
+els.demoCloseBtn.addEventListener('click', stopDemo);
+els.demoPrevBtn.addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+els.demoNextBtn.addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+els.panelToggleBtn.addEventListener('click', () => {
+  const open = !els.sidePanel.classList.contains('is-open');
+  els.sidePanel.classList.toggle('is-open', open);
+  els.panelToggleBtn.setAttribute('aria-expanded', String(open));
+});
+els.panelCloseBtn.addEventListener('click', () => {
+  els.sidePanel.classList.remove('is-open');
+  els.panelToggleBtn.setAttribute('aria-expanded', 'false');
+});
+els.camPresets.addEventListener('click', (e) => { const b = e.target.closest('.cam-btn'); if (b) setCameraPreset(b.dataset.cam); });
+window.cool?.preferences?.subscribe?.((change) => {
+  if (change?.kind === 'lang') lang = change.value === 'en' ? 'en' : 'zh';
+  if (change?.kind === 'theme') { theme = change.value === 'dark' ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; }
+  render();
+});
+window.__FOUR_COLOR__ = { getState: () => ({ missionIndex, colors, demo: demo.active }), webgl: () => webglReady };
+function frame() {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  controls?.update();
+  renderer.render(scene, camera);
+}
+render();
+requestAnimationFrame(frame);
+if (completed.has(3)) {
+  els.modal.hidden = false;
+  els.course.inert = true;
+}

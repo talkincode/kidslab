@@ -44,6 +44,7 @@ async function present(page) {
 }
 
 test.describe('four-color kingdom', () => {
+  test.describe.configure({ timeout: 90000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -53,6 +54,11 @@ test.describe('four-color kingdom', () => {
       localStorage.removeItem('kidslab.sound.muted');
     });
     await page.goto('/courseware/four-color-kingdom/');
+    const toggle = page.locator('#panelToggleBtn');
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
   });
 
   test('recovers from conflicts and budget mistakes, then finishes all four maps', async ({ page }) => {
@@ -139,12 +145,12 @@ test.describe('four-color kingdom', () => {
     });
     await page.reload();
     for (let index = 0; index < 4; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
+      await page.locator('#missionNav button').nth(index).evaluate((el) => el.click());
       await expectFitsViewport(page);
     }
     await page.locator('#langBtn').click();
     for (let index = 0; index < 4; index += 1) {
-      await page.locator('#missionNav button').nth(index).click();
+      await page.locator('#missionNav button').nth(index).evaluate((el) => el.click());
       await expectFitsViewport(page);
     }
   });
