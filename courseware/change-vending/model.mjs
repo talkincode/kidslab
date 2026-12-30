@@ -1,0 +1,1 @@
+export const DENOMS=[100,50,10];export function changeDue(r,e){return r-e}export function trayTotal(r){return DENOMS.reduce((e,u)=>e+(r[u]||0)*u,0)}export function judgeChange(r,e){return r===e?"exact":r<e?"short":"over"}export function exchangeYuan(r){return!r||r[100]<=0?null:{100:r[100]-1,50:r[50],10:r[10]+10}}

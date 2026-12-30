@@ -30,6 +30,10 @@ test.describe('change vending money and subtraction', () => {
       localStorage.removeItem('kidslab.progress.change-vending');
     });
     await page.goto('/courseware/change-vending/');
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const toggle = page.locator('#panelToggleBtn');
+      if (await toggle.isVisible()) await toggle.click();
+    }
   });
 
   test('recovers from wrong change, exchanges money, and serves all customers', async ({ page }) => {
