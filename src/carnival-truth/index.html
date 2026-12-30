@@ -6,110 +6,92 @@
   <title>游园会真相 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="fairground-lights" aria-hidden="true"></div>
-
-  <header class="topbar" id="topbar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🎠</span> <span data-t="title">游园会真相</span></h1>
-    <div class="topbar__actions">
+  <canvas id="fairScene" class="stage" aria-label="游园会真相的三维游园会"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。<br />WebGL is unavailable. Use the side panel.</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🎠</span> <span data-t="title">游园会真相</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="casebook" id="course">
-    <section class="case-header">
-      <div class="case-number">
-        <small data-t="case">调查</small>
-        <strong id="caseNumber">01</strong>
-        <span>/03</span>
-      </div>
-      <div class="case-copy">
-        <p id="caseKicker">旋转木马旁 · 幸运转盘</p>
-        <h2 id="caseTitle">“一半的人都能中大奖！”是真的吗？</h2>
-        <p id="casePrompt" hidden>先数大奖区，再启动千次试验仪，用证据判断摊主有没有夸大。</p>
-      </div>
-      <nav class="case-nav" id="caseNav" aria-label="调查进度"></nav>
-    </section>
-
-    <section class="lab">
-      <section class="evidence-stage" id="evidenceStage" data-result="idle" aria-labelledby="stageLabel">
-        <div class="stage-head">
-          <p id="stageLabel" data-t="evidence">概率证据台</p>
-          <span class="live-light"><i></i><span id="machineState">等待试验</span></span>
+  <section class="hud-strip">
+    <div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">先数清大奖区和总格数，再启动 1000 次试验。</p></div>
+  </section>
+  <main class="course" id="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card action-card" id="caseDesk" data-result="idle">
+        <div class="console__actions">
+          <button class="action" id="trialBtn" type="button"><span data-t="trial">启动 1000 次试验</span></button>
+          <button class="action" id="checkBtn" type="button"><span data-t="check">提交调查结论</span> →</button>
+          <button class="action" id="nextBtn" type="button" hidden><span data-t="next">下一处摊位</span> →</button>
+          <button class="secondary" id="hintBtn" type="button"><span data-t="hint">调查提示</span></button>
+          <button class="secondary" id="resetBtn" type="button" data-t="reset">重置本次调查</button>
         </div>
-        <canvas id="evidenceCanvas"></canvas>
-        <div class="readouts">
-          <span><small data-t="claim">摊主声称</small><strong id="claimReadout">1/2</strong></span>
-          <span><small data-t="theory">理论概率</small><strong id="theoryReadout">1/12</strong></span>
-          <span><small data-t="experiment">试验频率</small><strong id="experimentReadout">—</strong></span>
-        </div>
-        <div class="seal" aria-hidden="true"><span>✓</span><b id="sealText">证据成立</b></div>
-      </section>
-
-      <aside class="inspector-panel">
-        <div class="panel-title">
-          <div>
-            <small data-t="inspector">游园会调查局</small>
-            <h3 id="panelInstruction">收集一千位模拟游客的结果</h3>
-          </div>
-          <span class="badge" aria-hidden="true">🔎</span>
-        </div>
-
-        <p class="status" id="status" role="status" aria-live="polite">转一转，看证据。</p>
-
-        <section class="formula-card" id="formulaCard" hidden>
-          <span data-t="formula">先算一算</span>
-          <strong id="formulaText">1 个大奖区 ÷ 12 个等大格 = 1/12</strong>
-        </section>
-
-        <section class="designer" id="designer" hidden>
-          <div>
-            <span><b data-t="goldZones">大奖区数量</b><small data-t="designGoal">目标：12 格中放 2 格，诱人但不容易中</small></span>
-            <div class="stepper">
-              <button id="minusBtn" type="button" aria-label="减少大奖区">−</button>
-              <output id="prizeSlots">4</output>
-              <button id="plusBtn" type="button" aria-label="增加大奖区">+</button>
-            </div>
-          </div>
-        </section>
-
         <section class="verdicts" id="verdicts" aria-label="公平性判断">
-          <button type="button" data-verdict="honest"><span>✓</span><b data-t="honest">承诺可信</b></button>
-          <button type="button" data-verdict="dishonest"><span>!</span><b data-t="dishonest">夸大中奖率</b></button>
+          <button type="button" class="choice-btn" data-verdict="honest" aria-pressed="false"><b data-t="honest">承诺可信</b></button>
+          <button type="button" class="choice-btn" data-verdict="dishonest" aria-pressed="false"><b data-t="dishonest">夸大中奖率</b></button>
         </section>
-
-        <div class="hint-card" id="hintCard" hidden>
-          <span aria-hidden="true">🎟️</span>
-          <p id="lessonText">格子一样大时，中奖概率 = 大奖格数 ÷ 总格数。试验频率会在理论概率附近摇摆。</p>
-        </div>
-
-        <div class="actions">
-          <button class="secondary-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">调查提示</span></button>
-          <button class="primary-btn" id="trialBtn" type="button"><span data-t="trial">启动 1000 次试验</span> <span aria-hidden="true">⚡</span></button>
-          <button class="primary-btn" id="checkBtn" type="button"><span data-t="check">提交调查结论</span> <span aria-hidden="true">➜</span></button>
-          <button class="primary-btn" id="nextBtn" type="button" hidden><span data-t="next">下一处摊位</span> <span aria-hidden="true">➜</span></button>
-        </div>
-        <button class="reset-btn" id="resetBtn" type="button" data-t="reset">重置本次调查</button>
-      </aside>
-    </section>
+        <section class="designer" id="designer" hidden>
+          <div class="designer__copy">
+            <b data-t="goldZones">大奖区数量</b>
+            <small data-t="designGoal">目标：12 格中放 2 格，诱人但不容易中</small>
+          </div>
+          <div class="stepper">
+            <button id="minusBtn" type="button" aria-label="减少大奖区">−</button>
+            <output id="prizeSlots">4</output>
+            <button id="plusBtn" type="button" aria-label="增加大奖区">+</button>
+          </div>
+        </section>
+      </div>
+      <div class="card">
+        <p class="eyebrow" id="caseKicker">旋转木马旁 · 幸运转盘</p>
+        <h2 id="caseTitle">“一半的人都能中大奖！”是真的吗？</h2>
+        <p id="casePrompt">先数大奖区，再启动千次试验仪，用证据判断摊主有没有夸大。</p>
+        <nav class="mission-nav" id="caseNav" aria-label="调查进度"></nav>
+      </div>
+      <div class="card readout-card">
+        <div><span data-t="claim">摊主声称</span><strong id="claimReadout">1/2</strong></div>
+        <div><span data-t="theory">理论概率</span><strong id="theoryReadout">?</strong></div>
+        <div><span data-t="experiment">试验频率</span><strong id="experimentReadout">—</strong></div>
+      </div>
+      <div class="card lesson-card" id="lessonCard" hidden>
+        <p id="lessonText"></p>
+      </div>
+    </aside>
   </main>
-
-  <div class="finale" id="finale" hidden>
-    <canvas id="finaleCanvas" aria-hidden="true"></canvas>
-    <section class="finale__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
-      <div class="finale__badge" aria-hidden="true">⚖</div>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag" data-t="demoWhatTag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
       <p data-t="finalKicker">三份概率证据全部归档</p>
       <h2 id="finalTitle" data-t="finalTitle">你成为了“游园会真相官”！</h2>
       <p data-t="finalText">你会先数等可能结果，再用大量试验核对承诺，还设计出了中奖率为 1/6 的诚实转盘。</p>
       <div class="finale__facts"><span>1/12 ≈ 8.3%</span><span>2/10 = 1/5</span><span>2/12 = 1/6</span></div>
-      <button class="primary-btn" id="playAgainBtn" type="button" data-t="playAgain">重新巡查游园会</button>
+      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">重新巡查游园会</button>
     </section>
   </div>
-
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
