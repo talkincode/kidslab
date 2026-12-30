@@ -231,8 +231,8 @@ for (let i = 0; i < 14; i++) {
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28 + (i % 3) * 0.08, 0), mat(i % 2 ? 0x8d6bff : 0x4fd2d8, {
     emissive: i % 2 ? 0x4a2ea8 : 0x14686e, emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.15,
   }));
-  crystal.position.set(-6.4 + (i % 7) * 1.75, -0.28, -5.8);
-  crystal.scale.setScalar(0.55);
+  crystal.position.set(-6.4 + (i % 7) * 1.75, 0.42 + (i % 3) * 0.18, -5.55);
+  crystal.scale.setScalar(1.15);
   crystal.rotation.y = i * 0.4;
   room.add(crystal);
 }
@@ -263,6 +263,53 @@ lamp.position.set(-4.6, 1.7, 1.2);
 room.add(lamp);
 box(room, 0.08, 1.6, 0.08, 0x5a4636, -4.6, 0.8, 1.2);
 
+
+// rock wall texture, glowing clusters, rails, lamp halo, foreground shards
+for (let i = 0; i < 16; i++) {
+  const slab = box(room, 1.15, 0.7 + (i % 3) * 0.25, 0.12, i % 2 ? 0x3a3154 : 0x322a48, -6.2 + (i % 8) * 1.7, 1.3 + Math.floor(i / 8) * 1.5, -5.95, { roughness: 0.92 });
+  slab.rotation.z = ((i % 5) - 2) * 0.04;
+}
+[[-5.6, 3.9], [-4.6, 4.6], [4.7, 4.1], [5.5, 3.4], [-2.8, 4.8], [2.6, 4.7]].forEach(([x, y], i) => {
+  const cluster = new THREE.Group();
+  for (let k = 0; k < 3; k++) {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28 + k * 0.08, 0), mat(i % 2 ? 0x7af0ea : 0xb79bff, {
+      emissive: i % 2 ? 0x1aa7ad : 0x6a45d6, emissiveIntensity: 0.85, roughness: 0.2, metalness: 0.18,
+    }));
+    gem.position.set((k - 1) * 0.28, k * 0.22, 0);
+    gem.rotation.z = (k - 1) * 0.35;
+    cluster.add(gem);
+  }
+  cluster.position.set(x, y, -5.35);
+  room.add(cluster);
+});
+const railL = box(room, 8.6, 0.06, 0.08, 0x8a8174, 0.4, 0.05, 2.55, { metalness: 0.45, roughness: 0.35 });
+const railR = box(room, 8.6, 0.06, 0.08, 0x8a8174, 0.4, 0.05, 3.05, { metalness: 0.45, roughness: 0.35 });
+for (let i = 0; i < 9; i++) box(room, 0.12, 0.05, 0.7, 0x5a4030, -3.4 + i * 0.95, 0.03, 2.8);
+const cartBody = box(room, 1.15, 0.55, 0.78, 0x7a5236, 2.3, 0.48, 2.8, { roughness: 0.55 });
+box(room, 1.2, 0.08, 0.84, 0x5c3b28, 2.3, 0.78, 2.8);
+[-0.38, 0.38].forEach((dx) => {
+  [-0.28, 0.28].forEach((dz) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12), mat(0x2a2430, { metalness: 0.4 }));
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(2.3 + dx, 0.16, 2.8 + dz);
+    room.add(wheel);
+  });
+});
+const ore = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat(0x8d6bff, { emissive: 0x5a38b0, emissiveIntensity: 0.7 }));
+ore.position.set(2.3, 0.95, 2.8);
+room.add(ore);
+const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.16, depthWrite: false }));
+halo.position.set(-4.6, 1.7, 1.2);
+room.add(halo);
+const lampLight = new THREE.PointLight(0xffc878, 1.6, 7);
+lampLight.position.set(-4.6, 1.8, 1.3);
+scene.add(lampLight);
+[[-1.6, 3.5, 0x9b7bff], [0.2, 3.8, 0x5ce1e6], [1.5, 3.4, 0xc9a6ff], [-3.3, 3.6, 0x6fe0d2], [3.5, 3.7, 0xb08cff]].forEach(([x, z, color]) => {
+  const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.25 }));
+  shard.position.set(x, 0.12, z);
+  shard.rotation.z = 0.6;
+  room.add(shard);
+});
 function explorer() {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), mat(0xc9843a));
@@ -527,7 +574,7 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 4.4 : 5.6;
+  const span = portrait ? 3.8 : 5.4;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const byWidth = span / (tanV * camera.aspect * usable);
   const byHeight = (portrait ? 4.2 : 3.8) / tanV;
@@ -540,6 +587,7 @@ function applyCamera() {
     const panelTop = $('#sidePanel').getBoundingClientRect().top;
     const visible = Math.max(0.28, panelTop / innerHeight);
     look.y -= (0.5 - visible / 2) * 2 * dist * tanV;
+    look.y += 1.15;
   }
   camera.lookAt(look);
 }
