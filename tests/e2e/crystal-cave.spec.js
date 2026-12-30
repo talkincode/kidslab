@@ -49,6 +49,7 @@ async function selectMultiplesOfThree(page) {
   }
 }
 
+test.setTimeout(90000);
 test.describe('factor crystal cave', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');

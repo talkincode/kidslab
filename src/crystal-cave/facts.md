@@ -14,3 +14,7 @@
 - [S1] 人民教育出版社，《义务教育教科书 数学 五年级下册》，“因数与倍数”。
 - [S2] 中华人民共和国教育部，《义务教育数学课程标准（2022年版）》，“数与代数”学段要求；http://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html
 - [S3] OpenStax, *Contemporary Mathematics*, “Prime and Composite Numbers”；https://openstax.org/books/contemporary-mathematics/pages/1-2-prime-and-composite-numbers
+
+## 3D 翻新
+
+- 全屏 Three.js 水晶洞：因数树和倍数矿墙。水晶上的数字与当前分解一致，质因数配方只在全部敲成质数后写入记录。1 不能作为因数锤。内置五步「这是什么 / 怎么玩」演示。

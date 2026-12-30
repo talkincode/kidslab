@@ -126,8 +126,8 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 数据演播室 `data-studio` · M1 · C
 - [x] 三角形实验室 `triangle-lab` · M1 · B
 - [x] 外星农场 `alien-farm` · M1 · B
-- [x] 平衡马戏团 `balance-circus` · M2 · D
-- [x] 因数水晶洞 `crystal-cave` · M2 · B
+- [x] 平衡马戏团 `balance-circus` · M2 · D（2026-12 升级为全屏 Three.js 3D 马戏棚跷跷板，五步引导演示，BGM 活力跃动）
+- [x] 因数水晶洞 `crystal-cave` · M2 · B（2026-12 升级为全屏 Three.js 3D 水晶洞因数树与倍数矿墙，五步引导演示，BGM 晶莹魔药）
 - [x] 魔药比例坊 `potion-ratio` · M1 · B
 - [x] 上下世界 `updown-world` · M1 · D
 - [x] 折扣侦探 `sale-detective` · M1 · B
