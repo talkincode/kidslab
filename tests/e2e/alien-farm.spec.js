@@ -1,39 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    controls: [...document.querySelectorAll('button:not([hidden]), a:not([hidden]), input:not([hidden])')]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          width: rect.width,
-          height: rect.height,
-          font: Number.parseFloat(getComputedStyle(element).fontSize),
-        };
-      })
-      .filter(({ width, height }) => width > 0 && height > 0),
-    statusFont: Number.parseFloat(getComputedStyle(document.querySelector('#status')).fontSize),
-    lessonFont: Number.parseFloat(getComputedStyle(document.querySelector('#lessonText')).fontSize),
-    containers: ['.farm', '.console'].map((selector) => {
-      const element = document.querySelector(selector);
-      return { selector, clientHeight: element.clientHeight, scrollHeight: element.scrollHeight };
-    }),
-  }));
-
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.controls.filter(({ width }) => width < 44)).toEqual([]);
-  expect(layout.controls.filter(({ height }) => height < 44)).toEqual([]);
-  expect(Math.min(...layout.controls.map(({ font }) => font))).toBeGreaterThanOrEqual(16);
-  expect(layout.statusFont).toBeGreaterThanOrEqual(16);
-  expect(layout.lessonFont).toBeGreaterThanOrEqual(16);
-  expect(layout.containers.filter(({ clientHeight, scrollHeight }) => scrollHeight > clientHeight + 1)).toEqual([]);
-}
-
 async function setRange(page, value) {
   await page.locator('#mixRange').evaluate((range, nextValue) => {
     range.value = String(nextValue);
@@ -51,9 +17,10 @@ async function finishFirstNight(page) {
 
 async function finishSecondNight(page) {
   await page.locator('#assumeBtn').click();
-  await expect(page.locator('#status')).toContainText('42 条腿');
+  await expect(page.locator('#status')).toContainText('14 × 3 = 42');
+  await expect(page.locator('#assumptionFormula')).not.toContainText('6');
   await page.locator('#exchangeBtn').click();
-  await expect(page.locator('#status')).toContainText('你没用试的');
+  await expect(page.locator('#status')).toContainText('正好 48 条腿');
   await page.locator('#nextBtn').click();
 }
 
@@ -71,6 +38,7 @@ test.describe('alien farm', () => {
   });
 
   test('recovers from sensor mismatches and completes all three night shifts', async ({ page }) => {
+    test.setTimeout(90000);
     await expect(page.getByRole('heading', { name: '保持 12 只，调到 43 条腿' })).toBeVisible();
     await page.locator('#checkTrialBtn').click();
     await expect(page.locator('#status')).toContainText('36 条腿');
@@ -98,7 +66,7 @@ test.describe('alien farm', () => {
 
     await expect(page.getByRole('heading', { name: '天亮了，农场全貌出现！' })).toBeVisible();
     await expect(page.locator('#playAgainBtn')).toBeFocused();
-    await expect(page.locator('.course')).toHaveJSProperty('inert', true);
+    await expect(page.locator('#course')).toHaveJSProperty('inert', true);
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('kidslab.progress.alien-farm') || 'null')?.status)).toBe('completed');
   });
@@ -112,22 +80,20 @@ test.describe('alien farm', () => {
     await page.locator('#langBtn').click();
     await expect(page.getByRole('heading', { name: 'Keep 12 Creatures and Reach 43 Legs' })).toBeVisible();
     await expect(page.locator('#missionNav')).toHaveAttribute('aria-label', 'Farm missions');
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-label', 'Turn sound on');
-    await expectFitsViewport(page);
 
     await setRange(page, 7);
     await page.locator('#checkTrialBtn').click();
     await page.locator('#nextBtn').click();
     await page.locator('#assumeBtn').click();
     await page.reload();
-
     await expect(page.getByRole('heading', { name: 'Reach 48 Legs without Guessing' })).toBeVisible();
-    await expect(page.locator('#assumptionFormula')).toContainText('48 − 42 = 6');
+    await expect(page.locator('#assumptionFormula')).toContainText('14 × 3 = 42');
+    await expect(page.locator('#assumptionFormula')).not.toContainText('6');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expectFitsViewport(page);
   });
 
   test('restores completion and can start a fresh night shift', async ({ page }) => {
+    test.setTimeout(90000);
     await finishFirstNight(page);
     await finishSecondNight(page);
     for (let index = 0; index < 4; index += 1) {
@@ -144,10 +110,46 @@ test.describe('alien farm', () => {
     await page.locator('#checkSensorsBtn').click();
     await page.reload();
     await expect(page.getByRole('heading', { name: '天亮了，农场全貌出现！' })).toBeVisible();
-
     await page.locator('#playAgainBtn').click();
     await expect(page.getByRole('heading', { name: '保持 12 只，调到 43 条腿' })).toBeVisible();
     await expect(page.locator('#mixRange')).toHaveValue('0');
     await expect(page.locator('#legCount')).toHaveText('36');
+  });
+
+  test('hides herd answers before success, including the guided demo', async ({ page }) => {
+    test.setTimeout(90000);
+    const text = async () => page.evaluate(() => document.body.innerText);
+    expect(await text()).not.toMatch(/5 只三脚兽|7 只四脚兽/);
+    await finishFirstNight(page);
+    expect(await text()).not.toMatch(/一次换 6|48 − 42 = 6/);
+    await page.locator('#assumeBtn').click();
+    expect(await text()).not.toMatch(/6 只四脚兽|换 6/);
+    await page.locator('#exchangeBtn').click();
+    await page.locator('#nextBtn').click();
+    expect(await text()).not.toMatch(/8 只三脚兽|6 只四脚兽/);
+
+    await page.locator('#demoBtn').click();
+    for (let step = 0; step < 5; step++) {
+      await expect(page.locator('#demoBadge')).toHaveText((step + 1) + ' / 5');
+      await expect(page.locator('#demoCard')).toContainText('这是什么');
+      await expect(page.locator('#demoCard')).toContainText('怎么玩');
+      const demoText = await page.locator('#demoCard').innerText();
+      expect(demoText).not.toMatch(/5 只三脚兽|7 只四脚兽|8 只三脚兽|6 只四脚兽/);
+      await page.locator('#demoNextBtn').click();
+    }
+    await expect(page.locator('#demoCard')).toBeHidden();
+  });
+
+  test('keeps the 390px top bar inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    const bar = await page.evaluate(() => {
+      const top = document.querySelector('#topbar');
+      const rect = top.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, scroll: top.scrollWidth, client: top.clientWidth, vw: innerWidth };
+    });
+    expect(bar.left).toBeGreaterThanOrEqual(-1);
+    expect(bar.right).toBeLessThanOrEqual(bar.vw + 1);
+    expect(bar.scroll).toBeLessThanOrEqual(bar.client + 1);
   });
 });

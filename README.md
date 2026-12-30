@@ -29,8 +29,8 @@
 - **搜索过滤** — 标题 / 描述 / 标签双语实时搜索(按 `/` 聚焦)
 - **侧栏收拢** — 桌面端窄轨模式,移动端抽屉
 - **置顶课件** — Three.js 3D 欢迎页锁定第一位
-- **全屏 Three.js 3D 场景** — 111 个课件中 99 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
-- **流程化引导演示** — 76 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
+- **全屏 Three.js 3D 场景** — 111 个课件中 100 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
+- **流程化引导演示** — 77 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
 - **3D 课件最近精修** — 无人机邮局采用放大的坐标网格、暖色街灯和面向镜头的邮差，答对前不显示待求坐标；滚轮乐园采用带轮辐和轮胎纹的大车轮、分段直径刻度与自适应标签；百数地铁采用圆润电力车厢、彩色双线路轨道、平滑减速到站和城市背景建筑
 - **多样化共享 BGM** — 10 首原创无缝循环曲目，按学科与场景分配不同风格，由平台 SDK 或课件自管播放器播放
 
@@ -43,15 +43,15 @@
 | 课件总数 | **111** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
 | 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 21 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
 | 学段覆盖 | 含小学 94 · 含初中 40 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
-| Three.js 3D 课件 | **99**（2D / Canvas 课件 12） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
-| 流程化引导演示 | **76**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
+| Three.js 3D 课件 | **100**（2D / Canvas 课件 11） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
+| 流程化引导演示 | **77**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
 | 共享 BGM 曲库 | **10** 首原创无缝循环 OGG | `assets/audio/bgm/*.ogg`、`scripts/bgm/catalog.json` |
 | 知识断言 | **105** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **6** 个 | 二者合计覆盖全部 111 个 |
 | 单元测试 | **637** 项（84 个测试文件），全部通过 | `npm run test:unit` |
 | E2E | **100** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
 | 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
 
-- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 34/35、编程 10/21，加上精选欢迎页，共 99 个 Three.js 课件。其余 12 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 35/35、编程 10/21，加上精选欢迎页，共 100 个 Three.js 课件。其余 11 个为 2D / Canvas 课件，全部是编程课件，是后续 3D 翻新的候选。
 - **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
 
 ## 🎵 多样化共享 BGM 曲库
@@ -290,7 +290,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | ✂️ [图形裁缝铺](courseware/shape-tailor/) | `shape-tailor` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
 | 📊 [抽样统计实验室](courseware/statistics-sampling-lab/) | `statistics-sampling-lab` | 数学 | 高中 | 3D | — | 妙趣拨弦（自管） |
 | 🔺 [三角形实验室](courseware/triangle-lab/) | `triangle-lab` | 数学 | 小学 | 3D | ✅ | 静谧琴房 |
-| 👽 [外星农场](courseware/alien-farm/) | `alien-farm` | 数学 | 小学 | 2D | — | 星空航行 |
+| 👽 [外星农场](courseware/alien-farm/) | `alien-farm` | 数学 | 小学 | 3D | ✅ | 星空航行 |
 | 🪀 [单摆实验室](courseware/pendulum-lab/) | `pendulum-lab` | 物理 | 初中·高中 | 3D | — | 巧手工坊 |
 | ⚖️ [密度侦探实验室](courseware/density-detective-lab/) | `density-detective-lab` | 物理 | 初中 | 3D | — | 晶莹魔药（自管） |
 | 🎬 [运动追踪实验室](courseware/motion-tracker-lab/) | `motion-tracker-lab` | 物理 | 初中·高中 | 3D | — | 活力跃动（自管） |
