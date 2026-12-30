@@ -12,3 +12,7 @@
 ## 来源
 - [S1] 人民教育出版社，《义务教育教科书 数学 六年级上册》，“比”。
 - [S2] OpenStax, *Prealgebra 2e*, §5.6 “Ratios and Rate”; https://openstax.org/books/prealgebra-2e/pages/5-6-ratios-and-rate
+
+## 3D 翻新
+
+- 全屏 Three.js 炼金工坊：坩埚里的月光露和蘑菇粉、面板上的配方和称量单保持同一组数。未选择时只显示古老配方 3 : 2，不提前写出 9 : 6、300 : 200 或 20、30、50。选称量单和开炉后，状态条给出这一步的反馈和下一步。内置五步「这是什么 / 怎么玩」演示。
