@@ -65,3 +65,11 @@ export function chartAnswer(questionIndex) {
 export function reportAnswer(questionIndex) {
   return REPORT_QUESTIONS[questionIndex]?.answer || null;
 }
+
+// 正字笔画顺序：横、竖、横、竖、横
+export const ZHENG_STROKES = ['top', 'middle', 'midbar', 'left', 'bottom'];
+
+export function tallyStrokes(value) {
+  const n = Math.max(0, Math.floor(Number(value) || 0));
+  return Array.from({ length: n }, (_, i) => ZHENG_STROKES[i % 5]);
+}

@@ -188,3 +188,7 @@ button, a, .pill { font-size: 16px; }
   #missionTitle { font-size: 18px; margin: 0; }
   .tally-btn, .chart-choices button, .answer-btn { min-height: 44px; }
 }
+
+.tally-svg { display: block; overflow: visible; }
+.tally-svg line { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+.tally-btn em { display: flex; align-items: center; min-height: 28px; }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   SONGS, VOTES, CHART_QUESTIONS, REPORT_QUESTIONS, TREND,
-  emptyCounts, voteMatches, tallyMarks,
+  emptyCounts, voteMatches, tallyMarks, tallyStrokes,
 } from './model.mjs';
 
 const VIEWERS = ['🐰', '🦊', '🐼', '🐸', '🐨', '🐯', '🐧', '🐵'];
@@ -449,33 +449,49 @@ function syncChart() {
   });
 }
 
+function strokeSegment(name) {
+  if (name === 'top') return [2, 3, 36, 3];
+  if (name === 'middle') return [18, 3, 18, 33];
+  if (name === 'midbar') return [18, 17, 36, 17];
+  if (name === 'left') return [4, 17, 4, 33];
+  return [0, 33, 38, 33];
+}
+
 function drawTally(ctx, x, y, value) {
-  const groups = Math.floor(value / 5);
-  const rest = value % 5;
+  const strokes = tallyStrokes(value);
   ctx.strokeStyle = '#ffd27a';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
-  let cursor = x;
-  for (let g = 0; g < groups; g++) {
-    ctx.beginPath();
-    ctx.moveTo(cursor, y + 4); ctx.lineTo(cursor + 34, y + 4);
-    ctx.moveTo(cursor + 17, y + 4); ctx.lineTo(cursor + 17, y + 32);
-    ctx.moveTo(cursor + 6, y + 18); ctx.lineTo(cursor + 30, y + 18);
-    ctx.moveTo(cursor + 2, y + 32); ctx.lineTo(cursor + 36, y + 32);
-    ctx.stroke();
-    cursor += 46;
-  }
-  for (let r = 0; r < rest; r++) {
-    ctx.beginPath();
-    ctx.moveTo(cursor, y + 4); ctx.lineTo(cursor, y + 32);
-    ctx.stroke();
-    cursor += 14;
-  }
-  if (value === 0) {
+  if (!strokes.length) {
     ctx.fillStyle = '#ffd27a';
     ctx.font = 'bold 28px sans-serif';
     ctx.fillText('·', x, y + 28);
+    return;
   }
+  strokes.forEach((name, index) => {
+    const group = Math.floor(index / 5);
+    const [x1, y1, x2, y2] = strokeSegment(name);
+    const ox = x + group * 48;
+    ctx.beginPath();
+    ctx.moveTo(ox + x1, y + y1);
+    ctx.lineTo(ox + x2, y + y2);
+    ctx.stroke();
+  });
+}
+
+function tallySvg(value) {
+  const strokes = tallyStrokes(value);
+  if (!strokes.length) return '<span class="tally-empty">·</span>';
+  const groups = Math.ceil(strokes.length / 5);
+  const width = groups * 48;
+  let paths = '';
+  strokes.forEach((name, index) => {
+    const group = Math.floor(index / 5);
+    const [x1, y1, x2, y2] = strokeSegment(name);
+    const ox = group * 48;
+    paths += '<line x1="' + (ox + x1) + '" y1="' + y1 + '" x2="' + (ox + x2) + '" y2="' + y2 + '" />';
+  });
+  return '<svg class="tally-svg" viewBox="0 0 ' + width + ' 36" width="' + width + '" height="28" aria-hidden="true">' + paths + '</svg>';
 }
 
 function paintScreen(mode, values) {
@@ -567,7 +583,7 @@ function applyCamera() {
   const dist = Math.max(byWidth, byHeight);
   const elevation = portrait ? 0.58 : 0.42;
   camera.position.set(0, Math.sin(elevation) * dist + 0.4, Math.cos(elevation) * dist);
-  const look = new THREE.Vector3(-0.2, portrait ? 1.15 : 1.7, 0);
+  const look = new THREE.Vector3(-0.2, portrait ? 1.45 : 2.15, 0);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
   if (portrait) look.y -= 0.55;
   camera.lookAt(look);
@@ -610,7 +626,7 @@ function renderTally() {
     button.type = 'button';
     button.className = 'tally-btn';
     button.dataset.song = song.id;
-    button.innerHTML = '<span class="song-icon" aria-hidden="true">' + ['🚀', '🫧', '🌙', '🐾'][index] + '</span><span><b>' + t(song.id) + '</b><em>' + tallyMarks(counts[song.id]) + '</em></span>';
+    button.innerHTML = '<span class="song-icon" aria-hidden="true">' + ['🚀', '🫧', '🌙', '🐾'][index] + '</span><span><b>' + t(song.id) + '</b><em>' + tallySvg(counts[song.id]) + '</em></span>';
     button.addEventListener('click', () => recordVote(song.id, index));
     grid.append(button);
   });

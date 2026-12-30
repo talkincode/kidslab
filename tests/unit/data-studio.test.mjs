@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VOTES, SONGS, tallyCounts, voteMatches, tallyMarks, totalVotes, meanVotes, leadingSong, chartAnswer, reportAnswer,
+  VOTES, SONGS, tallyCounts, voteMatches, tallyMarks, tallyStrokes, totalVotes, meanVotes, leadingSong, chartAnswer, reportAnswer,
 } from '../../src/data-studio/model.mjs';
 
 test('twenty votes tally to 8, 6, 4 and 2', () => {
@@ -29,4 +29,15 @@ test('tally marks group every five votes into 正', () => {
 test('chart and report answers stay tied to the data goal', () => {
   assert.deepEqual([0, 1, 2].map(chartAnswer), ['bar', 'line', 'pie']);
   assert.deepEqual([0, 1, 2].map(reportAnswer), ['rocket', '20', '5']);
+});
+
+test('zheng tally strokes follow 横竖横竖横 for 0 through 20', () => {
+  const order = ['top', 'middle', 'midbar', 'left', 'bottom'];
+  for (let value = 0; value <= 20; value++) {
+    const expected = Array.from({ length: value }, (_, i) => order[i % 5]);
+    assert.deepEqual(tallyStrokes(value), expected, 'votes ' + value);
+  }
+  assert.deepEqual(tallyStrokes(8), ['top', 'middle', 'midbar', 'left', 'bottom', 'top', 'middle', 'midbar']);
+  assert.deepEqual(tallyStrokes(4), ['top', 'middle', 'midbar', 'left']);
+  assert.deepEqual(tallyStrokes(6), ['top', 'middle', 'midbar', 'left', 'bottom', 'top']);
 });
