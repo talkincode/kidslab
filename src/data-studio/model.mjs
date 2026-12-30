@@ -73,3 +73,11 @@ export function tallyStrokes(value) {
   const n = Math.max(0, Math.floor(Number(value) || 0));
   return Array.from({ length: n }, (_, i) => ZHENG_STROKES[i % 5]);
 }
+
+// 第一场记票时使用当前已记票数；记完或进入后两场时显示最终计票。
+export function screenTallyCounts({ missionIndex, completed, counts }) {
+  if (missionIndex !== 0 || completed) {
+    return Object.fromEntries(SONGS.map(({ id, target }) => [id, target]));
+  }
+  return Object.fromEntries(SONGS.map(({ id }) => [id, counts[id] || 0]));
+}

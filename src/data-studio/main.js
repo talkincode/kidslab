@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   SONGS, VOTES, CHART_QUESTIONS, REPORT_QUESTIONS, TREND,
-  emptyCounts, voteMatches, tallyMarks, tallyStrokes,
+  emptyCounts, voteMatches, tallyMarks, tallyStrokes, screenTallyCounts,
 } from './model.mjs';
 
 const VIEWERS = ['🐰', '🦊', '🐼', '🐸', '🐨', '🐯', '🐧', '🐵'];
@@ -133,6 +133,11 @@ try {
   unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
   completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter((v) => Number.isInteger(v) && v >= 0 && v <= 2) : []);
 } catch {}
+
+if (completed.has(0)) {
+  voteIndex = VOTES.length;
+  counts = screenTallyCounts({ missionIndex: 0, completed: true, counts });
+}
 
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] })); } catch {}
@@ -416,25 +421,42 @@ function chartMode() {
 }
 
 function shownCounts() {
-  if (demo.active || missionIndex !== 0 || completed.has(0)) {
-    return Object.fromEntries(SONGS.map((s) => [s.id, s.target]));
-  }
-  return counts;
+  return screenTallyCounts({ missionIndex, completed: completed.has(0), counts });
+}
+
+let demoPieRoot = null;
+function demoPieActive() {
+  return demo.active && missionIndex === 0 && !completed.has(0);
 }
 
 function syncChart() {
   const mode = chartMode();
   const values = shownCounts();
   bars.forEach((item) => {
-    const value = missionIndex === 0 && !demo.active ? values[item.song.id] : item.song.target;
+    const value = values[item.song.id];
     item.targetHeight = Math.max(0.45, value * 0.72);
     item.group.visible = mode === 'bar';
   });
   lineRoot.visible = mode === 'line';
-  pieRoot.visible = mode === 'pie';
+  const examplePie = mode === 'pie' && demoPieActive();
+  if (examplePie && !demoPieRoot) {
+    demoPieRoot = new THREE.Group();
+    demoPieRoot.position.copy(pieRoot.position);
+    SONGS.forEach((song, index) => {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.45, 0.28, 28, 1, false, index * Math.PI / 2, Math.PI / 2 - 0.04),
+        mat(COLORS[song.id], { roughness: 0.35 }),
+      );
+      mesh.position.y = 0.2;
+      demoPieRoot.add(mesh);
+    });
+    chartRoot.add(demoPieRoot);
+  }
+  pieRoot.visible = mode === 'pie' && !examplePie;
+  if (demoPieRoot) demoPieRoot.visible = examplePie;
   barLabels.forEach((label, index) => {
     const song = SONGS[index];
-    const value = missionIndex === 0 && !demo.active ? counts[song.id] : song.target;
+    const value = values[song.id];
     label.node.hidden = mode !== 'bar';
     label.node.textContent = innerWidth <= 960 ? String(value) : (t(song.id) + ' ' + value);
   });
@@ -462,12 +484,6 @@ function drawTally(ctx, x, y, value) {
   ctx.strokeStyle = '#ffd27a';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
-  if (!strokes.length) {
-    ctx.fillStyle = '#ffd27a';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText('·', x, y + 28);
-    return;
-  }
   strokes.forEach((name, index) => {
     const group = Math.floor(index / 5);
     const [x1, y1, x2, y2] = strokeSegment(name);
@@ -494,13 +510,17 @@ function tallySvg(value) {
   return '<svg class="tally-svg" viewBox="0 0 ' + width + ' 36" width="' + width + '" height="28" aria-hidden="true">' + paths + '</svg>';
 }
 
+let screenKey = '';
 function paintScreen(mode, values) {
+  const key = JSON.stringify([mode, lang, demoPieActive(), SONGS.map((song) => values[song.id])]);
+  if (key === screenKey) return;
+  screenKey = key;
   const ctx = screenCanvas.getContext('2d');
   ctx.fillStyle = '#1b2438';
   ctx.fillRect(0, 0, 768, 320);
   ctx.fillStyle = '#ffe7c2';
   ctx.font = 'bold 28px sans-serif';
-  const title = mode === 'line' ? (lang === 'zh' ? '收视走势' : 'Viewer trend') : mode === 'pie' ? (lang === 'zh' ? '选票占比' : 'Vote share') : (lang === 'zh' ? '正字计票' : 'Tally marks');
+  const title = mode === 'line' ? (lang === 'zh' ? '收视走势' : 'Viewer trend') : mode === 'pie' ? (demoPieActive() ? (lang === 'zh' ? '扇形图示例（示例数据）' : 'Pie chart example (sample data)') : (lang === 'zh' ? '选票占比' : 'Vote share')) : (lang === 'zh' ? '正字计票' : 'Tally marks');
   ctx.fillText(title, 28, 42);
   if (mode === 'line') {
     ctx.strokeStyle = '#5ad0d8';
@@ -525,7 +545,8 @@ function paintScreen(mode, values) {
     let angle = -Math.PI / 2;
     const colors = ['#d64570', '#2aa7b8', '#e0b13a', '#3d6fd6'];
     SONGS.forEach((song, index) => {
-      const slice = song.target / 20 * Math.PI * 2;
+      const share = demoPieActive() ? 0.25 : values[song.id] / 20;
+      const slice = share * Math.PI * 2;
       ctx.beginPath();
       ctx.moveTo(230, 180);
       ctx.fillStyle = colors[index];
@@ -534,12 +555,12 @@ function paintScreen(mode, values) {
       ctx.fill();
       ctx.fillStyle = '#fff6e8';
       ctx.font = 'bold 24px sans-serif';
-      ctx.fillText(t(song.id) + ' ' + Math.round(song.target / 20 * 100) + '%', 400, 110 + index * 46);
+      ctx.fillText(t(song.id) + ' ' + Math.round(share * 100) + '%', 400, 110 + index * 46);
       angle += slice;
     });
   } else {
     SONGS.forEach((song, index) => {
-      const value = song.target;
+      const value = values[song.id];
       const y = 88 + index * 54;
       ctx.fillStyle = ['#d64570', '#2aa7b8', '#e0b13a', '#3d6fd6'][index];
       ctx.fillRect(28, y - 24, 16, 36);
@@ -705,8 +726,9 @@ function render() {
 }
 
 function resetMissionState() {
-  voteIndex = 0;
-  counts = emptyCounts();
+  const finishedTally = missionIndex === 0 && completed.has(0);
+  voteIndex = finishedTally ? VOTES.length : 0;
+  counts = finishedTally ? screenTallyCounts({ missionIndex, completed: true, counts }) : emptyCounts();
   chartQuestion = 0;
   reportQuestion = 0;
 }

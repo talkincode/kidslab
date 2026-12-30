@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VOTES, SONGS, tallyCounts, voteMatches, tallyMarks, tallyStrokes, totalVotes, meanVotes, leadingSong, chartAnswer, reportAnswer,
+  VOTES, SONGS, emptyCounts, tallyCounts, screenTallyCounts, voteMatches, tallyMarks, tallyStrokes, totalVotes, meanVotes, leadingSong, chartAnswer, reportAnswer,
 } from '../../src/data-studio/model.mjs';
 
 test('twenty votes tally to 8, 6, 4 and 2', () => {
@@ -40,4 +40,26 @@ test('zheng tally strokes follow 横竖横竖横 for 0 through 20', () => {
   assert.deepEqual(tallyStrokes(8), ['top', 'middle', 'midbar', 'left', 'bottom', 'top', 'middle', 'midbar']);
   assert.deepEqual(tallyStrokes(4), ['top', 'middle', 'midbar', 'left']);
   assert.deepEqual(tallyStrokes(6), ['top', 'middle', 'midbar', 'left', 'bottom', 'top']);
+});
+
+test('big screen tally follows recorded votes and shows final counts in later shows', () => {
+  const counts = emptyCounts();
+  const readScreen = (missionIndex = 0, finished = false) =>
+    screenTallyCounts({ missionIndex, completed: finished, counts });
+  assert.deepEqual(SONGS.map(({ id }) => tallyStrokes(readScreen()[id])), [[], [], [], []]);
+  VOTES.forEach((id, index) => {
+    counts[id] += 1;
+    const screen = readScreen(0, index === VOTES.length - 1);
+    assert.deepEqual(screen, counts, 'after vote ' + (index + 1));
+    assert.deepEqual(screen, tallyCounts(VOTES.slice(0, index + 1)));
+    for (const song of SONGS) {
+      assert.deepEqual(tallyStrokes(screen[song.id]), tallyStrokes(counts[song.id]));
+    }
+  });
+  for (const missionIndex of [1, 2]) {
+    assert.deepEqual(
+      screenTallyCounts({ missionIndex, completed: true, counts: emptyCounts() }),
+      tallyCounts(),
+    );
+  }
 });
