@@ -35,8 +35,8 @@ KidsLab 应该是一组孩子打开就想玩的交互课件，而不是题库或
 - 小学课件规划：`docs/courseware-plan/` 覆盖数学、编程、逻辑、科学 82 个小学目标课件（`pattern-caterpillar`、`magnet-hockey` 已于 2026-12 作为过时粗糙课件下线并移出规划）。
 - 学段战略（方案 B）：初高中入口保持可见，产品语言与小学游戏叙事分开；决策记录在 [`README.md`](./README.md)，初中物理试点路径见 [`junior-physics.md`](./junior-physics.md)。
 - 课件模板：`docs/courseware-template/` 提供双语、主题、静态独立课件起点。
-- Three.js 3D 化（2026-12-24 实查）：111 个课件中 75 个为 Three.js 3D（物理 10/10、化学 3/3、科学 24/24、逻辑 12/17、数学 15/35、编程 10/21、精选 1/1），其余 36 个为 2D / Canvas 课件；Three.js 及附加模块全部放在各课件本地 `vendor/`，零 CDN。
-- 引导演示（2026-12-24 实查）：52 个 3D 课件内置 `#demoCard` 分步演示卡，用「这是什么 / 怎么玩」标签引导；有难度的精致 3D 课件翻新时应补齐。
+- Three.js 3D 化（2026-12-24 实查）：111 个课件中 76 个为 Three.js 3D（物理 10/10、化学 3/3、科学 24/24、逻辑 13/17、数学 15/35、编程 10/21、精选 1/1），其余 35 个为 2D / Canvas 课件；Three.js 及附加模块全部放在各课件本地 `vendor/`，零 CDN。
+- 引导演示（2026-12-24 实查）：53 个 3D 课件内置 `#demoCard` 分步演示卡，用「这是什么 / 怎么玩」标签引导；有难度的精致 3D 课件翻新时应补齐。
 - 共享 BGM（2026-12-24 实查）：`assets/audio/bgm/` 10 首原创无缝循环 OGG，由 `scripts/bgm/catalog.json` 分配；90 个课件由 SDK `window.cool.bgm` 托管，18 个课件自管播放器播放共享主题，`welcome`、`huarong-dao`、`venn-port` 保留专属配乐。
 - 知识断言（2026-12-24 实查）：105 个课件有 `facts.md`，`scripts/facts-legacy.json` 存量债务剩 6 个（`iffy-zoo`、`loop-band`、`magic-cube`、`robot-breakfast`、`sort-olympics`、`welcome`）。
 - 自动化测试（2026-12-24 实查）：`npm run test:unit` 604 项全部通过；`tests/e2e/` 有 98 个 Playwright spec 文件，桌面与手机两档，在本地提交前运行。
@@ -168,7 +168,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 激光镜屋 `laser-mirrors`
 - [x] 七桥滑冰 `ice-bridges`（已翻新为 Three.js 全屏 3D 哥尼斯堡冬日冰河小镇与欧拉图论实验台 + 5 步双语引导演示 + `facts.md` + 单测/E2E）
 - [x] 四色王国 `four-color-kingdom`
-- [x] 海盗验金室 `pirate-scales`
+- [x] 海盗验金室 `pirate-scales`（2026-12 升级为全屏 Three.js 3D 船舱验金室：黄铜等臂天平、编号金币与左右托盘；保留 9 枚自由称、9 枚限两次、27 枚限三次、12 枚不知轻重四张货单与三分法；5 步双语引导演示，退出恢复原状态；BGM 改为静谧琴房）
 - [x] 打赌派对 `bet-party`
 
 ### 科学

@@ -1,9 +1,15 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import {
+  MISSIONS, missionAt, initialPossibilities, weighResult, filterPossibilities,
+  suspectIds as suspectIdList, genuineIds, canWeighPans,
+} from './model.mjs';
 
-  const SAVE_KEY = 'kidslab.pirate-scales';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const DEBUG_KEY = 'kidslab.pirate-scales.debug';
+const SAVE_KEY = 'kidslab.pirate-scales';
+const SOUND_KEY = 'kidslab.sound.muted';
+const DEBUG_KEY = 'kidslab.pirate-scales.debug';
 
   const I18N = {
     zh: {
@@ -198,743 +204,814 @@
     },
   };
 
-  const MISSIONS = [
-    { id: 'nine-free', coins: 9, maxWeigh: 6, unknownBias: false, strict: false, icon: '⅓' },
-    { id: 'nine-two', coins: 9, maxWeigh: 2, unknownBias: false, strict: true, icon: '2×' },
-    { id: 'twentyseven', coins: 27, maxWeigh: 3, unknownBias: false, strict: true, icon: '27' },
-    { id: 'twelve-hard', coins: 12, maxWeigh: 3, unknownBias: true, strict: true, icon: '±' },
-  ];
+const EXTRA = {
+  zh: {
+    demoStart: '完整演示', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始验金',
+    controls: '验金台', panelTitle: '验金台', job: '货单', ruleLabel: '本关规则', lessonLabel: '三分法',
+    camHero: '全景', camScale: '天平', camChest: '金币箱', camTop: '俯瞰',
+    camHint: '拖拽旋转验金室 · 滚轮缩放 · 点金币放进当前托盘，再点「称量一次」',
+    demoSteps: [
+      { title: '第 1 步：这是什么', what: '这是海盗的验金室。一箱金币里混着一枚假币，桌上的等臂天平一次只能告诉你三种结果：左沉、右沉，或平衡。', how: '拖动画面可以转动房间。点上方「完整演示」可以随时重看。' },
+      { title: '第 2 步：怎么放币', what: '金币箱在天平前面。先选「放左盘」或「放右盘」，再点金币，它会跳上对应的托盘。', how: '左右两盘的枚数必须一样，才能公平称量。点盘上的金币可以拿回来。' },
+      { title: '第 3 步：三分法', what: '假币更轻时，把嫌疑尽量分成三组：左盘、右盘、不上称。看：1·2·3 对 4·5·6，7·8·9 留在箱里。', how: '左轻，假币在左盘；右轻，假币在右盘；平衡，假币在没上称的那一组。一次就能去掉大约三分之二。' },
+      { title: '第 4 步：再称一次', what: '第一次之后只剩一组嫌疑。再在这一组里 1 对 1，就能锁定那一枚。', how: '9 枚轻假币，两次称量就够。称完后点「指认假币」，再点你认定的那一枚。' },
+      { title: '第 5 步：更难的货单', what: '后面还有 27 枚、限三次，以及假币可能更轻也可能更重的 12 枚。每次称量仍然只有三种话。', how: '指认错了可以再试。次数用尽还没抓到，就重开本关，继续用三分法。现在轮到你来称！' },
+    ],
+  },
+  en: {
+    demoStart: 'Guided demo', demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Start weighing',
+    controls: 'Scale desk', panelTitle: 'Scale desk', job: 'Job', ruleLabel: 'Job rules', lessonLabel: 'Split in thirds',
+    camHero: 'Overview', camScale: 'Scale', camChest: 'Coin chest', camTop: 'Top',
+    camHint: 'Drag to orbit the weighing room · scroll to zoom · tap a coin onto the chosen pan, then Weigh once',
+    demoSteps: [
+      { title: 'Step 1: What is this', what: 'This is the pirate weighing room. One fake coin hides in the chest. The balance scale gives only three answers: left down, right down, or balance.', how: 'Drag to orbit the room. Tap “Guided demo” any time to watch again.' },
+      { title: 'Step 2: Loading the pans', what: 'The coin chest sits in front of the scale. Choose “To left” or “To right”, then tap a coin to send it onto that pan.', how: 'Both pans need the same number of coins. Tap a coin on a pan to take it back.' },
+      { title: 'Step 3: Split into thirds', what: 'When the fake is lighter, split the suspects into three groups: left pan, right pan, and off the scale. Here 1·2·3 face 4·5·6, and 7·8·9 stay in the chest.', how: 'If the left is light, the fake is on the left. If the right is light, it is on the right. If the scale balances, it stayed off the scale.' },
+      { title: 'Step 4: Weigh again', what: 'After the first weighing only one group remains. Weigh 1 against 1 inside that group to pin the fake.', how: 'Nine lighter-fake coins need only two weighings. Then tap “Accuse a coin” and tap the coin you blame.' },
+      { title: 'Step 5: Harder shipments', what: 'Later jobs have 27 coins in three weighings, and 12 coins where the fake may be light or heavy. Each weighing still has three answers.', how: 'A wrong accusation lets you try again. If the limit runs out, restart and keep splitting into thirds. Your turn!' },
+    ],
+  },
+};
 
-  class SoundEngine {
-    constructor() {
-      try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); }
-      catch { this.muted = false; }
-      this.context = null;
-      this.sources = new Set();
-    }
+const $ = (s) => document.querySelector(s);
+let lang = window.cool?.preferences?.lang || (localStorage.getItem('kidslab.lang') === 'en' ? 'en' : 'zh');
+let theme = window.cool?.preferences?.theme || (localStorage.getItem('kidslab.theme') === 'dark' ? 'dark' : 'light');
+function dict() { return { ...I18N[lang], ...EXTRA[lang] }; }
+function t(key, ...args) {
+  const v = dict()[key];
+  return typeof v === 'function' ? v(...args) : (v ?? key);
+}
 
-    ensure() {
-      if (this.muted) return null;
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return null;
-      try {
-        this.context ||= new C();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch { return null; }
-    }
+const els = {
+  scene: $('#scene'), nogl: $('#nogl'), demoBtn: $('#demoBtn'), panelToggleBtn: $('#panelToggleBtn'), panelCloseBtn: $('#panelCloseBtn'),
+  soundBtn: $('#soundBtn'), themeBtn: $('#themeBtn'), langBtn: $('#langBtn'), sidePanel: $('#sidePanel'),
+  missionNumber: $('#missionNumber'), missionStamp: $('#missionStamp'), missionKicker: $('#missionKicker'), missionTitle: $('#missionTitle'),
+  missionText: $('#missionText'), missionNav: $('#missionNav'), status: $('#status'), suspectText: $('#suspectText'),
+  weighUsed: $('#weighUsed'), weighMax: $('#weighMax'), feeText: $('#feeText'), resultChip: $('#resultChip'),
+  tray: $('#tray'), trayHint: $('#trayHint'), targetLeft: $('#targetLeft'), targetRight: $('#targetRight'),
+  ruleText: $('#ruleText'), lessonText: $('#lessonText'), hintBtn: $('#hintBtn'), clearBtn: $('#clearBtn'),
+  weighBtn: $('#weighBtn'), accuseBtn: $('#accuseBtn'), resetBtn: $('#resetBtn'), nextBtn: $('#nextBtn'),
+  completeModal: $('#completeModal'), playAgainBtn: $('#playAgainBtn'), camPresets: $('#camPresets'),
+  demoCard: $('#demoCard'), demoBadge: $('#demoBadge'), demoProgress: $('#demoProgress'), demoCloseBtn: $('#demoCloseBtn'),
+  demoTitle: $('#demoTitle'), demoWhat: $('#demoWhat'), demoHow: $('#demoHow'), demoPrevBtn: $('#demoPrevBtn'), demoNextBtn: $('#demoNextBtn'),
+};
 
-    tone(freq, dur, vol, type = 'sine', delay = 0) {
-      const ctx = this.ensure();
-      if (!ctx) return;
-      const start = ctx.currentTime + delay;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(vol, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-      osc.connect(gain).connect(ctx.destination);
-      this.sources.add(osc);
-      osc.addEventListener('ended', () => this.sources.delete(osc), { once: true });
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
-    }
-
-    pick() { this.tone(460, 0.06, 0.018, 'triangle'); }
-    place() { this.tone(520, 0.08, 0.02, 'sine'); this.tone(640, 0.07, 0.012, 'triangle', 0.03); }
-    weigh() { this.tone(180, 0.12, 0.02, 'sine'); this.tone(240, 0.14, 0.016, 'triangle', 0.05); }
-    balance() { this.tone(392, 0.12, 0.02, 'sine'); this.tone(494, 0.12, 0.016, 'sine', 0.08); }
-    tilt() { this.tone(300, 0.1, 0.02, 'triangle'); this.tone(220, 0.12, 0.016, 'sine', 0.06); }
-    ok() { [392, 523, 659].forEach((f, i) => this.tone(f, 0.16, 0.022, 'triangle', i * 0.05)); }
-    bad() { this.tone(160, 0.14, 0.026, 'sawtooth'); this.tone(110, 0.16, 0.018, 'sawtooth', 0.05); }
-    finale() { [330, 440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.28, 0.024, 'triangle', i * 0.06)); }
-    setMuted(v) {
-      this.muted = v;
-      try { localStorage.setItem(SOUND_KEY, v ? '1' : '0'); } catch { /* ignore */ }
-      if (v && this.context) {
-        this.sources.forEach((s) => { try { s.stop(); } catch { /* ignore */ } });
-        this.sources.clear();
-      }
-    }
+class SoundEngine {
+  constructor() {
+    try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); } catch { this.muted = false; }
+    this.context = null; this.sources = new Set();
   }
-
-  const sound = new SoundEngine();
-  let t = (key) => key;
-
-  const el = {
-    course: document.getElementById('course'),
-    sound: document.getElementById('soundBtn'),
-    theme: document.getElementById('themeBtn'),
-    lang: document.getElementById('langBtn'),
-    missionNumber: document.getElementById('missionNumber'),
-    missionKicker: document.getElementById('missionKicker'),
-    missionTitle: document.getElementById('missionTitle'),
-    missionText: document.getElementById('missionText'),
-    missionNav: document.getElementById('missionNav'),
-    status: document.getElementById('status'),
-    suspectText: document.getElementById('suspectText'),
-    weighUsed: document.getElementById('weighUsed'),
-    weighMax: document.getElementById('weighMax'),
-    feeText: document.getElementById('feeText'),
-    beamWrap: document.getElementById('beamWrap'),
-    panLeft: document.getElementById('panLeft'),
-    panRight: document.getElementById('panRight'),
-    leftCoins: document.getElementById('leftCoins'),
-    rightCoins: document.getElementById('rightCoins'),
-    resultChip: document.getElementById('resultChip'),
-    tray: document.getElementById('tray'),
-    trayTitle: document.getElementById('trayTitle'),
-    trayHint: document.getElementById('trayHint'),
-    deskTitle: document.getElementById('deskTitle'),
-    targetLeft: document.getElementById('targetLeft'),
-    targetRight: document.getElementById('targetRight'),
-    ruleCard: document.getElementById('ruleCard'),
-    ruleText: document.getElementById('ruleText'),
-    insightCard: document.getElementById('insightCard'),
-    lessonIcon: document.getElementById('lessonIcon'),
-    lessonText: document.getElementById('lessonText'),
-    hintBtn: document.getElementById('hintBtn'),
-    clearBtn: document.getElementById('clearBtn'),
-    weighBtn: document.getElementById('weighBtn'),
-    accuseBtn: document.getElementById('accuseBtn'),
-    resetBtn: document.getElementById('resetBtn'),
-    nextBtn: document.getElementById('nextBtn'),
-    completeModal: document.getElementById('completeModal'),
-    playAgainBtn: document.getElementById('playAgainBtn'),
-  };
-
-  let unlocked = 0;
-  let completed = new Set();
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (raw && typeof raw === 'object') {
-      unlocked = Math.max(0, Math.min(MISSIONS.length - 1, Number(raw.unlocked) || 0));
-      completed = new Set((raw.completed || []).map(Number).filter((n) => n >= 0 && n < MISSIONS.length));
-      if (completed.size) unlocked = Math.max(unlocked, Math.min(MISSIONS.length - 1, Math.max(...completed) + 1));
-    }
-  } catch { /* ignore */ }
-
-  let missionIndex = completed.has(MISSIONS.length - 1) ? MISSIONS.length - 1 : Math.min(unlocked, MISSIONS.length - 1);
-  let coinCount = 9;
-  let fakeId = 1;
-  let fakeKind = 'light';
-  let left = new Set();
-  let right = new Set();
-  let genuine = new Set();
-  /** @type {Array<{id:number, kind:'light'|'heavy'}>} */
-  let possibilities = [];
-  let selectedId = null;
-  let targetSide = 'left';
-  let accuseMode = false;
-  let weighCount = 0;
-  let busy = false;
-  let won = false;
-  let lost = false;
-  let statusKey = { type: 'ready' };
-  let showRule = false;
-  let showLesson = false;
-  let sawTrim = false;
-  let lastTilt = 'flat';
-
-  function saveProgress() {
+  ensure() {
+    if (this.muted) return null;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] }));
-    } catch { /* ignore */ }
-  }
-
-  function mission() { return MISSIONS[missionIndex]; }
-
-  function readDebug() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(DEBUG_KEY) || 'null');
-      if (!raw || typeof raw !== 'object') return null;
-      return raw;
+      this.context ||= new C();
+      if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+      return this.context;
     } catch { return null; }
   }
+  tone(freq, dur, vol, type = 'sine', delay = 0) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(vol, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain).connect(ctx.destination);
+    this.sources.add(osc);
+    osc.addEventListener('ended', () => this.sources.delete(osc), { once: true });
+    osc.start(start); osc.stop(start + dur + 0.02);
+  }
+  pick() { this.tone(460, 0.06, 0.018, 'triangle'); }
+  place() { this.tone(520, 0.08, 0.02, 'sine'); this.tone(640, 0.07, 0.012, 'triangle', 0.03); }
+  weigh() { this.tone(180, 0.12, 0.02, 'sine'); this.tone(240, 0.14, 0.016, 'triangle', 0.05); }
+  balance() { this.tone(392, 0.12, 0.02, 'sine'); this.tone(494, 0.12, 0.016, 'sine', 0.08); }
+  tilt() { this.tone(300, 0.1, 0.02, 'triangle'); this.tone(220, 0.12, 0.016, 'sine', 0.06); }
+  ok() { [392, 523, 659].forEach((f, i) => this.tone(f, 0.16, 0.022, 'triangle', i * 0.05)); }
+  bad() { this.tone(160, 0.14, 0.026, 'sawtooth'); this.tone(110, 0.16, 0.018, 'sawtooth', 0.05); }
+  finale() { [330, 440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.28, 0.024, 'triangle', i * 0.06)); }
+  setMuted(v) {
+    this.muted = v;
+    try { localStorage.setItem(SOUND_KEY, v ? '1' : '0'); } catch {}
+    if (v && this.context) { this.sources.forEach((s) => { try { s.stop(); } catch {} }); this.sources.clear(); }
+  }
+}
+const sound = new SoundEngine();
 
-  function pickFake(count, unknownBias) {
-    const debug = readDebug();
-    if (debug && debug.mission === missionIndex) {
-      const id = Math.max(1, Math.min(count, Number(debug.fakeId) || 1));
-      const kind = debug.fakeKind === 'heavy' ? 'heavy' : 'light';
-      if (!unknownBias) return { id, kind: 'light' };
-      return { id, kind };
-    }
-    const id = 1 + Math.floor(Math.random() * count);
+let unlocked = 0;
+let completed = new Set();
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (raw && typeof raw === 'object') {
+    unlocked = Math.max(0, Math.min(MISSIONS.length - 1, Number(raw.unlocked) || 0));
+    completed = new Set((raw.completed || []).map(Number).filter((n) => n >= 0 && n < MISSIONS.length));
+    if (completed.size) unlocked = Math.max(unlocked, Math.min(MISSIONS.length - 1, Math.max(...completed) + 1));
+  }
+} catch {}
+
+let missionIndex = completed.has(MISSIONS.length - 1) ? MISSIONS.length - 1 : Math.min(unlocked, MISSIONS.length - 1);
+let coinCount = 9;
+let fakeId = 1;
+let fakeKind = 'light';
+let left = new Set();
+let right = new Set();
+let genuine = new Set();
+let possibilities = [];
+let selectedId = null;
+let targetSide = 'left';
+let accuseMode = false;
+let weighCount = 0;
+let busy = false;
+let won = false;
+let lost = false;
+let statusKey = { type: 'ready' };
+let lastTilt = 'flat';
+let beamAngle = 0;
+let beamTarget = 0;
+
+function saveProgress() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] })); } catch {}
+}
+function mission() { return missionAt(missionIndex); }
+function readDebug() {
+  try { const raw = JSON.parse(localStorage.getItem(DEBUG_KEY) || 'null'); return raw && typeof raw === 'object' ? raw : null; } catch { return null; }
+}
+function pickFake(count, unknownBias) {
+  const debug = readDebug();
+  if (debug && debug.mission === missionIndex) {
+    const id = Math.max(1, Math.min(count, Number(debug.fakeId) || 1));
+    const kind = debug.fakeKind === 'heavy' ? 'heavy' : 'light';
     if (!unknownBias) return { id, kind: 'light' };
-    return { id, kind: Math.random() < 0.5 ? 'light' : 'heavy' };
+    return { id, kind };
   }
+  const id = 1 + Math.floor(Math.random() * count);
+  if (!unknownBias) return { id, kind: 'light' };
+  return { id, kind: Math.random() < 0.5 ? 'light' : 'heavy' };
+}
+function suspectIds() { return new Set(suspectIdList(possibilities)); }
+function suspectCount() { return suspectIds().size; }
+function possibilityCount() { return possibilities.length; }
 
-  function rebuildPossibilities() {
-    const m = mission();
-    possibilities = [];
-    if (m.unknownBias) {
-      for (let id = 1; id <= coinCount; id += 1) {
-        possibilities.push({ id, kind: 'light' }, { id, kind: 'heavy' });
-      }
-    } else {
-      for (let id = 1; id <= coinCount; id += 1) possibilities.push({ id, kind: 'light' });
-    }
+function startMission(index, opts = {}) {
+  missionIndex = index;
+  const m = mission();
+  coinCount = m.coins;
+  const picked = pickFake(coinCount, m.unknownBias);
+  fakeId = picked.id;
+  fakeKind = m.unknownBias ? picked.kind : 'light';
+  left = new Set(); right = new Set(); genuine = new Set();
+  possibilities = initialPossibilities(coinCount, m.unknownBias);
+  selectedId = null; accuseMode = false; weighCount = 0; busy = false; won = false; lost = false;
+  lastTilt = 'flat'; beamTarget = 0;
+  statusKey = { type: 'ready' };
+  if (els.nextBtn) els.nextBtn.hidden = true;
+  if (els.completeModal) els.completeModal.hidden = true;
+  if (els.resultChip) els.resultChip.hidden = true;
+  if (!opts.silent) window.cool?.stage?.('mission' + (index + 1));
+  rebuildCoins();
+  render();
+}
+
+function setStatus(type, payload = {}) { statusKey = { type, ...payload }; renderStatus(); }
+function renderStatus() {
+  const s = statusKey;
+  const map = {
+    ready: () => t('m' + (missionIndex + 1) + 'Ready'),
+    selected: () => t('selected', s.n),
+    placed: () => t('placed', s.n, s.side),
+    removed: () => t('removed', s.n),
+    cleared: () => t('cleared'),
+    needEqual: () => t('needEqual', s.a, s.b),
+    emptyPan: () => t('emptyPan'),
+    weighing: () => t('weighing'),
+    resultLeft: () => (t('resultLeft') + ' ' + (s.extra || '')).trim(),
+    resultRight: () => (t('resultRight') + ' ' + (s.extra || '')).trim(),
+    resultBalance: () => (t('resultBalance') + ' ' + (s.extra || '')).trim(),
+    overWeigh: () => t('overWeigh'),
+    wrongAccuse: () => t('wrongAccuse', s.n),
+    correctAccuse: () => t('correctAccuse', s.n, s.w, s.kind),
+    failLimit: () => t('failLimit'),
+    accuseHelp: () => t('accuseHelp'),
+    accuseCancel: () => t('accuseCancel'),
+    onlySuspects: () => t('onlySuspects'),
+    magicMoment: () => t('magicMoment'),
+    hint: () => t('m' + (missionIndex + 1) + 'Hint'),
+  };
+  els.status.textContent = (map[s.type] || map.ready)();
+}
+
+function placeCoin(id, side) {
+  if (won || lost || busy || demo.active) return;
+  if (genuine.has(id)) { setStatus('onlySuspects'); return; }
+  left.delete(id); right.delete(id);
+  if (side === 'left') left.add(id); else right.add(id);
+  selectedId = null;
+  sound.place();
+  window.cool?.track?.('place_coin');
+  setStatus('placed', { n: id, side });
+  render();
+}
+function toggleSelect(id) {
+  if (won || lost || busy || demo.active) return;
+  if (accuseMode) { doAccuse(id); return; }
+  if (left.has(id) || right.has(id)) {
+    left.delete(id); right.delete(id); selectedId = null; sound.pick();
+    setStatus('removed', { n: id }); render(); return;
   }
-
-  function suspectIds() {
-    if (mission().unknownBias) {
-      return new Set(possibilities.map((p) => p.id));
-    }
-    const set = new Set();
-    for (let id = 1; id <= coinCount; id += 1) {
-      if (!genuine.has(id)) set.add(id);
-    }
-    return set;
-  }
-
-  function suspectCount() {
-    if (mission().unknownBias) return new Set(possibilities.map((p) => p.id)).size;
-    return coinCount - genuine.size;
-  }
-
-  function possibilityCount() {
-    return possibilities.length;
-  }
-
-  function coinWeight(id) {
-    if (id !== fakeId) return 0;
-    return fakeKind === 'heavy' ? 1 : -1;
-  }
-
-  function sideWeight(ids) {
-    let w = 0;
-    ids.forEach((id) => { w += coinWeight(id); });
-    return w;
-  }
-
-  /** @returns {'left'|'right'|'balance'} which side sinks (is heavier) */
-  function weighResult(leftIds, rightIds) {
-    const lw = sideWeight(leftIds);
-    const rw = sideWeight(rightIds);
-    if (lw > rw) return 'left';
-    if (rw > lw) return 'right';
-    return 'balance';
-  }
-
-  function simulateOutcome(leftIds, rightIds, hyp) {
-    const weight = (id) => {
-      if (id !== hyp.id) return 0;
-      return hyp.kind === 'heavy' ? 1 : -1;
-    };
-    let lw = 0;
-    let rw = 0;
-    leftIds.forEach((id) => { lw += weight(id); });
-    rightIds.forEach((id) => { rw += weight(id); });
-    if (lw > rw) return 'left';
-    if (rw > lw) return 'right';
-    return 'balance';
-  }
-
-  function applyWeighLogic(leftIds, rightIds, outcome) {
-    const m = mission();
+  if (genuine.has(id)) { setStatus('onlySuspects'); return; }
+  placeCoin(id, targetSide);
+}
+function clearPans() {
+  if (busy || won || demo.active) return;
+  left.clear(); right.clear(); selectedId = null; lastTilt = 'flat'; beamTarget = 0;
+  els.resultChip.hidden = true; sound.pick(); setStatus('cleared'); render();
+}
+function doWeigh() {
+  if (busy || won || lost || demo.active) return;
+  if (weighCount >= mission().maxWeigh) { setStatus('overWeigh'); sound.bad(); return; }
+  const check = canWeighPans([...left], [...right]);
+  if (check === 'empty') { setStatus('emptyPan'); sound.bad(); return; }
+  if (check === 'unequal') { setStatus('needEqual', { a: left.size, b: right.size }); sound.bad(); return; }
+  busy = true; accuseMode = false; selectedId = null; beamTarget = 0;
+  setStatus('weighing'); sound.weigh(); window.cool?.track?.('weigh'); render();
+  const leftIds = [...left]; const rightIds = [...right];
+  const outcome = weighResult(leftIds, rightIds, fakeId, fakeKind);
+  window.setTimeout(() => {
+    lastTilt = outcome === 'balance' ? 'flat' : outcome;
+    beamTarget = outcome === 'left' ? 0.22 : outcome === 'right' ? -0.22 : 0;
+    weighCount += 1;
     const before = possibilityCount();
-    possibilities = possibilities.filter((hyp) => simulateOutcome(leftIds, rightIds, hyp) === outcome);
-
-    if (!m.unknownBias) {
-      genuine = new Set();
-      const alive = new Set(possibilities.map((p) => p.id));
-      for (let id = 1; id <= coinCount; id += 1) {
-        if (!alive.has(id)) genuine.add(id);
-      }
-    } else {
-      genuine = new Set();
-      const alive = new Set(possibilities.map((p) => p.id));
-      for (let id = 1; id <= coinCount; id += 1) {
-        if (!alive.has(id)) genuine.add(id);
-      }
-    }
-
+    possibilities = filterPossibilities(possibilities, leftIds, rightIds, outcome);
+    genuine = new Set(genuineIds(coinCount, possibilities));
     const after = possibilityCount();
-    if (before > after && after > 0) sawTrim = true;
-    return { before, after, gone: before - after };
-  }
-
-  function startMission(index, opts = {}) {
-    missionIndex = index;
-    const m = mission();
-    coinCount = m.coins;
-    const picked = pickFake(coinCount, m.unknownBias);
-    fakeId = picked.id;
-    fakeKind = m.unknownBias ? picked.kind : 'light';
-    left = new Set();
-    right = new Set();
-    genuine = new Set();
-    rebuildPossibilities();
-    selectedId = null;
-    accuseMode = false;
-    weighCount = 0;
+    if (outcome === 'balance') sound.balance(); else sound.tilt();
+    const kept = mission().unknownBias ? possibilityCount() : suspectCount();
+    const extraText = mission().unknownBias ? t('markedUnknown', kept) : t('markedLight', suspectCount(), Math.max(0, before - after));
+    if (before > after && weighCount === 1) setStatus('magicMoment');
+    else if (outcome === 'left') setStatus('resultLeft', { extra: extraText });
+    else if (outcome === 'right') setStatus('resultRight', { extra: extraText });
+    else setStatus('resultBalance', { extra: extraText });
+    left.clear(); right.clear();
+    els.resultChip.hidden = false;
+    els.resultChip.textContent = outcome === 'left' ? t('resultLeft') : outcome === 'right' ? t('resultRight') : t('resultBalance');
     busy = false;
-    won = false;
-    lost = false;
-    sawTrim = false;
-    lastTilt = 'flat';
-    el.beamWrap.dataset.tilt = 'flat';
-    el.beamWrap.classList.remove('is-weighing');
-    el.resultChip.hidden = true;
-    statusKey = { type: 'ready' };
-    showRule = false;
-    showLesson = false;
-    el.nextBtn.hidden = true;
-    el.completeModal.hidden = true;
-    el.course.inert = false;
-    if (!opts.silent) window.cool?.stage?.(`mission${index + 1}`);
+    render();
+  }, isSoftwareGL || reducedMotion ? 80 : 700);
+}
+function doAccuse(id) {
+  if (busy || won || lost || demo.active) return;
+  if (genuine.has(id)) { setStatus('onlySuspects'); sound.bad(); return; }
+  window.cool?.track?.('accuse');
+  if (id === fakeId) {
+    won = true; accuseMode = false; sound.ok();
+    setStatus('correctAccuse', { n: id, w: weighCount, kind: fakeKind });
+    completed.add(missionIndex);
+    unlocked = Math.max(unlocked, Math.min(MISSIONS.length - 1, missionIndex + 1));
+    saveProgress();
+    window.cool?.stage?.('cleared' + (missionIndex + 1));
+    if (missionIndex >= MISSIONS.length - 1) {
+      window.cool?.complete?.();
+      els.completeModal.hidden = false;
+      sound.finale();
+    } else els.nextBtn.hidden = false;
+    render();
+    return;
+  }
+  sound.bad();
+  setStatus('wrongAccuse', { n: id });
+  if (mission().strict && weighCount >= mission().maxWeigh) { lost = true; setStatus('failLimit'); }
+  render();
+}
+function toggleAccuseMode() {
+  if (busy || won || lost || demo.active) return;
+  accuseMode = !accuseMode; selectedId = null; sound.pick();
+  setStatus(accuseMode ? 'accuseHelp' : 'accuseCancel');
+  render();
+}
+
+/* ---------- three ---------- */
+let renderer, scene, camera, controls;
+let webglReady = false, isSoftwareGL = false, rafId = null, lastFrameTime = 0;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const groups = { room: new THREE.Group(), scale: new THREE.Group(), coins: new THREE.Group() };
+let beam = null;
+const coinMeshes = new Map();
+
+function detectSoftwareRenderer(gl) {
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(raw || ''));
+  } catch { return false; }
+}
+function std(color, opts = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.08, ...opts }); }
+function makeCanvasTexture(draw, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = isSoftwareGL ? 1 : 4;
+  return tex;
+}
+function labelSprite(text, opts = {}) {
+  const tex = makeCanvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = opts.bg || 'rgba(255,248,232,0.94)';
+    ctx.strokeStyle = opts.border || '#8a5a22';
+    ctx.lineWidth = 8;
+    roundRect(ctx, 6, 6, w - 12, h - 12, 28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = opts.fg || '#3b2712';
+    ctx.font = '800 ' + (opts.font || 64) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 2);
+  }, opts.w || 256, opts.h || 128);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  s.scale.set(opts.sx || 0.7, opts.sy || 0.34, 1);
+  s.renderOrder = 4;
+  return s;
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function initThree() {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: els.scene, antialias: true, alpha: false });
+  } catch {
+    els.nogl.hidden = false; return;
+  }
+  isSoftwareGL = detectSoftwareRenderer(renderer.getContext());
+  renderer.setPixelRatio(isSoftwareGL ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 4; controls.maxDistance = 28;
+  if (!isSoftwareGL) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+  scene.add(groups.room, groups.scale, groups.coins);
+  buildRoom();
+  buildScale();
+  webglReady = true;
+  setCameraPreset('hero', true);
+  window.addEventListener('resize', handleResize);
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeScene(); });
+  wakeScene();
+}
+
+function buildRoom() {
+  const wood = std(0x6b4226, { roughness: 0.72 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), std(0x8a5a32, { roughness: 0.78 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; groups.room.add(floor);
+  for (let i = -6; i <= 6; i += 1) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.01, 22), std(0x6e4524, { roughness: 0.8 }));
+    plank.position.set(i * 1.15, 0.0, 0); groups.room.add(plank);
+  }
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(28, 10), std(0x3e2a22, { roughness: 0.9 }));
+  back.position.set(0, 4.6, -6.2); groups.room.add(back);
+  const table = new THREE.Mesh(new RoundedBoxGeometry(11.2, 0.28, 6.4, 2, 0.06), std(0xa56a38, { roughness: 0.55 }));
+  table.position.set(-0.4, 0.55, 0.4); groups.room.add(table);
+  [[-5.4, -2.2], [4.6, -2.2], [-5.4, 3.0], [4.6, 3.0]].forEach(([x, z]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 10), wood);
+    leg.position.set(x, 0.28, z); groups.room.add(leg);
+  });
+  const chest = new THREE.Mesh(new RoundedBoxGeometry(2.2, 1.15, 1.4, 2, 0.06), std(0x7a3e22, { roughness: 0.6 }));
+  chest.position.set(-4.3, 1.25, -1.6); groups.room.add(chest);
+  const lid = new THREE.Mesh(new RoundedBoxGeometry(2.3, 0.18, 1.5, 2, 0.05), std(0x8d4a28, { roughness: 0.55 }));
+  lid.position.set(-4.3, 1.95, -1.85); lid.rotation.x = -0.7; groups.room.add(lid);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.12, 1.46), std(0xd4a24a, { metalness: 0.7, roughness: 0.32 }));
+  band.position.set(-4.3, 1.35, -1.6); groups.room.add(band);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.3, 16), std(0x6a4328, { roughness: 0.7 }));
+  barrel.position.set(3.6, 0.65, -3.4); groups.room.add(barrel);
+  [-0.35, 0.35].forEach((y) => {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.035, 8, 20), std(0xc9a15a, { metalness: 0.65, roughness: 0.35 }));
+    hoop.rotation.x = Math.PI / 2; hoop.position.set(3.6, 0.65 + y, -3.4); groups.room.add(hoop);
+  });
+  const lamp = new THREE.PointLight(0xffd7a0, isSoftwareGL ? 0.6 : 1.4, 16, 1.6);
+  lamp.position.set(-2.2, 4.2, 1.5); groups.room.add(lamp);
+  const hemi = new THREE.HemisphereLight(0xfff1d6, 0x3a2a1c, theme === 'dark' ? 0.55 : 0.85);
+  groups.room.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff4e0, theme === 'dark' ? 1.1 : 1.6);
+  key.position.set(4, 8, 6); groups.room.add(key);
+  scene.background = new THREE.Color(theme === 'dark' ? 0x1a140f : 0xc9a57a);
+  scene.fog = new THREE.Fog(scene.background, 16, 36);
+}
+function buildScale() {
+  const brass = std(0xd7b15a, { metalness: 0.82, roughness: 0.28 });
+  const dark = std(0x5c3b22, { roughness: 0.6 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 0.22, 24), brass);
+  base.position.set(0, 0.8, -0.6); groups.scale.add(base);
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.3, 16), brass);
+  column.position.set(0, 2.0, -0.6); groups.scale.add(column);
+  const pivot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), brass);
+  pivot.position.set(0, 3.15, -0.6); groups.scale.add(pivot);
+  beam = new THREE.Group();
+  beam.position.set(0, 3.15, -0.6);
+  groups.scale.add(beam);
+  const arm = new THREE.Mesh(new RoundedBoxGeometry(4.6, 0.1, 0.16, 1, 0.03), brass);
+  beam.add(arm);
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 10), std(0xc4452d, { roughness: 0.4 }));
+  needle.position.set(0, 0.28, 0); beam.add(needle);
+  [-1, 1].forEach((side) => {
+    const hanger = new THREE.Group();
+    hanger.position.set(side * 2.05, 0, 0);
+    beam.add(hanger);
+    [-0.28, 0.28].forEach((dx) => {
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.15, 6), brass);
+      chain.position.set(dx, -0.62, 0); hanger.add(chain);
+    });
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.7, 0.08, 24), std(0xe0c27a, { metalness: 0.75, roughness: 0.3 }));
+    pan.position.y = -1.22; hanger.add(pan);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.035, 8, 24), brass);
+    rim.rotation.x = Math.PI / 2; rim.position.y = -1.16; hanger.add(rim);
+    hanger.userData.side = side < 0 ? 'left' : 'right';
+    pan.userData.pan = hanger.userData.side;
+    hanger.userData.panMesh = pan;
+  });
+  const plate = labelSprite(lang === 'zh' ? '等臂天平' : 'Balance', { sx: 1.15, sy: 0.36 });
+  plate.position.set(0, 0.95, 0.55); groups.scale.add(plate);
+  groups.scale.userData.plate = plate;
+}
+
+function coinTexture(n, genuineCoin) {
+  return makeCanvasTexture((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.38, h * 0.32, 8, w / 2, h / 2, w * 0.48);
+    g.addColorStop(0, genuineCoin ? '#d9dde3' : '#ffe7a0');
+    g.addColorStop(1, genuineCoin ? '#8d949e' : '#c8891d');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.46, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = genuineCoin ? '#6d737c' : '#8a5a12'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = genuineCoin ? '#3c424a' : '#5a3708';
+    ctx.font = '800 78px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(n), w / 2, h / 2 + 4);
+  }, 160, 160);
+}
+
+function trayLayout(count) {
+  const portrait = isPortrait();
+  const cols = portrait ? (count > 12 ? 5 : count > 9 ? 4 : 5) : (count > 12 ? 9 : count > 9 ? 6 : count);
+  const rows = Math.ceil(count / cols);
+  const spots = [];
+  for (let i = 0; i < count; i += 1) {
+    const c = i % cols; const r = Math.floor(i / cols);
+    const x = (c - (cols - 1) / 2) * 0.72 - 0.3;
+    const z = 1.55 + r * 0.7;
+    spots.push([x, z]);
+  }
+  return spots;
+}
+function panLayout(ids, side) {
+  const list = [...ids];
+  const cols = Math.min(3, Math.max(1, list.length));
+  return list.map((id, i) => {
+    const c = i % cols; const r = Math.floor(i / cols);
+    const x = side * 2.05 + (c - (cols - 1) / 2) * 0.38;
+    const z = -0.6 + (r - 0.4) * 0.36;
+    return { id, x, z };
+  });
+}
+
+function rebuildCoins() {
+  if (!webglReady) return;
+  while (groups.coins.children.length) {
+    const o = groups.coins.children.pop();
+    o.traverse((n) => { n.geometry?.dispose?.(); if (n.material?.map) n.material.map.dispose(); n.material?.dispose?.(); });
+  }
+  coinMeshes.clear();
+  for (let id = 1; id <= coinCount; id += 1) {
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 24), std(0xe2b24a, { metalness: 0.78, roughness: 0.28 }));
+    mesh.userData.coin = id;
+    g.add(mesh);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.26, 24), new THREE.MeshBasicMaterial({ map: coinTexture(id, false), transparent: true }));
+    face.rotation.x = -Math.PI / 2; face.position.y = 0.045; face.userData.coin = id;
+    g.add(face);
+    g.userData.coin = id; g.userData.face = face;
+    groups.coins.add(g);
+    coinMeshes.set(id, g);
+  }
+  layoutCoins();
+}
+function layoutCoins() {
+  if (!webglReady) return;
+  const spots = trayLayout(coinCount);
+  const leftPos = panLayout(left, -1);
+  const rightPos = panLayout(right, 1);
+  for (let id = 1; id <= coinCount; id += 1) {
+    const g = coinMeshes.get(id); if (!g) continue;
+    let x, z, y = 0.78;
+    const lp = leftPos.find((p) => p.id === id);
+    const rp = rightPos.find((p) => p.id === id);
+    if (lp) { x = lp.x; z = lp.z; y = 1.98 + beam.rotation.z * (lp.x); }
+    else if (rp) { x = rp.x; z = rp.z; y = 1.98; }
+    else { const s = spots[id - 1]; x = s[0]; z = s[1]; }
+    g.position.set(x, y, z);
+    const isGen = genuine.has(id);
+    g.userData.face.material.map = coinTexture(id, isGen);
+    g.userData.face.material.needsUpdate = true;
+    g.scale.setScalar(selectedId === id ? 1.12 : 1);
+  }
+}
+
+function isPortrait() { return window.innerWidth / Math.max(1, window.innerHeight) < 0.85; }
+let camPreset = 'hero';
+const camAnim = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+function presetPose(name) {
+  const portrait = isPortrait();
+  const dl = demo.active ? 1.1 : 0;
+  if (portrait) {
+    if (name === 'scale') return { pos: [0, 6.2, 6.4], look: [0, 2.1, -0.4] };
+    if (name === 'chest') return { pos: [0, 7.4, 8.2], look: [-0.2, 0.6, 1.8] };
+    if (name === 'top') return { pos: [0, 12.5, 2.2], look: [0, 0.6, 0.6] };
+    return { pos: [0, 11.6 + dl, 13.4 + dl * 0.3], look: [-0.15, 1.05, 0.8] };
+  }
+  if (name === 'scale') return { pos: [1.6, 4.6, 6.2], look: [0.3, 2.2, -0.5] };
+  if (name === 'chest') return { pos: [1.8, 5.4, 7.4], look: [0.2, 0.7, 1.6] };
+  if (name === 'top') return { pos: [1.4, 11.2, 3.2], look: [0.6, 0.6, 0.4] };
+  return { pos: [2.6, 6.4, 9.2], look: [0.7, 1.35, 0.35] };
+}
+function setCameraPreset(name, instant = false) {
+  camPreset = name;
+  els.camPresets.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.cam === name));
+  if (!webglReady) return;
+  const { pos, look } = presetPose(name);
+  if (instant || isSoftwareGL || reducedMotion) {
+    camera.position.set(...pos); controls.target.set(...look); controls.update(); camAnim.active = false;
+  } else {
+    camAnim.pos.set(...pos); camAnim.look.set(...look); camAnim.active = true;
+  }
+  wakeScene();
+}
+function handleResize() {
+  if (!webglReady) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = window.innerWidth < 700 ? 52 : 42;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(isSoftwareGL ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  layoutCoins();
+  setCameraPreset(camPreset, true);
+}
+
+const pointer = { x: 0, y: 0, moved: 0 };
+function onPointerDown(e) { pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved = 0; }
+function onPointerUp(e) {
+  if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 7 || demo.active) return;
+  if (!webglReady) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(groups.coins.children, true);
+  if (hits.length) {
+    let o = hits[0].object;
+    while (o && o.userData.coin == null) o = o.parent;
+    if (o) toggleSelect(o.userData.coin);
+    return;
+  }
+  const panHits = ray.intersectObjects(groups.scale.children, true);
+  const pan = panHits.find((h) => h.object.userData.pan);
+  if (pan) {
+    targetSide = pan.object.userData.pan;
     render();
   }
+}
 
-  function setStatus(type, payload = {}) {
-    statusKey = { type, ...payload };
-    renderStatus();
+function renderLoop(now) {
+  rafId = null;
+  if (!webglReady || document.hidden) return;
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+  lastFrameTime = now;
+  if (beam) {
+    beamAngle += (beamTarget - beamAngle) * Math.min(1, dt * 4);
+    beam.rotation.z = beamAngle;
   }
-
-  function renderStatus() {
-    const s = statusKey;
-    const map = {
-      ready: () => t(`m${missionIndex + 1}Ready`),
-      selected: () => t('selected', s.n),
-      placed: () => t('placed', s.n, s.side),
-      removed: () => t('removed', s.n),
-      cleared: () => t('cleared'),
-      needBoth: () => t('needBoth'),
-      needEqual: () => t('needEqual', s.a, s.b),
-      emptyPan: () => t('emptyPan'),
-      weighing: () => t('weighing'),
-      resultLeft: () => `${t('resultLeft')} ${s.extra || ''}`.trim(),
-      resultRight: () => `${t('resultRight')} ${s.extra || ''}`.trim(),
-      resultBalance: () => `${t('resultBalance')} ${s.extra || ''}`.trim(),
-      overWeigh: () => t('overWeigh'),
-      wrongAccuse: () => t('wrongAccuse', s.n),
-      correctAccuse: () => t('correctAccuse', s.n, s.w, s.kind),
-      failLimit: () => t('failLimit'),
-      accuseHelp: () => t('accuseHelp'),
-      accuseCancel: () => t('accuseCancel'),
-      onlySuspects: () => t('onlySuspects'),
-      magicMoment: () => t('magicMoment'),
-      wonNext: () => t('wonNext'),
-      allDone: () => t('allDone'),
-      hint: () => t(`m${missionIndex + 1}Hint`),
-    };
-    el.status.textContent = (map[s.type] || map.ready)();
+  if (camAnim.active) {
+    camera.position.lerp(camAnim.pos, 0.08);
+    controls.target.lerp(camAnim.look, 0.08);
+    if (camera.position.distanceTo(camAnim.pos) < 0.02) camAnim.active = false;
   }
+  controls.update();
+  layoutCoins();
+  renderer.render(scene, camera);
+  if (!reducedMotion || camAnim.active || Math.abs(beamTarget - beamAngle) > 0.001) rafId = requestAnimationFrame(renderLoop);
+  else rafId = requestAnimationFrame(renderLoop);
+}
+function wakeScene() {
+  if (!webglReady || document.hidden || rafId !== null) return;
+  lastFrameTime = performance.now();
+  rafId = requestAnimationFrame(renderLoop);
+}
 
-  function isOnScale(id) {
-    return left.has(id) || right.has(id);
+/* ---------- demo ---------- */
+const demo = { active: false, step: 0, saved: null };
+function snapshot() {
+  return {
+    missionIndex, fakeId, fakeKind, left: [...left], right: [...right], genuine: [...genuine],
+    possibilities: possibilities.map((p) => ({ ...p })), selectedId, targetSide, accuseMode, weighCount, won, lost, lastTilt, statusKey: { ...statusKey },
+  };
+}
+function restore(s) {
+  if (!s) return;
+  missionIndex = s.missionIndex; fakeId = s.fakeId; fakeKind = s.fakeKind;
+  left = new Set(s.left); right = new Set(s.right); genuine = new Set(s.genuine);
+  possibilities = s.possibilities.map((p) => ({ ...p }));
+  selectedId = s.selectedId; targetSide = s.targetSide; accuseMode = s.accuseMode;
+  weighCount = s.weighCount; won = s.won; lost = s.lost; lastTilt = s.lastTilt; statusKey = s.statusKey;
+  beamTarget = lastTilt === 'left' ? 0.22 : lastTilt === 'right' ? -0.22 : 0;
+  rebuildCoins(); render();
+}
+function demoPlace(idsL, idsR) {
+  left = new Set(idsL); right = new Set(idsR);
+}
+function applyDemoStep(i) {
+  demo.step = i;
+  startMission(0, { silent: true });
+  fakeId = 5; fakeKind = 'light';
+  possibilities = initialPossibilities(9, false);
+  genuine = new Set(); left = new Set(); right = new Set(); weighCount = 0; won = false; lost = false;
+  lastTilt = 'flat'; beamTarget = 0; els.resultChip.hidden = true;
+  if (i === 2) demoPlace([1, 2, 3], [4, 5, 6]);
+  if (i === 3) {
+    demoPlace([1, 2, 3], [4, 5, 6]);
+    const outcome = weighResult([1, 2, 3], [4, 5, 6], 5, 'light');
+    possibilities = filterPossibilities(possibilities, [1, 2, 3], [4, 5, 6], outcome);
+    genuine = new Set(genuineIds(9, possibilities));
+    weighCount = 1; left = new Set(); right = new Set();
+    lastTilt = outcome === 'balance' ? 'flat' : outcome;
+    beamTarget = outcome === 'left' ? 0.22 : outcome === 'right' ? -0.22 : 0;
+    demoPlace([4], [5]);
   }
-
-  function removeFromPans(id) {
-    left.delete(id);
-    right.delete(id);
+  if (i === 4) {
+    possibilities = [{ id: 5, kind: 'light' }];
+    genuine = new Set([1, 2, 3, 4, 6, 7, 8, 9]);
+    weighCount = 2;
   }
+  const cams = ['hero', 'hero', 'hero', 'hero', 'hero'];
+  setCameraPreset(cams[i], true);
+  renderDemoCard();
+  render();
+}
+function renderDemoCard() {
+  const steps = dict().demoSteps;
+  const s = steps[demo.step];
+  els.demoBadge.textContent = (demo.step + 1) + ' / ' + steps.length;
+  els.demoTitle.textContent = s.title;
+  els.demoWhat.textContent = s.what;
+  els.demoHow.textContent = s.how;
+  els.demoProgress.querySelectorAll('.demo-seg').forEach((seg, i) => {
+    seg.classList.toggle('is-done', i < demo.step);
+    seg.classList.toggle('is-active', i === demo.step);
+  });
+  els.demoPrevBtn.disabled = demo.step === 0;
+  els.demoNextBtn.innerHTML = demo.step === steps.length - 1 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+}
+function startDemo() {
+  if (!demo.active) demo.saved = snapshot();
+  els.sidePanel.classList.remove('is-open');
+  els.panelToggleBtn.setAttribute('aria-expanded', 'false');
+  demo.active = true;
+  els.demoCard.hidden = false;
+  applyDemoStep(0);
+}
+function stopDemo() {
+  demo.active = false;
+  els.demoCard.hidden = true;
+  restore(demo.saved);
+  setCameraPreset('hero', true);
+}
 
-  function placeCoin(id, side) {
-    if (won || lost || busy) return;
-    if (genuine.has(id) && !mission().unknownBias) {
-      setStatus('onlySuspects');
-      return;
-    }
-    if (mission().unknownBias && genuine.has(id)) {
-      setStatus('onlySuspects');
-      return;
-    }
-    removeFromPans(id);
-    if (side === 'left') left.add(id);
-    else right.add(id);
-    selectedId = null;
-    sound.place();
-    window.cool?.track?.('place_coin');
-    setStatus('placed', { n: id, side });
-    render();
-  }
-
-  function toggleSelect(id) {
-    if (won || lost || busy) return;
-    if (accuseMode) {
-      doAccuse(id);
-      return;
-    }
-    if (isOnScale(id)) {
-      removeFromPans(id);
-      selectedId = null;
-      sound.pick();
-      setStatus('removed', { n: id });
-      render();
-      return;
-    }
-    if (genuine.has(id)) {
-      setStatus('onlySuspects');
-      return;
-    }
-    // 已选目标盘时，单击金币直接放入（低门槛）
-    placeCoin(id, targetSide);
-  }
-
-  function onPanClick(side) {
-    if (won || lost || busy || accuseMode) return;
-    targetSide = side;
-    if (selectedId != null) {
-      placeCoin(selectedId, side);
-      return;
-    }
-    render();
-  }
-
-  function clearPans() {
-    if (busy || won) return;
-    left.clear();
-    right.clear();
-    selectedId = null;
-    el.beamWrap.dataset.tilt = 'flat';
-    lastTilt = 'flat';
-    el.resultChip.hidden = true;
-    sound.pick();
-    setStatus('cleared');
-    render();
-  }
-
-  function canWeigh() {
-    if (won || lost || busy) return false;
-    if (weighCount >= mission().maxWeigh) return false;
-    if (!left.size || !right.size) return false;
-    if (left.size !== right.size) return false;
-    return true;
-  }
-
-  function doWeigh() {
-    if (busy || won || lost) return;
-    if (weighCount >= mission().maxWeigh) {
-      setStatus('overWeigh');
-      sound.bad();
-      return;
-    }
-    if (!left.size || !right.size) {
-      setStatus('emptyPan');
-      sound.bad();
-      return;
-    }
-    if (left.size !== right.size) {
-      setStatus('needEqual', { a: left.size, b: right.size });
-      sound.bad();
-      return;
-    }
-
-    busy = true;
-    accuseMode = false;
-    selectedId = null;
-    setStatus('weighing');
-    el.beamWrap.classList.add('is-weighing');
-    el.beamWrap.dataset.tilt = 'flat';
-    sound.weigh();
-    window.cool?.track?.('weigh');
-    renderChrome();
-
-    const leftIds = [...left];
-    const rightIds = [...right];
-    const outcome = weighResult(leftIds, rightIds);
-
-    window.setTimeout(() => {
-      el.beamWrap.classList.remove('is-weighing');
-      lastTilt = outcome === 'balance' ? 'flat' : outcome;
-      el.beamWrap.dataset.tilt = lastTilt;
-      weighCount += 1;
-
-      const trim = applyWeighLogic(leftIds, rightIds, outcome);
-      if (outcome === 'balance') sound.balance();
-      else sound.tilt();
-
-      const kept = mission().unknownBias ? possibilityCount() : suspectCount();
-      const extraText = mission().unknownBias
-        ? t('markedUnknown', kept)
-        : t('markedLight', suspectCount(), Math.max(0, trim.before - trim.after));
-
-      showLesson = true;
-      if (sawTrim && weighCount === 1) {
-        setStatus('magicMoment');
-      } else if (outcome === 'left') {
-        setStatus('resultLeft', { extra: extraText });
-      } else if (outcome === 'right') {
-        setStatus('resultRight', { extra: extraText });
-      } else {
-        setStatus('resultBalance', { extra: extraText });
-      }
-
-      // auto-return coins to tray after reading result, keep genuine dimmed
-      left.clear();
-      right.clear();
-
-      if (mission().strict && weighCount >= mission().maxWeigh && suspectCount() > 1 && !won) {
-        // still can accuse if one left
-        if (suspectCount() === 1) {
-          /* allow accuse */
-        }
-      }
-
-      el.resultChip.hidden = false;
-      busy = false;
-      render();
-    }, 650);
-  }
-
-  function doAccuse(id) {
-    if (busy || won || lost) return;
-    if (genuine.has(id)) {
-      setStatus('onlySuspects');
-      sound.bad();
-      return;
-    }
-
-    window.cool?.track?.('accuse');
-    if (id === fakeId) {
-      won = true;
-      accuseMode = false;
-      showLesson = true;
-      sound.ok();
-      setStatus('correctAccuse', { n: id, w: weighCount, kind: fakeKind });
-      completed.add(missionIndex);
-      unlocked = Math.max(unlocked, Math.min(MISSIONS.length - 1, missionIndex + 1));
-      saveProgress();
-      window.cool?.stage?.(`cleared${missionIndex + 1}`);
-
-      if (missionIndex >= MISSIONS.length - 1) {
-        window.cool?.complete?.();
-        el.completeModal.hidden = false;
-        el.course.inert = true;
-        sound.finale();
-        window.setTimeout(() => el.playAgainBtn?.focus(), 30);
-      } else {
-        el.nextBtn.hidden = false;
-      }
-      // 保留 correctAccuse 文案，通关弹窗自行展示总结
-      render();
-      return;
-    }
-
-    sound.bad();
-    showRule = true;
-    setStatus('wrongAccuse', { n: id });
-    // mild penalty: mark nothing, stay
-    if (mission().strict && weighCount >= mission().maxWeigh) {
-      lost = true;
-      setStatus('failLimit');
-    }
-    render();
-  }
-
-  function toggleAccuseMode() {
-    if (busy || won || lost) return;
-    accuseMode = !accuseMode;
-    selectedId = null;
-    sound.pick();
-    setStatus(accuseMode ? 'accuseHelp' : 'accuseCancel');
-    render();
-  }
-
-  function makeCoinButton(id, onPan) {
+/* ---------- ui ---------- */
+function renderNav() {
+  els.missionNav.innerHTML = '';
+  MISSIONS.forEach((m, index) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chapter-btn' + (index === missionIndex ? ' is-active' : '');
+    b.textContent = String(index + 1);
+    b.disabled = index > unlocked || demo.active;
+    b.title = index > unlocked ? t('lockedMission') : t('m' + (index + 1) + 'Title');
+    b.addEventListener('click', () => { if (index <= unlocked && !demo.active) startMission(index); });
+    els.missionNav.append(b);
+  });
+}
+function renderTray() {
+  els.tray.innerHTML = '';
+  for (let id = 1; id <= coinCount; id += 1) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'coin';
     btn.textContent = String(id);
     btn.dataset.coin = String(id);
     btn.setAttribute('role', 'listitem');
-    if (onPan) btn.classList.add('is-on-pan');
-    if (selectedId === id) btn.classList.add('is-selected');
+    if (left.has(id) || right.has(id)) btn.classList.add('is-on-pan');
     if (genuine.has(id)) btn.classList.add('is-genuine');
     if (accuseMode && !genuine.has(id)) btn.classList.add('is-hot');
-    if (won && id === fakeId) btn.classList.add('is-hot');
-    if ((won || lost || busy) && !(won && id === fakeId)) {
-      /* still clickable only if not busy */
-    }
-    const state = genuine.has(id) ? 'genuine' : selectedId === id ? 'selected' : 'suspect';
+    const state = genuine.has(id) ? 'genuine' : 'suspect';
     btn.setAttribute('aria-label', t('coinAria', id, state));
     btn.addEventListener('click', () => toggleSelect(id));
-    return btn;
+    els.tray.append(btn);
   }
+}
+function render() {
+  const m = mission();
+  const n = missionIndex + 1;
+  els.missionNumber.textContent = String(n).padStart(2, '0');
+  els.missionStamp.textContent = String(n).padStart(2, '0');
+  els.missionKicker.textContent = t('m' + n + 'Kicker');
+  els.missionTitle.textContent = t('m' + n + 'Title');
+  els.missionText.textContent = t('m' + n + 'Text');
+  els.ruleText.textContent = t('m' + n + 'Rule');
+  els.lessonText.textContent = t('m' + n + 'Lesson');
+  els.suspectText.textContent = String(suspectCount());
+  els.weighUsed.textContent = String(weighCount);
+  els.weighMax.textContent = String(m.maxWeigh);
+  els.feeText.textContent = String(weighCount);
+  els.targetLeft.classList.toggle('is-active', targetSide === 'left');
+  els.targetRight.classList.toggle('is-active', targetSide === 'right');
+  els.accuseBtn.classList.toggle('is-active', accuseMode);
+  els.trayHint.textContent = accuseMode ? t('trayHintAccuse') : t('trayHint');
+  renderNav();
+  renderTray();
+  renderStatus();
+  layoutCoins();
+  document.querySelectorAll('[data-t]').forEach((node) => {
+    const key = node.getAttribute('data-t');
+    const val = dict()[key];
+    if (typeof val === 'string') node.textContent = val;
+  });
+  els.soundBtn.textContent = sound.muted ? '🔇' : '🔊';
+  els.themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
+  els.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
+  if (demo.active) renderDemoCard();
+  wakeScene();
+}
 
-  function renderCoins() {
-    el.tray.replaceChildren();
-    el.leftCoins.replaceChildren();
-    el.rightCoins.replaceChildren();
+els.targetLeft.addEventListener('click', () => { targetSide = 'left'; render(); });
+els.targetRight.addEventListener('click', () => { targetSide = 'right'; render(); });
+els.clearBtn.addEventListener('click', clearPans);
+els.weighBtn.addEventListener('click', doWeigh);
+els.accuseBtn.addEventListener('click', toggleAccuseMode);
+els.hintBtn.addEventListener('click', () => { if (demo.active) return; sound.pick(); setStatus('hint'); });
+els.resetBtn.addEventListener('click', () => { if (!demo.active) startMission(missionIndex); });
+els.nextBtn.addEventListener('click', () => { if (missionIndex < MISSIONS.length - 1) startMission(missionIndex + 1); });
+els.playAgainBtn.addEventListener('click', () => {
+  completed = new Set(); unlocked = 0; saveProgress(); els.completeModal.hidden = true; startMission(0);
+});
+els.soundBtn.addEventListener('click', () => { sound.setMuted(!sound.muted); render(); });
+els.langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('kidslab.lang', lang); } catch {}
+    window.cool?.preferences?.setLang?.(lang);
+    render();
+  });
+els.themeBtn.addEventListener('click', () => window.cool.preferences.toggleTheme());
+els.demoBtn.addEventListener('click', () => { if (demo.active) stopDemo(); else startDemo(); });
+els.demoCloseBtn.addEventListener('click', stopDemo);
+els.demoPrevBtn.addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+els.demoNextBtn.addEventListener('click', () => { if (demo.step < dict().demoSteps.length - 1) applyDemoStep(demo.step + 1); else stopDemo(); });
+els.panelToggleBtn.addEventListener('click', () => {
+  const open = !els.sidePanel.classList.contains('is-open');
+  els.sidePanel.classList.toggle('is-open', open);
+  els.panelToggleBtn.setAttribute('aria-expanded', String(open));
+});
+els.panelCloseBtn.addEventListener('click', () => { els.sidePanel.classList.remove('is-open'); els.panelToggleBtn.setAttribute('aria-expanded', 'false'); });
+els.camPresets.addEventListener('click', (e) => { const b = e.target.closest('.cam-btn'); if (b) setCameraPreset(b.dataset.cam); });
 
-    for (let id = 1; id <= coinCount; id += 1) {
-      if (left.has(id)) el.leftCoins.appendChild(makeCoinButton(id, true));
-      else if (right.has(id)) el.rightCoins.appendChild(makeCoinButton(id, true));
-      else el.tray.appendChild(makeCoinButton(id, false));
-    }
+window.__PIRATE_SCALES__ = {
+  getState: () => ({
+    missionIndex, fakeId, fakeKind, weighCount, left: [...left], right: [...right], genuine: [...genuine],
+    suspects: [...suspectIds()], possibilities: possibilities.map((p) => ({ ...p })), won, lost, busy, demo: demo.active,
+  }),
+  startMission: (i) => startMission(i),
+  setDebug: (fake, kind = 'light', mission = missionIndex) => {
+    try { localStorage.setItem(DEBUG_KEY, JSON.stringify({ fakeId: fake, fakeKind: kind, mission })); } catch {}
+  },
+  clearDebug: () => { try { localStorage.removeItem(DEBUG_KEY); } catch {} },
+  weigh: doWeigh, accuse: doAccuse, place: placeCoin, clearPans,
+  webgl: () => webglReady,
+};
+
+window.cool?.preferences?.subscribe?.((change) => {
+  if (change && change.kind === 'lang') lang = change.value === 'en' ? 'en' : 'zh';
+  else if (change && change.kind === 'theme') theme = change.value === 'dark' ? 'dark' : 'light';
+  else if (change && (change.lang || change.theme)) {
+    if (change.lang) lang = change.lang === 'en' ? 'en' : 'zh';
+    if (change.theme) theme = change.theme === 'dark' ? 'dark' : 'light';
   }
+  document.title = t('doc');
+  render();
+});
+if (window.cool?.bindI18n && !window.cool?.preferences?.subscribe) {
+  window.cool.bindI18n(I18N, { onChange({ lang: nextLang, theme: nextTheme }) { lang = nextLang; theme = nextTheme; render(); } });
+}
 
-  function renderNav() {
-    el.missionNav.replaceChildren();
-    el.missionNav.setAttribute('aria-label', t('missionsLabel'));
-    MISSIONS.forEach((m, index) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = String(index + 1);
-      btn.dataset.mission = String(index);
-      if (index === missionIndex) btn.classList.add('is-active');
-      if (completed.has(index)) btn.classList.add('is-done');
-      const open = index <= unlocked || completed.has(index);
-      btn.disabled = !open;
-      btn.title = open ? '' : t('lockedMission');
-      btn.addEventListener('click', () => {
-        if (!open || busy) return;
-        startMission(index);
-      });
-      el.missionNav.appendChild(btn);
-    });
-  }
-
-  function renderChrome() {
-    const m = mission();
-    const n = missionIndex + 1;
-    el.missionNumber.textContent = String(n).padStart(2, '0');
-    el.missionKicker.textContent = t(`m${n}Kicker`);
-    el.missionTitle.textContent = t(`m${n}Title`);
-    el.missionText.textContent = t(`m${n}Text`);
-    el.ruleText.textContent = t(`m${n}Rule`);
-    el.lessonText.textContent = t(`m${n}Lesson`);
-    if (el.ruleCard) el.ruleCard.hidden = !showRule;
-    if (el.insightCard) el.insightCard.hidden = !showLesson;
-    el.lessonIcon.textContent = m.icon;
-    el.suspectText.textContent = t('suspectCount', mission().unknownBias ? possibilityCount() : suspectCount());
-    el.weighUsed.textContent = String(weighCount);
-    el.weighMax.textContent = String(m.maxWeigh);
-    el.feeText.textContent = t('feeCoins', weighCount);
-    el.trayTitle.textContent = t('trayTitle');
-    el.trayHint.textContent = accuseMode ? t('trayHintAccuse') : t('trayHint');
-    el.deskTitle.textContent = won ? t('deskTitleDone') : t('deskTitlePlay');
-
-    el.targetLeft.classList.toggle('is-active', targetSide === 'left' && !accuseMode);
-    el.targetRight.classList.toggle('is-active', targetSide === 'right' && !accuseMode);
-    el.panLeft.classList.toggle('is-target', targetSide === 'left' && !accuseMode);
-    el.panRight.classList.toggle('is-target', targetSide === 'right' && !accuseMode);
-    el.accuseBtn.classList.toggle('accuse-on', accuseMode);
-    el.accuseBtn.textContent = accuseMode ? t('accuseOn') : t('accuseMode');
-
-    el.weighBtn.disabled = busy || won || lost || weighCount >= m.maxWeigh;
-    el.clearBtn.disabled = busy || won || (!left.size && !right.size);
-    el.hintBtn.disabled = busy;
-    el.accuseBtn.disabled = busy || won || lost;
-    el.resetBtn.disabled = busy;
-    el.nextBtn.hidden = !(won && missionIndex < MISSIONS.length - 1);
-    el.targetLeft.disabled = busy || won || lost || accuseMode;
-    el.targetRight.disabled = busy || won || lost || accuseMode;
-
-    if (!el.resultChip.hidden) {
-      if (lastTilt === 'left') el.resultChip.textContent = t('resultLeft');
-      else if (lastTilt === 'right') el.resultChip.textContent = t('resultRight');
-      else el.resultChip.textContent = t('resultBalance');
-    }
-
-    const muted = sound.muted;
-    el.sound.textContent = muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-pressed', muted ? 'true' : 'false');
-    el.sound.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-  }
-
-  function render() {
-    renderNav();
-    renderChrome();
-    renderCoins();
-    renderStatus();
-  }
-
-  el.targetLeft.addEventListener('click', () => {
-    targetSide = 'left';
-    if (selectedId != null) placeCoin(selectedId, 'left');
-    else render();
-  });
-  el.targetRight.addEventListener('click', () => {
-    targetSide = 'right';
-    if (selectedId != null) placeCoin(selectedId, 'right');
-    else render();
-  });
-  el.panLeft.addEventListener('click', () => onPanClick('left'));
-  el.panRight.addEventListener('click', () => onPanClick('right'));
-  el.panLeft.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPanClick('left'); }
-  });
-  el.panRight.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPanClick('right'); }
-  });
-
-  el.clearBtn.addEventListener('click', clearPans);
-  el.weighBtn.addEventListener('click', doWeigh);
-  el.accuseBtn.addEventListener('click', toggleAccuseMode);
-  el.hintBtn.addEventListener('click', () => {
-    sound.pick();
-    showRule = true;
-    showLesson = true;
-    setStatus('hint');
-  });
-  el.resetBtn.addEventListener('click', () => startMission(missionIndex));
-  el.nextBtn.addEventListener('click', () => {
-    if (missionIndex < MISSIONS.length - 1) startMission(missionIndex + 1);
-  });
-  el.playAgainBtn.addEventListener('click', () => {
-    completed = new Set();
-    unlocked = 0;
-    saveProgress();
-    el.completeModal.hidden = true;
-    el.course.inert = false;
-    startMission(0);
-  });
-
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    renderChrome();
-    if (!sound.muted) sound.pick();
-  });
-
-  // test hook
-  window.__PIRATE_SCALES__ = {
-    getState: () => ({
-      missionIndex,
-      fakeId,
-      fakeKind,
-      weighCount,
-      left: [...left],
-      right: [...right],
-      genuine: [...genuine],
-      suspects: [...suspectIds()],
-      possibilities: possibilities.map((p) => ({ ...p })),
-      won,
-      lost,
-      busy,
-    }),
-    startMission: (i) => startMission(i),
-    setDebug: (fake, kind = 'light', mission = missionIndex) => {
-      try {
-        localStorage.setItem(DEBUG_KEY, JSON.stringify({ fakeId: fake, fakeKind: kind, mission }));
-      } catch { /* ignore */ }
-    },
-    clearDebug: () => {
-      try { localStorage.removeItem(DEBUG_KEY); } catch { /* ignore */ }
-    },
-    weigh: doWeigh,
-    accuse: doAccuse,
-    place: placeCoin,
-    clearPans,
-  };
-
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang, theme }) {
-      t = translate;
-      document.title = t('doc');
-      if (el.lang) el.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      if (el.theme) el.theme.textContent = theme === 'light' ? '🌙' : '☀️';
-      render();
-    },
-  });
-
-  el.lang?.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme?.addEventListener('click', () => window.cool.preferences.toggleTheme());
-
-  startMission(missionIndex, { silent: true });
-})();
+initThree();
+rebuildCoins();
+startMission(missionIndex, { silent: true });

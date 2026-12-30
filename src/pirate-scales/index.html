@@ -4,133 +4,152 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>海盗验金室 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%96%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="chip chip--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">⚖️</span> <span data-t="title">海盗验金室</span></h1>
-    <div class="topbar__actions">
-      <button class="chip chip--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
-      <button class="chip chip--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="chip chip--lang" id="langBtn" type="button">EN</button>
+  <canvas id="scene" aria-label="海盗验金室 3D 天平"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 验金室。可以用右侧验金台继续玩。<br />WebGL is not available.</div>
+
+  <header class="bar">
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">⚖️</span> <span data-t="title">海盗验金室</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">⚖️ <span data-t="controls">验金台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="course" id="course">
-    <section class="brief card">
-      <div class="brief__number"><small>JOB</small><strong id="missionNumber">01</strong></div>
-      <div class="brief__copy">
-        <p id="missionKicker">新手船舱 · 9 枚金币</p>
-        <h2 id="missionTitle">找出那枚轻一点的假币</h2>
-        <p id="missionText" hidden>把金币放到左右托盘，按下称量。天平会告诉你：左沉、右沉，还是平衡。</p>
+  <section class="hud-strip" aria-label="验金读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="job">货单</span>
+      <strong class="hud-chip__val" id="missionNumber">01</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="suspects">嫌疑</span>
+      <strong class="hud-chip__val" id="suspectText">9</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="weighings">称量</span>
+      <strong class="hud-chip__val"><b id="weighUsed">0</b>/<b id="weighMax">6</b></strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="fee">佣金</span>
+      <strong class="hud-chip__val" id="feeText">0</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="scale" data-t="camScale">天平</button>
+    <button class="cam-btn" type="button" data-cam="chest" data-t="camChest">金币箱</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <div class="result-chip" id="resultChip" hidden>—</div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="验金台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="panelTitle">验金台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起验金台">✕</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionKicker">新手船舱 · 9 枚金币</span>
+        <span class="chapter-stamp-mini" id="missionStamp">01</span>
       </div>
-      <nav class="mission-nav" id="missionNav" aria-label="验金任务"></nav>
-    </section>
+      <h2 class="mission-title" id="missionTitle">找出那枚轻一点的假币</h2>
+      <p class="tip" id="missionText">把金币放到左右托盘，按下称量。天平会告诉你：左沉、右沉，还是平衡。</p>
+      <nav class="chapters" id="missionNav" aria-label="验金任务"></nav>
+    </div>
 
-    <section class="workspace">
-      <section class="deck card">
-        <div class="hud">
-          <p id="status" role="status" aria-live="polite">点金币，放到盘上。</p>
-          <div class="meters" aria-label="验金进度">
-            <div class="meter">
-              <span data-t="suspects">嫌疑</span>
-              <strong id="suspectText">9</strong>
-            </div>
-            <div class="meter">
-              <span data-t="weighings">称量</span>
-              <strong><b id="weighUsed">0</b>/<b id="weighMax">3</b></strong>
-            </div>
-            <div class="meter meter--coin">
-              <span data-t="fee">佣金</span>
-              <strong id="feeText">🪙 0</strong>
-            </div>
-          </div>
-        </div>
+    <div class="card">
+      <div class="side-pick" role="group" aria-label="放入哪一盘">
+        <button class="side-btn is-active" id="targetLeft" type="button" data-target="left">← <span data-t="toLeft">放左盘</span></button>
+        <button class="side-btn" id="targetRight" type="button" data-target="right"><span data-t="toRight">放右盘</span> →</button>
+      </div>
+      <span class="field-label" id="trayTitle" data-t="trayTitle">金币箱</span>
+      <p class="tip" id="trayHint" data-t="trayHint">先点“放左盘/放右盘”，再点金币放上去。</p>
+      <div class="tray" id="tray" role="list" aria-label="金币箱"></div>
+      <div class="btn-row3">
+        <button class="btn btn--hint" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
+        <button class="btn btn--ghost" id="clearBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="clearPans">清空托盘</span></button>
+        <button class="btn btn--ghost" id="resetBtn" type="button"><span data-t="resetJob">重开本关</span></button>
+      </div>
+      <div class="btn-row2">
+        <button class="btn btn--primary" id="weighBtn" type="button"><span data-t="weigh">称量一次</span> ⚖️</button>
+        <button class="btn btn--ghost" id="accuseBtn" type="button"><span data-t="accuseMode">指认假币</span></button>
+      </div>
+      <button class="btn btn--primary" id="nextBtn" type="button" hidden><span data-t="next">下一票货</span> →</button>
+      <div class="status" id="status" role="status" aria-live="polite">点金币，放到盘上。</div>
+    </div>
 
-        <div class="scale-stage">
-          <div class="beam-wrap" id="beamWrap" data-tilt="flat">
-            <div class="beam-arm" id="beamArm">
-              <div class="pan pan--left" id="panLeft" data-side="left" tabindex="0" role="button" aria-label="左托盘">
-                <div class="pan__hook" aria-hidden="true"></div>
-                <div class="pan__bowl">
-                  <div class="pan__coins" id="leftCoins"></div>
-                  <span class="pan__label" data-t="leftPan">左盘</span>
-                </div>
-              </div>
-              <div class="fulcrum" aria-hidden="true">
-                <div class="fulcrum__knob"></div>
-                <div class="fulcrum__post"></div>
-              </div>
-              <div class="pan pan--right" id="panRight" data-side="right" tabindex="0" role="button" aria-label="右托盘">
-                <div class="pan__hook" aria-hidden="true"></div>
-                <div class="pan__bowl">
-                  <div class="pan__coins" id="rightCoins"></div>
-                  <span class="pan__label" data-t="rightPan">右盘</span>
-                </div>
-              </div>
-            </div>
-            <div class="scale-base" aria-hidden="true"></div>
-          </div>
-          <div class="result-chip" id="resultChip" hidden>—</div>
-        </div>
-
-        <div class="tray-block">
-          <div class="tray-head">
-            <strong id="trayTitle">金币箱</strong>
-            <span id="trayHint" hidden>点金币选中，再点左盘/右盘</span>
-          </div>
-          <div class="tray" id="tray" role="list" aria-label="金币箱"></div>
-        </div>
-      </section>
-
-      <aside class="desk card">
-        <div class="desk__head">
-          <div>
-            <p id="deskKicker">PIRATE SCALE DESK / 验金台</p>
-            <strong id="deskTitle">放币 · 称量 · 指认</strong>
-          </div>
-          <span aria-hidden="true">🏴‍☠️</span>
-        </div>
-
-        <div class="side-toggle" role="group" aria-label="放币目标">
-          <button class="side-btn is-active" id="targetLeft" type="button" data-target="left">← <span data-t="toLeft">放左盘</span></button>
-          <button class="side-btn" id="targetRight" type="button" data-target="right"><span data-t="toRight">放右盘</span> →</button>
-        </div>
-
-        <div class="rule-card" id="ruleCard" hidden>
-          <span aria-hidden="true">📜</span>
-          <p id="ruleText">假币比真币轻一点点。天平有三种话：左沉、右沉、平衡。</p>
-        </div>
-
-        <div class="insight" id="insightCard" hidden>
-          <span id="lessonIcon" aria-hidden="true">⅓</span>
-          <p id="lessonText">最好的称法：左右放一样多，剩下的先看着。一次就能砍掉三分之二嫌疑！</p>
-        </div>
-
-        <div class="desk__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-          <button class="secondary" id="clearBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="clearPans">清空托盘</span></button>
-          <button class="primary" id="weighBtn" type="button"><span data-t="weigh">称量一次</span> <span aria-hidden="true">⚖️</span></button>
-          <button class="secondary" id="accuseBtn" type="button"><span data-t="accuseMode">指认假币</span></button>
-          <button class="secondary" id="resetBtn" type="button"><span data-t="resetJob">重开本关</span></button>
-          <button class="primary" id="nextBtn" type="button" hidden><span data-t="next">下一票货</span> <span aria-hidden="true">→</span></button>
-        </div>
-      </aside>
-    </section>
-  </main>
+    <div class="card" id="ruleCard">
+      <span class="field-label" data-t="ruleLabel">本关规则</span>
+      <p class="tip" id="ruleText">假币比真币轻一点点。天平有三种话：左沉、右沉、平衡。</p>
+    </div>
+    <div class="card" id="insightCard">
+      <span class="field-label" data-t="lessonLabel">三分法</span>
+      <p class="insight-text" id="lessonText">最好的称法：左右放一样多，剩下的先看着。一次就能砍掉三分之二嫌疑！</p>
+    </div>
+  </aside>
 
   <div class="modal" id="completeModal" hidden>
     <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="medal" aria-hidden="true">🏆<i></i></div>
-      <p data-t="finalKicker">海盗名人堂 · 验金大师</p>
+      <div class="celebration" aria-hidden="true">✦ ⚖️ ✦</div>
+      <p class="modal__kicker" id="completeKicker" data-t="finalKicker">海盗名人堂 · 验金大师</p>
       <h2 id="completeTitle" data-t="finalTitle">天平会说三种话！</h2>
-      <p data-t="finalText">每次称量都能把嫌疑砍成三份。最好的问题，一次排除三分之二。</p>
-      <button class="primary" id="playAgainBtn" type="button" data-t="playAgain">再当一回验金官</button>
+      <p id="completeText" data-t="finalText">每次称量都能把嫌疑砍成三份。最好的问题，一次排除三分之二。</p>
+      <button class="btn btn--primary" id="playAgainBtn" type="button" data-t="playAgain">再当一回验金官</button>
     </section>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转验金室 · 滚轮缩放 · 点金币放进当前托盘，再点「称量一次」</div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

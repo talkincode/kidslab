@@ -41,6 +41,7 @@ async function weigh(page) {
 }
 
 test.describe('pirate scales', () => {
+  test.describe.configure({ timeout: 90000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -55,6 +56,12 @@ test.describe('pirate scales', () => {
       }));
     });
     await page.goto('/courseware/pirate-scales/');
+    await page.waitForFunction(() => window.__PIRATE_SCALES__ && window.__PIRATE_SCALES__.webgl());
+    const toggle = page.locator('#panelToggleBtn');
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
   });
 
   test('recovers from unequal pans and wrong accuse, then solves with ternary splits', async ({ page }) => {
@@ -123,5 +130,25 @@ test.describe('pirate scales', () => {
 
     await page.setViewportSize({ width: 375, height: 667 });
     await expectFitsViewport(page);
+  });
+
+  test('runs the 5-step guided demo and restores the previous state', async ({ page }) => {
+    await placeMany(page, [1, 2], 'left');
+    const before = await page.evaluate(() => window.__PIRATE_SCALES__.getState());
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await expect(page.locator('#demoWhat')).not.toHaveText('');
+    await expect(page.locator('#demoHow')).not.toHaveText('');
+    for (const n of ['2 / 5', '3 / 5', '4 / 5', '5 / 5']) {
+      await page.locator('#demoNextBtn').click();
+      await expect(page.locator('#demoBadge')).toHaveText(n);
+    }
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    const after = await page.evaluate(() => window.__PIRATE_SCALES__.getState());
+    expect(after.left.slice().sort()).toEqual(before.left.slice().sort());
+    expect(after.missionIndex).toBe(before.missionIndex);
+    expect(after.demo).toBe(false);
   });
 });
