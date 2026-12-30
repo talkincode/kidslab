@@ -268,43 +268,160 @@ const craft = new THREE.Group();
 room.add(craft);
 const hull = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 12), mat(0xe8b24a, { metalness: 0.35, roughness: 0.32 }));
 hull.scale.set(1.15, 0.7, 0.9);
-hull.position.y = 0.15;
+hull.position.y = 0;
 craft.add(hull);
 const cabin = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), mat(0x8ed4f0, { transparent: true, opacity: 0.75, roughness: 0.15 }));
-cabin.position.y = 0.48;
+cabin.position.y = 0.28;
 craft.add(cabin);
-const pilotHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), mat(0xf0c7a0));
-pilotHead.position.set(0, 0.52, 0.12);
+const pilotHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), mat(0xf0c7a0));
+pilotHead.position.set(0, 0.42, 0.22);
 craft.add(pilotHead);
-[-0.05, 0.05].forEach((ex) => {
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), mat(0x1b1420));
-  eye.position.set(ex, 0.54, 0.26);
+[-0.09, 0.09].forEach((ex) => {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0x1b1420));
+  eye.position.set(ex, 0.46, 0.46);
   craft.add(eye);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), mat(0xffffff));
+  shine.position.set(ex + 0.015, 0.475, 0.49);
+  craft.add(shine);
 });
+const pilotSmile = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 6, 12, Math.PI), mat(0x6a3040));
+pilotSmile.rotation.x = Math.PI;
+pilotSmile.position.set(0, 0.34, 0.46);
+craft.add(pilotSmile);
+const pilotCap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), mat(0x2f6f9f));
+pilotCap.scale.set(1.15, 0.45, 1);
+pilotCap.position.set(0, 0.64, 0.2);
+craft.add(pilotCap);
 const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 6), mat(0xc4453a));
-fin.position.set(0, 0.85, -0.05);
+fin.position.set(0, 0.78, -0.12);
 craft.add(fin);
 craft.position.set(0.15, yOf(-3), 0.7);
+craft.scale.setScalar(1.18);
 
 const octopus = new THREE.Group();
-const octoBody = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10), mat(0xc45b8a));
-octoBody.position.y = 0.2;
+const octoBody = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), mat(0xd4658f, { roughness: 0.42 }));
+octoBody.scale.set(1, 1.15, 0.92);
+octoBody.position.y = 0.28;
 octopus.add(octoBody);
-[-0.1, 0.1].forEach((ex) => {
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0x1b1420));
-  eye.position.set(ex, 0.26, 0.32);
-  octopus.add(eye);
+[-0.16, 0.16].forEach((ex) => {
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mat(0xfff8f2));
+  white.position.set(ex, 0.36, 0.34);
+  octopus.add(white);
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mat(0x1b1420));
+  pupil.position.set(ex, 0.35, 0.44);
+  octopus.add(pupil);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), mat(0xffffff));
+  shine.position.set(ex + 0.025, 0.38, 0.49);
+  octopus.add(shine);
 });
-octopus.position.set(-3.3, yOf(-3) - 0.2, 0.4);
+const octoSmile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 14, Math.PI), mat(0x6a3040));
+octoSmile.rotation.x = Math.PI;
+octoSmile.position.set(0, 0.16, 0.38);
+octopus.add(octoSmile);
+const tentacles = [];
+for (let i = 0; i < 8; i++) {
+  const arm = new THREE.Group();
+  const angle = (i / 8) * Math.PI * 2;
+  arm.position.set(Math.cos(angle) * 0.22, 0.02, Math.sin(angle) * 0.16);
+  for (let k = 0; k < 4; k++) {
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.09 - k * 0.014, 8, 6), mat(0xc45482, { roughness: 0.45 }));
+    seg.position.y = -0.12 - k * 0.13;
+    seg.position.x = Math.sin(k * 0.7) * 0.03;
+    arm.add(seg);
+  }
+  arm.userData.phase = i * 0.8;
+  octopus.add(arm);
+  tentacles.push(arm);
+}
+octopus.position.set(-3.35, yOf(-3), 0.55);
 room.add(octopus);
 
-const nest = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.1, 8, 16), mat(0x8a5a32, { roughness: 0.8 }));
-nest.rotation.x = Math.PI / 2;
-nest.position.set(2.5, yOf(5), 0.2);
-room.add(nest);
-const bird = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xf2d36b));
-bird.position.set(2.5, yOf(5) + 0.18, 0.2);
-room.add(bird);
+const home = new THREE.Group();
+const shellHouse = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mat(0xf0d2b0, { roughness: 0.45 }));
+shellHouse.rotation.x = Math.PI;
+shellHouse.position.set(0, 0.15, -0.15);
+home.add(shellHouse);
+const door = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), mat(0x3a2a38));
+door.scale.set(1, 1.1, 0.4);
+door.position.set(0.15, -0.05, 0.42);
+home.add(door);
+for (let i = 0; i < 5; i++) {
+  const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.42 + i * 0.04, 0.025, 6, 16, Math.PI), mat(0xe2b48a));
+  ridge.rotation.x = Math.PI / 2;
+  ridge.position.set(0, 0.05 + i * 0.08, -0.05);
+  home.add(ridge);
+}
+const coral = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 6), mat(0xe07a6a));
+coral.position.set(-0.7, 0.1, 0.1);
+home.add(coral);
+home.position.set(-4.15, yOf(-3) - 0.35, -0.15);
+room.add(home);
+
+const nestGroup = new THREE.Group();
+const nest = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), mat(0x8a5a32, { roughness: 0.9 }));
+nest.position.y = 0.02;
+nestGroup.add(nest);
+for (let i = 0; i < 10; i++) {
+  const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.7, 5), mat(i % 2 ? 0x6e4528 : 0xa8743e, { roughness: 0.85 }));
+  const a = (i / 10) * Math.PI * 2;
+  twig.position.set(Math.cos(a) * 0.28, 0.02, Math.sin(a) * 0.22);
+  twig.rotation.z = Math.PI / 2;
+  twig.rotation.y = a;
+  nestGroup.add(twig);
+}
+[-0.16, 0.02, 0.18].forEach((x, i) => {
+  const egg = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), mat(0xfff6df));
+  egg.scale.set(1.05, 1.35, 1.0);
+  egg.position.set(x, 0.30, 0.42);
+  nestGroup.add(egg);
+});
+const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 8, 22), mat(0xc48a4a, { roughness: 0.8 }));
+rim.rotation.x = Math.PI / 2;
+rim.position.y = 0.16;
+nestGroup.add(rim);
+const bird = new THREE.Group();
+const birdBody = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat(0xf0c14a));
+birdBody.scale.set(1, 0.9, 1.1);
+birdBody.position.y = 0.16;
+bird.add(birdBody);
+const birdHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), mat(0xffe08a));
+birdHead.position.set(0.02, 0.38, 0.08);
+bird.add(birdHead);
+[-0.08, 0.08].forEach((ex) => {
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xfffdf8));
+  white.position.set(ex, 0.42, 0.18);
+  bird.add(white);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), mat(0x1b1420));
+  eye.position.set(ex, 0.42, 0.24);
+  bird.add(eye);
+});
+const beak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), mat(0xe07a3d));
+beak.rotation.x = Math.PI / 2;
+beak.position.set(0.02, 0.34, 0.28);
+bird.add(beak);
+const wing = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat(0xe0a83a));
+wing.scale.set(0.45, 0.8, 1);
+wing.position.set(-0.18, 0.16, 0);
+bird.add(wing);
+bird.position.set(0.0, 0.22, -0.16);
+nestGroup.add(bird);
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.15, 8), mat(0x8a6238, { roughness: 0.7 }));
+pole.position.y = -0.62;
+nestGroup.add(pole);
+const island = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), mat(0x6faf62, { roughness: 0.8 }));
+island.scale.set(1.3, 0.35, 1);
+island.position.y = -1.15;
+nestGroup.add(island);
+for (let i = 0; i < 8; i++) {
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.55, 5), mat(i % 2 ? 0x5c3a22 : 0xb07a42, { roughness: 0.9 }));
+  const a = (i / 8) * Math.PI * 2 + 0.3;
+  stick.position.set(Math.cos(a) * 0.42, 0.05, Math.sin(a) * 0.34);
+  stick.rotation.z = Math.PI / 2 + 0.35;
+  stick.rotation.y = -a;
+  nestGroup.add(stick);
+}
+nestGroup.position.set(2.55, yOf(5), 0.25);
+room.add(nestGroup);
 
 const stationA = box(room, 0.7, 0.9, 0.5, 0x6aa0c8, 2.6, yOf(-2), -0.2, { roughness: 0.45 });
 const stationB = box(room, 0.7, 0.9, 0.5, 0x4d78a8, 2.6, yOf(-7), -0.2, { roughness: 0.45 });
@@ -322,20 +439,20 @@ function addLabel(className = '') {
 const tickLabels = [];
 for (let n = -10; n <= 10; n += 1) {
   if (n % 1 !== 0) continue;
-  const label = addLabel(n === 0 ? 'lead' : '');
+  const label = addLabel((n === 0 ? 'lead ' : '') + 'tick');
   label.value = n;
-  label.getPos = () => new THREE.Vector3(-2.35, yOf(n) + 0.08, 0.4);
+  label.getPos = () => new THREE.Vector3(-2.35, yOf(n), 0.4);
   label.node.textContent = n === 0 ? '0' : formatInt(n);
   tickLabels.push(label);
 }
 const craftLabel = addLabel('lead');
-craftLabel.getPos = () => new THREE.Vector3(1.35, craft.position.y + 0.15, 0.9);
+craftLabel.getPos = () => new THREE.Vector3(1.45, craft.position.y, 0.9);
 const seaLabel = addLabel('');
 seaLabel.getPos = () => new THREE.Vector3(2.4, 0.15, 0.5);
 const placeLabel = addLabel('');
-placeLabel.getPos = () => new THREE.Vector3(-4.15, yOf(-3) - 0.15, 0.8);
+placeLabel.getPos = () => new THREE.Vector3(innerWidth <= 960 ? -6.3 : -4.7, yOf(-3) + (innerWidth <= 960 ? 0.85 : 1.05), 0.8);
 const nestLabel = addLabel('');
-nestLabel.getPos = () => new THREE.Vector3(2.5, yOf(5) + 0.7, 0.5);
+nestLabel.getPos = () => new THREE.Vector3(3.7, yOf(5) + 1.05, 0.5);
 
 function mission() { return MISSIONS[state.mission]; }
 
@@ -343,8 +460,8 @@ function syncScene() {
   craft.position.y = yOf(state.position);
   const m = state.mission;
   octopus.visible = m === 0;
-  nest.visible = m === 0;
-  bird.visible = m === 0;
+  nestGroup.visible = m === 0;
+  home.visible = m === 0;
   stationA.visible = m === 1;
   stationB.visible = m === 1;
   ledger.visible = m === 2;
@@ -357,33 +474,44 @@ function syncScene() {
   scene.background = new THREE.Color(m === 1 ? 0x9eb8d4 : m === 2 ? 0xb7d4ea : 0x8ec8ea);
 }
 
-function updateLabels() {
+function screenOf(pos) {
   const rect = canvas.getBoundingClientRect();
+  const p = pos.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * rect.width, y: (-p.y * 0.5 + 0.5) * rect.height, z: p.z };
+}
+
+function updateLabels() {
   const panelLeft = innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth;
   const panelTop = innerWidth <= 960 ? $('#sidePanel').getBoundingClientRect().top : innerHeight;
-  const placed = [];
+  const statusBox = $('#status').getBoundingClientRect();
+  const topLimit = Math.max(62, statusBox.bottom + 4);
+  const a = screenOf(new THREE.Vector3(-1.7, yOf(0), 0.28));
+  const b = screenOf(new THREE.Vector3(-1.7, yOf(1), 0.28));
+  const spacing = Math.abs(a.y - b.y);
+  const showAllTicks = spacing >= 22;
+  const keep = new Set([0, mission().start, mission().target, state.position]);
   labels.forEach((label) => {
     if (!label.visible) { label.node.style.visibility = 'hidden'; return; }
     const p = label.getPos().clone().project(camera);
-    let x = (p.x * 0.5 + 0.5) * rect.width;
-    let y = (-p.y * 0.5 + 0.5) * rect.height;
+    const rect = canvas.getBoundingClientRect();
+    const x = (p.x * 0.5 + 0.5) * rect.width;
+    const y = (-p.y * 0.5 + 0.5) * rect.height;
     const w = label.node.offsetWidth || 28;
     const h = label.node.offsetHeight || 20;
-    let hidden = p.z > 1 || x - w / 2 < 4 || x + w / 2 > panelLeft - 6 || y < 62 || y > panelTop - 4;
-    if (!hidden) {
-      for (const other of placed) {
-        if (Math.abs(other.x - x) < (other.w + w) / 2 + 3 && Math.abs(other.y - y) < (other.h + h) / 2 + 2) {
-          if (label.value !== undefined && label.value !== 0 && label !== craftLabel) hidden = true;
-          else if (label === placeLabel || label === nestLabel || label === seaLabel) hidden = false;
-          else y -= h + 4;
-        }
-      }
-    }
-    label.node.style.left = x + 'px';
+    let drawX = x;
+    const stagger = label.value !== undefined && !showAllTicks && spacing < 16;
+    if (stagger) drawX += label.value % 2 === 0 ? 16 : -22;
+    let hidden = p.z > 1 || drawX - w / 2 < 4 || drawX + w / 2 > panelLeft - 6 || y - h / 2 < topLimit || y + h / 2 > panelTop - 4;
+    if (label.value !== undefined && !showAllTicks && !stagger && !keep.has(label.value) && label.value % 2 !== 0) hidden = true;
+    label.node.style.left = drawX + 'px';
     label.node.style.top = y + 'px';
     label.node.style.visibility = hidden ? 'hidden' : 'visible';
-    if (!hidden) placed.push({ x, y, w, h });
   });
+  const tickY = screenOf(new THREE.Vector3(-1.7, yOf(state.position), 0.28)).y;
+  const craftY = screenOf(new THREE.Vector3(craft.position.x, craft.position.y, craft.position.z)).y;
+  canvas.dataset.alignDelta = String(Math.abs(craftY - tickY));
+  canvas.dataset.craftY = craftY.toFixed(2);
+  canvas.dataset.tickY = tickY.toFixed(2);
 }
 
 function applyCamera() {
@@ -391,20 +519,22 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 5.5 : 6.2;
+  const span = portrait ? 6.4 : 6.6;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const byWidth = span / (tanV * camera.aspect * usable);
-  const byHeight = (portrait ? 6.1 : 5.0) / tanV;
-  const dist = Math.max(byWidth, byHeight);
-  camera.position.set(0.2, 0.4, dist);
-  const look = new THREE.Vector3(0, 0.1, 0);
+  const statusBox = $('#status').getBoundingClientRect();
+  const topPx = Math.max(68, statusBox.bottom + 8);
+  const bottomPx = portrait ? $('#sidePanel').getBoundingClientRect().top - 8 : innerHeight - 10;
+  const band = Math.max(180, bottomPx - topPx);
+  const worldSpan = portrait ? 10.8 : 9.6;
+  const byBand = (worldSpan / 2) / tanV * (innerHeight / band);
+  const dist = Math.max(byWidth, byBand);
+  camera.position.set(0.15, 0, dist);
+  const look = new THREE.Vector3(0, 0, 0);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
-  if (portrait) {
-    const panelTop = $('#sidePanel').getBoundingClientRect().top;
-    const visible = Math.max(0.28, panelTop / innerHeight);
-    look.y -= (0.5 - visible / 2) * 2 * dist * tanV;
-    look.y += 1.15;
-  }
+  const bandMid = (topPx + bottomPx) / 2;
+  const ndcMid = 1 - 2 * (bandMid / innerHeight);
+  look.y = -ndcMid * dist * tanV;
   camera.lookAt(look);
 }
 function resize() {
@@ -660,9 +790,11 @@ render();
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || !renderer) return;
-  craft.rotation.z = Math.sin(now / 700) * 0.04;
-  octopus.position.y = yOf(-3) - 0.2 + Math.sin(now / 500) * 0.05;
-  bird.position.y = yOf(5) + 0.18 + Math.sin(now / 420) * 0.04;
+  tentacles.forEach((arm) => {
+    arm.rotation.z = Math.sin(now / 420 + arm.userData.phase) * 0.22;
+  });
+  octopus.position.y = yOf(-3) + Math.sin(now / 520) * 0.03;
+  bird.rotation.y = Math.sin(now / 700) * 0.2;
   renderer.render(scene, camera);
   updateLabels();
 }

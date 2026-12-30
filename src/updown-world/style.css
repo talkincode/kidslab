@@ -241,3 +241,8 @@ canvas.stage, #worldCanvas { position: fixed; inset: 0; width: 100vw; height: 10
 .deep-flash[hidden] { display: none; }
 .finale__facts { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 18px; }
 @media (max-width: 960px) { .readout-card { grid-template-columns: 1fr 1fr 1fr; } }
+
+@media (max-width: 960px) {
+  .scene-label.tick { font-size: 12px; padding: 0 5px; line-height: 1.15; }
+  .scene-label.tick.lead { font-size: 13px; }
+}

@@ -117,6 +117,51 @@ test.describe('up-down world', () => {
     await expectFitsViewport(page);
   });
 
+
+  test('keeps the craft centered on its tick and shows the full number line', async ({ page }) => {
+    test.setTimeout(90000);
+    const canvas = page.locator('#worldCanvas');
+    await expect.poll(async () => Number(await canvas.getAttribute('data-align-delta'))).toBeLessThan(3);
+
+    const visibleTicks = async () => page.evaluate(() => [...document.querySelectorAll('.scene-label')]
+      .filter((node) => node.style.visibility !== 'hidden')
+      .map((node) => node.textContent.trim())
+      .filter((text) => /^[−+]?\d+$/.test(text)));
+
+    const ends = await page.evaluate(() => {
+      const status = document.querySelector('#status').getBoundingClientRect();
+      const labels = [...document.querySelectorAll('.scene-label')].filter((node) => ['+10', '−10', '+9'].includes(node.textContent.trim()));
+      return labels.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return { text: node.textContent.trim(), hidden: node.style.visibility === 'hidden', top: rect.top, bottom: rect.bottom, statusBottom: status.bottom };
+      });
+    });
+    expect(ends.map((item) => item.text).sort()).toEqual(['+10', '+9', '−10'].sort());
+    for (const item of ends) {
+      expect(item.hidden, item.text).toBe(false);
+      expect(item.top).toBeGreaterThanOrEqual(item.statusBottom - 1);
+    }
+
+    await page.locator('[data-step="5"]').click();
+    await expect(page.locator('#currentValue')).toHaveText('+2');
+    await expect.poll(async () => Number(await canvas.getAttribute('data-align-delta'))).toBeLessThan(3);
+
+    if ((page.viewportSize()?.width || 1280) <= 960) {
+      const ticks = await visibleTicks();
+      const axis = ticks.filter((text, index) => ticks.indexOf(text) === index);
+      const values = axis.map((text) => Number(text.replace('−', '-').replace('+', '')));
+      const showsEveryTick = Array.from({ length: 21 }, (_, i) => i - 10).every((value) => values.includes(value));
+      if (!showsEveryTick) {
+        for (const text of axis) {
+          const value = Number(text.replace('−', '-').replace('+', ''));
+          const allowed = value % 2 === 0 || value === 0 || value === -3 || value === 5 || value === 2;
+          expect(allowed, text).toBe(true);
+        }
+      }
+      for (const must of ['0', '−10', '+10', '−3', '+5']) expect(axis).toContain(must);
+    }
+  });
+
   test('restores completion and can start a fresh voyage', async ({ page }) => {
     await finishFirstMission(page);
     await finishSecondMission(page);
