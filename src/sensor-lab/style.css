@@ -264,6 +264,7 @@ html, body {
   position: fixed;
   top: 56px;
   right: 12px;
+  bottom: 64px;
   width: 326px;
   max-height: calc(100vh - 68px);
   background: var(--surface);
@@ -477,6 +478,8 @@ html, body {
 .metric-card__v {
   font-size: 12.5px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .info-card {
@@ -599,7 +602,11 @@ html, body {
   color: var(--muted);
 }
 
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.metric-card__v, .hud__chip, #physSliderVal, #triggerPhysVal, #thresholdVal, #codeVal, #lsbVal, #binaryVal {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* Mobile Responsive — guarantee zero overlap between .demo-card and .rail handle */
 @media (max-width: 760px) {
@@ -642,4 +649,30 @@ html, body {
     max-width: none;
     padding: 10px 12px;
   }
+}
+
+
+@media (max-width: 760px) {
+  .rail.is-collapsed {
+    right: 60px;
+  }
+  .rail:not(.is-collapsed) {
+    bottom: 58px;
+    padding-bottom: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .bar__left { flex: 1 1 100%; }
+  .bar__actions { flex: 1 1 100%; justify-content: flex-end; }
+  .bar__title > span[data-t] { font-size: 0; }
+  .bar__title > span[data-t]::after { content: attr(data-short); font-size: 12.5px; }
+  #demoBtn span, #xrayQuickBtn span { display: inline; }
+  .bar .pill > span[data-t] { font-size: 0; }
+  .bar .pill > span[data-t]::after { content: attr(data-short); font-size: 11.5px; }
+  .hud { top: 88px; }
 }

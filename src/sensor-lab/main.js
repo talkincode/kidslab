@@ -15,8 +15,12 @@ const I18N = {
     title: '传感器原理实验室',
     noWebgl: '需要开启 WebGL 才能加载 3D 传感器原理实验台。',
     demoBtn: '完整演示',
+    demoBtnShort: '演示',
+    demoStopShort: '退出',
     demoStop: '退出演示',
     xrayBtn: '微距透视',
+    xrayBtnShort: '透视',
+    xrayCloseShort: '合上',
     tagWhat: '这是什么',
     tagHow: '怎么玩',
     prev: '上一步',
@@ -68,8 +72,12 @@ const I18N = {
     title: 'Sensor Principles Lab',
     noWebgl: 'WebGL is required to run the 3D Sensor Principles Lab.',
     demoBtn: 'Guided Demo',
+    demoBtnShort: 'Demo',
+    demoStopShort: 'Exit',
     demoStop: 'Exit Demo',
     xrayBtn: 'X-Ray',
+    xrayBtnShort: 'X-Ray',
+    xrayCloseShort: 'Close',
     tagWhat: 'What is it',
     tagHow: 'How to play',
     prev: 'Prev',
@@ -232,6 +240,7 @@ const audio = createAudio();
 let state = createInitialState();
 let sceneApi = null;
 let demoActive = false;
+let demoSnapshot = null;
 let demoIndex = 0;
 let demoManualPaused = false;
 let demoTimer = null;
@@ -333,6 +342,10 @@ function renderAll() {
   // Top bar states
   $('demoBtn').setAttribute('aria-pressed', String(demoActive));
   $('demoBtn').querySelector('span').textContent = demoActive ? dict.demoStop : dict.demoBtn;
+  $('demoBtn').querySelector('span').dataset.short = demoActive ? dict.demoStopShort : dict.demoBtnShort;
+  $('xrayQuickBtn').querySelector('span').dataset.short = state.xray ? dict.xrayCloseShort : dict.xrayBtnShort;
+  const titleSpan = document.querySelector('.bar__title span');
+  if (titleSpan) titleSpan.dataset.short = lang === 'zh' ? '传感器实验室' : 'Sensor Lab';
   $('xrayQuickBtn').setAttribute('aria-pressed', String(state.xray));
   $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
   $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
@@ -498,6 +511,10 @@ function applyDemoStep(index, manual) {
 }
 
 function startDemo() {
+  demoSnapshot = {
+    state: structuredClone(state),
+    panelExpanded: $('panelHandle').getAttribute('aria-expanded') === 'true',
+  };
   demoActive = true;
   demoManualPaused = false;
   if (window.innerWidth <= 760) setPanelExpanded(false);
@@ -508,6 +525,12 @@ function startDemo() {
 function stopDemo() {
   demoActive = false;
   clearDemoTimer();
+  if (demoSnapshot) {
+    state = demoSnapshot.state;
+    setPanelExpanded(demoSnapshot.panelExpanded);
+    if (sceneApi) sceneApi.setCameraPreset(state.cam || 'overview');
+    demoSnapshot = null;
+  }
   renderAll();
 }
 
@@ -589,8 +612,10 @@ function wireEvents() {
     const btn = e.target.closest('button[data-cam]');
     if (!btn) return;
     audio.click();
-    state = { ...state, cam: btn.dataset.cam };
-    if (sceneApi) sceneApi.setCameraPreset(state.cam);
+    const cam = btn.dataset.cam;
+    const stageMap = { overview: state.selectedStage, sensor: 'sensor', adc: 'adc', actuator: 'actuator' };
+    state = { ...state, cam, selectedStage: stageMap[cam] || state.selectedStage };
+    if (sceneApi) sceneApi.setCameraPreset(cam);
     renderAll();
   });
 

@@ -6,11 +6,27 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { V_REF, evaluateSignalChain, generateWaveformSamples } from './model.mjs';
 
 const CAMERA_PRESETS = {
-  overview: { pos: [1.55, 6.9, 13.6], target: [1.45, 0.72, 0.0] },
-  sensor:   { pos: [-1.45, 3.15, 4.35], target: [-1.55, 1.05, 0.0] },
-  adc:      { pos: [1.75, 3.15, 4.45], target: [1.65, 1.12, 0.0] },
-  actuator: { pos: [4.85, 3.35, 4.75], target: [4.65, 1.10, 0.0] },
+  overview: { pos: [1.95, 5.7, 12.15], target: [1.72, 0.58, 0.05] },
+  sensor:   { pos: [-0.35, 2.85, 3.85], target: [-1.55, 0.95, 0.0] },
+  adc:      { pos: [2.35, 2.75, 3.85], target: [1.65, 0.95, 0.0] },
+  actuator: { pos: [5.35, 2.95, 4.05], target: [4.65, 0.95, 0.0] },
 };
+
+// Portrait phones: pull back and lift so the four-stage chain stays inside the narrow frame.
+const PORTRAIT_CAMERAS = {
+  overview: { pos: [0.0, 7.4, 16.8], target: [0.0, 0.35, 0.15] },
+  sensor:   { pos: [-1.15, 4.6, 6.4], target: [-1.55, 0.9, 0.0] },
+  adc:      { pos: [1.65, 4.5, 6.6], target: [1.65, 0.9, 0.0] },
+  actuator: { pos: [4.65, 4.8, 6.8], target: [4.65, 0.9, 0.0] },
+};
+
+function isPortrait() {
+  return window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+}
+
+function cameraMap() {
+  return isPortrait() ? PORTRAIT_CAMERAS : CAMERA_PRESETS;
+}
 
 const STAGE_X = {
   stimulus: -4.65,
@@ -68,21 +84,22 @@ export function createScene(canvas, { onSelectStage }) {
   }
 
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
-  camera.position.set(...CAMERA_PRESETS.overview.pos);
+  const initCam = cameraMap().overview;
+  camera.position.set(...initCam.pos);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.minDistance = 2.6;
-  controls.maxDistance = 20;
+  controls.maxDistance = 46;
   controls.maxPolarAngle = Math.PI * 0.48;
-  controls.target.set(...CAMERA_PRESETS.overview.target);
+  controls.target.set(...initCam.target);
 
   // Camera transition state
   const camGoal = {
     active: false,
-    pos: new THREE.Vector3(...CAMERA_PRESETS.overview.pos),
-    target: new THREE.Vector3(...CAMERA_PRESETS.overview.target),
+    pos: new THREE.Vector3(...initCam.pos),
+    target: new THREE.Vector3(...initCam.target),
   };
   controls.addEventListener('start', () => {
     camGoal.active = false;
@@ -414,9 +431,23 @@ export function createScene(canvas, { onSelectStage }) {
     color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.5,
   });
   for (let i = -3; i <= 3; i++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.74 - Math.abs(i) * 0.08, 0.035, 0.065), ldrTrackMat);
+    const len = 0.74 - Math.abs(i) * 0.08;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.035, 0.055), ldrTrackMat);
     bar.position.set(0, 0.695, i * 0.12);
     modLdr.add(bar);
+    if (i < 3) {
+      const side = ((i + 3) % 2 === 0) ? 1 : -1;
+      const nextLen = 0.74 - Math.abs(i + 1) * 0.08;
+      const join = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.035, 0.12), ldrTrackMat);
+      join.position.set(side * (Math.min(len, nextLen) / 2 - 0.02), 0.695, i * 0.12 + 0.06);
+      modLdr.add(join);
+    }
+  }
+  // Two radial electrodes / lead pins
+  for (const z of [-0.42, 0.42]) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.12), silverMat);
+    pad.position.set(0, 0.69, z);
+    modLdr.add(pad);
   }
   const ldrCarriers = [];
   for (let i = 0; i < 6; i++) {
@@ -444,18 +475,25 @@ export function createScene(canvas, { onSelectStage }) {
   const ntcCoreMat = new THREE.MeshStandardMaterial({
     color: 0xf97316, emissive: 0xef4444, emissiveIntensity: 0.55, roughness: 0.35,
   });
-  const ntcCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 1), ntcCoreMat);
-  ntcCore.position.y = 0.92;
+  const ntcCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 22), ntcCoreMat);
+  ntcCore.rotation.x = Math.PI / 2;
+  ntcCore.position.y = 0.98;
   modNtc.add(ntcCore);
   const ntcShell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.45, 22, 18),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.92 }),
+    new THREE.SphereGeometry(0.36, 24, 18),
+    new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.28, metalness: 0.15, transparent: true, opacity: 0.94 }),
   );
-  ntcShell.position.y = 0.92;
+  ntcShell.scale.set(0.92, 1.28, 0.92);
+  ntcShell.position.y = 0.98;
   modNtc.add(ntcShell);
+  const ntcNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.18, 16), ntcShell.material);
+  ntcNeck.position.y = 0.62;
+  modNtc.add(ntcNeck);
 
   // 2C. Ultrasonic HC-SR04 Module
   const modUltra = new THREE.Group();
+  // Three-quarter turn so both transducer cans face the camera while still aiming toward the obstacle.
+  modUltra.rotation.y = 0.95;
   sensorRoot.add(modUltra);
   const hcsrBoard = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.92, 1.52, 2, 0.03), pcbBlueMat);
   hcsrBoard.position.set(0.15, 0.68, 0);
@@ -474,8 +512,20 @@ export function createScene(canvas, { onSelectStage }) {
     can.rotation.z = Math.PI / 2;
     can.position.set(-0.14, 0.72, z);
     ultraCans.add(can);
+    const grille = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 8, 22), silverMat);
+    grille.rotation.y = Math.PI / 2;
+    grille.position.set(-0.36, 0.72, z);
+    ultraCans.add(grille);
+    const grille2 = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 18), silverMat);
+    grille2.rotation.y = Math.PI / 2;
+    grille2.position.set(-0.36, 0.72, z);
+    ultraCans.add(grille2);
   }
   modUltra.add(ultraCans);
+  // Crystal and a few passives on the board face
+  const xtal = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.16, 0.28, 1, 0.01), silverMat);
+  xtal.position.set(0.24, 0.7, 0);
+  modUltra.add(xtal);
 
   // 2D. VOC MOX Gas Sensor Module
   const modVoc = new THREE.Group();
@@ -498,10 +548,39 @@ export function createScene(canvas, { onSelectStage }) {
   modVoc.add(heaterCoil);
   const vocMeshCap = new THREE.Mesh(
     new THREE.CylinderGeometry(0.46, 0.5, 0.64, 24),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.82, wireframe: false, transparent: true, opacity: 0.86 }),
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.32, metalness: 0.85, wireframe: false, transparent: true, opacity: 0.18 }),
   );
   vocMeshCap.position.y = 0.68;
   modVoc.add(vocMeshCap);
+  const meshWireMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.85 });
+  for (const y of [-0.28, 0, 0.28]) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.016, 8, 28), meshWireMat);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.y = y;
+    vocMeshCap.add(hoop);
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), meshWireMat);
+    bar.position.set(Math.cos(a) * 0.48, 0, Math.sin(a) * 0.48);
+    vocMeshCap.add(bar);
+  }
+  const vocMeshTop = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.016, 8, 28), meshWireMat);
+  vocMeshTop.rotation.x = Math.PI / 2;
+  vocMeshTop.position.y = 0.31;
+  vocMeshCap.add(vocMeshTop);
+  for (let i = 0; i < 6; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.012, 0.016), meshWireMat);
+    spoke.position.y = 0.31;
+    spoke.rotation.y = (i / 6) * Math.PI;
+    vocMeshCap.add(spoke);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 8), silverMat);
+    pin.position.set(Math.cos(a) * 0.32, 0.12, Math.sin(a) * 0.32);
+    modVoc.add(pin);
+  }
 
   // 2E. MEMS Tilt / Accelerometer Module
   const modMems = new THREE.Group();
@@ -535,6 +614,18 @@ export function createScene(canvas, { onSelectStage }) {
   );
   memsLid.position.y = 0.56;
   modMems.add(memsLid);
+  const pin1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 12), silverMat);
+  pin1.position.set(-0.42, 0.66, -0.42);
+  memsLid.add(pin1);
+  pin1.position.y = 0.1;
+  for (let i = 0; i < 6; i++) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.08), goldMat);
+    pad.position.set(-0.62, 0.28, -0.4 + i * 0.16);
+    modMems.add(pad);
+    const padR = pad.clone();
+    padR.position.x = 0.62;
+    modMems.add(padR);
+  }
 
   const sensorModules = { ldr: modLdr, ntc: modNtc, ultrasonic: modUltra, voc: modVoc, mems: modMems };
 
@@ -613,9 +704,18 @@ export function createScene(canvas, { onSelectStage }) {
   smartBulb.position.y = 1.46;
   actLampGroup.add(smartBulb);
   const lampHaloMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.0, depthWrite: false });
-  const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 12), lampHaloMat);
+  const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), lampHaloMat);
   lampHalo.position.y = 1.46;
   actLampGroup.add(lampHalo);
+  const actLampShade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.4, 0.32, 22, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide }),
+  );
+  actLampShade.position.y = 1.72;
+  actLampGroup.add(actLampShade);
+  const lampCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 12), silverMat);
+  lampCollar.position.y = 1.58;
+  actLampGroup.add(lampCollar);
 
   // Actuator 2: Buzzer & Rotating Warning Beacon (front-right)
   const actBuzzerGroup = new THREE.Group();
@@ -627,9 +727,18 @@ export function createScene(canvas, { onSelectStage }) {
   const beaconDomeMat = new THREE.MeshStandardMaterial({
     color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.08, roughness: 0.22,
   });
-  const beaconDome = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.42, 20), beaconDomeMat);
-  beaconDome.position.y = 0.44;
+  const beaconDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    beaconDomeMat,
+  );
+  beaconDome.position.y = 0.28;
   actBuzzerGroup.add(beaconDome);
+  const beaconGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.27, 0.28, 0.16, 22),
+    beaconDomeMat,
+  );
+  beaconGlass.position.y = 0.3;
+  actBuzzerGroup.add(beaconGlass);
   const alarmRingMat = new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
   const alarmRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 28), alarmRingMat);
   alarmRing.rotation.x = -Math.PI / 2;
@@ -650,13 +759,19 @@ export function createScene(canvas, { onSelectStage }) {
   rotorHub.rotation.x = Math.PI / 2;
   fanRotor.add(rotorHub);
   const bladeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.2 });
-  for (let i = 0; i < 4; i++) {
-    const blade = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.12, 0.03, 2, 0.01), bladeMat);
-    const angle = (i * Math.PI) / 2;
-    blade.position.set(Math.cos(angle) * 0.21, Math.sin(angle) * 0.21, 0);
-    blade.rotation.z = angle + 0.32;
+  for (let i = 0; i < 5; i++) {
+    const blade = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.2, 0.035, 2, 0.03), bladeMat);
+    const angle = (i * Math.PI * 2) / 5;
+    blade.position.set(Math.cos(angle) * 0.24, Math.sin(angle) * 0.24, 0);
+    blade.rotation.z = angle + 0.55;
     fanRotor.add(blade);
   }
+  const fanGuard = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.022, 8, 32), silverMat);
+  fanGuard.position.set(0, 0.54, 0.2);
+  actFanGroup.add(fanGuard);
+  const fanGuard2 = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.014, 8, 28), silverMat);
+  fanGuard2.position.set(0, 0.54, 0.2);
+  actFanGroup.add(fanGuard2);
 
   // =========================================================
   // RAYCASTER CLICK SELECTION
@@ -698,7 +813,7 @@ export function createScene(canvas, { onSelectStage }) {
     isDark = theme === 'dark';
     const bgHex = isDark ? 0x0b1120 : 0xeaf1fa;
     scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, isDark ? 0.022 : 0.016);
+    scene.fog = new THREE.Fog(bgHex, 16, 40);
     deskMat.color.setHex(isDark ? 0x111827 : 0xcbd5e1);
     railMat.color.setHex(isDark ? 0x475569 : 0x94a3b8);
     hemiLight.intensity = isDark ? 1.18 : 1.3;
@@ -812,11 +927,22 @@ export function createScene(canvas, { onSelectStage }) {
     drawScope(currentChain, elapsed * 1.4);
   }
 
+  let activePresetName = 'overview';
+  let portraitMode = isPortrait();
+
   function setCameraPreset(presetName) {
-    const p = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.overview;
+    activePresetName = presetName || 'overview';
+    const map = cameraMap();
+    const p = map[activePresetName] || map.overview;
     camGoal.pos.set(...p.pos);
     camGoal.target.set(...p.target);
     camGoal.active = true;
+    applyPortraitRoll();
+  }
+
+  function applyPortraitRoll() {
+    const rolled = isPortrait() && activePresetName === 'overview';
+    camera.up.set(rolled ? 1 : 0, rolled ? 0 : 1, 0);
   }
 
   // Animation loop with real deltaTime & document.hidden pause
@@ -842,6 +968,11 @@ export function createScene(canvas, { onSelectStage }) {
       }
     }
     controls.update();
+    if (scene.fog && scene.fog.isFog) {
+      const d = camera.position.distanceTo(controls.target);
+      scene.fog.near = Math.max(12, d * 1.15);
+      scene.fog.far = Math.max(28, d * 2.45);
+    }
 
     if (currentState && currentChain) {
       // Smooth X-Ray open/close
@@ -855,8 +986,15 @@ export function createScene(canvas, { onSelectStage }) {
       ntcShell.position.y = 0.92 + xrayProgress * 0.95;
       ntcShell.material.opacity = 0.92 * (1 - xrayProgress * 0.72);
 
-      ultraCans.position.x = -xrayProgress * 0.65;
-      ultraCans.position.y = xrayProgress * 0.55;
+      // Slide the cans forward off the transducers instead of lifting them into the air.
+      ultraCans.position.x = -xrayProgress * 0.22;
+      ultraCans.position.y = xrayProgress * 0.42;
+      ultraCans.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          obj.material.transparent = true;
+          obj.material.opacity = 1 - xrayProgress * 0.72;
+        }
+      });
 
       vocMeshCap.position.y = 0.68 + xrayProgress * 0.95;
       vocMeshCap.material.opacity = 0.86 * (1 - xrayProgress * 0.65);
@@ -889,8 +1027,7 @@ export function createScene(canvas, { onSelectStage }) {
         heatCoilMat.color.copy(hotColor);
         heatCoilMat.emissive.copy(hotColor);
         heatCoilMat.emissiveIntensity = 0.35 + norm * 1.3;
-        ntcCoreMat.color.copy(hotColor);
-        ntcCoreMat.emissive.copy(hotColor);
+        ntcCoreMat.emissiveIntensity = 0.25 + norm * 1.2;
         ntcCoreMat.emissiveIntensity = 0.3 + norm * 1.1;
         ntcCore.rotation.y += dt * (0.5 + norm * 3.5);
         heatWaveMat.color.copy(hotColor);
@@ -960,7 +1097,7 @@ export function createScene(canvas, { onSelectStage }) {
       const lampOn = triggered && actType === 'lamp';
       smartBulbMat.color.setHex(lampOn ? 0xfef08a : 0x64748b);
       smartBulbMat.emissiveIntensity = lampOn ? 2.2 : 0.05;
-      lampHaloMat.opacity = lampOn ? 0.28 + Math.sin(elapsed * 5) * 0.06 : 0.0;
+      lampHaloMat.opacity = lampOn ? 0.12 + Math.sin(elapsed * 5) * 0.03 : 0.0;
 
       // Buzzer / Beacon
       const buzzerOn = triggered && actType === 'buzzer';
@@ -985,6 +1122,7 @@ export function createScene(canvas, { onSelectStage }) {
     renderer.render(scene, camera);
   }
 
+  applyPortraitRoll();
   applyTheme(document.documentElement.dataset.theme || 'dark');
   rafId = requestAnimationFrame(animate);
 
@@ -994,6 +1132,11 @@ export function createScene(canvas, { onSelectStage }) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    const nowPortrait = isPortrait();
+    if (nowPortrait !== portraitMode) {
+      portraitMode = nowPortrait;
+      setCameraPreset(activePresetName);
+    }
   }
   window.addEventListener('resize', handleResize);
 
