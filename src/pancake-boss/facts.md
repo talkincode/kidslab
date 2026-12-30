@@ -16,3 +16,7 @@
 
 - [S1] Common Core State Standards for Mathematics, 3.MD.A.1, “Solve word problems involving addition and subtraction of time intervals in minutes”: https://www.thecorestandards.org/Math/Content/3/MD/
 - [S2] Common Core State Standards for Mathematics, 4.OA.A.3, multistep whole-number word problems and interpretation of remainders: https://www.thecorestandards.org/Math/Content/4/OA/
+
+## 3D 翻新
+
+- 全屏 Three.js 早餐摊：双格铁板按轮次摆放饼面，三张饼的最短用时仍是 9 分钟；豆浆与煎饼并行，7:52 经过 9 分钟到 8:01。内置五步「这是什么 / 怎么玩」演示。
