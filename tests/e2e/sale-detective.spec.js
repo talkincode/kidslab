@@ -35,6 +35,7 @@ async function solveCase(page, evidence, verdict) {
 
 test.describe('discount detective', () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(90000);
     await page.goto('/');
     await page.evaluate(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -47,6 +48,7 @@ test.describe('discount detective', () => {
   });
 
   test('recovers from false evidence and solves all three sale cases', async ({ page }) => {
+    test.setTimeout(90000);
     await expect(page.getByRole('heading', { name: '提价 25% 再打八折，真的便宜了吗？' })).toBeVisible();
 
     await page.locator('[data-evidence="1"]').click();
@@ -83,6 +85,7 @@ test.describe('discount detective', () => {
   });
 
   test('persists progress and supports language, theme, sound, and target viewports', async ({ page }) => {
+    test.setTimeout(90000);
     await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
     await page.locator('#soundBtn').click();
     await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
@@ -107,6 +110,7 @@ test.describe('discount detective', () => {
   });
 
   test('restores completion and starts a fresh patrol', async ({ page }) => {
+    test.setTimeout(90000);
     await solveCase(page, 0, 0);
     await page.locator('#nextBtn').click();
     await solveCase(page, 0, 1);

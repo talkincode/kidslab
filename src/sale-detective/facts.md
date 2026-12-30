@@ -13,3 +13,6 @@
 ## 来源
 - [S1] OpenStax, *Prealgebra 2e*, §6.1 “Understand Percent”; https://openstax.org/books/prealgebra-2e/pages/6-1-understand-percent
 - [S2] OpenStax, *Prealgebra 2e*, §6.2 “Solve General Applications of Percent” 与 §6.3 “Solve Sales Tax, Commission, and Discount Applications”; https://openstax.org/books/prealgebra-2e/pages/6-3-solve-sales-tax-commission-and-discount-applications
+## 呈现约定
+- 三维购物街在结案前只显示「待查」，不提前写出到手价；百分数写作 25%、80%、75%，折扣写作八折、七五折。
+- 算式中的减号使用 Unicode 减号 −。

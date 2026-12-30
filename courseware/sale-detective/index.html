@@ -4,118 +4,87 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>折扣侦探 · KidsLab</title>
-  <link rel="stylesheet" href="style.css?v=7a5548e1" />
-  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="style.css?v=9f6bb9b1" />
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 <script>(()=>{"use strict";const l=window,a=l.cool||{};if(a.sdkVersion)return;try{document.documentElement.style.touchAction="manipulation"}catch{}const T="sale-detective",N=location.pathname.split("/").filter(Boolean),U=N.at(-1)||"",W=U.includes(".")?N.at(-2):U,B=T.startsWith("__")?W:T,v={"theme":"puzzle-pizzicato","url":"../../assets/audio/bgm/puzzle-pizzicato.ogg?v=69c76ad4","volume":0.17},Y=v&&typeof v=="object"&&v.url?v:null,d={get(e,t=null){try{const o=localStorage.getItem(e);return o===null?t:o}catch{return t}},set(e,t){try{return localStorage.setItem(e,t),!0}catch{return!1}},remove(e){try{return localStorage.removeItem(e),!0}catch{return!1}}},L=new Set,j=new Set(["zh","en"]),q=new Set(["light","dark"]),D=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en";let S="light";try{S=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}let c=d.get("kidslab.lang",D),m=d.get("kidslab.theme",S);j.has(c)||(c=D),q.has(m)||(m=S);function A(){document.documentElement.lang=c==="zh"?"zh-CN":"en",document.documentElement.dataset.theme=m}function F(e,t){const o={kind:e,value:t};for(const r of[...L])r(o);l.dispatchEvent(new CustomEvent(`${e}change`,{detail:{[e]:t}}))}const C={get lang(){return c},get theme(){return m},setLang(e){if(!j.has(e))throw new RangeError(`Unsupported language: ${e}`);e!==c&&(c=e,d.set("kidslab.lang",e),A(),F("lang",e))},setTheme(e){if(!q.has(e))throw new RangeError(`Unsupported theme: ${e}`);e!==m&&(m=e,d.set("kidslab.theme",e),A(),F("theme",e))},toggleLang(){this.setLang(c==="zh"?"en":"zh")},toggleTheme(){this.setTheme(m==="light"?"dark":"light")},subscribe(e){if(typeof e!="function")throw new TypeError("Preference listener must be a function");return L.add(e),()=>L.delete(e)}};function H(e,t={}){if(!e||typeof e!="object")throw new TypeError("Messages must be an object");const o=t.root||document;if(!o.querySelectorAll&&!o.matches)throw new TypeError("i18n root must be a Document or Element");function r(u,...p){const h=e[c]?.[u]??e.zh?.[u]??e.en?.[u];return typeof h=="function"?h(...p):h??u}function f(u="lang"){const p=[];o.matches?.("[data-t]")&&p.push(o),o.querySelectorAll&&p.push(...o.querySelectorAll("[data-t]"));for(const h of p){const x=r(h.dataset.t);typeof x=="string"&&(h.textContent=x)}t.onChange?.({kind:u,lang:c,theme:m,t:r})}const i=C.subscribe(({kind:u})=>{u==="lang"?f("lang"):t.onChange?.({kind:u,lang:c,theme:m,t:r})});return f("init"),{t:r,render:f,destroy:i}}const b=B?`kidslab.progress.${B}`:"";function O(){if(!b)return null;try{const e=JSON.parse(d.get(b,"null"));return!e||!["played","completed"].includes(e.status)?null:e}catch{return null}}function P(e,t){if(!b)return null;const o=O()||{},r={status:o.status==="completed"?"completed":e,stage:t||o.stage||"",updatedAt:Date.now()};return d.set(b,JSON.stringify(r)),r}const Q={get:O,clear(){return b?d.remove(b):!1}},M="kidslab.sound.muted";function R(){const e=d.get(M,"0");return e==="1"||e==="true"}function X(e){let t=R(),o=!1,r=null,f=0,i=null;const u=typeof e?.volume=="number"?Math.max(.02,Math.min(.4,e.volume)):.17;function p(){if(f){try{cancelAnimationFrame(f)}catch{}f=0}}function h(n,s=850){if(!r)return;p();const g=Number.isFinite(r.volume)?r.volume:0,z=performance.now(),J=Z=>{if(!r)return;const K=s<=0?1:Math.min(1,(Z-z)/s);r.volume=Math.max(0,Math.min(1,g+(n-g)*K)),K<1?f=requestAnimationFrame(J):f=0};f=requestAnimationFrame(J)}function x(){if(r||!e?.url)return r;try{const n=new Audio;n.loop=!0,n.preload="none",n.volume=0,n.src=e.url,r=n}catch{r=null}return r}function w(){if(p(),!!r)try{r.pause(),r.volume=0}catch{}}function E(){if(!e?.url||t||document.hidden)return;const n=x();if(n)try{n.volume=0;const s=n.play();s&&typeof s.then=="function"?s.then(()=>{!t&&!document.hidden?h(u,900):w()}).catch(g=>{g&&g.name==="NotAllowedError"&&(o=!1,V())}):h(u,900)}catch{}}function y(){o=!0,_(),!t&&!document.hidden&&E()}function V(){e?.url&&(l.addEventListener("pointerdown",y,{capture:!0,passive:!0}),l.addEventListener("keydown",y,{capture:!0,passive:!0}),l.addEventListener("touchstart",y,{capture:!0,passive:!0}))}function _(){l.removeEventListener("pointerdown",y,{capture:!0}),l.removeEventListener("keydown",y,{capture:!0}),l.removeEventListener("touchstart",y,{capture:!0})}function k(){if(!i)return;const n=m==="dark",s=c==="zh",g=t?s?"开启背景音乐":"Play background music":s?"关闭背景音乐":"Mute background music";i.textContent=t?"♪":"♫",i.title=g,i.setAttribute("aria-label",g),i.setAttribute("aria-pressed",String(!t));const z=!!document.querySelector(".kidslab-starmap-back");i.style.bottom=z?"64px":"14px",i.style.color=t?n?"rgba(226,232,240,.52)":"rgba(51,65,85,.52)":n?"#e2e8f0":"#1e293b",i.style.background=n?"rgba(15,23,42,.74)":"rgba(255,255,255,.78)",i.style.borderColor=n?"rgba(148,163,184,.32)":"rgba(15,23,42,.16)"}function $(){if(!e?.url||i||document.getElementById("musicBtn")||document.getElementById("kidslabBgmBtn"))return;const n=document.createElement("button");n.id="kidslabBgmBtn",n.type="button",n.className="kidslab-bgm-toggle",n.style.cssText=["position:fixed","right:14px","bottom:14px","z-index:2147482900","width:44px","height:44px","padding:0","display:flex","align-items:center","justify-content:center","font-size:16px","line-height:1","border-radius:50%","border:1px solid rgba(15,23,42,.16)","box-shadow:0 3px 12px rgba(0,0,0,.18)","backdrop-filter:blur(8px)","-webkit-backdrop-filter:blur(8px)","cursor:pointer","transition:transform .16s ease,opacity .16s ease"].join(";"),n.addEventListener("click",s=>{s.stopPropagation(),o=!0,_(),G.toggle()}),document.body.appendChild(n),i=n,k(),setTimeout(k,0)}function I(n){const s=!!n;t=s,d.set(M,s?"1":"0"),k(),s?w():o&&!document.hidden&&E()}e?.url&&(V(),document.addEventListener("visibilitychange",()=>{document.hidden?w():o&&!t&&E()}),l.addEventListener("storage",n=>{if(n.key!==M)return;const s=R();s!==t&&(t=s,k(),t?w():o&&!document.hidden&&E())}),C.subscribe(k),document.body?$():document.addEventListener("DOMContentLoaded",$));const G={managed:!!e?.url,theme:e?.theme||null,url:e?.url||null,isMuted:()=>t,setMuted:I,toggle:()=>I(!t),play:()=>{o=!0,_(),t?I(!1):E()},pause:w};return G}a.sdkVersion=2,a.courseId=B,a.storage=d,a.preferences=C,a.bindI18n=H,a.progress=Q,a.bgm=X(Y),typeof a.track!="function"&&(a.track=()=>{}),a.stage=e=>{typeof e!="string"||!e||P("played",e.slice(0,48))},a.complete=()=>P("completed"),l.cool=a,A()})();
 </script>
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <div class="paper-noise" aria-hidden="true"></div>
-
-  <header class="topbar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🕵️</span> <span data-t="title">折扣侦探</span></h1>
-    <div class="topbar__actions">
+  <canvas id="streetScene" class="stage" aria-label="折扣侦探的三维购物街"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。<br />WebGL is unavailable. Use the side panel.</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🕵️</span> <span data-t="title">折扣侦探</span></h1>
+    </div>
+    <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="casebook" id="course">
-    <section class="case-header">
-      <div class="case-file">
-        <small data-t="caseLabel">案卷</small>
-        <strong id="caseNumber">01</strong>
-        <span>/03</span>
-      </div>
-      <div class="case-header__copy">
-        <p id="caseKicker">购物街 7 号 · 价格变装</p>
-        <h2 id="caseTitle">提价 25% 再打八折，真的便宜了吗？</h2>
-        <p id="casePrompt">两家店原价都是 100 元。算出实际付款，再判断谁更便宜。</p>
-      </div>
-      <nav class="case-nav" id="caseNav" aria-label="案件进度"></nav>
-    </section>
-
-    <section class="desk">
-      <section class="street-scene" id="streetScene" data-result="idle" aria-labelledby="sceneLabel">
-        <div class="scene-top">
-          <p id="sceneLabel" data-t="sceneLabel">案发现场</p>
-          <span class="scene-light"><i></i><span data-t="live">正在调查</span></span>
+  <section class="hud-strip">
+    <div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">先选一张算式证据，再选择你的结论。</p></div>
+  </section>
+  <main class="course" id="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card action-card" id="caseDesk" data-result="idle">
+        <div class="console__actions">
+          <button class="action" id="checkBtn" type="button"><span data-t="fileReport">提交调查报告</span> →</button>
+          <button class="action" id="nextBtn" type="button" hidden><span data-t="nextCase">下一宗案件</span> →</button>
+          <button class="secondary" id="hintBtn" type="button"><span data-t="hint">线索提示</span></button>
+          <button class="secondary" id="resetBtn" type="button" data-t="resetCase">清空本案选择</button>
         </div>
-
-        <div class="shops">
-          <article class="shop shop--a">
-            <div class="awning" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <span class="shop__mascot" id="mascotA" aria-hidden="true">🦊</span>
-            <small>A · <span id="shopAName">闪闪商店</span></small>
-            <strong id="offerA">先涨 25%，再打八折</strong>
-          </article>
-          <div class="versus" data-t="versus">比</div>
-          <article class="shop shop--b">
-            <div class="awning" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <span class="shop__mascot" id="mascotB" aria-hidden="true">🐻</span>
-            <small>B · <span id="shopBName">老实商店</span></small>
-            <strong id="offerB">原价 100 元</strong>
-          </article>
-        </div>
-
-        <div class="receipt">
-          <div>
-            <small data-t="startingPrice">原始标价</small>
-            <strong id="startingPrice">¥100</strong>
-          </div>
-          <div class="receipt__math">
-            <span><b>A</b><em id="routeA">100 → 125 → ?</em><strong id="resultA">待查</strong></span>
-            <span><b>B</b><em id="routeB">100 → ?</em><strong id="resultB">待查</strong></span>
-          </div>
-        </div>
-        <div class="case-stamp" id="caseStamp" aria-hidden="true"><span>✓</span><b data-t="caseClosed">结案</b></div>
-      </section>
-
-      <aside class="investigation">
-        <div class="investigation__head">
-          <div>
-            <small data-t="calculator">侦探计算器</small>
-            <h3 data-t="instruction">选证据，再下结论</h3>
-          </div>
-          <span class="badge" aria-hidden="true">%</span>
-        </div>
-
-        <p class="status" id="status" role="status" aria-live="polite">先选一张算式证据，再选择你的结论。</p>
-
         <fieldset class="choice-group">
           <legend><span>1</span> <span data-t="evidenceLegend">哪张算式能当证据？</span></legend>
           <div class="evidence-grid" id="evidenceGrid"></div>
         </fieldset>
-
-        <fieldset class="choice-group choice-group--verdict">
+        <fieldset class="choice-group">
           <legend><span>2</span> <span data-t="verdictLegend">你的调查结论是？</span></legend>
           <div class="verdict-grid" id="verdictGrid"></div>
         </fieldset>
-
-        <div class="actions">
-          <button class="secondary-btn" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">线索提示</span></button>
-          <button class="primary-btn" id="checkBtn" type="button"><span data-t="fileReport">提交调查报告</span> <span aria-hidden="true">→</span></button>
-          <button class="primary-btn" id="nextBtn" type="button" hidden><span data-t="nextCase">下一宗案件</span> <span aria-hidden="true">→</span></button>
-        </div>
-        <button class="reset-btn" id="resetBtn" type="button" data-t="resetCase">清空本案选择</button>
-      </aside>
-    </section>
+      </div>
+      <div class="card">
+        <p class="eyebrow" id="caseKicker">购物街 7 号 · 价格变装</p>
+        <h2 id="caseTitle">提价 25% 再打八折，真的便宜了吗？</h2>
+        <p id="casePrompt">两家店原价都是 100 元。算出实际付款，再判断谁更便宜。</p>
+        <nav class="mission-nav" id="caseNav" aria-label="案件进度"></nav>
+        <strong id="caseNumber" hidden>01</strong>
+      </div>
+      <div class="card readout-card" id="receiptCard">
+        <div><span data-t="startingPrice">原始标价</span><strong id="startingPrice">¥100</strong></div>
+        <div><span>A</span><strong id="resultA">待查</strong></div>
+        <div><span>B</span><strong id="resultB">待查</strong></div>
+      </div>
+    </aside>
   </main>
-
-  <div class="finale" id="finale" hidden>
-    <section class="finale__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
-      <div class="finale__seal" aria-hidden="true">%</div>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag" data-t="demoWhatTag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
       <p data-t="finalKicker">三宗促销疑案全部侦破</p>
       <h2 id="finalTitle" data-t="finalTitle">你成为了“百分数神探”！</h2>
       <p data-t="finalText">促销口号会变装，实际付款不会说谎。把百分数变成小数，算出每条路线的到手价，再比较大小。</p>
-      <div class="finale__facts"><span>125% × 80% = 100%</span><span>第二件半价 = 平均 75%</span></div>
-      <button class="primary-btn" id="playAgainBtn" type="button" data-t="playAgain">重新巡街办案</button>
+      <div class="finale__facts"><span>100 × 1.25 × 0.8 = 100</span><span>120 ÷ 160 = 75%</span></div>
+      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">重新巡街办案</button>
     </section>
   </div>
-
-  <script src="main.js?v=fd1b7829"></script>
+  <script type="module" src="main.js?v=717786e1"></script>
 </body>
 </html>
