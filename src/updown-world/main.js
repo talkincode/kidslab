@@ -450,7 +450,7 @@ craftLabel.getPos = () => new THREE.Vector3(1.45, craft.position.y, 0.9);
 const seaLabel = addLabel('');
 seaLabel.getPos = () => new THREE.Vector3(2.4, 0.15, 0.5);
 const placeLabel = addLabel('');
-placeLabel.getPos = () => new THREE.Vector3(innerWidth <= 960 ? -6.3 : -4.7, yOf(-3) + (innerWidth <= 960 ? 0.85 : 1.05), 0.8);
+placeLabel.getPos = () => new THREE.Vector3(innerWidth <= 960 ? -5.35 : -4.7, yOf(-3) + (innerWidth <= 960 ? 1.35 : 1.05), 0.8);
 const nestLabel = addLabel('');
 nestLabel.getPos = () => new THREE.Vector3(3.7, yOf(5) + 1.05, 0.5);
 
@@ -499,10 +499,12 @@ function updateLabels() {
     const w = label.node.offsetWidth || 28;
     const h = label.node.offsetHeight || 20;
     let drawX = x;
-    const stagger = label.value !== undefined && !showAllTicks && spacing < 16;
-    if (stagger) drawX += label.value % 2 === 0 ? 16 : -22;
     let hidden = p.z > 1 || drawX - w / 2 < 4 || drawX + w / 2 > panelLeft - 6 || y - h / 2 < topLimit || y + h / 2 > panelTop - 4;
-    if (label.value !== undefined && !showAllTicks && !stagger && !keep.has(label.value) && label.value % 2 !== 0) hidden = true;
+    if (label.value !== undefined && !showAllTicks) {
+      const oddKept = [...keep].filter((value) => value % 2 !== 0);
+      const crowdedByOdd = label.value % 2 === 0 && oddKept.some((value) => Math.abs(value - label.value) === 1) && spacing < (h + 1);
+      if (!keep.has(label.value) && (label.value % 2 !== 0 || crowdedByOdd)) hidden = true;
+    }
     label.node.style.left = drawX + 'px';
     label.node.style.top = y + 'px';
     label.node.style.visibility = hidden ? 'hidden' : 'visible';
@@ -526,7 +528,7 @@ function applyCamera() {
   const topPx = Math.max(68, statusBox.bottom + 8);
   const bottomPx = portrait ? $('#sidePanel').getBoundingClientRect().top - 8 : innerHeight - 10;
   const band = Math.max(180, bottomPx - topPx);
-  const worldSpan = portrait ? 10.8 : 9.6;
+  const worldSpan = portrait ? 9.85 : 9.6;
   const byBand = (worldSpan / 2) / tanV * (innerHeight / band);
   const dist = Math.max(byWidth, byBand);
   camera.position.set(0.15, 0, dist);

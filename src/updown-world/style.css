@@ -243,6 +243,11 @@ canvas.stage, #worldCanvas { position: fixed; inset: 0; width: 100vw; height: 10
 @media (max-width: 960px) { .readout-card { grid-template-columns: 1fr 1fr 1fr; } }
 
 @media (max-width: 960px) {
-  .scene-label.tick { font-size: 12px; padding: 0 5px; line-height: 1.15; }
-  .scene-label.tick.lead { font-size: 13px; }
+  .scene-label.tick { font-size: 10px; padding: 0 4px; line-height: 1; border-width: 1px; }
+  .scene-label.tick.lead { font-size: 11px; }
+}
+
+@media (max-width: 960px) and (max-height: 740px) {
+  .side-panel { max-height: 46vh; }
+  .demo-card { bottom: calc(46vh + 12px); }
 }

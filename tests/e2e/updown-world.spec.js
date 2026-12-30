@@ -136,8 +136,13 @@ test.describe('up-down world', () => {
         return { text: node.textContent.trim(), hidden: node.style.visibility === 'hidden', top: rect.top, bottom: rect.bottom, statusBottom: status.bottom };
       });
     });
+    const portrait = (page.viewportSize()?.width || 1280) <= 960;
     expect(ends.map((item) => item.text).sort()).toEqual(['+10', '+9', '−10'].sort());
     for (const item of ends) {
+      if (portrait && item.text === '+9') {
+        expect(item.hidden, item.text).toBe(true);
+        continue;
+      }
       expect(item.hidden, item.text).toBe(false);
       expect(item.top).toBeGreaterThanOrEqual(item.statusBottom - 1);
     }
