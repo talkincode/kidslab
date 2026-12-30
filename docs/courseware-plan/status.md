@@ -104,7 +104,7 @@ Agent 每次完成计划项后必须同步更新：
 勾选表示课件已上线并通过构建校验。后缀 `M1`–`M4` 是探究深度实测等级，`A`/`B`/`C`/`D` 是探究类型，判据与改造批次见 [`primary-math-inquiry.md`](./primary-math-inquiry.md)。**上线完成与探究深度是两个正交维度：勾选不代表探究达标。** `g1-g2` 课件本轮未评级。
 
 - [x] 分数披萨店 `fraction-lab` · M1 · D
-- [x] 数字萤火虫 `number-fireflies`
+- [x] 数字萤火虫 `number-fireflies`（2026-12 升级为全屏 Three.js 3D 夜晚森林：带脸的萤火虫、灯笼目标与地面画圈；保留加法、减法放走、凑十光爆和萤火虫雨；5 步双语引导演示；BGM 改为星空航行）
 - [x] 百数地铁 `hundred-metro`
 - [x] 时钟小镇 `clock-town`
 - [x] 进位工厂 `carry-factory` · M1 · D
