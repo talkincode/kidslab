@@ -451,19 +451,44 @@ function box(parent, w, h, d, color, x, y, z) {
 }
 const room = new THREE.Group();
 scene.add(room);
-box(room, 18, 0.3, 14, 0x4a2a3c, 0, -0.2, 0);
+const floor = box(room, 18, 0.3, 14, 0x3a2234, 0, -0.2, 0);
+floor.material = mat(0x4a2c40, { roughness: 0.22, metalness: 0.35 });
 box(room, 18, 7, 0.3, 0x3b2148, 0, 3.2, -5.4);
 // speakers
 [-3.6, 3.6].forEach((x) => {
-  box(room, 1.3, 2.2, 1.0, 0x1c1424, x, 1.2, -3.6);
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.12, 20), mat(0x222831, { roughness: 0.3 }));
-  cone.rotation.x = Math.PI / 2;
-  cone.position.set(x, 1.45, -3.05);
-  room.add(cone);
+  box(room, 1.35, 2.3, 1.05, 0x2a2030, x, 1.25, -3.6);
+  box(room, 1.15, 2.05, 0.06, 0x1a1420, x, 1.25, -3.05);
+  [[1.75, 0.28], [0.85, 0.42]].forEach(([y, r]) => {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.1, 22), mat(0x111018, { roughness: 0.35 }));
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(x, y, -2.98);
+    room.add(cone);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.72, 0.035, 8, 22), mat(0xc9a36a, { metalness: 0.5, roughness: 0.3 }));
+    ring.position.set(x, y, -2.92);
+    room.add(ring);
+  });
+  for (let i = 0; i < 5; i++) {
+    box(room, 0.9, 0.025, 0.03, 0x6d5a48, x, 0.42 + i * 0.08, -2.96);
+  }
 });
-const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mat(0xd9e7ff, { metalness: 0.7, roughness: 0.15 }));
-disco.position.set(0, 4.2, -1.2);
+const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), mat(0xe7f0ff, { metalness: 0.75, roughness: 0.12 }));
+disco.position.set(0, 2.15, -1.9);
 room.add(disco);
+const discoCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), mat(0xd8c7a2));
+discoCord.position.set(0, 2.85, -1.9);
+room.add(discoCord);
+[[-2.2, 0xff6fa8], [2.2, 0x6fd0ff], [0, 0xffe08a]].forEach(([x, color]) => {
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.28, 12), mat(0x2a2030));
+  lamp.position.set(x, 3.35, -3.3);
+  room.add(lamp);
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.4, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.set(x * 0.6, 2.0, -1.6);
+  beam.rotation.x = 0.35;
+  room.add(beam);
+  const light = new THREE.PointLight(color, 0.8, 8);
+  light.position.set(x, 3.1, -2.6);
+  scene.add(light);
+});
 
 const stage = new THREE.Group();
 scene.add(stage);
@@ -519,9 +544,35 @@ function animal(color, x, z, kind) {
   animals.add(g);
   return g;
 }
-animal(0xc9844a, -2.15, 2.15, 'bear');
-animal(0xf2f0ea, 2.15, 2.05, 'rabbit');
-animal(0xe08a3c, -1.5, 3.1, 'fox');
+const band = [];
+band.push(animal(0xc9844a, -3.15, 1.55, 'bear'));
+band.push(animal(0xe08a3c, 0.05, 3.15, 'fox'));
+band.push(animal(0xf2f0ea, 3.15, 1.55, 'rabbit'));
+function drum(parent) {
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.32, 18), mat(0xc44536));
+  body.position.set(0, 0.42, 0.62);
+  parent.add(body);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 18), mat(0xf6e7c8));
+  head.position.set(0, 0.6, 0.62);
+  parent.add(head);
+}
+function claps(parent) {
+  [-0.22, 0.22].forEach((x) => {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat(0xf0c2a0));
+    hand.scale.set(1, 0.6, 1.2);
+    hand.position.set(x, 0.85, 0.55);
+    parent.add(hand);
+  });
+}
+function shaker(parent) {
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 10), mat(0xd8b15a));
+  body.position.set(0.42, 0.95, 0.35);
+  body.rotation.z = 0.4;
+  parent.add(body);
+}
+drum(band[0]);
+claps(band[1]);
+shaker(band[2]);
 
 const labelRoot = $('#labels');
 let labels = [];
@@ -554,20 +605,25 @@ function rebuildScene() {
     shape.moveTo(0, 0);
     shape.absarc(0, 0, 2.15, a0, a1, false);
     shape.lineTo(0, 0);
-    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false, curveSegments: 18 }), mat(BEATS[units].color, { roughness: 0.35 }));
+    const gap = 0.045;
+    const shapeGap = new THREE.Shape();
+    shapeGap.moveTo(0, 0);
+    shapeGap.absarc(0, 0, 2.12, a0 + gap, a1 - gap, false);
+    shapeGap.lineTo(0, 0);
+    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeGap, { depth: 0.14, bevelEnabled: false, curveSegments: 18 }), mat(BEATS[units].color, { roughness: 0.32 }));
     wedge.rotation.x = -Math.PI / 2;
     wedge.position.y = 0.58;
     beatGroup.add(wedge);
-    const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, Math.max(0.28, units * 0.28)), mat(BEATS[units].color, { roughness: 0.3 }));
-    block.position.set(Math.cos(angle) * radius, 0.86, Math.sin(angle) * radius);
-    block.rotation.y = -angle;
-    beatGroup.add(block);
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 2.08), mat(0x120c10));
+    seam.position.set(Math.cos(a0) * 1.02, 0.76, Math.sin(a0) * 1.02);
+    seam.rotation.y = -a0 + Math.PI / 2;
+    beatGroup.add(seam);
   });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.28), mat(i === playStep ? 0xfff1a8 : 0xf6efe4));
-    tick.position.set(Math.cos(a) * 2.15, 0.6, Math.sin(a) * 2.15);
-    tick.rotation.y = -a;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.38), mat(i === playStep ? 0xfff4b0 : 0x2a1c22));
+    tick.position.set(Math.cos(a) * 1.92, 0.80, Math.sin(a) * 1.92);
+    tick.rotation.y = -a + Math.PI / 2;
     beatGroup.add(tick);
   }
   addLabel(lang === 'zh' ? '一小节 = 1' : 'One measure = 1', 0, 1.15, 0);
@@ -579,7 +635,7 @@ function applyCamera() {
   const w = innerWidth;
   const usable = (w > 960 ? $('#sidePanel').getBoundingClientRect().left : w) / w;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const span = portrait ? 3.7 : 4.4;
+  const span = portrait ? 4.7 : 4.6;
   const byWidth = span / (tanV * camera.aspect * usable);
   const byHeight = (portrait ? 5.6 : 4.2) / tanV;
   const dist = Math.max(byWidth, byHeight);
@@ -598,7 +654,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   if (renderer) {
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 0.75 : 2));
     renderer.setSize(innerWidth, innerHeight, false);
   }
   applyCamera();
@@ -755,6 +811,10 @@ function frame(now) {
     disco.rotation.y = now / 1400;
     stage.rotation.y = playStep >= 0 ? playStep * 0.02 : Math.sin(now / 2400) * 0.03;
   }
+  band.forEach((member, index) => {
+    member.position.y = playStep >= 0 ? Math.abs(Math.sin(now / 145 + index)) * 0.12 : 0;
+    member.rotation.z = playStep >= 0 ? Math.sin(now / 180 + index) * 0.06 : 0;
+  });
   renderer.render(scene, camera);
   updateLabels();
 }

@@ -136,3 +136,8 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   .pill { padding: 0 8px; }
   .pill--demo { padding: 0 8px; }
 }
+
+.side-panel p { margin: 0 0 4px; }
+.side-panel { gap: 8px; }
+.fraction-key { padding-bottom: 4px; }
+.measure-board { flex: 0 0 auto; }
