@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  VOTES, SONGS, tallyCounts, voteMatches, tallyMarks, totalVotes, meanVotes, leadingSong, chartAnswer, reportAnswer,
+} from '../../src/data-studio/model.mjs';
+
+test('twenty votes tally to 8, 6, 4 and 2', () => {
+  const counts = tallyCounts();
+  assert.equal(VOTES.length, 20);
+  assert.deepEqual(SONGS.map((song) => counts[song.id]), [8, 6, 4, 2]);
+  assert.equal(totalVotes(counts), 20);
+  assert.equal(meanVotes(counts), 5);
+  assert.equal(leadingSong(counts), 'rocket');
+});
+
+test('a vote only matches the song on the audience card', () => {
+  assert.equal(voteMatches(0, 'rocket'), true);
+  assert.equal(voteMatches(0, 'bubble'), false);
+  assert.equal(voteMatches(4, 'paws'), true);
+});
+
+test('tally marks group every five votes into 正', () => {
+  assert.equal(tallyMarks(0), '·');
+  assert.equal(tallyMarks(2), '一一');
+  assert.equal(tallyMarks(5), '正');
+  assert.equal(tallyMarks(8), '正一一一');
+});
+
+test('chart and report answers stay tied to the data goal', () => {
+  assert.deepEqual([0, 1, 2].map(chartAnswer), ['bar', 'line', 'pie']);
+  assert.deepEqual([0, 1, 2].map(reportAnswer), ['rocket', '20', '5']);
+});

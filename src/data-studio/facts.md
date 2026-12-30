@@ -15,3 +15,7 @@
 - [S2] OpenStax, *Introductory Statistics 2e*, “Stem-and-Leaf Graphs (Stemplots), Line Graphs, and Bar Graphs”, line graphs and bar graphs, https://openstax.org/books/introductory-statistics-2e/pages/2-1-stem-and-leaf-graphs-stemplots-line-graphs-and-bar-graphs
 - [S3] OpenStax, *Introductory Statistics 2e*, “Frequency, Frequency Tables, and Levels of Measurement”, categorical data and relative frequencies summing to 1, https://openstax.org/books/introductory-statistics-2e/pages/1-3-frequency-frequency-tables-and-levels-of-measurement
 - [S4] OpenStax, *Introductory Statistics 2e*, “Measures of the Center of the Data”, arithmetic mean as the sum divided by the number of values, https://openstax.org/books/introductory-statistics-2e/pages/2-5-measures-of-the-center-of-the-data
+
+## 3D 翻新
+
+- 全屏 Three.js 演播室：观众逐张投票，舞台条形图随计票升高；第二场按问题切换条形、折线、扇形；第三场读取最多、总数和平均数。内置五步「这是什么 / 怎么玩」演示。

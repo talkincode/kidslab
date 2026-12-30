@@ -1,671 +1,722 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import {
+  SONGS, VOTES, CHART_QUESTIONS, REPORT_QUESTIONS, TREND,
+  emptyCounts, voteMatches, tallyMarks,
+} from './model.mjs';
 
-  const I18N = {
-    zh: {
-      doc: '数据演播室 · KidsLab',
-      back: '返回平台',
-      title: '数据演播室',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      themeLabel: '切换主题',
-      missionsLabel: '直播任务',
-      chartLabel: '台歌投票图表',
-      lockedMission: '先完成前一场',
-      missionLabel: (n, title) => `第 ${n} 场：${title}`,
-      hint: '轻提示',
-      next: '进入下一场',
-      barChart: '条形图',
-      lineChart: '折线图',
-      pieChart: '扇形图',
-      finalKicker: '数据直播圆满收官',
-      finalTitle: '你把数据讲明白了！',
-      finalText: '你准确计票、为问题选对图表，还算出了每首台歌平均得到 5 票。',
-      playAgain: '再做一期节目',
-      act1Kicker: '第一场 · 收票',
-      act1Title: '用“正”字接住 20 张选票',
-      act1Text: '看清每位小观众的选择，再把一笔记到对应台歌。',
-      act1Console: '点击观众选择的台歌',
-      act1Lesson: '每五票凑成一个“正”字，计票又快又不容易漏。',
-      act1Ready: '第一位观众来了。点击卡片上写的台歌。',
-      act1Progress: (done, total) => `记下第 ${done} 票！还有 ${total - done} 位观众等着入场。`,
-      act1Wrong: '这位观众选的不是这首。看看直播卡片上的歌名，再试一次。',
-      act1Done: '20 张票一张不少！火箭舞 8 票，泡泡歌 6 票，月亮谣 4 票，爪爪拍 2 票。',
-      act1Hint: '看左上角观众卡片，再点击同名台歌。每点一次就是一笔。',
-      act2Kicker: '第二场 · 选图',
-      act2Title: '让问题找到最会说话的图表',
-      act2Text: '比较多少、追踪变化、查看占比，需要三种不同的图表。',
-      act2Console: '替导播挑选图表',
-      act2Lesson: '条形比多少，折线看变化，扇形看各部分占比。',
-      act2Ready: '导播要比较四首歌的票数。哪种图表最直观？',
-      act2Wrong: '这张图不够贴合导播的问题。先想他要比较、看变化，还是看整体占比。',
-      act2Correct: '选得准！下一道导播题已经送到。',
-      act2Done: '三种图表都找到了擅长的问题。现在准备直播播报。',
-      act2Hint: '条形比长短，折线看时间走势，扇形看一整个圆怎样分开。',
-      act3Kicker: '第三场 · 播报',
-      act3Title: '读懂图表，完成三句直播',
-      act3Text: '从图表中找最大值、总数和平均数，把结论讲给观众听。',
-      act3Console: '选择正确的播报数据',
-      act3Lesson: '平均数就是平均分总数：20 ÷ 4 = 5。',
-      act3Ready: '第一句直播：哪首台歌得票最多？',
-      act3Wrong: '这句数据播错了。回到图表找最高、合计，或用总数除以组数。',
-      act3Correct: '播报准确！下一句数据已经提词。',
-      act3Done: '三句播报全部准确，收视灯亮了！',
-      act3Hint: '最高看最长柱；总数把四组相加；平均数用总票数除以 4 首歌。',
-      audience: (n, total) => `观众 ${n} / ${total}`,
-      directorCount: (n) => `导播题 ${n} / 3`,
-      reportCount: (n) => `播报题 ${n} / 3`,
-      rocket: '火箭舞',
-      bubble: '泡泡歌',
-      moon: '月亮谣',
-      paws: '爪爪拍',
-      compareQuestion: '哪种图最适合比较四首台歌谁多谁少？',
-      trendQuestion: '哪种图最适合看收视人数随直播时间怎样变化？',
-      shareQuestion: '哪种图最适合看每首歌占 20 张选票的比例？',
-      reportHighest: '哪首台歌得票最多？',
-      reportTotal: '四首台歌一共得到多少票？',
-      reportMean: '平均每首台歌得到多少票？',
-      votes: (n) => `${n} 票`,
-      averageChoice: (n) => `${n} 票`,
-    },
-    en: {
-      doc: 'Data Studio · KidsLab',
-      back: 'Back to platform',
-      title: 'Data Studio',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      themeLabel: 'Switch theme',
-      missionsLabel: 'Live missions',
-      chartLabel: 'Theme-song voting chart',
-      lockedMission: 'Finish the previous show first',
-      missionLabel: (n, title) => `Show ${n}: ${title}`,
-      hint: 'Small hint',
-      next: 'Enter next show',
-      barChart: 'Bar chart',
-      lineChart: 'Line graph',
-      pieChart: 'Pie chart',
-      finalKicker: 'DATA BROADCAST COMPLETE',
-      finalTitle: 'You Made the Data Clear!',
-      finalText: 'You tallied every vote, matched questions to charts, and found the mean of 5 votes per song.',
-      playAgain: 'Make another show',
-      act1Kicker: 'SHOW ONE · COLLECT',
-      act1Title: 'Catch 20 Votes with Tally Marks',
-      act1Text: 'Read each young viewer’s choice, then add one mark to the matching theme song.',
-      act1Console: 'Tap the viewer’s chosen song',
-      act1Lesson: 'Bundle tally marks in fives to count quickly.',
-      act1Ready: 'First viewer: tap the song shown on the card.',
-      act1Progress: (done, total) => `Vote ${done} recorded! ${total - done} viewers are still in line.`,
-      act1Wrong: 'That is not this viewer’s song. Read the song on the live card and try again.',
-      act1Done: 'All 20 votes are safe: Rocket Dance 8, Bubble Song 6, Moon Tune 4, and Paw Clap 2.',
-      act1Hint: 'Read the viewer card at top left, then tap the song with the same name.',
-      act2Kicker: 'SHOW TWO · CHOOSE',
-      act2Title: 'Match Each Question to Its Best Chart',
-      act2Text: 'Comparing amounts, tracking change, and seeing shares call for different charts.',
-      act2Console: 'Choose a chart for the director',
-      act2Lesson: 'Bars compare, lines show change, and pie slices show shares.',
-      act2Ready: 'The director wants to compare four song totals. Which chart says it best?',
-      act2Wrong: 'That chart does not fit the question. Is the director comparing, tracking time, or seeing shares?',
-      act2Correct: 'Great match! The next director question is ready.',
-      act2Done: 'Each chart found the job it does best. Get ready to report live.',
-      act2Hint: 'Bars compare lengths, lines show a timeline, and pie slices divide one whole.',
-      act3Kicker: 'SHOW THREE · REPORT',
-      act3Title: 'Read the Chart and Deliver Three Lines',
-      act3Text: 'Find the maximum, total, and mean, then tell the audience what the data says.',
-      act3Console: 'Choose the correct data line',
-      act3Lesson: 'Mean = total shared equally: 20 ÷ 4 = 5.',
-      act3Ready: 'First live line: which theme song received the most votes?',
-      act3Wrong: 'That data line is off. Find the tallest bar, add all groups, or divide total by groups.',
-      act3Correct: 'Accurate report! The next line is on the teleprompter.',
-      act3Done: 'All three data lines are correct. The ratings light is glowing!',
-      act3Hint: 'Use the longest bar for the maximum; add four groups for total; divide total by 4 for mean.',
-      audience: (n, total) => `Viewer ${n} / ${total}`,
-      directorCount: (n) => `Director ${n} / 3`,
-      reportCount: (n) => `Report ${n} / 3`,
-      rocket: 'Rocket Dance',
-      bubble: 'Bubble Song',
-      moon: 'Moon Tune',
-      paws: 'Paw Clap',
-      compareQuestion: 'Which chart best compares the totals for four theme songs?',
-      trendQuestion: 'Which chart best shows viewers changing over broadcast time?',
-      shareQuestion: 'Which chart best shows each song’s share of all 20 votes?',
-      reportHighest: 'Which theme song received the most votes?',
-      reportTotal: 'How many votes did all four songs receive in total?',
-      reportMean: 'What was the mean number of votes per song?',
-      votes: (n) => `${n} votes`,
-      averageChoice: (n) => `${n} votes`,
-    },
-  };
+const VIEWERS = ['🐰', '🦊', '🐼', '🐸', '🐨', '🐯', '🐧', '🐵'];
+const SAVE_KEY = 'kidslab.data-studio';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+const COLORS = { rocket: 0xd64570, bubble: 0x2aa7b8, moon: 0xe0b13a, paws: 0x3d6fd6 };
 
-  const SONGS = [
-    { id: 'rocket', icon: '🚀', color: '--red', target: 8 },
-    { id: 'bubble', icon: '🫧', color: '--cyan', target: 6 },
-    { id: 'moon', icon: '🌙', color: '--yellow', target: 4 },
-    { id: 'paws', icon: '🐾', color: '--blue', target: 2 },
-  ];
-  const VOTES = [
-    'rocket', 'bubble', 'moon', 'rocket', 'paws',
-    'bubble', 'rocket', 'moon', 'bubble', 'rocket',
-    'rocket', 'paws', 'bubble', 'moon', 'rocket',
-    'bubble', 'rocket', 'moon', 'bubble', 'rocket',
-  ];
-  const VIEWERS = ['🐰', '🦊', '🐼', '🐸', '🐨', '🐯', '🐧', '🐵'];
-  const CHART_QUESTIONS = [
-    { text: 'compareQuestion', answer: 'bar', preview: 'bar' },
-    { text: 'trendQuestion', answer: 'line', preview: 'line' },
-    { text: 'shareQuestion', answer: 'pie', preview: 'pie' },
-  ];
-  const REPORT_QUESTIONS = [
-    { text: 'reportHighest', answer: 'rocket', options: ['bubble', 'rocket', 'moon', 'paws'] },
-    { text: 'reportTotal', answer: '20', options: ['18', '20', '22', '24'] },
-    { text: 'reportMean', answer: '5', options: ['4', '5', '6', '8'] },
-  ];
-  const MISSIONS = [
-    { kicker: 'act1Kicker', title: 'act1Title', text: 'act1Text', console: 'act1Console', lesson: 'act1Lesson', hint: 'act1Hint', icon: '正' },
-    { kicker: 'act2Kicker', title: 'act2Title', text: 'act2Text', console: 'act2Console', lesson: 'act2Lesson', hint: 'act2Hint', icon: '▥' },
-    { kicker: 'act3Kicker', title: 'act3Title', text: 'act3Text', console: 'act3Console', lesson: 'act3Lesson', hint: 'act3Hint', icon: '÷' },
-  ];
+const I18N = {
+  zh: {
+    doc: '数据演播室 · KidsLab', back: '返回平台', title: '数据演播室',
+    soundOff: '关闭声音', soundOn: '打开声音', themeLabel: '切换主题', missionsLabel: '直播任务',
+    lockedMission: '先完成前一场', missionLabel: (n, title) => '第 ' + n + ' 场：' + title,
+    hint: '轻提示', next: '进入下一场', barChart: '条形图', lineChart: '折线图', pieChart: '扇形图',
+    guidedDemo: '完整演示',
+    finalKicker: '数据直播圆满收官', finalTitle: '你把数据讲明白了！', finalText: '你准确计票、为问题选对图表，还算出了每首台歌平均得到 5 票。', playAgain: '再做一期节目', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始玩',
+    demo: [
+      { title: '第 1 步：走进演播室', what: '这里是数据演播室。观众会一张张投票，舞台上的图表把票数变成看得见的高度。', how: '先看左上角的观众卡片，记住他说的台歌。' },
+      { title: '第 2 步：用“正”字计票', what: '每记下五票，就凑成一个“正”字，不容易漏票。', how: '点击右侧同名台歌。点错了会提示，不会记错票。' },
+      { title: '第 3 步：给问题选图表', what: '条形图比多少，折线图看变化，扇形图看各部分占整体的比例。', how: '第二场按导播的问题，选出最会说话的那张图。' },
+      { title: '第 4 步：读出结论', what: '最高的柱是得票最多的歌。四首歌一共 20 票，平均每首 5 票。', how: '第三场依次回答最多、总数和平均数。' },
+      { title: '第 5 步：开始直播', what: '三场都完成后，你会把这期数据节目讲明白。', how: '演示不会改掉你的进度。点“开始玩”回到自己的计票台。' },
+    ],
+    act1Kicker: '第一场 · 收票', act1Title: '用“正”字接住 20 张选票', act1Text: '看清每位小观众的选择，再把一笔记到对应台歌。',
+    act1Console: '点击观众选择的台歌', act1Lesson: '每五票凑成一个“正”字，计票又快又不容易漏。',
+    act1Ready: '第一位观众来了。点击卡片上写的台歌。',
+    act1Progress: (done, total) => '记下第 ' + done + ' 票！还有 ' + (total - done) + ' 位观众等着入场。',
+    act1Wrong: '这位观众选的不是这首。看看直播卡片上的歌名，再试一次。',
+    act1Done: '20 张票一张不少！火箭舞 8 票，泡泡歌 6 票，月亮谣 4 票，爪爪拍 2 票。',
+    act1Hint: '看左上角观众卡片，再点击同名台歌。每点一次就是一笔。',
+    act2Kicker: '第二场 · 选图', act2Title: '让问题找到最会说话的图表', act2Text: '比较多少、追踪变化、查看占比，需要三种不同的图表。',
+    act2Console: '替导播挑选图表', act2Lesson: '条形比多少，折线看变化，扇形看各部分占比。',
+    act2Ready: '导播要比较四首歌的票数。哪种图表最直观？',
+    act2Wrong: '这张图不够贴合导播的问题。先想他要比较、看变化，还是看整体占比。',
+    act2Correct: '选得准！下一道导播题已经送到。',
+    act2Done: '三种图表都找到了擅长的问题。现在准备直播播报。',
+    act2Hint: '条形比长短，折线看时间走势，扇形看一整个圆怎样分开。',
+    act3Kicker: '第三场 · 播报', act3Title: '读懂图表，完成三句直播', act3Text: '从图表中找最大值、总数和平均数，把结论讲给观众听。',
+    act3Console: '选择正确的播报数据', act3Lesson: '平均数就是平均分总数：20 ÷ 4 = 5。',
+    act3Ready: '第一句直播：哪首台歌得票最多？',
+    act3Wrong: '这句数据播错了。回到图表找最高、合计，或用总数除以组数。',
+    act3Correct: '播报准确！下一句数据已经提词。',
+    act3Done: '三句播报全部准确，收视灯亮了！',
+    act3Hint: '最高看最长柱；总数把四组相加；平均数用总票数除以 4 首歌。',
+    audience: (n, total) => '观众 ' + n + ' / ' + total,
+    directorCount: (n) => '导播题 ' + n + ' / 3',
+    reportCount: (n) => '播报题 ' + n + ' / 3',
+    rocket: '火箭舞', bubble: '泡泡歌', moon: '月亮谣', paws: '爪爪拍',
+    compareQuestion: '哪种图最适合比较四首台歌谁多谁少？',
+    trendQuestion: '哪种图最适合看收视人数随直播时间怎样变化？',
+    shareQuestion: '哪种图最适合看每首歌占 20 张选票的比例？',
+    reportHighest: '哪首台歌得票最多？', reportTotal: '四首台歌一共得到多少票？', reportMean: '平均每首台歌得到多少票？',
+    votes: (n) => n + ' 票', averageChoice: (n) => n + ' 票',
+  },
+  en: {
+    doc: 'Data Studio · KidsLab', back: 'Back to platform', title: 'Data Studio',
+    soundOff: 'Turn sound off', soundOn: 'Turn sound on', themeLabel: 'Switch theme', missionsLabel: 'Live missions',
+    lockedMission: 'Finish the previous show first', missionLabel: (n, title) => 'Show ' + n + ': ' + title,
+    hint: 'Hint', next: 'Next show', barChart: 'Bar chart', lineChart: 'Line chart', pieChart: 'Pie chart',
+    guidedDemo: 'Guided demo',
+    finalKicker: 'The data show is complete', finalTitle: 'You explained the data!', finalText: 'You tallied the votes, chose the right charts, and found a mean of 5.', playAgain: 'Host another show', demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Start',
+    demo: [
+      { title: 'Step 1: Enter the studio', what: 'This is a data studio. Viewers vote one by one, and the stage chart turns votes into visible heights.', how: 'Read the viewer card at the top left and remember the song.' },
+      { title: 'Step 2: Tally with 正 marks', what: 'Every five votes make one 正 mark, so votes are easier to count.', how: 'Tap the matching song on the right. A wrong tap is rejected.' },
+      { title: 'Step 3: Match the chart', what: 'Bars compare amounts, lines show change, and pies show shares of a whole.', how: 'In show 2, pick the chart that fits the director’s question.' },
+      { title: 'Step 4: Read the result', what: 'The tallest bar is the leading song. Four songs share 20 votes, so the mean is 5.', how: 'In show 3, answer the leader, the total, and the mean.' },
+      { title: 'Step 5: Start the show', what: 'Finish all three shows to explain the data clearly.', how: 'The demo does not change your progress. Press Start to return to the tally desk.' },
+    ],
+    act1Kicker: 'Show 1 · Collect votes', act1Title: 'Catch 20 Votes with Tally Marks', act1Text: 'Read each viewer’s choice, then add one mark to that song.',
+    act1Console: 'Tap the song this viewer chose', act1Lesson: 'Five votes make one 正 mark, so counting stays quick and complete.',
+    act1Ready: 'The first viewer is here. Tap the song on the card.',
+    act1Progress: (done, total) => 'Vote ' + done + ' recorded. ' + (total - done) + ' viewers are still waiting.',
+    act1Wrong: 'This viewer did not choose that song. Check the card and try again.',
+    act1Done: 'All 20 votes are in. Rocket Dance 8, Bubble Song 6, Moon Ballad 4, Paw Clap 2.',
+    act1Hint: 'Look at the viewer card, then tap the song with the same name.',
+    act2Kicker: 'Show 2 · Choose a chart', act2Title: 'Match Each Question to the Best Chart', act2Text: 'Comparing amounts, tracking change, and showing shares need different charts.',
+    act2Console: 'Choose a chart for the director', act2Lesson: 'Bars compare, lines show change, pies show shares.',
+    act2Ready: 'The director wants to compare four songs. Which chart is clearest?',
+    act2Wrong: 'That chart does not fit the question. Decide whether it compares, tracks change, or shows shares.',
+    act2Correct: 'Good choice. The next director question is ready.',
+    act2Done: 'Each chart found the question it explains best.',
+    act2Hint: 'Bars compare lengths, lines follow time, pies split one circle.',
+    act3Kicker: 'Show 3 · Report', act3Title: 'Read the Chart and Finish Three Lines', act3Text: 'Find the maximum, the total, and the mean, then report them.',
+    act3Console: 'Choose the correct report', act3Lesson: 'The mean shares the total equally: 20 ÷ 4 = 5.',
+    act3Ready: 'First line: which song received the most votes?',
+    act3Wrong: 'That report is wrong. Find the tallest bar, add the groups, or divide by 4.',
+    act3Correct: 'Accurate. The next line is ready.',
+    act3Done: 'All three reports are accurate.',
+    act3Hint: 'The tallest bar is the most. Add four groups for the total. Divide 20 by 4 for the mean.',
+    audience: (n, total) => 'Viewer ' + n + ' / ' + total,
+    directorCount: (n) => 'Director ' + n + ' / 3',
+    reportCount: (n) => 'Report ' + n + ' / 3',
+    rocket: 'Rocket Dance', bubble: 'Bubble Song', moon: 'Moon Ballad', paws: 'Paw Clap',
+    compareQuestion: 'Which chart best compares the four songs?',
+    trendQuestion: 'Which chart best shows viewers changing over the show?',
+    shareQuestion: 'Which chart best shows each song’s share of all 20 votes?',
+    reportHighest: 'Which theme song received the most votes?',
+    reportTotal: 'How many votes did all four songs receive in total?',
+    reportMean: 'What was the mean number of votes per song?',
+    votes: (n) => n + ' votes', averageChoice: (n) => n + ' votes',
+  },
+};
 
-  const SAVE_KEY = 'kidslab.data-studio';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    course: $('.course'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    chart: $('#chart'),
-    voter: $('#voterCard'),
-    voterEmoji: $('#voterEmoji'),
-    voterLabel: $('#voterLabel'),
-    voterChoice: $('#voterChoice'),
-    consoleKicker: $('#consoleKicker'),
-    consoleTitle: $('#consoleTitle'),
-    tallyPanel: $('#tallyPanel'),
-    tallyGrid: $('#tallyGrid'),
-    chartPanel: $('#chartPanel'),
-    chartChoices: [...document.querySelectorAll('[data-chart]')],
-    questionCount: $('#questionCount'),
-    directorQuestion: $('#directorQuestion'),
-    reportPanel: $('#reportPanel'),
-    reportCount: $('#reportCount'),
-    reportQuestion: $('#reportQuestion'),
-    answerGrid: $('#answerGrid'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    hint: $('#hintBtn'),
-    next: $('#nextBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
+const MISSIONS = [
+  { kicker: 'act1Kicker', title: 'act1Title', text: 'act1Text', console: 'act1Console', lesson: 'act1Lesson', hint: 'act1Hint', icon: '正' },
+  { kicker: 'act2Kicker', title: 'act2Title', text: 'act2Text', console: 'act2Console', lesson: 'act2Lesson', hint: 'act2Hint', icon: '▥' },
+  { kicker: 'act3Kicker', title: 'act3Title', text: 'act3Text', console: 'act3Console', lesson: 'act3Lesson', hint: 'act3Hint', icon: '÷' },
+];
 
-  let t = (key) => key;
-  let language = 'zh';
-  let missionIndex = 0;
-  let unlocked = 0;
-  let completed = new Set();
-  let voteIndex = 0;
-  let counts = Object.fromEntries(SONGS.map(({ id }) => [id, 0]));
-  let chartQuestion = 0;
-  let reportQuestion = 0;
-  let statusMessage = { key: 'act1Ready', tone: '', args: [] };
+let lang = 'zh';
+let t = (key, ...args) => {
+  const value = I18N[lang][key];
+  return typeof value === 'function' ? value(...args) : value;
+};
+let missionIndex = 0;
+let unlocked = 0;
+let completed = new Set();
+let voteIndex = 0;
+let counts = emptyCounts();
+let chartQuestion = 0;
+let reportQuestion = 0;
+let statusMessage = { key: 'act1Ready', tone: '', args: [] };
+let demo = { active: false, step: 0, snapshot: null };
+let pulse = 0;
+let shake = 0;
 
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
+  completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter((v) => Number.isInteger(v) && v >= 0 && v <= 2) : []);
+} catch {}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] })); } catch {}
+}
+
+const sound = {
+  muted: false,
+  ctx: null,
+  setMuted(value) { this.muted = value; try { localStorage.setItem(SOUND_KEY, String(value)); } catch {} },
+  tone(freq, dur, type = 'triangle') {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  },
+  tap() { this.tone(520, 0.08); },
+  correct() { this.tone(660, 0.12); },
+  error() { this.tone(160, 0.16, 'sawtooth'); },
+  finale() { this.tone(523, 0.18); },
+};
+try { sound.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
+
+function detectSoftware() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
-    completed = new Set(Array.isArray(saved.completed)
-      ? saved.completed.filter((value) => Number.isInteger(value) && value >= 0 && value <= 2)
-      : []);
-  } catch {
-    unlocked = 0;
-    completed = new Set();
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+
+const canvas = $('#stage');
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+} catch {
+  $('#nogl').hidden = false;
+}
+const softwareGL = renderer ? detectSoftware() : false;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1c28);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+const labelsRoot = $('#labels');
+
+function mat(color, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.08, ...extra });
+}
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+scene.add(new THREE.HemisphereLight(0xffe6c8, 0x3a2430, 1.05));
+const key = new THREE.DirectionalLight(0xffd2a1, 1.35);
+key.position.set(-3, 7, 5);
+scene.add(key);
+const rim = new THREE.PointLight(0xff8ab0, 1.1, 16);
+rim.position.set(3.2, 3.4, 1.5);
+scene.add(rim);
+const warm = new THREE.PointLight(0xffc27a, 1.2, 14);
+warm.position.set(-3.4, 3.2, 2);
+scene.add(warm);
+
+const room = new THREE.Group();
+scene.add(room);
+const floor = box(room, 18, 0.3, 14, 0x6b3e32, 0, -0.15, 0, { roughness: 0.35, metalness: 0.15 });
+floor.material = mat(0x7a4636, { roughness: 0.28, metalness: 0.22 });
+box(room, 18, 7.2, 0.3, 0x3d2740, 0, 3.4, -5.6);
+box(room, 6.4, 2.4, 0.12, 0x1b2438, 0.2, 3.5, -5.35);
+for (let i = 0; i < 8; i++) {
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(i % 2 ? 0xffd27a : 0xff8fb0, { emissive: i % 2 ? 0xaa6a20 : 0xaa4060, emissiveIntensity: 0.7 }));
+  lamp.position.set(-3.2 + i * 0.9, 5.5, -5.2);
+  room.add(lamp);
+}
+box(room, 3.2, 0.16, 1.3, 0x8a5438, -3.5, 0.85, 1.6);
+box(room, 0.18, 0.85, 0.18, 0x5a3428, -4.6, 0.42, 1.2);
+box(room, 0.18, 0.85, 0.18, 0x5a3428, -2.4, 0.42, 1.2);
+const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 12), mat(0xf2e2c8));
+mug.position.set(-3.2, 1.08, 1.6);
+room.add(mug);
+
+function person(color, x, z, scale = 1) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat(color));
+  body.scale.set(1, 1.15, 0.9);
+  body.position.y = 0.72;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(color));
+  head.position.y = 1.38;
+  g.add(head);
+  [-0.12, 0.12].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(0x1b1420));
+    eye.position.set(ex, 1.42, 0.3);
+    g.add(eye);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 4), mat(0xffffff));
+    shine.position.set(ex + 0.015, 1.44, 0.34);
+    g.add(shine);
+  });
+  [-0.22, 0.22].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat(color));
+    ear.scale.set(0.7, 1.3, 0.5);
+    ear.position.set(ex, 1.68, 0);
+    g.add(ear);
+  });
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 12, Math.PI), mat(0x5a2430));
+  smile.rotation.x = Math.PI;
+  smile.position.set(0, 1.28, 0.3);
+  g.add(smile);
+  room.add(g);
+  return g;
+}
+
+// studio curtains, camera and glowing monitors
+box(room, 0.55, 5.2, 0.35, 0x8e2f4a, -6.4, 3.1, -5.1);
+box(room, 0.55, 5.2, 0.35, 0x8e2f4a, 5.6, 3.1, -5.1);
+box(room, 12.4, 0.28, 0.4, 0x6e243c, -0.4, 5.7, -5.05);
+const camBody = box(room, 0.7, 0.42, 0.9, 0x24202a, 4.3, 1.55, 2.3, { metalness: 0.4, roughness: 0.3 });
+const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 14), mat(0x1a1a22, { metalness: 0.6 }));
+lens.rotation.x = Math.PI / 2;
+lens.position.set(4.3, 1.55, 1.75);
+room.add(lens);
+box(room, 0.08, 1.2, 0.08, 0x3a3038, 4.3, 0.7, 2.3);
+[-1.5, 0.2, 1.9].forEach((x, i) => {
+  box(room, 1.35, 0.85, 0.08, 0x172033, x, 4.35, -5.25);
+  const glow = box(room, 1.15, 0.65, 0.04, [0xd64570, 0x2aa7b8, 0xe0b13a][i], x, 4.35, -5.18, { emissive: [0x6a2038, 0x145868, 0x6a5010][i], emissiveIntensity: 0.45 });
+});
+const host = person(0xe08a4a, -3.3, 0.4, 1.15);
+const viewer = person(0xf0d2b0, -1.7, 2.3, 0.95);
+person(0xc9844a, 2.8, 2.6, 0.8);
+person(0xd7c4a4, 3.7, 2.2, 0.75);
+
+const chartRoot = new THREE.Group();
+chartRoot.position.set(0.35, 0, -0.4);
+scene.add(chartRoot);
+box(chartRoot, 5.6, 0.18, 2.4, 0x4a3040, 0, 0.12, 0);
+const bars = [];
+SONGS.forEach((song, index) => {
+  const group = new THREE.Group();
+  group.position.set(-2.05 + index * 1.35, 0.22, 0.15);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1, 0.72), mat(COLORS[song.id], { roughness: 0.32, metalness: 0.12 }));
+  bar.position.y = 0.5;
+  group.add(bar);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.78), mat(0xfff4df, { roughness: 0.4 }));
+  cap.position.y = 1;
+  group.add(cap);
+  chartRoot.add(group);
+  bars.push({ group, bar, cap, song, targetHeight: 0.2 });
+});
+
+const lineRoot = new THREE.Group();
+lineRoot.visible = false;
+chartRoot.add(lineRoot);
+const linePoints = [];
+TREND.forEach((value, index) => {
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mat(0xffe08a, { emissive: 0x8a5a10, emissiveIntensity: 0.25 }));
+  dot.position.set(-2.3 + index * 0.9, 0.4 + value * 0.16, 0.2);
+  lineRoot.add(dot);
+  linePoints.push(dot.position.clone());
+  if (index > 0) {
+    const a = linePoints[index - 1];
+    const b = linePoints[index];
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 8), mat(0x5ad0d8));
+    seg.position.copy(a).add(b).multiplyScalar(0.5);
+    seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    lineRoot.add(seg);
   }
+});
 
-  class SoundEngine {
-    constructor() {
-      try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); }
-      catch { this.muted = false; }
-      this.context = null;
-    }
+const pieRoot = new THREE.Group();
+pieRoot.visible = false;
+pieRoot.position.set(0, 0.3, 0.2);
+chartRoot.add(pieRoot);
+let pieAngle = 0;
+SONGS.forEach((song) => {
+  const slice = song.target / 20 * Math.PI * 2;
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.45, 1.45, 0.28, 28, 1, false, pieAngle, slice - 0.04),
+    mat(COLORS[song.id], { roughness: 0.35 }),
+  );
+  mesh.position.y = 0.2;
+  pieRoot.add(mesh);
+  pieAngle += slice;
+});
 
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
-    }
+const labels = [];
+function addLabel(text, getPos) {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  node.textContent = text;
+  labelsRoot.append(node);
+  labels.push({ node, getPos, text });
+  return labels[labels.length - 1];
+}
+const barLabels = SONGS.map((song, index) => addLabel('', () => {
+  const b = bars[index];
+  const portrait = innerWidth <= 960;
+  return new THREE.Vector3(b.group.position.x + chartRoot.position.x, 0.7 + b.bar.scale.y + 0.35 + (index % 2) * (portrait ? 0.7 : 0.42), b.group.position.z + chartRoot.position.z);
+}));
+const hostLabel = addLabel('', () => new THREE.Vector3(-3.3, 2.15, 0.4));
 
-    tone(frequency, duration, volume, type = 'sine', delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
-
-    tap(index = 0) { this.tone([300, 380, 460, 540][index % 4], 0.08, 0.024, 'triangle'); }
-    correct() {
-      [440, 554, 659].forEach((frequency, index) =>
-        this.tone(frequency, 0.2, 0.028, 'sine', index * 0.06));
-    }
-    error() {
-      this.tone(170, 0.16, 0.034, 'sawtooth');
-      this.tone(125, 0.2, 0.026, 'sawtooth', 0.07);
-    }
-    finale() {
-      [392, 494, 587, 784].forEach((frequency, index) =>
-        this.tone(frequency, 0.34, 0.03, 'sine', index * 0.08));
-    }
-    setMuted(value) {
-      this.muted = value;
-      try { localStorage.setItem(SOUND_KEY, value ? '1' : '0'); } catch {}
-      if (value && this.context) this.context.suspend().catch(() => {});
-    }
+function chartMode() {
+  if (demo.active) {
+    if (demo.step === 2) return 'line';
+    if (demo.step === 3) return 'pie';
+    return 'bar';
   }
+  if (missionIndex === 1) return CHART_QUESTIONS[Math.min(chartQuestion, 2)].preview;
+  return 'bar';
+}
 
-  const sound = new SoundEngine();
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function shownCounts() {
+  if (demo.active || missionIndex !== 0 || completed.has(0)) {
+    return Object.fromEntries(SONGS.map((s) => [s.id, s.target]));
   }
+  return counts;
+}
 
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] }));
-    } catch {}
+function syncChart() {
+  const mode = chartMode();
+  const values = shownCounts();
+  bars.forEach((item) => {
+    const value = missionIndex === 0 && !demo.active ? values[item.song.id] : item.song.target;
+    item.targetHeight = Math.max(0.28, value * 0.42);
+    item.group.visible = mode === 'bar';
+  });
+  lineRoot.visible = mode === 'line';
+  pieRoot.visible = mode === 'pie';
+  barLabels.forEach((label, index) => {
+    const song = SONGS[index];
+    const value = missionIndex === 0 && !demo.active ? counts[song.id] : song.target;
+    label.node.hidden = mode !== 'bar';
+    label.node.textContent = innerWidth <= 960 ? String(value) : (t(song.id) + ' ' + value);
+  });
+  hostLabel.node.textContent = lang === 'zh' ? '主持人' : 'Host';
+}
+
+function updateLabels() {
+  const rect = canvas.getBoundingClientRect();
+  const panelLeft = innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth;
+  labels.forEach((label) => {
+    if (label.node.hidden) return;
+    const p = label.getPos().clone().project(camera);
+    const x = (p.x * 0.5 + 0.5) * rect.width;
+    const y = (-p.y * 0.5 + 0.5) * rect.height;
+    label.node.style.left = x + 'px';
+    label.node.style.top = y + 'px';
+    const half = label.node.offsetWidth / 2;
+    if (x + half > panelLeft - 8 || x - half < 6 || y < 70 || p.z > 1) label.node.style.visibility = 'hidden';
+    else label.node.style.visibility = 'visible';
+  });
+}
+
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  const span = portrait ? 6.2 : 6.6;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const byWidth = span / (tanV * camera.aspect * usable);
+  const byHeight = (portrait ? 5.6 : 4.6) / tanV;
+  const dist = Math.max(byWidth, byHeight);
+  const elevation = portrait ? 0.72 : 0.48;
+  camera.position.set(0, Math.sin(elevation) * dist + 0.4, Math.cos(elevation) * dist);
+  const look = new THREE.Vector3(-0.2, portrait ? 1.15 : 1.35, 0);
+  look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
+  if (portrait) look.y -= 0.55;
+  camera.lookAt(look);
+}
+
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
+
+function setStatus(key, tone = '', ...args) {
+  statusMessage = { key, tone, args };
+  const status = $('#status');
+  status.textContent = t(key, ...args);
+  status.className = 'status' + (tone ? ' ' + tone : '');
+}
+
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.replaceChildren();
+  MISSIONS.forEach((mission, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mission-btn' + (index === missionIndex ? ' current' : '') + (completed.has(index) ? ' done' : '');
+    button.textContent = String(index + 1).padStart(2, '0');
+    button.disabled = index > unlocked;
+    button.setAttribute('aria-label', index > unlocked ? t('lockedMission') : t('missionLabel', index + 1, t(mission.title)));
+    button.addEventListener('click', () => switchMission(index));
+    nav.append(button);
+  });
+}
+
+function renderTally() {
+  const grid = $('#tallyGrid');
+  grid.replaceChildren();
+  SONGS.forEach((song, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tally-btn';
+    button.dataset.song = song.id;
+    button.innerHTML = '<span class="song-icon" aria-hidden="true">' + ['🚀', '🫧', '🌙', '🐾'][index] + '</span><span><b>' + t(song.id) + '</b><em>' + tallyMarks(counts[song.id]) + '</em></span>';
+    button.addEventListener('click', () => recordVote(song.id, index));
+    grid.append(button);
+  });
+  const active = voteIndex < VOTES.length && missionIndex === 0 && !completed.has(0);
+  const card = $('#voterCard');
+  card.hidden = !active;
+  if (active) {
+    const vote = VOTES[voteIndex];
+    card.dataset.vote = vote;
+    $('#voterEmoji').textContent = VIEWERS[voteIndex % VIEWERS.length];
+    $('#voterLabel').textContent = t('audience', voteIndex + 1, VOTES.length);
+    $('#voterChoice').textContent = t(vote);
+  } else if (missionIndex === 0) {
+    card.hidden = false;
+    card.dataset.vote = VOTES[VOTES.length - 1];
+    $('#voterLabel').textContent = t('audience', 20, 20);
+    $('#voterChoice').textContent = t(VOTES[VOTES.length - 1]);
   }
+}
 
-  function setStatus(key, tone = '', ...args) {
-    statusMessage = { key, tone, args };
-    el.status.textContent = t(key, ...args);
-    el.status.className = `status${tone ? ` ${tone}` : ''}`;
+function renderQuestions() {
+  if (missionIndex === 1) {
+    const question = CHART_QUESTIONS[Math.min(chartQuestion, 2)];
+    $('#questionCount').textContent = t('directorCount', Math.min(chartQuestion + 1, 3));
+    $('#directorQuestion').textContent = t(question.text);
   }
-
-  function resetMissionState() {
-    voteIndex = 0;
-    counts = Object.fromEntries(SONGS.map(({ id }) => [id, 0]));
-    chartQuestion = 0;
-    reportQuestion = 0;
-  }
-
-  function switchMission(index) {
-    if (index > unlocked) return;
-    missionIndex = index;
-    resetMissionState();
-    statusMessage = { key: `act${index + 1}Ready`, tone: '', args: [] };
-    window.cool?.stage?.(`show-${index + 1}`);
-    sound.tap(index);
-    render();
-  }
-
-  function renderNav() {
-    el.missionNav.replaceChildren();
-    MISSIONS.forEach((mission, index) => {
+  if (missionIndex === 2) {
+    const question = REPORT_QUESTIONS[Math.min(reportQuestion, 2)];
+    $('#reportCount').textContent = t('reportCount', Math.min(reportQuestion + 1, 3));
+    $('#reportQuestion').textContent = t(question.text);
+    const grid = $('#answerGrid');
+    grid.replaceChildren();
+    question.options.forEach((option) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `mission-btn${index === missionIndex ? ' current' : ''}${completed.has(index) ? ' done' : ''}`;
-      button.textContent = String(index + 1).padStart(2, '0');
-      button.disabled = index > unlocked;
-      button.setAttribute('aria-label', index > unlocked
-        ? t('lockedMission')
-        : t('missionLabel', index + 1, t(mission.title)));
-      button.addEventListener('click', () => switchMission(index));
-      el.missionNav.append(button);
+      button.className = 'answer-btn';
+      button.dataset.answer = option;
+      button.textContent = reportQuestion === 0 ? t(option) : t('votes', Number(option));
+      button.addEventListener('click', () => answerReport(option));
+      grid.append(button);
     });
   }
+}
 
-  function tallyMarks(value) {
-    const full = Math.floor(value / 5);
-    const rest = value % 5;
-    return `${'正'.repeat(full)}${'一'.repeat(rest)}` || '·';
+function render() {
+  const mission = MISSIONS[missionIndex];
+  $('#missionNumber').textContent = String(missionIndex + 1).padStart(2, '0');
+  $('#missionKicker').textContent = t(mission.kicker);
+  $('#missionTitle').textContent = t(mission.title);
+  $('#missionText').textContent = t(mission.text);
+  $('#consoleTitle').textContent = t(mission.console);
+  $('#lessonIcon').textContent = mission.icon;
+  $('#lessonText').textContent = t(mission.lesson);
+  $('#tallyPanel').hidden = missionIndex !== 0;
+  $('#chartPanel').hidden = missionIndex !== 1;
+  $('#reportPanel').hidden = missionIndex !== 2;
+  $('#nextBtn').hidden = !completed.has(missionIndex) || missionIndex === 2;
+  $('#status').textContent = t(statusMessage.key, ...statusMessage.args);
+  $('#status').className = 'status' + (statusMessage.tone ? ' ' + statusMessage.tone : '');
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('doc');
+  $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+  $('#themeBtn').textContent = document.documentElement.dataset.theme === 'light' ? '🌙' : '☀️';
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#soundBtn').setAttribute('aria-pressed', String(sound.muted));
+  $('#soundBtn').setAttribute('aria-label', sound.muted ? t('soundOn') : t('soundOff'));
+  $('#missionNav').setAttribute('aria-label', t('missionsLabel'));
+  document.querySelectorAll('[data-chart]').forEach((button) => {
+    const keyName = button.dataset.chart === 'bar' ? 'barChart' : button.dataset.chart === 'line' ? 'lineChart' : 'pieChart';
+    button.querySelector('b').textContent = t(keyName);
+  });
+  renderNav();
+  renderTally();
+  renderQuestions();
+  syncChart();
+}
+
+function resetMissionState() {
+  voteIndex = 0;
+  counts = emptyCounts();
+  chartQuestion = 0;
+  reportQuestion = 0;
+}
+function switchMission(index) {
+  if (index > unlocked || demo.active) return;
+  missionIndex = index;
+  resetMissionState();
+  statusMessage = { key: 'act' + (index + 1) + 'Ready', tone: '', args: [] };
+  window.cool?.stage?.('show-' + (index + 1));
+  sound.tap();
+  render();
+}
+function completeMission() {
+  completed.add(missionIndex);
+  unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
+  save();
+  if (missionIndex === 2) {
+    sound.finale();
+    window.cool?.complete?.();
+    setTimeout(() => {
+      $('.course').inert = true;
+      $('#completeModal').hidden = false;
+      $('#playAgainBtn').focus();
+    }, 280);
+  } else sound.correct();
+  render();
+}
+function recordVote(songId, songIndex) {
+  if (demo.active || missionIndex !== 0 || voteIndex >= VOTES.length || completed.has(0)) return;
+  if (!voteMatches(voteIndex, songId)) {
+    sound.error();
+    shake = 1;
+    setStatus('act1Wrong', 'bad');
+    return;
   }
-
-  function renderTally() {
-    el.tallyGrid.replaceChildren();
-    SONGS.forEach((song, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'tally-btn';
-      button.dataset.song = song.id;
-      button.innerHTML = `<span class="song-icon" aria-hidden="true">${song.icon}</span><span><b>${t(song.id)}</b><em>${tallyMarks(counts[song.id])}</em></span>`;
-      button.addEventListener('click', () => recordVote(song.id, index));
-      el.tallyGrid.append(button);
-    });
-    const active = voteIndex < VOTES.length;
-    el.voter.hidden = !active || missionIndex !== 0;
-    if (active && missionIndex === 0) {
-      const vote = VOTES[voteIndex];
-      el.voter.dataset.vote = vote;
-      el.voterEmoji.textContent = VIEWERS[voteIndex % VIEWERS.length];
-      el.voterLabel.textContent = t('audience', voteIndex + 1, VOTES.length);
-      el.voterChoice.textContent = t(vote);
-    }
-  }
-
-  function svgElement(name, attributes = {}) {
-    const node = document.createElementNS(SVG_NS, name);
-    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
-    return node;
-  }
-
-  function addText(x, y, value, className, anchor = 'middle') {
-    const text = svgElement('text', { x, y, class: className, 'text-anchor': anchor });
-    text.textContent = value;
-    el.chart.append(text);
-  }
-
-  function chartSize() {
-    const rect = el.chart.getBoundingClientRect();
-    const width = Math.max(320, Math.round(rect.width));
-    const height = Math.max(150, Math.round(rect.height));
-    el.chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    return { width, height };
-  }
-
-  function drawBar(values = SONGS.map(({ id }) => counts[id])) {
-    el.chart.replaceChildren();
-    const { width, height } = chartSize();
-    const baseline = height - 38;
-    const side = Math.max(24, width * 0.06);
-    const slot = (width - side * 2) / SONGS.length;
-    const barWidth = Math.min(88, slot * 0.58);
-    el.chart.append(svgElement('line', {
-      x1: side, y1: baseline, x2: width - side, y2: baseline, class: 'chart-axis',
-    }));
-    const max = Math.max(8, ...values);
-    SONGS.forEach((song, index) => {
-      const value = values[index];
-      const barHeight = value / max * Math.max(52, height - 105);
-      const x = side + slot * index + (slot - barWidth) / 2;
-      el.chart.append(svgElement('rect', {
-        x, y: baseline - barHeight, width: barWidth, height: barHeight,
-        rx: 12, fill: cssVar(song.color), class: 'chart-bar',
-      }));
-      const label = width < 500 ? song.icon : `${song.icon} ${t(song.id)}`;
-      addText(x + barWidth / 2, height - 14, label, 'chart-label');
-      addText(x + barWidth / 2, baseline - barHeight - 8, String(value), 'chart-value');
-    });
-  }
-
-  function drawLine() {
-    el.chart.replaceChildren();
-    const { width, height } = chartSize();
-    const values = [2, 5, 7, 11, 15, 20];
-    const left = Math.max(32, width * 0.08);
-    const right = width - left;
-    const baseline = height - 38;
-    const top = 34;
-    const points = values.map((value, index) => ({
-      x: left + index * (right - left) / (values.length - 1),
-      y: baseline - value / 20 * (baseline - top),
-      value,
-    }));
-    el.chart.append(svgElement('line', {
-      x1: left - 12, y1: baseline, x2: right + 12, y2: baseline, class: 'chart-axis',
-    }));
-    el.chart.append(svgElement('polyline', {
-      points: points.map(({ x, y }) => `${x},${y}`).join(' '),
-      fill: 'none', stroke: cssVar('--cyan'), 'stroke-width': 9,
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-    }));
-    points.forEach(({ x, y, value }, index) => {
-      el.chart.append(svgElement('circle', {
-        cx: x, cy: y, r: 10, fill: cssVar('--yellow'),
-        stroke: cssVar('--screen-2'), 'stroke-width': 4,
-      }));
-      addText(x, y - 20, String(value), 'chart-value');
-      addText(x, height - 14, `${index + 1}m`, 'chart-label');
-    });
-  }
-
-  function drawPie() {
-    el.chart.replaceChildren();
-    const { width, height } = chartSize();
-    const total = SONGS.reduce((sum, song) => sum + song.target, 0);
-    const centerX = width < 500 ? width * 0.36 : width * 0.4;
-    const centerY = height * 0.52;
-    const radius = Math.min(height * 0.35, width * 0.24);
-    let angle = -Math.PI / 2;
-    SONGS.forEach((song, index) => {
-      const slice = song.target / total * Math.PI * 2;
-      const end = angle + slice;
-      const large = slice > Math.PI ? 1 : 0;
-      const x1 = centerX + Math.cos(angle) * radius;
-      const y1 = centerY + Math.sin(angle) * radius;
-      const x2 = centerX + Math.cos(end) * radius;
-      const y2 = centerY + Math.sin(end) * radius;
-      const path = svgElement('path', {
-        d: `M ${centerX} ${centerY} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`,
-        fill: cssVar(song.color), stroke: cssVar('--screen-2'), 'stroke-width': 5,
-      });
-      el.chart.append(path);
-      const labelAngle = angle + slice / 2;
-      addText(
-        centerX + Math.cos(labelAngle) * radius * 0.62,
-        centerY + Math.sin(labelAngle) * radius * 0.62 + 6,
-        width < 500 ? `${song.target / total * 100}%` : `${song.icon} ${song.target / total * 100}%`,
-        'chart-value',
-      );
-      addText(
-        width * 0.68,
-        height * 0.27 + index * Math.min(58, height * 0.15),
-        width < 500 ? `${song.icon} ${song.target}` : `${song.icon} ${t(song.id)} · ${song.target}`,
-        'chart-label',
-        'start',
-      );
-      angle = end;
-    });
-  }
-
-  function renderChart() {
-    if (missionIndex === 0) drawBar();
-    else if (missionIndex === 1) {
-      const type = CHART_QUESTIONS[Math.min(chartQuestion, 2)].preview;
-      if (type === 'line') drawLine();
-      else if (type === 'pie') drawPie();
-      else drawBar(SONGS.map(({ target }) => target));
-    } else drawBar(SONGS.map(({ target }) => target));
-  }
-
-  function renderQuestionPanels() {
-    if (missionIndex === 1) {
-      const question = CHART_QUESTIONS[Math.min(chartQuestion, 2)];
-      el.questionCount.textContent = t('directorCount', Math.min(chartQuestion + 1, 3));
-      el.directorQuestion.textContent = t(question.text);
-    }
-    if (missionIndex === 2) {
-      const question = REPORT_QUESTIONS[Math.min(reportQuestion, 2)];
-      el.reportCount.textContent = t('reportCount', Math.min(reportQuestion + 1, 3));
-      el.reportQuestion.textContent = t(question.text);
-      el.answerGrid.replaceChildren();
-      question.options.forEach((option) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'answer-btn';
-        button.dataset.answer = option;
-        if (reportQuestion === 0) button.textContent = t(option);
-        else if (reportQuestion === 1) button.textContent = t('votes', Number(option));
-        else button.textContent = t('averageChoice', Number(option));
-        button.addEventListener('click', () => answerReport(option));
-        el.answerGrid.append(button);
-      });
-    }
-  }
-
-  function renderControls() {
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    el.lang.textContent = language === 'zh' ? 'EN' : '中';
-    el.theme.textContent = document.documentElement.dataset.theme === 'light' ? '🌙' : '☀️';
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-    el.sound.textContent = sound.muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-pressed', String(sound.muted));
-    el.sound.setAttribute('aria-label', sound.muted ? t('soundOn') : t('soundOff'));
-    el.missionNav.setAttribute('aria-label', t('missionsLabel'));
-    el.chart.setAttribute('aria-label', t('chartLabel'));
-  }
-
-  function render() {
-    const mission = MISSIONS[missionIndex];
-    el.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
-    el.missionKicker.textContent = t(mission.kicker);
-    el.missionTitle.textContent = t(mission.title);
-    el.missionText.textContent = t(mission.text);
-    el.consoleKicker.textContent = missionIndex === 0
-      ? (language === 'zh' ? 'TALLY DESK / 计票台' : 'TALLY DESK')
-      : missionIndex === 1
-        ? (language === 'zh' ? 'VISION MIXER / 导播台' : 'VISION MIXER')
-        : (language === 'zh' ? 'ANCHOR DESK / 主播台' : 'ANCHOR DESK');
-    el.consoleTitle.textContent = t(mission.console);
-    el.lessonIcon.textContent = mission.icon;
-    el.lessonText.textContent = t(mission.lesson);
-    el.tallyPanel.hidden = missionIndex !== 0;
-    el.chartPanel.hidden = missionIndex !== 1;
-    el.reportPanel.hidden = missionIndex !== 2;
-    el.next.hidden = !completed.has(missionIndex) || missionIndex === 2;
-    setStatus(statusMessage.key, statusMessage.tone, ...statusMessage.args);
-    renderNav();
-    renderControls();
+  counts[songId] += 1;
+  voteIndex += 1;
+  pulse = 1;
+  sound.tap(songIndex);
+  window.cool?.track?.('record-theme-vote', { song: songId, vote: voteIndex });
+  if (voteIndex === VOTES.length) {
+    setStatus('act1Done', 'good');
+    completeMission();
+  } else {
+    setStatus('act1Progress', '', voteIndex, VOTES.length);
     renderTally();
-    renderQuestionPanels();
-    renderChart();
+    syncChart();
   }
+}
+function chooseChart(type) {
+  if (demo.active || missionIndex !== 1 || completed.has(1)) return;
+  const question = CHART_QUESTIONS[chartQuestion];
+  if (type !== question.answer) {
+    sound.error();
+    shake = 1;
+    setStatus('act2Wrong', 'bad');
+    return;
+  }
+  sound.correct();
+  pulse = 1;
+  chartQuestion += 1;
+  if (chartQuestion === CHART_QUESTIONS.length) {
+    setStatus('act2Done', 'good');
+    completeMission();
+  } else {
+    setStatus('act2Correct', 'good');
+    renderQuestions();
+    syncChart();
+  }
+}
+function answerReport(answer) {
+  if (demo.active || missionIndex !== 2 || completed.has(2)) return;
+  const question = REPORT_QUESTIONS[reportQuestion];
+  if (answer !== question.answer) {
+    sound.error();
+    shake = 1;
+    setStatus('act3Wrong', 'bad');
+    return;
+  }
+  sound.correct();
+  pulse = 1;
+  reportQuestion += 1;
+  if (reportQuestion === REPORT_QUESTIONS.length) {
+    setStatus('act3Done', 'good');
+    completeMission();
+  } else {
+    setStatus('act3Correct', 'good');
+    renderQuestions();
+  }
+}
 
-  function completeMission() {
-    completed.add(missionIndex);
-    unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
-    save();
-    if (missionIndex === 2) {
-      sound.finale();
-      window.cool?.complete?.();
-      setTimeout(() => {
-        el.course.inert = true;
-        el.modal.hidden = false;
-        el.playAgain.focus();
-      }, 280);
-    } else {
-      sound.correct();
-    }
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = I18N[lang].demo[i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').innerHTML = i === 4 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+  syncChart();
+}
+function startDemo() {
+  demo.active = true;
+  demo.snapshot = { missionIndex, voteIndex, counts: { ...counts }, chartQuestion, reportQuestion, statusMessage };
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) {
+    ({ missionIndex, voteIndex, chartQuestion, reportQuestion, statusMessage } = demo.snapshot);
+    counts = demo.snapshot.counts;
+  }
+  render();
+}
+
+document.querySelectorAll('[data-chart]').forEach((button) => button.addEventListener('click', () => chooseChart(button.dataset.chart)));
+$('#hintBtn').addEventListener('click', () => { sound.tap(); setStatus(MISSIONS[missionIndex].hint); });
+$('#nextBtn').addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
+$('#soundBtn').addEventListener('click', () => { sound.setMuted(!sound.muted); render(); });
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#playAgainBtn').addEventListener('click', () => {
+  $('#completeModal').hidden = true;
+  $('.course').inert = false;
+  missionIndex = 0;
+  unlocked = 0;
+  completed.clear();
+  resetMissionState();
+  save();
+  statusMessage = { key: 'act1Ready', tone: '', args: [] };
+  render();
+});
+
+window.cool.bindI18n(I18N, {
+  onChange({ t: translate, lang: next }) {
+    lang = next;
+    t = translate;
     render();
-  }
+    if (demo.active) applyDemoStep(demo.step);
+  },
+});
 
-  function recordVote(songId, songIndex) {
-    if (missionIndex !== 0 || voteIndex >= VOTES.length || completed.has(0)) return;
-    if (songId !== VOTES[voteIndex]) {
-      sound.error();
-      setStatus('act1Wrong', 'bad');
-      return;
-    }
-    counts[songId] += 1;
-    voteIndex += 1;
-    sound.tap(songIndex);
-    window.cool?.track?.('record-theme-vote', { song: songId, vote: voteIndex });
-    if (voteIndex === VOTES.length) {
-      setStatus('act1Done', 'good');
-      completeMission();
-    } else {
-      setStatus('act1Progress', '', voteIndex, VOTES.length);
-      renderTally();
-      renderChart();
-    }
-  }
-
-  function chooseChart(type) {
-    if (missionIndex !== 1 || completed.has(1)) return;
-    const question = CHART_QUESTIONS[chartQuestion];
-    if (type !== question.answer) {
-      sound.error();
-      setStatus('act2Wrong', 'bad');
-      return;
-    }
-    sound.correct();
-    chartQuestion += 1;
-    window.cool?.track?.('match-data-chart', { question: chartQuestion, chart: type });
-    if (chartQuestion === CHART_QUESTIONS.length) {
-      setStatus('act2Done', 'good');
-      completeMission();
-    } else {
-      setStatus('act2Correct', 'good');
-      renderQuestionPanels();
-      renderChart();
-    }
-  }
-
-  function answerReport(answer) {
-    if (missionIndex !== 2 || completed.has(2)) return;
-    const question = REPORT_QUESTIONS[reportQuestion];
-    if (answer !== question.answer) {
-      sound.error();
-      setStatus('act3Wrong', 'bad');
-      return;
-    }
-    sound.correct();
-    reportQuestion += 1;
-    window.cool?.track?.('deliver-data-report', { line: reportQuestion, answer });
-    if (reportQuestion === REPORT_QUESTIONS.length) {
-      setStatus('act3Done', 'good');
-      completeMission();
-    } else {
-      setStatus('act3Correct', 'good');
-      renderQuestionPanels();
-    }
-  }
-
-  el.chartChoices.forEach((button) =>
-    button.addEventListener('click', () => chooseChart(button.dataset.chart)));
-  el.hint.addEventListener('click', () => {
-    sound.tap();
-    setStatus(MISSIONS[missionIndex].hint);
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  bars.forEach((item) => {
+    const current = item.bar.scale.y;
+    const next = current + (item.targetHeight - current) * Math.min(1, dt * 8);
+    item.bar.scale.y = next;
+    item.bar.position.y = next / 2;
+    item.cap.position.y = next + 0.04;
   });
-  el.next.addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    renderControls();
-    if (!sound.muted) sound.tap();
-  });
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.playAgain.addEventListener('click', () => {
-    el.modal.hidden = true;
-    el.course.inert = false;
-    missionIndex = 0;
-    unlocked = 0;
-    completed.clear();
-    resetMissionState();
-    save();
-    statusMessage = { key: 'act1Ready', tone: '', args: [] };
-    window.cool?.stage?.('show-1');
-    render();
-    el.tallyGrid.querySelector('button')?.focus();
-  });
+  const bob = Math.sin(now / 420) * 0.03;
+  host.position.y = bob + (pulse > 0 ? Math.sin(pulse * 12) * 0.08 : 0);
+  viewer.position.y = Math.sin(now / 500 + 1) * 0.025;
+  viewer.rotation.y = Math.sin(now / 900) * 0.15;
+  if (pulse > 0) pulse = Math.max(0, pulse - dt * 1.6);
+  if (shake > 0) {
+    shake = Math.max(0, shake - dt * 2);
+    chartRoot.rotation.z = Math.sin(now / 40) * 0.04 * shake;
+  } else chartRoot.rotation.z = 0;
+  renderer.render(scene, camera);
+  updateLabels();
+}
 
-  window.addEventListener('resize', renderChart);
-  window.addEventListener('themechange', renderChart);
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang }) {
-      t = translate;
-      language = lang;
-      render();
-    },
-  });
-})();
+window.addEventListener('resize', resize);
+resize();
+render();
+requestAnimationFrame(frame);

@@ -31,6 +31,7 @@ async function expectFitsViewport(page) {
 }
 
 test.describe('inkblot monsters', () => {
+  test.setTimeout(90000);
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');

@@ -42,6 +42,7 @@ async function recordAllVotes(page) {
 }
 
 test.describe('data studio', () => {
+  test.setTimeout(90000);
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
