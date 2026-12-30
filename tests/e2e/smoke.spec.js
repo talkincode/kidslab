@@ -65,6 +65,8 @@ const HEAVY_WEBGL_COURSES = new Set([
   'esp32-lab',
   'raspberry-pi-lab',
   'sensor-lab',
+  'ferry-tales',
+  'orchard-orders',
 ]);
 
 async function storedValue(page, key) {
