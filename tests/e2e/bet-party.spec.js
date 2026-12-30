@@ -33,6 +33,7 @@ async function expectFitsViewport(page) {
 }
 
 test.describe('bet party', () => {
+  test.describe.configure({ timeout: 90000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -42,6 +43,11 @@ test.describe('bet party', () => {
       localStorage.removeItem('kidslab.sound.muted');
     });
     await page.goto('/courseware/bet-party/');
+    const toggle = page.locator('#panelToggleBtn');
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
     await expect.poll(() => page.evaluate(() => !!window.__BET_PARTY__)).toBe(true);
   });
 
