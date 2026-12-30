@@ -113,7 +113,7 @@ Agent 每次完成计划项后必须同步更新：
 - [x] 搭配衣橱 `combo-closet` · M1 · B
 - [x] 找零售货机 `change-vending`
 - [x] 方块摄影棚 `voxel-studio` · M1 · B
-- [x] 仓鼠围栏 `hamster-fence` · M1 · B
+- [x] 仓鼠围栏 `hamster-fence` · M1 · B（2026-12 升级为全屏 Three.js 3D 草地围栏：木栅栏、金色手柄与带脸仓鼠；保留周长预算、靠墙、L 形和反向省栅栏；失败时栅栏变红；5 步双语引导演示；BGM 改为港湾圆舞）
 - [x] 数字宇宙 `zoom-ten` · M1 · D
 - [x] 体积水族馆 `volume-aquarium` · M1 · A
 - [x] 滚轮乐园 `rolling-park` · M3 · A

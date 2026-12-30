@@ -1,483 +1,670 @@
-/* ============================================================
-   仓鼠围栏 · KidsLab 双语/主题模板
-   —— 「语言 & 主题」段落是平台约定，整段复制、按需加 key，勿改机制
-   ============================================================ */
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { metrics, isSuccess } from './model.mjs';
 
-  /* ================= 语言 & 主题 · Language & Theme ================= */
-  const I18N = {
-    zh: {
-      doc: '仓鼠围栏 · KidsLab',
-      back: '返回平台', title: '仓鼠围栏',
-      tip0: '拖动大手柄改变长和宽；周长刚好用完、面积达到目标，仓鼠才会开心开园。',
-      level: '关卡', budget: '栅栏预算', used: '已用', area: '面积', happy: '幸福度', open: '开园！',
-      widthMinus: '宽 −', widthPlus: '宽 +', heightMinus: '高 −', heightPlus: '高 +', retry: '重来本关', next: '下一关 →', again: '再玩一次',
-      meters: (n) => `${n}m`, sqm: (n) => `${n}㎡`, levelOf: (a, b) => `${a}/${b}`,
-      names: ['新手菜园', '同周长大不同', '正方形秘密', '瘦长挤挤巷', '靠墙派对', '大草坪设计', 'L 形转角乐园', '省栅栏大师'],
-      goals: { normal: (b, g) => `用 ${b}m 栅栏，面积至少 ${g} 格`, wall: (b, g) => `上边有现成墙，只围三边：${b}m 至少 ${g} 格`, l: (b, g) => `两个长方形拼 L 形：${b}m 至少 ${g} 格`, reverse: (a, p) => `面积固定 ${a} 格，栅栏不超过 ${p}m` },
-      formulaNormal: (w, h) => `周长 = 2×(${w}+${h}) = ${2 * (w + h)}m；面积 = ${w}×${h} = ${w * h}㎡`,
-      formulaWall: (w, h, p) => `靠墙只围三边：${w}+2×${h} = ${p}m；面积 = ${w}×${h} = ${w * h}㎡`,
-      formulaL: (a, p) => `L 形组合：数外边栅栏 = ${p}m；高亮草地 = ${a}㎡`,
-      formulaReverse: (w, h, p, a) => `面积 = ${w}×${h} = ${a}㎡；要用更少栅栏：${p}m`,
-      tooShort: (u, b) => `才用了 ${u}m，仓鼠从缺口探头：还剩栅栏没装呢！`,
-      tooLong: (u, b) => `用了 ${u}m，超过 ${b}m 啦，一角啪嗒倒下。`,
-      notHappy: (a, g) => `面积 ${a} 格，幸福目标是 ${g} 格。试试更接近正方形？`,
-      reverseBad: (a, need, p, goal) => `现在面积 ${a}/${need} 格、栅栏 ${p}m。目标：面积刚好且不超过 ${goal}m。`,
-      lHint: '拖右下大手柄改主草坪，拖转角小手柄改 L 形伸出去的草坪。',
-      wallMagic: '靠墙魔法！同样 16m，8×4 围出 32 格，仓鼠开派对放烟花 🎆',
-      success: (name, a, p) => `${name} 开园！${p}m 栅栏围出 ${a} 格草地。`,
-      allTitle: '仓鼠建筑师毕业！', allDesc: '你分清了周长和面积，还发现接近正方形、靠墙、L 形都能改变结果。',
-      winTitle: '仓鼠开园啦！', winDesc: (stars) => `幸福度 ${stars} 星，仓鼠开始打滚撒花。`,
-      labels: { width: '长', height: '宽', wall: '现成墙', goal: '目标', drag: '拖我', party: '派对！', fixed: '固定面积' },
-    },
-    en: {
-      doc: 'Hamster Fence · KidsLab',
-      back: 'Back to platform', title: 'Hamster Fence',
-      tip0: 'Drag the big handles to change length and width. Use exactly the fence and hit the area goal to open.',
-      level: 'Level', budget: 'Fence budget', used: 'Used', area: 'Area', happy: 'Happiness', open: 'Open park!',
-      widthMinus: 'Width −', widthPlus: 'Width +', heightMinus: 'Height −', heightPlus: 'Height +', retry: 'Retry level', next: 'Next level →', again: 'Play again',
-      meters: (n) => `${n}m`, sqm: (n) => `${n}㎡`, levelOf: (a, b) => `${a}/${b}`,
-      names: ['Starter Patch', 'Same Perimeter?', 'Square Secret', 'Skinny Squeeze', 'Wall Party', 'Big Lawn Design', 'L-Corner Park', 'Fence Saver'],
-      goals: { normal: (b, g) => `Use ${b}m fence and make at least ${g} squares`, wall: (b, g) => `A wall covers the top: ${b}m fence, at least ${g} squares`, l: (b, g) => `Join two rectangles into an L: ${b}m fence, at least ${g} squares`, reverse: (a, p) => `Fixed area ${a} squares, use no more than ${p}m fence` },
-      formulaNormal: (w, h) => `Perimeter = 2×(${w}+${h}) = ${2 * (w + h)}m; area = ${w}×${h} = ${w * h}㎡`,
-      formulaWall: (w, h, p) => `Against a wall: ${w}+2×${h} = ${p}m; area = ${w}×${h} = ${w * h}㎡`,
-      formulaL: (a, p) => `L shape: count outside fence = ${p}m; highlighted lawn = ${a}㎡`,
-      formulaReverse: (w, h, p, a) => `Area = ${w}×${h} = ${a}㎡; try less fence: ${p}m`,
-      tooShort: (u, b) => `Only ${u}m used. A hamster peeks from the gap: more fence please!`,
-      tooLong: (u, b) => `${u}m used, over ${b}m. One corner flops down.`,
-      notHappy: (a, g) => `Area is ${a}; happiness goal is ${g}. Try closer to a square?`,
-      reverseBad: (a, need, p, goal) => `Area ${a}/${need}, fence ${p}m. Need exact area and at most ${goal}m.`,
-      lHint: 'Drag the main lower-right handle for the big rectangle; drag the corner handle for the L extension.',
-      wallMagic: 'Wall magic! With the same 16m, 8×4 makes 32 squares — hamster fireworks 🎆',
-      success: (name, a, p) => `${name} opens! ${p}m fence surrounds ${a} lawn squares.`,
-      allTitle: 'Hamster architect graduate!', allDesc: 'You separated perimeter from area and used squares, walls, and L-shapes cleverly.',
-      winTitle: 'The hamster park is open!', winDesc: (stars) => `${stars}-star happiness. Hamsters roll and toss flowers.`,
-      labels: { width: 'length', height: 'width', wall: 'free wall', goal: 'goal', drag: 'drag', party: 'party!', fixed: 'fixed area' },
-    },
-  };
+const $ = (s) => document.querySelector(s);
+const canvas = $('#stage');
+const nogl = $('#nogl');
 
-  const LS = { lang: 'kidslab.lang', theme: 'kidslab.theme' };
-  const store = {
-    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } },
-  };
+const I18N = {
+  zh: {
+    doc: '仓鼠围栏 · KidsLab', back: '返回平台', title: '仓鼠围栏', guidedDemo: '完整演示', controls: '围栏台', workbench: '围栏台',
+    level: '关卡', used: '已用', area: '面积', open: '开园！', retry: '重来本关', next: '下一关', again: '再玩一次',
+    widthMinus: '宽 −', widthPlus: '宽 +', heightMinus: '高 −', heightPlus: '高 +',
+    camHero: '全景', camFence: '围栏', camHamsters: '仓鼠', camTop: '俯瞰',
+    camHint: '拖动金色手柄改变长和宽 · 周长用完且面积达标才能开园',
+    demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '完成演示',
+    names: ['新手菜园', '同周长大不同', '正方形秘密', '瘦长挤挤巷', '靠墙派对', '大草坪设计', 'L 形转角乐园', '省栅栏大师'],
+    goals: { normal: (b, g) => '用 ' + b + 'm 栅栏，面积至少 ' + g + ' 格', wall: (b, g) => '上边有现成墙，只围三边：' + b + 'm 至少 ' + g + ' 格', l: (b, g) => '两个长方形拼 L 形：' + b + 'm 至少 ' + g + ' 格', reverse: (a, p) => '面积固定 ' + a + ' 格，栅栏不超过 ' + p + 'm' },
+    formulaNormal: (w, h) => '周长 = 2×(' + w + '+' + h + ') = ' + (2 * (w + h)) + 'm；面积 = ' + w + '×' + h + ' = ' + (w * h) + '㎡',
+    formulaWall: (w, h, p) => '靠墙只围三边：' + w + '+2×' + h + ' = ' + p + 'm；面积 = ' + w + '×' + h + ' = ' + (w * h) + '㎡',
+    formulaL: (a, p) => 'L 形组合：数外边栅栏 = ' + p + 'm；高亮草地 = ' + a + '㎡',
+    formulaReverse: (w, h, p, a) => '面积 = ' + w + '×' + h + ' = ' + a + '㎡；要用更少栅栏：' + p + 'm',
+    tooShort: (u, b) => '才用了 ' + u + 'm，还剩栅栏没装呢！',
+    tooLong: (u, b) => '用了 ' + u + 'm，超过 ' + b + 'm 啦。',
+    notHappy: (a, g) => '面积 ' + a + ' 格，幸福目标是 ' + g + ' 格。试试更接近正方形？',
+    reverseBad: (a, need, p, goal) => '现在面积 ' + a + '/' + need + ' 格、栅栏 ' + p + 'm。目标：面积刚好且不超过 ' + goal + 'm。',
+    wallMagic: '靠墙魔法！同样 16m，围出更大的草地。',
+    success: (name, a, p) => name + ' 开园！' + p + 'm 栅栏围出 ' + a + ' 格草地。',
+    allTitle: '仓鼠建筑师毕业！', allDesc: '你分清了周长和面积，还发现接近正方形、靠墙、L 形都能改变结果。',
+    ariaStage: '仓鼠草地围栏', ariaSoundOff: '关闭声音', ariaSoundOn: '开启声音', ariaTheme: '切换主题', ariaHud: '围栏读数', ariaCam: '镜头预设', ariaPanel: '围栏台', ariaPanelClose: '收起围栏台', ariaLevels: '关卡', ariaDemo: '引导演示', ariaDemoClose: '关闭演示',
+    winTitle: '仓鼠开园啦！', winDesc: (stars) => '幸福度 ' + stars + ' 星，仓鼠开始打滚撒花。',
+    soundOn: '打开声音', soundOff: '关闭声音',
+  },
+  en: {
+    doc: 'Hamster Fence · KidsLab', back: 'Back to platform', title: 'Hamster Fence', guidedDemo: 'Guided demo', controls: 'Fence desk', workbench: 'Fence desk',
+    level: 'Level', used: 'Used', area: 'Area', open: 'Open park!', retry: 'Retry level', next: 'Next level', again: 'Play again',
+    widthMinus: 'Width −', widthPlus: 'Width +', heightMinus: 'Height −', heightPlus: 'Height +',
+    camHero: 'Overview', camFence: 'Fence', camHamsters: 'Hamsters', camTop: 'Top',
+    camHint: 'Drag the gold handle to change length and width · use the fence and reach the area goal',
+    demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Finish demo',
+    names: ['Starter Patch', 'Same Perimeter?', 'Square Secret', 'Skinny Squeeze', 'Wall Party', 'Big Lawn Design', 'L-Corner Park', 'Fence Saver'],
+    goals: { normal: (b, g) => 'Use ' + b + 'm fence and make at least ' + g + ' squares', wall: (b, g) => 'A wall covers the top: ' + b + 'm fence, at least ' + g + ' squares', l: (b, g) => 'Join two rectangles into an L: ' + b + 'm fence, at least ' + g + ' squares', reverse: (a, p) => 'Fixed area ' + a + ' squares, use no more than ' + p + 'm fence' },
+    formulaNormal: (w, h) => 'Perimeter = 2×(' + w + '+' + h + ') = ' + (2 * (w + h)) + 'm; area = ' + w + '×' + h + ' = ' + (w * h) + '㎡',
+    formulaWall: (w, h, p) => 'Against a wall: ' + w + '+2×' + h + ' = ' + p + 'm; area = ' + w + '×' + h + ' = ' + (w * h) + '㎡',
+    formulaL: (a, p) => 'L shape: count outside fence = ' + p + 'm; highlighted lawn = ' + a + '㎡',
+    formulaReverse: (w, h, p, a) => 'Area = ' + w + '×' + h + ' = ' + a + '㎡; try less fence: ' + p + 'm',
+    tooShort: (u, b) => 'Only ' + u + 'm used. More fence is left!',
+    tooLong: (u, b) => u + 'm used, over ' + b + 'm.',
+    notHappy: (a, g) => 'Area is ' + a + '; happiness goal is ' + g + '. Try closer to a square?',
+    reverseBad: (a, need, p, goal) => 'Area ' + a + '/' + need + ', fence ' + p + 'm. Need exact area and at most ' + goal + 'm.',
+    wallMagic: 'Wall magic! The same 16m fences a bigger lawn.',
+    success: (name, a, p) => name + ' is open! ' + p + 'm of fence holds ' + a + ' squares.',
+    allTitle: 'Hamster architect!', allDesc: 'You separated perimeter from area, and saw squares, walls, and L shapes change the result.',
+    ariaStage: 'Hamster lawn fence', ariaSoundOff: 'Mute sound', ariaSoundOn: 'Unmute sound', ariaTheme: 'Toggle theme', ariaHud: 'Fence readings', ariaCam: 'Camera presets', ariaPanel: 'Fence desk', ariaPanelClose: 'Close fence desk', ariaLevels: 'Levels', ariaDemo: 'Guided demo', ariaDemoClose: 'Close demo',
+    winTitle: 'The park is open!', winDesc: (stars) => 'Happiness ' + stars + ' stars. The hamsters start rolling.',
+    soundOn: 'Turn sound on', soundOff: 'Turn sound off',
+  },
+};
 
-  let lang = store.get(LS.lang) || (navigator.language?.startsWith('zh') ? 'zh' : 'en');
-  if (!I18N[lang]) lang = 'zh';
-  let theme = store.get(LS.theme)
-    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  if (theme !== 'light' && theme !== 'dark') theme = 'light';
+const demoText = {
+  zh: [
+    { title: '第 1 步：仓鼠的草地', what: '这是一块格子草地。木栅栏围出仓鼠活动的范围，金色手柄可以改变长和宽。', how: '拖动手柄，或用右侧的宽、高按钮。' },
+    { title: '第 2 步：周长是栅栏长度', what: '周长就是围一圈用掉的栅栏。长方形周长 = 2×(长+宽)。', how: '看右侧公式，已用米数会跟着变。' },
+    { title: '第 3 步：面积是格子数', what: '面积是围起来的格子数。周长相同，越接近正方形，面积越大。', how: '把又细又长的围栏改得更方一些。' },
+    { title: '第 4 步：开园失败会标红', what: '栅栏没用完、用超了，或面积不够，栅栏会闪红，仓鼠也不会开心。', how: '按提示调整后再点「开园」。' },
+    { title: '第 5 步：靠墙和 L 形', what: '靠墙时墙那一边不用栅栏。L 形要数外轮廓，公共边不算周长。', how: '退出演示后从第一关开始围。' },
+  ],
+  en: [
+    { title: 'Step 1: Hamster lawn', what: 'This is a grid lawn. Wooden fences mark the hamsters’ space, and a gold handle changes length and width.', how: 'Drag the handle, or use the width and height buttons.' },
+    { title: 'Step 2: Perimeter is fence', what: 'Perimeter is the fence around the lawn. For a rectangle it is 2×(length+width).', how: 'Watch the formula and the used meters.' },
+    { title: 'Step 3: Area is squares', what: 'Area counts the squares inside. With the same perimeter, a shape closer to a square has more area.', how: 'Make a skinny fence more square.' },
+    { title: 'Step 4: A failed opening turns red', what: 'If fence is unused, over budget, or the area is too small, the fence flashes red.', how: 'Adjust, then tap Open park.' },
+    { title: 'Step 5: Walls and L shapes', what: 'Against a wall, that side needs no fence. An L counts only the outer edges.', how: 'Leave the demo and start from level 1.' },
+  ],
+};
 
-  /** 取当前语言文案；函数型 key 直接返回函数供调用方传参 */
-  const t = (key) => I18N[lang][key] ?? I18N.zh[key] ?? key;
-  /** 读取 CSS 主题变量（Canvas/three.js 取色必须走这里，勿硬编码） */
-  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const LEVELS = [
+  { kind: 'normal', budget: 14, goal: 12, start: { w: 3, h: 4 } },
+  { kind: 'normal', budget: 16, goal: 15, start: { w: 1, h: 7 } },
+  { kind: 'normal', budget: 16, goal: 16, start: { w: 2, h: 6 } },
+  { kind: 'normal', budget: 20, goal: 24, start: { w: 1, h: 9 } },
+  { kind: 'wall', budget: 16, goal: 32, start: { w: 6, h: 5 }, magic: true },
+  { kind: 'normal', budget: 24, goal: 35, start: { w: 2, h: 10 } },
+  { kind: 'l', budget: 22, goal: 25, start: { w: 3, h: 3, ew: 2, eh: 2 } },
+  { kind: 'reverse', area: 24, goalPerimeter: 20, start: { w: 3, h: 8 } },
+];
 
-  const langBtn = document.getElementById('langBtn');
-  const themeBtn = document.getElementById('themeBtn');
+let lang = 'zh';
+try { lang = localStorage.getItem('kidslab.lang') || (navigator.language?.startsWith('zh') ? 'zh' : 'en'); } catch {}
+if (!I18N[lang]) lang = 'zh';
+let theme = 'light';
+try { theme = localStorage.getItem('kidslab.theme') || 'light'; } catch {}
+const t = (k) => I18N[lang][k] ?? I18N.zh[k] ?? k;
 
-  function applyLang() {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    document.querySelectorAll('[data-t]').forEach((n) => {
-      const v = I18N[lang][n.dataset.t];
-      if (typeof v === 'string') n.textContent = v;
-    });
-    if (langBtn) langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    render(); // 语言切换后重绘动态文案
-  }
-
-  function applyTheme() {
-    document.documentElement.dataset.theme = theme;
-    if (themeBtn) themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    /* Canvas / three.js 课件监听该事件重取 cssVar 配色 */
-    dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
-    render();
-  }
-
-  langBtn?.addEventListener('click', () => {
-    lang = lang === 'zh' ? 'en' : 'zh';
-    store.set(LS.lang, lang);
-    applyLang();
-  });
-  themeBtn?.addEventListener('click', () => {
-    theme = theme === 'light' ? 'dark' : 'light';
-    store.set(LS.theme, theme);
-    applyTheme();
-  });
-
-  /* ======================= ✏️ 游戏区 · Game ======================= */
-  const canvas = document.getElementById('stage');
-  const ctx = canvas.getContext('2d');
-  const tip = document.getElementById('tip');
-  const formulaText = document.getElementById('formulaText');
-  const levelText = document.getElementById('levelText');
-  const budgetText = document.getElementById('budgetText');
-  const usedText = document.getElementById('usedText');
-  const areaText = document.getElementById('areaText');
-  const happyText = document.getElementById('happyText');
-  const openBtn = document.getElementById('openBtn');
-  const retryBtn = document.getElementById('retryBtn');
-  const win = document.getElementById('win');
-  const winEmoji = document.getElementById('winEmoji');
-  const winTitle = document.getElementById('winTitle');
-  const winDesc = document.getElementById('winDesc');
-  const nextBtn = document.getElementById('nextBtn');
-  const againBtn = document.getElementById('againBtn');
-
-  const LEVELS = [
-    { kind: 'normal', budget: 14, goal: 12, start: { w: 3, h: 4 } },
-    { kind: 'normal', budget: 16, goal: 15, start: { w: 1, h: 7 } },
-    { kind: 'normal', budget: 16, goal: 16, start: { w: 2, h: 6 } },
-    { kind: 'normal', budget: 20, goal: 24, start: { w: 1, h: 9 } },
-    { kind: 'wall', budget: 16, goal: 32, start: { w: 6, h: 5 }, magic: true },
-    { kind: 'normal', budget: 24, goal: 35, start: { w: 2, h: 10 } },
-    { kind: 'l', budget: 22, goal: 25, start: { w: 3, h: 3, ew: 2, eh: 2 } },
-    { kind: 'reverse', area: 24, goalPerimeter: 20, start: { w: 3, h: 8 } },
-  ];
-
-  const state = {
-    level: 0, width: 1, height: 1, dpr: 1, grid: { cols: 12, rows: 9, size: 42, x: 0, y: 0 },
-    shape: { w: 3, h: 4, ew: 2, eh: 3 }, drag: null, message: '', hamsters: [], particles: [], shake: 0, opened: false, stars: 1,
-  };
-
-  let actx = null;
-  function ensureAudio() {
+const sound = {
+  muted: false, ctx: null,
+  load() { try { this.muted = ['true', '1'].includes(localStorage.getItem('kidslab.sound.muted')); } catch {} },
+  setMuted(v) { this.muted = v; try { localStorage.setItem('kidslab.sound.muted', v ? '1' : '0'); } catch {} },
+  tone(freq, dur = 0.1, delay = 0) {
+    if (this.muted) return;
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
-    } catch { /* audio unavailable */ }
-  }
-  function tone(freq, dur = 0.12, type = 'sine', gain = 0.12, delay = 0) {
-    if (!actx) return;
-    const t0 = actx.currentTime + delay;
-    const o = actx.createOscillator();
-    const g = actx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    o.connect(g).connect(actx.destination);
-    o.start(t0); o.stop(t0 + dur + 0.03);
-  }
-  const plink = () => tone(440, 0.08, 'triangle', 0.08);
-  const flop = () => [180, 130].forEach((f, i) => tone(f, 0.12, 'sawtooth', 0.06, i * 0.05));
-  const cheer = () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.14, 'sine', 0.11, i * 0.05));
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.08, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch {}
+  },
+};
+sound.load();
 
-  function currentLevel() { return LEVELS[state.level]; }
-  function levelName() { return t('names')[state.level]; }
-  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-  function rand(min, max) { return min + Math.random() * (max - min); }
+const state = { level: 0, shape: { w: 3, h: 4, ew: 2, eh: 2 }, message: '', opened: false, stars: 1, badUntil: 0, drag: null };
+const demo = { active: false, step: 0, saved: null };
 
-  function resetLevel() {
-    const lv = currentLevel();
-    state.shape = { w: lv.start.w, h: lv.start.h, ew: lv.start.ew || 2, eh: lv.start.eh || 3 };
-    state.message = goalText(lv);
-    state.hamsters = makeHamsters(10);
-    state.particles = [];
-    state.opened = false;
-    state.drag = null;
-    state.shake = 0;
-    win.hidden = true;
-    render();
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch { if (nogl) nogl.hidden = false; }
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+const controls = renderer ? new OrbitControls(camera, canvas) : null;
+if (controls) {
+  controls.enableDamping = true;
+  controls.enableRotate = false;
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI * 0.46;
+}
+function detectSoftware() {
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(raw || ''));
+  } catch { return false; }
+}
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  if (!softwareGL) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   }
+}
 
-  function goalText(lv) {
-    if (lv.kind === 'wall') return t('goals').wall(lv.budget, lv.goal);
-    if (lv.kind === 'l') return t('goals').l(lv.budget, lv.goal);
-    if (lv.kind === 'reverse') return t('goals').reverse(lv.area, lv.goalPerimeter);
-    return t('goals').normal(lv.budget, lv.goal);
-  }
+const yard = new THREE.Group();
+scene.add(yard);
+const hamsters = [];
+let handleMain;
+let handleElbow;
+const fenceMats = [];
+const CELL = 0.72;
 
-  function occupiedCells() {
-    const lv = currentLevel();
-    const cells = new Set();
-    const addRect = (x0, y0, w, h) => {
-      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0) cells.add(`${x},${y}`);
-    };
-    addRect(0, 0, state.shape.w, state.shape.h);
-    if (lv.kind === 'l') addRect(state.shape.w, Math.max(0, state.shape.h - state.shape.eh), state.shape.ew, state.shape.eh);
-    return cells;
+function currentLevel() { return LEVELS[state.level]; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function labelSprite(text, color = '#3b2a12') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,248,230,0.92)';
+  g.beginPath(); g.roundRect(8, 10, 240, 76, 18); g.fill();
+  g.fillStyle = color;
+  g.font = '800 42px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(1.3, 0.48, 1);
+  sp.renderOrder = 4;
+  return sp;
+}
+
+function makeHamster() {
+  const g = new THREE.Group();
+  const fur = new THREE.MeshStandardMaterial({ color: 0xe0a15a, roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), fur);
+  body.scale.set(1, 0.85, 1.15);
+  body.position.y = 0.24;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), fur);
+  head.position.set(0, 0.42, 0.2);
+  const earMat = new THREE.MeshStandardMaterial({ color: 0xf0b7a0 });
+  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), earMat);
+  const earR = earL.clone();
+  earL.position.set(-0.12, 0.58, 0.16);
+  earR.position.set(0.12, 0.58, 0.16);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x24180e });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), eyeMat);
+  const eyeR = eyeL.clone();
+  eyeL.position.set(-0.07, 0.45, 0.37);
+  eyeR.position.set(0.07, 0.45, 0.37);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc45c6a }));
+  nose.position.set(0, 0.38, 0.4);
+  g.add(body, head, earL, earR, eyeL, eyeR, nose);
+  return g;
+}
+
+function buildWorld() {
+  scene.background = new THREE.Color(0x8ec8e8);
+  scene.add(new THREE.HemisphereLight(0xfff4dc, 0x4d7a3a, 1.05));
+  const sun = new THREE.DirectionalLight(0xfff1cc, 1.15);
+  sun.position.set(5, 10, 6);
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(16, 40), new THREE.MeshStandardMaterial({ color: 0x6aa84f, roughness: 0.9 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.04;
+  scene.add(ground);
+  for (let i = 0; i < 5; i++) {
+    const h = makeHamster();
+    scene.add(h);
+    hamsters.push(h);
   }
-  function metrics() {
-    const lv = currentLevel();
-    const cells = occupiedCells();
-    let perimeter = 0;
-    cells.forEach((key) => {
-      const [x, y] = key.split(',').map(Number);
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-        const nx = x + dx, ny = y + dy;
-        if (!cells.has(`${nx},${ny}`)) {
-          if (lv.kind === 'wall' && dy === -1 && y === 0) return;
-          perimeter += 1;
-        }
-      });
+  handleMain = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x8a5a00, emissiveIntensity: 0.35, roughness: 0.35 }));
+  handleElbow = handleMain.clone();
+  scene.add(handleMain, handleElbow);
+}
+
+function clearYard() {
+  while (yard.children.length) {
+    const c = yard.children.pop();
+    c.traverse?.((o) => { o.geometry?.dispose?.(); });
+  }
+  fenceMats.length = 0;
+}
+
+function addFence(x1, z1, x2, z2, wall) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const mat = wall
+    ? new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: 0.7 })
+    : new THREE.MeshStandardMaterial({ color: 0xc9843a, roughness: 0.55 });
+  if (!wall) fenceMats.push(mat);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(len, wall ? 0.7 : 0.12, wall ? 0.16 : 0.08), mat);
+  rail.position.set((x1 + x2) / 2, wall ? 0.45 : 0.42, (z1 + z2) / 2);
+  rail.rotation.y = Math.atan2(dx, dz) + Math.PI / 2;
+  yard.add(rail);
+  if (!wall) {
+    const rail2 = rail.clone();
+    rail2.position.y = 0.22;
+    yard.add(rail2);
+  }
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, wall ? 0.9 : 0.62, 8), mat);
+  post.position.set(x1, wall ? 0.45 : 0.31, z1);
+  yard.add(post);
+}
+
+function rebuild() {
+  clearYard();
+  const lv = currentLevel();
+  const m = metrics(lv, state.shape);
+  const cells = m.cells;
+  const grass = new THREE.MeshStandardMaterial({ color: 0x8fd15a, roughness: 0.75 });
+  const grass2 = new THREE.MeshStandardMaterial({ color: 0x79c24a, roughness: 0.75 });
+  cells.forEach((key) => {
+    const [x, y] = key.split(',').map(Number);
+    const tile = new THREE.Mesh(new THREE.BoxGeometry(CELL * 0.96, 0.08, CELL * 0.96), (x + y) % 2 ? grass : grass2);
+    tile.position.set((x + 0.5) * CELL, 0.04, (y + 0.5) * CELL);
+    yard.add(tile);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      if (cells.has((x + dx) + ',' + (y + dy))) return;
+      const wall = lv.kind === 'wall' && dy === -1 && y === 0;
+      const x1 = (x + (dx === 1 ? 1 : 0)) * CELL;
+      const z1 = (y + (dy === 1 ? 1 : 0)) * CELL;
+      const x2 = (x + (dx === -1 ? 0 : dx === 1 ? 1 : 1)) * CELL;
+      const z2 = (y + (dy === -1 ? 0 : dy === 1 ? 1 : 1)) * CELL;
+      if (dx !== 0) addFence(x1, y * CELL, x1, (y + 1) * CELL, wall);
+      else addFence(x * CELL, z1, (x + 1) * CELL, z1, wall);
+      void x2; void z2;
     });
-    return { area: cells.size, perimeter, cells };
-  }
-
-  function happiness() {
-    const lv = currentLevel();
-    const m = metrics();
-    let ratio;
-    if (lv.kind === 'reverse') ratio = m.area === lv.area ? clamp(lv.goalPerimeter / Math.max(1, m.perimeter), 0, 1.35) : clamp(m.area / lv.area, 0, 0.8);
-    else ratio = (m.perimeter === lv.budget ? 0.45 : 0) + clamp(m.area / lv.goal, 0, 1) * 0.55;
-    const stars = ratio >= 1 ? 5 : ratio > 0.82 ? 4 : ratio > 0.62 ? 3 : ratio > 0.38 ? 2 : 1;
-    state.stars = stars;
-    return '⭐'.repeat(stars) + '☆'.repeat(5 - stars);
-  }
-
-  function isSuccess() {
-    const lv = currentLevel();
-    const m = metrics();
-    if (lv.kind === 'reverse') return m.area === lv.area && m.perimeter <= lv.goalPerimeter;
-    return m.perimeter === lv.budget && m.area >= lv.goal;
-  }
-
-  function openPark() {
-    ensureAudio();
-    const lv = currentLevel();
-    const m = metrics();
-    if (!isSuccess()) {
-      state.shake = 0.55;
-      if (lv.kind === 'reverse') state.message = t('reverseBad')(m.area, lv.area, m.perimeter, lv.goalPerimeter);
-      else if (m.perimeter < lv.budget) state.message = t('tooShort')(m.perimeter, lv.budget);
-      else if (m.perimeter > lv.budget) state.message = t('tooLong')(m.perimeter, lv.budget);
-      else state.message = t('notHappy')(m.area, lv.goal);
-      flop(); render(); return;
-    }
-    state.opened = true;
-    state.message = lv.kind === 'wall' && lv.magic ? t('wallMagic') : t('success')(levelName(), m.area, m.perimeter);
-    cheer(); fireworks(lv.kind === 'wall' ? 110 : 65);
-    setTimeout(() => showWin(), 650);
-  }
-
-  function showWin() {
-    const last = state.level === LEVELS.length - 1;
-    win.hidden = false;
-    winEmoji.textContent = last ? '🏆' : state.opened ? '🐹' : '🌿';
-    winTitle.textContent = last ? t('allTitle') : t('winTitle');
-    winDesc.textContent = last ? t('allDesc') : t('winDesc')(state.stars);
-    nextBtn.textContent = last ? t('again') : t('next');
-  }
-  function advance() { state.level = (state.level + 1) % LEVELS.length; resetLevel(); }
-
-  function makeHamsters(n) {
-    return Array.from({ length: n }, (_, i) => ({ x: rand(0.1, 0.8), y: rand(0.1, 0.8), vx: rand(-0.18, 0.18), vy: rand(-0.15, 0.15), roll: rand(0, 6), emoji: ['🐹', '🐭', '🐹', '🐰'][i % 4] }));
-  }
-  function fireworks(n) {
-    for (let i = 0; i < n; i++) {
-      const a = rand(0, Math.PI * 2), sp = rand(35, 220);
-      state.particles.push({ x: rand(state.width * 0.2, state.width * 0.8), y: rand(50, state.height * 0.45), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.6, 1.4), max: 1.4, size: rand(3, 7) });
-    }
-  }
-
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    state.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    state.width = Math.max(320, rect.width);
-    state.height = Math.max(380, rect.height);
-    canvas.width = Math.floor(state.width * state.dpr);
-    canvas.height = Math.floor(state.height * state.dpr);
-    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-    layoutGrid(); render();
-  }
-  function layoutGrid() {
-    const cols = 13, rows = 9;
-    const size = Math.floor(Math.min((state.width - 70) / cols, (state.height - 100) / rows));
-    state.grid = { cols, rows, size, x: (state.width - cols * size) / 2, y: 62 };
-  }
-
-  function pointerPos(e) {
-    const r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * (state.width / r.width), y: (e.clientY - r.top) * (state.height / r.height) };
-  }
-  function cellFromPoint(p) {
-    const g = state.grid;
-    return { x: Math.round((p.x - g.x) / g.size), y: Math.round((p.y - g.y) / g.size) };
-  }
-  function handles() {
-    const g = state.grid, s = state.shape, lv = currentLevel();
-    const list = [{ name: 'main', x: g.x + s.w * g.size, y: g.y + s.h * g.size }];
-    if (lv.kind === 'l') list.push({ name: 'elbow', x: g.x + (s.w + s.ew) * g.size, y: g.y + (s.h - s.eh) * g.size });
-    return list;
-  }
-  canvas.addEventListener('pointerdown', (e) => {
-    ensureAudio();
-    const p = pointerPos(e);
-    const hit = handles().find((h) => Math.hypot(p.x - h.x, p.y - h.y) < 34);
-    if (hit) { state.drag = hit.name; canvas.setPointerCapture(e.pointerId); plink(); }
   });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!state.drag) return;
-    const c = cellFromPoint(pointerPos(e));
-    const lv = currentLevel();
-    if (state.drag === 'main') {
-      state.shape.w = clamp(c.x, 1, lv.kind === 'l' ? 9 : 12);
-      state.shape.h = clamp(c.y, 1, 8);
-      if (lv.kind === 'l') state.shape.eh = clamp(state.shape.eh, 1, state.shape.h);
-    } else if (state.drag === 'elbow') {
-      state.shape.ew = clamp(c.x - state.shape.w, 1, 5);
-      state.shape.eh = clamp(state.shape.h - c.y, 1, state.shape.h);
-    }
-    state.message = lv.kind === 'l' ? t('lHint') : goalText(lv);
-    render();
+  const s = state.shape;
+  handleMain.position.set(s.w * CELL, 0.45, s.h * CELL);
+  const showElbow = lv.kind === 'l';
+  handleElbow.visible = showElbow;
+  if (showElbow) handleElbow.position.set((s.w + s.ew) * CELL, 0.42, (s.h - s.eh) * CELL);
+  const spots = [...cells].map((k) => k.split(',').map(Number));
+  hamsters.forEach((h, i) => {
+    const cell = spots[i % spots.length] || [0, 0];
+    h.position.set((cell[0] + 0.5) * CELL, 0.08, (cell[1] + 0.5) * CELL);
+    h.userData.phase = i;
   });
-  ['pointerup', 'pointercancel'].forEach((ev) => canvas.addEventListener(ev, (e) => {
-    state.drag = null;
-    try { canvas.releasePointerCapture(e.pointerId); } catch { /* already released */ }
-  }));
+  placeYard();
+}
 
-  document.querySelectorAll('[data-act]').forEach((btn) => btn.addEventListener('click', () => {
-    ensureAudio();
-    const act = btn.dataset.act;
-    if (act === 'w-') state.shape.w -= 1;
-    if (act === 'w+') state.shape.w += 1;
-    if (act === 'h-') state.shape.h -= 1;
-    if (act === 'h+') state.shape.h += 1;
-    state.shape.w = clamp(state.shape.w, 1, currentLevel().kind === 'l' ? 9 : 12);
-    state.shape.h = clamp(state.shape.h, 1, 8);
-    state.shape.eh = clamp(state.shape.eh, 1, state.shape.h);
-    state.message = goalText(currentLevel());
-    plink(); render();
-  }));
-
-  function update(dt) {
-    if (state.shake > 0) state.shake -= dt;
-    state.hamsters.forEach((h) => {
-      h.x += h.vx * dt; h.y += h.vy * dt; h.roll += dt * (state.opened ? 7 : 2);
-      if (h.x < 0.08 || h.x > 0.92) h.vx *= -1;
-      if (h.y < 0.08 || h.y > 0.92) h.vy *= -1;
-      h.x = clamp(h.x, 0.08, 0.92); h.y = clamp(h.y, 0.08, 0.92);
-    });
-    state.particles = state.particles.filter((p) => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 70 * dt; return p.life > 0; });
-  }
-
-  function drawBackground() {
-    const g = state.grid;
-    ctx.fillStyle = cssVar('--grass-2'); ctx.fillRect(0, 0, state.width, state.height);
-    ctx.fillStyle = cssVar('--water');
-    ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(state.width - 90, 42, 86, 28, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-    for (let y = 0; y <= g.rows; y++) for (let x = 0; x <= g.cols; x++) {
-      ctx.fillStyle = (x + y) % 2 ? cssVar('--grass-2') : cssVar('--card');
-      ctx.globalAlpha = 0.18; ctx.fillRect(g.x + x * g.size, g.y + y * g.size, g.size, g.size); ctx.globalAlpha = 1;
+let yardScale = 1;
+let yardTurned = false;
+function placeYard() {
+  const portrait = camera.aspect < 0.85;
+  const lvNow = currentLevel();
+  const spanX = state.shape.w + (lvNow.kind === 'l' ? state.shape.ew : 0);
+  const spanZ = state.shape.h;
+  const turned = !portrait && lvNow.kind !== 'l' && spanZ >= spanX + 3;
+  yardTurned = turned;
+  const alongX = turned ? spanZ : spanX;
+  const alongZ = turned ? spanX : spanZ;
+  const fit = Math.min(1, (portrait ? 3.4 : 6.4) / Math.max(alongX, 1), (portrait ? 6.4 : 4.6) / Math.max(alongZ, 1));
+  const sc = (portrait ? 1.45 : 1.55) * fit;
+  yardScale = sc;
+  const demoLift = demo.active;
+  const wantX = portrait ? -0.05 : -1.55;
+  const wantZ = portrait ? (demoLift ? -0.35 : 1.85) : (demoLift ? -1.15 : 0.15);
+  yard.scale.setScalar(sc);
+  yard.rotation.y = turned ? Math.PI / 2 : 0;
+  if (turned) yard.position.set(wantX - spanZ * CELL * sc / 2, 0, wantZ + spanX * CELL * sc / 2);
+  else yard.position.set(wantX - spanX * CELL * sc / 2, 0, wantZ - spanZ * CELL * sc / 2);
+  handleMain.scale.setScalar(sc);
+  handleElbow.scale.setScalar(sc);
+  const map = (obj) => {
+    const lx = obj.position.x * sc;
+    const lz = obj.position.z * sc;
+    if (turned) {
+      obj.position.x = lz + yard.position.x;
+      obj.position.z = -lx + yard.position.z;
+    } else {
+      obj.position.x = lx + yard.position.x;
+      obj.position.z = lz + yard.position.z;
     }
-    ctx.strokeStyle = cssVar('--line'); ctx.lineWidth = 1;
-    for (let x = 0; x <= g.cols; x++) { line(g.x + x * g.size, g.y, g.x + x * g.size, g.y + g.rows * g.size); }
-    for (let y = 0; y <= g.rows; y++) { line(g.x, g.y + y * g.size, g.x + g.cols * g.size, g.y + y * g.size); }
-  }
+  };
+  map(handleMain); map(handleElbow);
+  hamsters.forEach((h) => { map(h); h.scale.setScalar((portrait ? 1.25 : 1.45) * fit);
+    h.rotation.y = turned ? Math.PI / 2 : 0; });
+}
 
-  function drawCells() {
-    const g = state.grid;
-    ctx.save();
-    ctx.translate(state.shake > 0 ? Math.sin(state.shake * 60) * 6 : 0, 0);
-    metrics().cells.forEach((key) => {
-      const [x, y] = key.split(',').map(Number);
-      ctx.fillStyle = cssVar('--grass'); ctx.globalAlpha = 0.62;
-      roundRect(g.x + x * g.size + 3, g.y + y * g.size + 3, g.size - 6, g.size - 6, 8); ctx.fill();
-    });
-    ctx.globalAlpha = 1; drawFenceEdges(); drawHandles(); drawLabels(); drawHamsters();
-    ctx.restore();
-  }
+function goalText(lv) {
+  if (lv.kind === 'wall') return t('goals').wall(lv.budget, lv.goal);
+  if (lv.kind === 'l') return t('goals').l(lv.budget, lv.goal);
+  if (lv.kind === 'reverse') return t('goals').reverse(lv.area, lv.goalPerimeter);
+  return t('goals').normal(lv.budget, lv.goal);
+}
 
-  function drawFenceEdges() {
-    const g = state.grid, lv = currentLevel(), cells = metrics().cells;
-    ctx.strokeStyle = cssVar('--fence'); ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    cells.forEach((key) => {
-      const [x, y] = key.split(',').map(Number), sx = g.x + x * g.size, sy = g.y + y * g.size;
-      const edge = (dx, dy) => !cells.has(`${x + dx},${y + dy}`);
-      if (edge(0, -1) && !(lv.kind === 'wall' && y === 0)) rail(sx, sy, sx + g.size, sy);
-      if (edge(1, 0)) rail(sx + g.size, sy, sx + g.size, sy + g.size);
-      if (edge(0, 1)) rail(sx, sy + g.size, sx + g.size, sy + g.size);
-      if (edge(-1, 0)) rail(sx, sy, sx, sy + g.size);
-    });
-    if (lv.kind === 'wall') {
-      ctx.strokeStyle = cssVar('--wall'); ctx.lineWidth = 16;
-      rail(g.x - 10, g.y - 4, g.x + state.shape.w * g.size + 10, g.y - 4);
-      ctx.fillStyle = cssVar('--ink'); ctx.font = '900 13px ui-rounded, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(t('labels').wall, g.x + state.shape.w * g.size / 2, g.y - 20);
-    }
-  }
-  function rail(x1, y1, x2, y2) {
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.strokeStyle = cssVar('--line-strong'); ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.strokeStyle = cssVar('--fence'); ctx.lineWidth = 7;
-  }
+function happiness() {
+  const lv = currentLevel();
+  const m = metrics(lv, state.shape);
+  let ratio;
+  if (lv.kind === 'reverse') ratio = m.area === lv.area ? clamp(lv.goalPerimeter / Math.max(1, m.perimeter), 0, 1.35) : clamp(m.area / lv.area, 0, 0.8);
+  else ratio = (m.perimeter === lv.budget ? 0.45 : 0) + clamp(m.area / lv.goal, 0, 1) * 0.55;
+  return ratio >= 1 ? 5 : ratio > 0.82 ? 4 : ratio > 0.62 ? 3 : ratio > 0.38 ? 2 : 1;
+}
 
-  function drawHandles() {
-    handles().forEach((h) => {
-      const active = h.name === state.drag;
-      ctx.fillStyle = active ? cssVar('--party') : cssVar('--card'); ctx.strokeStyle = cssVar('--line-strong'); ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(h.x, h.y, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = active ? cssVar('--ink-on-accent') : cssVar('--ink'); ctx.font = '900 18px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('↘', h.x, h.y);
-    });
-  }
-  function drawLabels() {
-    const g = state.grid, s = state.shape, lbl = t('labels');
-    ctx.fillStyle = cssVar('--ink'); ctx.font = '900 14px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`${lbl.width} ${s.w}m`, g.x + s.w * g.size / 2, g.y + s.h * g.size + 28);
-    ctx.save(); ctx.translate(g.x - 30, g.y + s.h * g.size / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(`${lbl.height} ${s.h}m`, 0, 0); ctx.restore();
-    if (currentLevel().kind === 'reverse') ctx.fillText(`${lbl.fixed}: ${currentLevel().area}㎡`, state.width - 105, 30);
-  }
-  function drawHamsters() {
-    const m = metrics(), cells = Array.from(m.cells).map((k) => k.split(',').map(Number));
-    if (!cells.length || !state.hamsters.length) return;
-    const count = clamp(Math.ceil(m.area / (state.opened ? 4 : 8)), 2, state.opened ? 18 : 8);
-    const g = state.grid;
-    for (let i = 0; i < count; i++) {
-      const cell = cells[i % cells.length], h = state.hamsters[i % state.hamsters.length];
-      const x = g.x + (cell[0] + h.x) * g.size, y = g.y + (cell[1] + h.y) * g.size;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(state.opened ? Math.sin(h.roll) * 0.7 : Math.sin(h.roll) * 0.1);
-      ctx.font = `${Math.max(20, g.size * 0.45)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.emoji, 0, 0); ctx.restore();
-    }
-    if (m.area <= 8) { ctx.font = '900 22px serif'; ctx.fillText('😵‍💫', g.x + (state.shape.w + 0.6) * g.size, g.y + g.size); }
-  }
-  function drawParticles() {
-    state.particles.forEach((p, i) => {
-      ctx.save(); ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = i % 2 ? cssVar('--party') : cssVar('--danger');
-      ctx.translate(p.x, p.y); ctx.rotate(p.life * 6); roundRect(-p.size / 2, -p.size / 2, p.size, p.size * 1.45, 2); ctx.fill(); ctx.restore();
-    });
-  }
-  function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  LEVELS.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chapter-btn' + (i === state.level ? ' is-active' : '');
+    b.textContent = String(i + 1).padStart(2, '0');
+    b.addEventListener('click', () => { if (demo.active) return; state.level = i; resetLevel(); });
+    nav.appendChild(b);
+  });
+}
 
-  /** 每帧/每次状态变化的统一渲染入口（语言、主题切换都会调用） */
-  function render() {
-    const lv = currentLevel();
-    const m = metrics();
-    levelText.textContent = t('levelOf')(state.level + 1, LEVELS.length);
-    budgetText.textContent = lv.kind === 'reverse' ? t('sqm')(lv.area) : t('meters')(lv.budget);
-    usedText.textContent = t('meters')(m.perimeter);
-    areaText.textContent = t('sqm')(m.area);
-    happyText.textContent = happiness();
-    tip.textContent = state.message || goalText(lv);
-    if (lv.kind === 'wall') formulaText.textContent = t('formulaWall')(state.shape.w, state.shape.h, m.perimeter);
-    else if (lv.kind === 'l') formulaText.textContent = t('formulaL')(m.area, m.perimeter);
-    else if (lv.kind === 'reverse') formulaText.textContent = t('formulaReverse')(state.shape.w, state.shape.h, m.perimeter, m.area);
-    else formulaText.textContent = t('formulaNormal')(state.shape.w, state.shape.h);
-    openBtn.disabled = false;
-    if (!ctx) return;
-    drawBackground(); drawCells(); drawParticles();
+function render() {
+  const lv = currentLevel();
+  const m = metrics(lv, state.shape);
+  $('#levelText').textContent = (state.level + 1) + '/8';
+  $('#usedText').textContent = m.perimeter + 'm';
+  $('#areaText').textContent = m.area + '㎡';
+  $('#budgetText').textContent = lv.kind === 'reverse' ? lv.area + '㎡' : lv.budget + 'm';
+  $('#goalText').textContent = goalText(lv);
+  $('#missionKicker').textContent = t('names')[state.level];
+  $('#missionNumber').textContent = 'H-' + String(state.level + 1).padStart(2, '0');
+  $('#status').textContent = state.message || goalText(lv);
+  $('#happyText').textContent = '⭐'.repeat(happiness());
+  if (lv.kind === 'wall') $('#formulaText').textContent = t('formulaWall')(state.shape.w, state.shape.h, m.perimeter);
+  else if (lv.kind === 'l') $('#formulaText').textContent = t('formulaL')(m.area, m.perimeter);
+  else if (lv.kind === 'reverse') $('#formulaText').textContent = t('formulaReverse')(state.shape.w, state.shape.h, m.perimeter, m.area);
+  else $('#formulaText').textContent = t('formulaNormal')(state.shape.w, state.shape.h);
+  $('#lessonText').innerHTML = (lang === 'zh' ? '幸福度 ' : 'Happiness ') + '<b id="happyText">' + '⭐'.repeat(happiness()) + '</b>';
+  document.querySelectorAll('[data-t]').forEach((n) => {
+    const v = I18N[lang][n.dataset.t];
+    if (typeof v === 'string') n.textContent = v;
+  });
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+  $('#stage')?.setAttribute('aria-label', t('ariaStage'));
+  $('#soundBtn')?.setAttribute('aria-label', sound.muted ? t('ariaSoundOn') : t('ariaSoundOff'));
+  $('#themeBtn')?.setAttribute('aria-label', t('ariaTheme'));
+  document.querySelector('.hud-strip')?.setAttribute('aria-label', t('ariaHud'));
+  $('#camPresets')?.setAttribute('aria-label', t('ariaCam'));
+  $('#sidePanel')?.setAttribute('aria-label', t('ariaPanel'));
+  $('#panelCloseBtn')?.setAttribute('aria-label', t('ariaPanelClose'));
+  $('#missionNav')?.setAttribute('aria-label', t('ariaLevels'));
+  $('#demoCard')?.setAttribute('aria-label', t('ariaDemo'));
+  $('#demoCloseBtn')?.setAttribute('aria-label', t('ariaDemoClose'));
+  if ($('#completeModal')?.hidden) {
+    $('#completeTitle').textContent = t('winTitle');
+    $('#winDesc').textContent = t('winDesc')(state.stars);
   }
+  $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('doc');
+  renderNav();
+}
 
-  function loop(now) {
-    const dt = Math.min(0.05, (now - (loop.last || now)) / 1000); loop.last = now;
-    update(dt); render(); requestAnimationFrame(loop);
+function resetLevel() {
+  const lv = currentLevel();
+  state.shape = { w: lv.start.w, h: lv.start.h, ew: lv.start.ew || 2, eh: lv.start.eh || 2 };
+  state.message = goalText(lv);
+  state.opened = false;
+  state.badUntil = 0;
+  $('#completeModal').hidden = true;
+  $('#nextBtn').hidden = true;
+  rebuild();
+  render();
+}
+
+function openPark() {
+  if (demo.active) return;
+  const lv = currentLevel();
+  const m = metrics(lv, state.shape);
+  if (!isSuccess(lv, state.shape)) {
+    state.badUntil = performance.now() + 1800;
+    if (lv.kind === 'reverse') state.message = t('reverseBad')(m.area, lv.area, m.perimeter, lv.goalPerimeter);
+    else if (m.perimeter < lv.budget) state.message = t('tooShort')(m.perimeter, lv.budget);
+    else if (m.perimeter > lv.budget) state.message = t('tooLong')(m.perimeter, lv.budget);
+    else state.message = t('notHappy')(m.area, lv.goal);
+    sound.tone(180, 0.12);
+    render();
+    return;
   }
+  state.opened = true;
+  state.stars = happiness();
+  state.message = lv.kind === 'wall' && lv.magic ? t('wallMagic') : t('success')(t('names')[state.level], m.area, m.perimeter);
+  [392, 523, 659, 784].forEach((f, i) => sound.tone(f, 0.14, i * 0.05));
+  const last = state.level === LEVELS.length - 1;
+  $('#completeModal').hidden = false;
+  $('#completeTitle').textContent = last ? t('allTitle') : t('winTitle');
+  $('#winDesc').textContent = last ? t('allDesc') : t('winDesc')(state.stars);
+  $('#nextBtn').hidden = last;
+  render();
+}
 
-  openBtn.addEventListener('click', openPark);
-  retryBtn.addEventListener('click', () => { ensureAudio(); resetLevel(); });
-  nextBtn.addEventListener('click', () => { ensureAudio(); win.hidden = true; advance(); });
-  againBtn.addEventListener('click', () => { ensureAudio(); win.hidden = true; resetLevel(); });
-  addEventListener('resize', resize);
-  addEventListener('themechange', render);
+function change(act) {
+  if (demo.active) return;
+  if (act === 'w-') state.shape.w -= 1;
+  if (act === 'w+') state.shape.w += 1;
+  if (act === 'h-') state.shape.h -= 1;
+  if (act === 'h+') state.shape.h += 1;
+  state.shape.w = clamp(state.shape.w, 1, currentLevel().kind === 'l' ? 9 : 12);
+  state.shape.h = clamp(state.shape.h, 1, 8);
+  state.shape.eh = clamp(state.shape.eh, 1, state.shape.h);
+  state.message = goalText(currentLevel());
+  state.badUntil = 0;
+  rebuild();
+  render();
+}
 
-  /* ============================ 启动 ============================ */
-  applyTheme();
-  applyLang();
-  resize();
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function groundPoint(e) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  raycaster.ray.intersectPlane(plane, hit);
+  return hit;
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (demo.active || !renderer) return;
+  raycaster.setFromCamera(pointer, camera);
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([handleMain, handleElbow].filter((h) => h.visible), false);
+  if (!hits.length) return;
+  state.drag = hits[0].object === handleElbow ? 'elbow' : 'main';
+  const grab = groundPoint(e);
+  const local = localFromGround(grab);
+  state.dragOrigin = { lx: local.lx, lz: local.lz, shape: { ...state.shape }, x: yard.position.x, z: yard.position.z, scale: yardScale, turned: yardTurned };
+  canvas.setPointerCapture(e.pointerId);
+});
+function localFromGround(p, basis = null) {
+  const ox = basis ? basis.x : yard.position.x;
+  const oz = basis ? basis.z : yard.position.z;
+  const sc = basis ? basis.scale : yardScale;
+  const turned = basis ? basis.turned : yardTurned;
+  const dx = (p.x - ox) / sc;
+  const dz = (p.z - oz) / sc;
+  return { lx: turned ? -dz : dx, lz: turned ? dx : dz };
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.drag) return;
+  const p = groundPoint(e);
+  if (!p) return;
+  const local = localFromGround(p, state.dragOrigin);
+  const origin = state.dragOrigin || { lx: local.lx, lz: local.lz, shape: { ...state.shape } };
+  const lx = origin.shape.w * CELL + (local.lx - origin.lx);
+  const lz = origin.shape.h * CELL + (local.lz - origin.lz);
+  const lv = currentLevel();
+  if (state.drag === 'main') {
+    state.shape.w = clamp(Math.round(lx / CELL), 1, lv.kind === 'l' ? 9 : 12);
+    state.shape.h = clamp(Math.round(lz / CELL), 1, 12);
+    if (lv.kind === 'l') state.shape.eh = clamp(state.shape.eh, 1, state.shape.h);
+  } else {
+    const ex = (origin.shape.w + origin.shape.ew) * CELL + (local.lx - origin.lx);
+    const ez = (origin.shape.h - origin.shape.eh) * CELL + (local.lz - origin.lz);
+    state.shape.ew = clamp(Math.round(ex / CELL) - state.shape.w, 1, 5);
+    state.shape.eh = clamp(state.shape.h - Math.round(ez / CELL), 1, state.shape.h);
+  }
+  rebuild();
+  render();
+});
+['pointerup', 'pointercancel'].forEach((ev) => canvas.addEventListener(ev, () => { state.drag = null; }));
+
+function snapshot() {
+  return { level: state.level, shape: { ...state.shape }, message: state.message, opened: state.opened, modal: $('#completeModal').hidden };
+}
+function restore(saved) {
+  if (!saved) return;
+  state.level = saved.level;
+  state.shape = { ...saved.shape };
+  state.message = saved.message;
+  state.opened = saved.opened;
+  $('#completeModal').hidden = saved.modal;
+  state.badUntil = 0;
+  rebuild();
+  render();
+}
+function applyDemoStep(i) {
+  demo.step = i;
+  state.level = i >= 4 ? 4 : 0;
   resetLevel();
-  requestAnimationFrame(loop);
-})();
+  if (i === 2) { state.shape = { w: 3, h: 4, ew: 2, eh: 2 }; state.message = t('formulaNormal')(3, 4); }
+  if (i === 3) { state.shape = { w: 1, h: 4, ew: 2, eh: 2 }; state.badUntil = performance.now() + 60000; state.message = t('tooShort')(10, 14); }
+  if (i === 4) { state.level = 4; state.shape = { w: 8, h: 4, ew: 2, eh: 2 }; state.message = t('wallMagic'); }
+  rebuild();
+  const steps = demoText[lang];
+  const s = steps[demo.step];
+  $('#demoBadge').textContent = (demo.step + 1) + ' / ' + steps.length;
+  $('#demoTitle').textContent = s.title;
+  $('#demoWhat').textContent = s.what;
+  $('#demoHow').textContent = s.how;
+  $('#demoProgress').querySelectorAll('.demo-seg').forEach((seg, idx) => {
+    seg.classList.toggle('is-done', idx < demo.step);
+    seg.classList.toggle('is-active', idx === demo.step);
+  });
+  $('#demoPrevBtn').disabled = demo.step === 0;
+  $('#demoNextBtn').innerHTML = demo.step === steps.length - 1 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+  render();
+}
+function startDemo() {
+  if (!demo.active) demo.saved = snapshot();
+  demo.active = true;
+  $('#sidePanel').classList.remove('is-open');
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  restore(demo.saved);
+}
+
+function setCameraPreset(name) {
+  const portrait = camera.aspect < 0.85;
+  const presets = portrait ? {
+    hero: { pos: [0.1, 10.2, 10.8], look: [0, 0.2, 1.2] },
+    fence: { pos: [0, 6.5, 7.2], look: [0, 0.3, 0.2] },
+    hamsters: { pos: [0.4, 4.2, 6.2], look: [0, 0.4, 0.6] },
+    top: { pos: [0, 14, 0.2], look: [0, 0, 0] },
+  } : {
+    hero: { pos: [-0.2, 8.2, 10.2], look: [1.6, 0.3, 0.2] },
+    fence: { pos: [0.4, 5.6, 7.4], look: [1.5, 0.4, 0] },
+    hamsters: { pos: [0.6, 3.8, 6.4], look: [1.4, 0.5, 0.4] },
+    top: { pos: [1.4, 13, 0.3], look: [1.4, 0, 0] },
+  };
+  const p = presets[name] || presets.hero;
+  camera.position.set(...p.pos);
+  if (controls) { controls.target.set(...p.look); controls.update(); }
+  else camera.lookAt(...p.look);
+  document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.cam === name));
+}
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  if (renderer) {
+    renderer.setPixelRatio(softwareGL ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+  rebuild();
+  setCameraPreset(document.querySelector('.cam-btn.is-active')?.dataset.cam || 'hero');
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+  const bad = now < state.badUntil;
+  fenceMats.forEach((mat) => {
+    mat.color.set(bad ? 0xff2a22 : 0xc9843a);
+    mat.emissive = mat.emissive || new THREE.Color();
+    mat.emissive.set(bad ? 0xaa1008 : 0x000000);
+    mat.emissiveIntensity = bad ? 0.45 + pulse * 0.55 : 0;
+  });
+  hamsters.forEach((h) => {
+    h.position.y = 0.08 + Math.abs(Math.sin(now / 400 + h.userData.phase)) * (state.opened ? 0.18 : 0.04);
+    h.rotation.y = Math.sin(now / 900 + h.userData.phase) * 0.25;
+  });
+  controls?.update();
+  renderer.render(scene, camera);
+}
+
+document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => change(b.dataset.act)));
+$('#openBtn').addEventListener('click', openPark);
+$('#retryBtn').addEventListener('click', resetLevel);
+$('#nextBtn').addEventListener('click', () => { state.level = Math.min(7, state.level + 1); resetLevel(); });
+$('#againBtn').addEventListener('click', () => { state.level = 0; resetLevel(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => { sound.setMuted(!sound.muted); render(); });
+function translateMessage(message, from, to) {
+  if (!message || from === to) return message;
+  const src = I18N[from];
+  const dst = I18N[to];
+  for (const key of Object.keys(src)) {
+    if (typeof src[key] === 'string' && src[key] === message && typeof dst[key] === 'string') return dst[key];
+  }
+  for (let a = 0; a <= 60; a++) {
+    for (let b = 0; b <= 60; b++) {
+      if (src.goals.normal(a, b) === message) return dst.goals.normal(a, b);
+      if (src.goals.wall(a, b) === message) return dst.goals.wall(a, b);
+      if (src.goals.l(a, b) === message) return dst.goals.l(a, b);
+      if (src.goals.reverse(a, b) === message) return dst.goals.reverse(a, b);
+      if (src.formulaNormal(a, b) === message) return dst.formulaNormal(a, b);
+      if (src.tooShort(a, b) === message) return dst.tooShort(a, b);
+      if (src.tooLong(a, b) === message) return dst.tooLong(a, b);
+      if (src.notHappy(a, b) === message) return dst.notHappy(a, b);
+      if (src.formulaL(a, b) === message) return dst.formulaL(a, b);
+      for (let c = 0; c <= 60; c++) {
+        if (src.formulaWall(a, b, c) === message) return dst.formulaWall(a, b, c);
+        if (src.formulaReverse(a, b, c, a * b) === message) return dst.formulaReverse(a, b, c, a * b);
+        for (let d = 0; d <= 40; d++) {
+          if (src.reverseBad(a, b, c, d) === message) return dst.reverseBad(a, b, c, d);
+        }
+      }
+      for (let i = 0; i < src.names.length; i++) {
+        if (src.success(src.names[i], a, b) === message) return dst.success(dst.names[i], a, b);
+      }
+    }
+  }
+  return message;
+}
+
+$('#langBtn').addEventListener('click', () => { const prev = lang; lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('kidslab.lang', lang); } catch {} state.message = translateMessage(state.message, prev, lang); if (demo.active) applyDemoStep(demo.step); else render(); });
+$('#themeBtn').addEventListener('click', () => { theme = theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; try { localStorage.setItem('kidslab.theme', theme); } catch {} render(); });
+$('#panelToggleBtn').addEventListener('click', () => { const open = $('#sidePanel').classList.toggle('is-open'); $('#panelToggleBtn').setAttribute('aria-expanded', String(open)); });
+$('#panelCloseBtn')?.addEventListener('click', () => { $('#sidePanel').classList.remove('is-open'); });
+document.querySelectorAll('.cam-btn').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
+window.addEventListener('resize', resize);
+
+if (renderer) buildWorld();
+resetLevel();
+resize();
+requestAnimationFrame(frame);
+
+window.__HAMSTER__ = {
+  getState: () => ({ level: state.level, shape: { ...state.shape }, demo: demo.active, message: state.message, opened: state.opened, bad: performance.now() < state.badUntil, metrics: metrics(currentLevel(), state.shape) }),
+  setShape(shape) { state.shape = { ...state.shape, ...shape }; rebuild(); render(); },
+  open: openPark,
+};

@@ -3,68 +3,131 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🐹 仓鼠围栏 · KidsLab</title>
+  <title>仓鼠围栏 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B9%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
   <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
     (() => {
       try {
-        const t = localStorage.getItem('kidslab.theme')
+        const theme = localStorage.getItem('kidslab.theme')
           || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
           || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
     })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
   </script>
 </head>
 <body>
+  <canvas id="stage" aria-label="仓鼠草地围栏"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 草地。可以用右侧面板继续玩。<br />WebGL is not available. Use the side panel.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🐹 <span data-t="title">仓鼠围栏</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🐹</span> <span data-t="title">仓鼠围栏</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🐹 <span data-t="controls">围栏台</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="card hud">
-      <div class="badge"><span data-t="level">关卡</span><b id="levelText">1/8</b></div>
-      <div class="badge"><span data-t="budget">栅栏预算</span><b id="budgetText">16m</b></div>
-      <div class="badge"><span data-t="used">已用</span><b id="usedText">0m</b></div>
-      <div class="badge"><span data-t="area">面积</span><b id="areaText">0㎡</b></div>
-      <div class="badge badge--happy"><span data-t="happy">幸福度</span><b id="happyText">😐</b></div>
-      <button class="btn" id="openBtn" type="button" data-t="open">开园！</button>
-    </section>
+  <section class="hud-strip" aria-label="围栏读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="level">关卡</span>
+      <strong class="hud-chip__val" id="levelText">1/8</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="used">已用</span>
+      <strong class="hud-chip__val" id="usedText">0m</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="area">面积</span>
+      <strong class="hud-chip__val" id="areaText">0㎡</strong>
+    </div>
+  </section>
 
-    <section class="card controls">
-      <p class="tip" id="tip" data-t="tip0">拖动大手柄改变长和宽；周长刚好用完、面积达到目标，仓鼠才会开心开园。</p>
-      <div class="formula" id="formulaText">周长=2×(长+宽)</div>
-      <div class="buttons" aria-label="fence controls">
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="fence" data-t="camFence">围栏</button>
+    <button class="cam-btn" type="button" data-cam="hamsters" data-t="camHamsters">仓鼠</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="围栏台">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="workbench">围栏台</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起围栏台">✕</button>
+    </div>
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" id="missionKicker">小草地</span>
+        <span class="chapter-stamp-mini" id="missionNumber">H-01</span>
+      </div>
+      <h2 class="mission-title" id="budgetText">14m</h2>
+      <p class="tip" id="goalText">用完栅栏，面积越大越好。</p>
+      <nav class="chapters scene-tabs" id="missionNav" aria-label="关卡"></nav>
+    </div>
+    <div class="card">
+      <p class="status" id="status" role="status" aria-live="polite">拖动大手柄改变长和宽。</p>
+      <p class="formula" id="formulaText">周长=2×(长+宽)</p>
+      <p class="lesson" id="lessonText">幸福度 <b id="happyText">⭐</b></p>
+      <div class="fence-acts">
         <button class="btn btn--ghost" data-act="w-" type="button" data-t="widthMinus">宽 −</button>
         <button class="btn btn--ghost" data-act="w+" type="button" data-t="widthPlus">宽 +</button>
         <button class="btn btn--ghost" data-act="h-" type="button" data-t="heightMinus">高 −</button>
         <button class="btn btn--ghost" data-act="h+" type="button" data-t="heightPlus">高 +</button>
-        <button class="btn btn--ghost" id="retryBtn" type="button" data-t="retry">重来本关</button>
       </div>
-      <canvas id="stage" aria-label="Hamster Fence game"></canvas>
-    </section>
-  </main>
-
-  <div class="win" id="win" hidden>
-    <div class="win__card">
-      <p class="win__emoji" id="winEmoji">🐹</p>
-      <h2 id="winTitle">仓鼠开园啦！</h2>
-      <p id="winDesc">同样周长，接近正方形面积更大。</p>
-      <div class="win__actions">
-        <button class="btn" id="nextBtn" type="button" data-t="next">下一关 →</button>
-        <button class="btn btn--ghost" id="againBtn" type="button" data-t="again">再玩一次</button>
+      <div class="control__actions">
+        <button class="action btn btn--primary" id="openBtn" type="button" data-t="open">开园！</button>
+        <button class="secondary btn" id="retryBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="retry">重来本关</span></button>
+        <button class="action action--next btn btn--primary" id="nextBtn" type="button" hidden><span data-t="next">下一关</span> →</button>
       </div>
     </div>
+  </aside>
+
+  <div class="modal" id="completeModal" hidden>
+    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+      <p id="winEmoji">🐹</p>
+      <h2 id="completeTitle">仓鼠开园啦！</h2>
+      <p id="winDesc">同样周长，接近正方形面积更大。</p>
+      <button class="action btn btn--primary" id="againBtn" type="button" data-t="again">再玩一次</button>
+    </section>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖动金色手柄改变长和宽 · 周长用完且面积达标才能开园</div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
