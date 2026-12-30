@@ -127,7 +127,7 @@ cloudflare/analytics/  # 埋点接收 Worker(push 时经 deploy-analytics.yml �
 4. 每个会修改系统状态的操作至少验证一次失败后的恢复或回滚
 5. 每次新增一级业务功能,必须同步新增对应 E2E 并更新 `docs/courseware-plan/status.md` 的验收矩阵
 
-当前 smoke 层覆盖主站搜索/分类筛选，以及清单中全部课件在桌面与手机视口下的零报错加载、资源失败、可见横向溢出和语言/主题偏好重载。玩法逻辑、知识正确性、拖拽手感、视觉质量与纵向首屏布局仍需人工验收，不能写成已由 E2E 验证。
+当前 smoke 层由 `tests/e2e/smoke.spec.js` 覆盖主站搜索/分类筛选、知识星图、课件卡片状态和分数披萨店近似换算，并由 `tests/e2e/all-courseware.spec.js` 遍历 `courseware/index.json` 全部 111 个课件，在桌面与手机视口检查页面 200、无控制台错误/pageerror/资源失败、关键容器可见和标题正确。玩法逻辑、知识正确性、拖拽手感、视觉质量与纵向首屏布局仍需人工验收，不能写成已由 E2E 验证。
 
 ## 课件编写约定
 

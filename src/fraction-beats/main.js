@@ -1,7 +1,8 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { totalUnits, canAdd, fillsMeasure, equalsQuarterByTwoEighths, matchesDanceOrder } from './model.mjs';
 
-  const I18N = {
+const I18N = {
     zh: {
       doc: '分数节拍屋 · KidsLab',
       back: '返回平台',
@@ -76,6 +77,15 @@
       kick: '大鼓',
       clap: '拍手',
       shaker: '沙锤',
+      guidedDemo: '完整演示', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始玩',
+      demo: [
+        { title: '第 1 步：一小节唱片', what: '舞台中央的唱片是一整小节，约定为 1，一圈分成 8 格。', how: '看右边的节拍块：1/2 占 4 格，1/4 占 2 格，1/8 占 1 格。' },
+        { title: '第 2 步：拼满一小节', what: '把分数块接在一起，总长刚好等于 1 才算拼满。', how: '例如 1/2 加两个 1/4。放不下时会提示超出一小节。' },
+        { title: '第 3 步：一样长的分数', what: '第二关的目标是 1/4，它和两个 1/8 一样长。', how: '放入八分之一拍，比较你的节奏和目标是否一样长。' },
+        { title: '第 4 步：听出等值', what: '1/4 = 2/8，因为它们都占两格。', how: '补上第二个 1/8，再按检查节奏。' },
+        { title: '第 5 步：按顺序演出', what: '第三关要按 1/4、1/8、1/8、1/2 的顺序编好，并先试听。', how: '顺序对了还要按试听，乐队才会把这一小节演完。然后开始玩。' },
+      ],
+
     },
     en: {
       doc: 'Fraction Beat House · KidsLab',
@@ -151,495 +161,603 @@
       kick: 'kick',
       clap: 'clap',
       shaker: 'shaker',
+      guidedDemo: 'Guided demo', demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Start',
+      demo: [
+        { title: 'Step 1: One measure', what: 'The record on stage is one whole measure, called 1, split into 8 steps.', how: 'Look at the blocks: 1/2 takes 4 steps, 1/4 takes 2, and 1/8 takes 1.' },
+        { title: 'Step 2: Fill the measure', what: 'Join fraction blocks until their total length is exactly 1.', how: 'For example, 1/2 plus two 1/4 beats. A block that does not fit is rejected.' },
+        { title: 'Step 3: Equal lengths', what: 'Mission 2 targets 1/4, which lasts as long as two 1/8 beats.', how: 'Add eighth-note beats and compare your groove with the target.' },
+        { title: 'Step 4: Hear the equivalence', what: '1/4 = 2/8 because both take two steps.', how: 'Add the second 1/8, then check the groove.' },
+        { title: 'Step 5: Play in order', what: 'Mission 3 needs 1/4, 1/8, 1/8, 1/2 in that order, and a listen first.', how: 'After the order is right, press Play so the band performs it. Then start playing.' },
+      ],
+
     },
   };
 
-  const MISSIONS = [
-    { kicker: 'mission1Kicker', title: 'mission1Title', text: 'mission1Text', ready: 'ready1' },
-    { kicker: 'mission2Kicker', title: 'mission2Title', text: 'mission2Text', ready: 'ready2' },
-    { kicker: 'mission3Kicker', title: 'mission3Title', text: 'mission3Text', ready: 'ready3' },
-  ];
-  const BEATS = {
-    4: { fraction: '1/2', kind: 'kick', color: '--half', icon: '🥁' },
-    2: { fraction: '1/4', kind: 'clap', color: '--quarter', icon: '👏' },
-    1: { fraction: '1/8', kind: 'shaker', color: '--eighth', icon: '🪇' },
+  
+
+const MISSIONS = [
+  { kicker: 'mission1Kicker', title: 'mission1Title', text: 'mission1Text', ready: 'ready1' },
+  { kicker: 'mission2Kicker', title: 'mission2Title', text: 'mission2Text', ready: 'ready2' },
+  { kicker: 'mission3Kicker', title: 'mission3Title', text: 'mission3Text', ready: 'ready3' },
+];
+const BEATS = {
+  4: { fraction: '1/2', kind: 'kick', color: 0xe07a3d },
+  2: { fraction: '1/4', kind: 'clap', color: 0x3d8fd6 },
+  1: { fraction: '1/8', kind: 'shaker', color: 0x8b5cf6 },
+};
+const SAVE_KEY = 'kidslab.fraction-beats';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+const el = {
+  course: $('.course'),
+  missionNumber: $('#missionNumber'),
+  missionKicker: $('#missionKicker'),
+  missionTitle: $('#missionTitle'),
+  missionText: $('#missionText'),
+  nav: $('#missionNav'),
+  status: $('#status'),
+  fractionTotal: $('#fractionTotal'),
+  palette: $('#beatPalette'),
+  track: $('#measureTrack'),
+  targetRow: $('#targetRow'),
+  targetTrack: $('#targetTrack'),
+  equation: $('#equation'),
+  play: $('#playBtn'),
+  check: $('#checkBtn'),
+  next: $('#nextBtn'),
+  undo: $('#undoBtn'),
+  clear: $('#clearBtn'),
+  hint: $('#hintBtn'),
+  soundBtn: $('#soundBtn'),
+  theme: $('#themeBtn'),
+  langBtn: $('#langBtn'),
+  modal: $('#completeModal'),
+  playAgain: $('#playAgainBtn'),
+};
+
+let t = (key) => key;
+let lang = 'zh';
+let missionIndex = 0;
+let unlocked = 0;
+let completed = new Set();
+let beatsByMission = [[], [], []];
+let playedFinal = false;
+let statusMessage = { key: 'ready1', args: [], tone: '' };
+let playTimer = 0;
+let playStep = -1;
+let demo = { active: false, step: 0 };
+
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
+  completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter((n) => Number.isInteger(n) && n >= 0 && n < 3) : []);
+} catch {}
+
+const sound = {
+  muted: false,
+  context: null,
+  ensure() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    this.context ||= new AudioContextClass();
+    if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+    return this.context;
+  },
+  play(kind) {
+    if (this.muted) return;
+    const context = this.ensure();
+    if (!context) return;
+    const freq = { kick: 90, clap: 420, shaker: 1800, error: 140, success: 620, complete: 740, tap: 360 }[kind] || 360;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = kind === 'shaker' ? 'square' : 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, context.currentTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
+    osc.connect(gain).connect(context.destination);
+    osc.start();
+    osc.stop(context.currentTime + 0.18);
+  },
+};
+try { sound.muted = localStorage.getItem(SOUND_KEY) === 'true'; } catch {}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] })); } catch {}
+}
+function currentBeats() { return beatsByMission[missionIndex]; }
+function setStatus(key, args = [], tone = '') { statusMessage = { key, args, tone }; }
+function statusText() { return t(statusMessage.key, ...statusMessage.args); }
+
+function fractionForTotal(units) {
+  if (units === 0) return '0';
+  if (units === 8) return t('fractionWhole');
+  if (units === 4) return '1/2';
+  if (units === 2) return '1/4';
+  if (units === 1) return '1/8';
+  if (units === 6) return '3/4';
+  return units + '/8';
+}
+
+function addBeat(units) {
+  if (demo.active) return;
+  const beats = currentBeats();
+  if (!canAdd(beats, units)) {
+    sound.play('error');
+    setStatus('overflow', [], 'bad');
+    render();
+    return;
+  }
+  beats.push(units);
+  playedFinal = false;
+  sound.play(BEATS[units].kind);
+  setStatus(totalUnits(beats) === 8 ? 'full' : 'added', totalUnits(beats) === 8 ? [] : [BEATS[units].fraction], totalUnits(beats) === 8 ? 'good' : '');
+  render();
+}
+function clearPlayback() {
+  clearTimeout(playTimer);
+  playTimer = 0;
+  playStep = -1;
+}
+function playSequence() {
+  clearPlayback();
+  if (!currentBeats().length) {
+    sound.play('error');
+    setStatus('playedEmpty', [], 'bad');
+    render();
+    return;
+  }
+  setStatus('playing', [], 'good');
+  playedFinal = missionIndex === 2;
+  const events = [];
+  let cursor = 0;
+  currentBeats().forEach((units) => { events.push({ step: cursor, kind: BEATS[units].kind }); cursor += units; });
+  let step = 0;
+  const tick = () => {
+    playStep = step;
+    const event = events.find((item) => item.step === step);
+    if (event) sound.play(event.kind);
+    rebuildScene();
+    step += 1;
+    if (step < 8) playTimer = setTimeout(tick, 145);
+    else playTimer = setTimeout(() => { playStep = -1; rebuildScene(); }, 220);
   };
-  const SAVE_KEY = 'kidslab.fraction-beats';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    course: $('.course'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    nav: $('#missionNav'),
-    status: $('#status'),
-    fractionTotal: $('#fractionTotal'),
-    club: $('#club'),
-    wheel: $('#beatWheel'),
-    targetRow: $('#targetRow'),
-    targetTrack: $('#targetTrack'),
-    track: $('#measureTrack'),
-    equation: $('#equation'),
-    palette: $('#beatPalette'),
-    play: $('#playBtn'),
-    check: $('#checkBtn'),
-    next: $('#nextBtn'),
-    undo: $('#undoBtn'),
-    clear: $('#clearBtn'),
-    hint: $('#hintBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
-
-  let t = (key) => key;
-  let language = 'zh';
-  let missionIndex = 0;
-  let unlocked = 0;
-  let completed = new Set();
-  let beatsByMission = [[], [], []];
-  let statusMessage = { key: 'ready1', args: [], tone: '' };
-  let playedFinal = false;
-  let playTimer = 0;
-  let draggedUnits = 0;
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
-    completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter((value) => value >= 0 && value <= 2) : []);
-  } catch {
-    unlocked = 0;
-    completed = new Set();
+  tick();
+  renderStatusOnly();
+}
+function renderStatusOnly() {
+  el.status.textContent = statusText();
+}
+function markMissionDone(messageKey) {
+  completed.add(missionIndex);
+  unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
+  save();
+  sound.play(missionIndex === 2 ? 'complete' : 'success');
+  setStatus(messageKey, [], 'good');
+  render();
+  if (missionIndex < 2) {
+    el.next.hidden = false;
+    el.next.focus();
+  } else {
+    window.cool?.complete?.();
+    showComplete();
   }
-
-  class SoundEngine {
-    constructor() {
-      try { this.muted = localStorage.getItem(SOUND_KEY) === 'true'; } catch { this.muted = false; }
-      this.context = null;
-    }
-
-    setMuted(value) {
-      this.muted = value;
-      try { localStorage.setItem(SOUND_KEY, String(value)); } catch {}
-      if (value && this.context) this.context.suspend().catch(() => {});
-    }
-
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
-    }
-
-    tone(frequency, duration, type = 'sine', volume = 0.055, delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
-
-    play(kind) {
-      if (kind === 'kick') {
-        const context = this.ensure();
-        if (!context) return;
-        const start = context.currentTime;
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(135, start);
-        oscillator.frequency.exponentialRampToValueAtTime(48, start + 0.16);
-        gain.gain.setValueAtTime(0.09, start);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start + 0.2);
-      } else if (kind === 'clap') {
-        this.tone(420, 0.055, 'square', 0.035);
-        this.tone(620, 0.045, 'triangle', 0.025, 0.025);
-      } else if (kind === 'shaker') {
-        this.tone(980, 0.035, 'triangle', 0.022);
-      } else if (kind === 'error') {
-        this.tone(185, 0.14, 'sawtooth', 0.035);
-      } else if (kind === 'success') {
-        this.tone(392, 0.1, 'sine', 0.045);
-        this.tone(523, 0.13, 'sine', 0.05, 0.09);
-      } else if (kind === 'complete') {
-        [392, 494, 587, 784].forEach((frequency, index) => this.tone(frequency, 0.16, 'sine', 0.055, index * 0.1));
-      }
-    }
-  }
-
-  const sound = new SoundEngine();
-
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ unlocked, completed: [...completed] }));
-    } catch {}
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-
-  function currentBeats() {
-    return beatsByMission[missionIndex];
-  }
-
-  function totalUnits() {
-    return currentBeats().reduce((sum, units) => sum + units, 0);
-  }
-
-  function fractionForTotal(units) {
-    if (units === 0) return '0';
-    if (units === 8) return t('fractionWhole');
-    if (units === 4) return '1/2';
-    if (units === 2) return '1/4';
-    if (units === 1) return '1/8';
-    if (units === 6) return '3/4';
-    return `${units}/8`;
-  }
-
-  function setStatus(key, args = [], tone = '') {
-    statusMessage = { key, args, tone };
-    renderStatus();
-  }
-
-  function renderStatus() {
-    el.status.textContent = t(statusMessage.key, ...statusMessage.args);
-    el.status.className = `status ${statusMessage.tone}`.trim();
-  }
-
-  function renderNav() {
-    el.nav.replaceChildren();
-    MISSIONS.forEach((mission, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `mission-btn${index === missionIndex ? ' current' : ''}${completed.has(index) ? ' done' : ''}`;
-      button.textContent = String(index + 1);
-      button.disabled = index > unlocked;
-      button.setAttribute('aria-label', t('missionLabel', index + 1, t(mission.title)));
-      if (button.disabled) button.title = t('lockedMission');
-      button.addEventListener('click', () => switchMission(index));
-      el.nav.append(button);
-    });
-  }
-
-  function makeBlock(units, target = false) {
-    const beat = BEATS[units];
-    const block = document.createElement('div');
-    block.className = 'beat-block';
-    block.style.flex = `0 0 ${units * 12.5}%`;
-    block.style.setProperty('--block-color', cssVar(beat.color));
-    block.setAttribute('aria-label', t('blockLabel', beat.fraction, t(beat.kind)));
-    const strong = document.createElement('strong');
-    strong.textContent = beat.fraction;
-    const small = document.createElement('small');
-    small.textContent = target ? t('target') : t(beat.kind);
-    block.append(strong, small);
-    return block;
-  }
-
-  function renderTracks() {
-    el.track.replaceChildren(...currentBeats().map((units) => makeBlock(units)));
-    el.targetTrack.replaceChildren();
-    el.targetRow.hidden = missionIndex !== 1;
-    if (missionIndex === 1) el.targetTrack.append(makeBlock(2, true));
-    const total = totalUnits();
-    el.fractionTotal.textContent = fractionForTotal(total);
-    el.equation.classList.toggle('success', completed.has(missionIndex));
-    if (missionIndex === 1 && completed.has(1)) {
-      el.equation.textContent = '1/4 = 2/8';
-    } else if (missionIndex === 2 && total === 8) {
-      el.equation.textContent = '1/4 + 1/8 + 1/8 + 1/2 = 1';
-    } else {
-      el.equation.textContent = t('equationOpen', total);
-    }
-  }
-
-  function renderWheel() {
-    el.wheel.querySelectorAll('.beat-cell').forEach((cell) => cell.remove());
-    const groups = [];
-    currentBeats().forEach((units, group) => {
-      for (let index = 0; index < units; index += 1) groups.push({ units, group });
-    });
-    for (let index = 0; index < 8; index += 1) {
-      const cell = document.createElement('span');
-      cell.className = `beat-cell${groups[index] ? ' filled' : ''}`;
-      cell.style.setProperty('--angle', `${index * 45}deg`);
-      cell.textContent = String(index + 1);
-      if (groups[index]) {
-        cell.style.setProperty('--cell-color', cssVar(BEATS[groups[index].units].color));
-        cell.dataset.kind = BEATS[groups[index].units].kind;
-        cell.dataset.group = String(groups[index].group);
-      }
-      el.wheel.append(cell);
-    }
-  }
-
-  function renderPalette() {
-    el.palette.setAttribute('aria-label', t('paletteLabel'));
-    el.palette.querySelector('[data-units="4"]').setAttribute('aria-label', t('addHalf'));
-    el.palette.querySelector('[data-units="2"]').setAttribute('aria-label', t('addQuarter'));
-    el.palette.querySelector('[data-units="1"]').setAttribute('aria-label', t('addEighth'));
-  }
-
-  function render() {
-    const mission = MISSIONS[missionIndex];
-    el.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
-    el.missionKicker.textContent = t(mission.kicker);
-    el.missionTitle.textContent = t(mission.title);
-    el.missionText.textContent = t(mission.text);
-    el.nav.setAttribute('aria-label', t('missionsLabel'));
-    el.wheel.setAttribute('aria-label', t('wheelLabel'));
-    el.track.setAttribute('aria-label', t('trackLabel'));
-    el.sound.textContent = sound.muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-pressed', String(sound.muted));
-    el.sound.setAttribute('aria-label', t(sound.muted ? 'soundOn' : 'soundOff'));
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-    renderNav();
-    renderPalette();
-    renderTracks();
-    renderWheel();
-    renderStatus();
-  }
-
-  function addBeat(units) {
-    const beats = currentBeats();
-    if (totalUnits() + units > 8) {
+}
+function checkMission() {
+  const beats = currentBeats();
+  const total = totalUnits(beats);
+  if (missionIndex === 0) {
+    if (!fillsMeasure(beats)) {
       sound.play('error');
-      setStatus('overflow', [], 'bad');
-      return;
-    }
-    beats.push(units);
-    playedFinal = false;
-    sound.play(BEATS[units].kind);
-    window.cool?.track?.('add_beat', { fraction: BEATS[units].fraction, mission: missionIndex + 1 });
-    setStatus(totalUnits() === 8 ? 'full' : 'added', totalUnits() === 8 ? [] : [BEATS[units].fraction], totalUnits() === 8 ? 'good' : '');
-    renderTracks();
-    renderWheel();
-  }
-
-  function clearPlayback() {
-    clearTimeout(playTimer);
-    playTimer = 0;
-    el.wheel.classList.remove('spinning');
-    el.club.classList.remove('disco');
-    el.wheel.querySelectorAll('.current').forEach((cell) => cell.classList.remove('current'));
-  }
-
-  function playSequence() {
-    clearPlayback();
-    if (!currentBeats().length) {
-      sound.play('error');
-      setStatus('playedEmpty', [], 'bad');
-      return;
-    }
-    setStatus('playing', [], 'good');
-    playedFinal = missionIndex === 2;
-    el.wheel.classList.add('spinning');
-    el.club.classList.add('disco');
-    const events = [];
-    let cursor = 0;
-    currentBeats().forEach((units) => {
-      events.push({ step: cursor, kind: BEATS[units].kind });
-      cursor += units;
-    });
-    let step = 0;
-    const tick = () => {
-      const cells = [...el.wheel.querySelectorAll('.beat-cell')];
-      cells.forEach((cell) => cell.classList.remove('current'));
-      cells[step]?.classList.add('current');
-      const event = events.find((item) => item.step === step);
-      if (event) sound.play(event.kind);
-      step += 1;
-      if (step < 8) {
-        playTimer = window.setTimeout(tick, 145);
-      } else {
-        playTimer = window.setTimeout(clearPlayback, 220);
-      }
-    };
-    tick();
-    window.cool?.track?.('play_measure', { mission: missionIndex + 1 });
-  }
-
-  function markMissionDone(messageKey) {
-    completed.add(missionIndex);
-    unlocked = Math.max(unlocked, Math.min(2, missionIndex + 1));
-    save();
-    sound.play(missionIndex === 2 ? 'complete' : 'success');
-    setStatus(messageKey, [], 'good');
-    render();
-    if (missionIndex < 2) {
-      el.next.hidden = false;
-      el.next.focus();
-    } else {
-      window.cool?.complete?.();
-      showComplete();
-    }
-  }
-
-  function checkMission() {
-    const beats = currentBeats();
-    const total = totalUnits();
-    window.cool?.track?.('check_measure', { mission: missionIndex + 1, total_eighths: total });
-    if (missionIndex === 0) {
-      if (total !== 8) {
-        sound.play('error');
-        setStatus(total === 0 ? 'empty' : 'mission1Wrong', total === 0 ? [] : [8 - total], 'bad');
-        return;
-      }
-      markMissionDone('mission1Done');
-      return;
-    }
-    if (missionIndex === 1) {
-      if (beats.length !== 2 || beats.some((units) => units !== 1)) {
-        sound.play('error');
-        setStatus('mission2Wrong', [], 'bad');
-        return;
-      }
-      markMissionDone('mission2Done');
-      return;
-    }
-    const correct = beats.length === 4 && beats.every((units, index) => units === [2, 1, 1, 4][index]);
-    if (!correct) {
-      sound.play('error');
-      setStatus('mission3Wrong', [], 'bad');
-      return;
-    }
-    if (!playedFinal) {
-      sound.play('error');
-      setStatus('mission3NeedPlay', [], 'bad');
-      return;
-    }
-    markMissionDone('mission3Done');
-  }
-
-  function switchMission(index) {
-    if (index > unlocked) return;
-    clearPlayback();
-    missionIndex = index;
-    playedFinal = false;
-    statusMessage = { key: MISSIONS[index].ready, args: [], tone: '' };
-    el.next.hidden = true;
-    render();
-    el.check.focus();
-    window.cool?.stage?.(`level${index + 1}`);
-  }
-
-  function showComplete() {
-    clearPlayback();
-    el.modal.hidden = false;
-    el.course.inert = true;
-    el.playAgain.focus();
-  }
-
-  function restartAll() {
-    missionIndex = 0;
-    unlocked = 0;
-    completed = new Set();
-    beatsByMission = [[], [], []];
-    playedFinal = false;
-    statusMessage = { key: 'ready1', args: [], tone: '' };
-    save();
-    el.modal.hidden = true;
-    el.course.inert = false;
-    render();
-    el.palette.querySelector('button').focus();
-  }
-
-  el.palette.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-units]');
-    if (button) addBeat(Number(button.dataset.units));
-  });
-  el.palette.addEventListener('dragstart', (event) => {
-    const button = event.target.closest('button[data-units]');
-    if (!button) return;
-    draggedUnits = Number(button.dataset.units);
-    event.dataTransfer?.setData('text/plain', String(draggedUnits));
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
-  });
-  [el.track, el.wheel].forEach((dropZone) => {
-    dropZone.addEventListener('dragover', (event) => {
-      event.preventDefault();
-      el.track.classList.add('dragover');
-    });
-    dropZone.addEventListener('dragleave', () => el.track.classList.remove('dragover'));
-    dropZone.addEventListener('drop', (event) => {
-      event.preventDefault();
-      el.track.classList.remove('dragover');
-      const units = Number(event.dataTransfer?.getData('text/plain')) || draggedUnits;
-      if (BEATS[units]) addBeat(units);
-    });
-  });
-  el.play.addEventListener('click', playSequence);
-  el.check.addEventListener('click', checkMission);
-  el.next.addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
-  el.undo.addEventListener('click', () => {
-    if (!currentBeats().length) {
-      sound.play('error');
-      setStatus('cannotUndo', [], 'bad');
-      return;
-    }
-    currentBeats().pop();
-    playedFinal = false;
-    sound.play('shaker');
-    setStatus('undone');
-    renderTracks();
-    renderWheel();
-  });
-  el.clear.addEventListener('click', () => {
-    currentBeats().length = 0;
-    playedFinal = false;
-    sound.play('shaker');
-    setStatus('cleared');
-    renderTracks();
-    renderWheel();
-  });
-  el.hint.addEventListener('click', () => {
-    sound.play('clap');
-    setStatus(`hint${missionIndex + 1}`);
-    window.cool?.track?.('show_hint', { mission: missionIndex + 1 });
-  });
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    render();
-    if (!sound.muted) sound.play('success');
-  });
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.playAgain.addEventListener('click', restartAll);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearPlayback();
-  });
-
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang, theme }) {
-      t = translate;
-      language = lang;
-      document.title = t('doc');
-      document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
-      el.lang.textContent = language === 'zh' ? 'EN' : '中';
-      el.theme.textContent = theme === 'light' ? '🌙' : '☀️';
+      setStatus(total === 0 ? 'empty' : 'mission1Wrong', total === 0 ? [] : [8 - total], 'bad');
       render();
-    },
+      return;
+    }
+    markMissionDone('mission1Done');
+    return;
+  }
+  if (missionIndex === 1) {
+    if (!equalsQuarterByTwoEighths(beats)) {
+      sound.play('error');
+      setStatus('mission2Wrong', [], 'bad');
+      render();
+      return;
+    }
+    markMissionDone('mission2Done');
+    return;
+  }
+  if (!matchesDanceOrder(beats)) {
+    sound.play('error');
+    setStatus('mission3Wrong', [], 'bad');
+    render();
+    return;
+  }
+  if (!playedFinal) {
+    sound.play('error');
+    setStatus('mission3NeedPlay', [], 'bad');
+    render();
+    return;
+  }
+  markMissionDone('mission3Done');
+}
+function switchMission(index) {
+  if (index > unlocked) return;
+  clearPlayback();
+  missionIndex = index;
+  playedFinal = false;
+  statusMessage = { key: MISSIONS[index].ready, args: [], tone: '' };
+  el.next.hidden = true;
+  render();
+}
+function showComplete() {
+  clearPlayback();
+  el.modal.hidden = false;
+  el.course.inert = true;
+  el.playAgain.focus();
+}
+function restartAll() {
+  missionIndex = 0;
+  unlocked = 0;
+  completed = new Set();
+  beatsByMission = [[], [], []];
+  playedFinal = false;
+  statusMessage = { key: 'ready1', args: [], tone: '' };
+  save();
+  el.modal.hidden = true;
+  el.course.inert = false;
+  el.next.hidden = true;
+  render();
+}
+
+const canvas = $('#stage');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1838);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
+function detectSoftware() {
+  try {
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return false; }
+}
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = false;
+  if (!softwareGL) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+}
+scene.add(new THREE.HemisphereLight(0xffe6c8, 0x3a2048, 1.1));
+const key = new THREE.DirectionalLight(0xfff2d2, 1.4);
+key.position.set(-3, 7, 5);
+scene.add(key);
+const rim = new THREE.PointLight(0xff7ad9, 1.2, 16);
+rim.position.set(3, 3, 2);
+scene.add(rim);
+
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.08, ...extra }); }
+function box(parent, w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+const room = new THREE.Group();
+scene.add(room);
+box(room, 18, 0.3, 14, 0x4a2a3c, 0, -0.2, 0);
+box(room, 18, 7, 0.3, 0x3b2148, 0, 3.2, -5.4);
+// speakers
+[-3.6, 3.6].forEach((x) => {
+  box(room, 1.3, 2.2, 1.0, 0x1c1424, x, 1.2, -3.6);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.12, 20), mat(0x222831, { roughness: 0.3 }));
+  cone.rotation.x = Math.PI / 2;
+  cone.position.set(x, 1.45, -3.05);
+  room.add(cone);
+});
+const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mat(0xd9e7ff, { metalness: 0.7, roughness: 0.15 }));
+disco.position.set(0, 4.2, -1.2);
+room.add(disco);
+
+const stage = new THREE.Group();
+scene.add(stage);
+const platter = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.7, 0.28, 48), mat(0x1a1a22, { roughness: 0.35, metalness: 0.2 }));
+platter.position.y = 0.35;
+stage.add(platter);
+const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.08, 64), mat(0x14141c, { roughness: 0.28 }));
+vinyl.position.y = 0.52;
+stage.add(vinyl);
+const labelDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 32), mat(0xf2c14e, { roughness: 0.4 }));
+labelDisc.position.y = 0.58;
+stage.add(labelDisc);
+
+const beatGroup = new THREE.Group();
+stage.add(beatGroup);
+const animals = new THREE.Group();
+scene.add(animals);
+
+function animal(color, x, z, kind) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 18, 14), mat(color, { roughness: 0.55 }));
+  body.scale.set(1, 1.15, 0.9);
+  body.position.y = 0.7;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), mat(color, { roughness: 0.5 }));
+  head.position.y = 1.35;
+  g.add(head);
+  [-0.14, 0.14].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xfffdf8));
+    eye.position.set(ex, 1.4, 0.3);
+    g.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mat(0x1a1a22));
+    pupil.position.set(ex, 1.4, 0.36);
+    g.add(pupil);
   });
-})();
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat(0x3a2030));
+  nose.position.set(0, 1.28, 0.34);
+  g.add(nose);
+  if (kind === 'bear') {
+    [-0.24, 0.24].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat(color));
+      ear.position.set(ex, 1.66, 0);
+      g.add(ear);
+    });
+  } else {
+    [-0.16, 0.16].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 8), mat(color));
+      ear.position.set(ex, 1.72, 0);
+      g.add(ear);
+    });
+  }
+  g.position.set(x, 0, z);
+  animals.add(g);
+  return g;
+}
+animal(0xc9844a, -2.15, 2.15, 'bear');
+animal(0xf2f0ea, 2.15, 2.05, 'rabbit');
+animal(0xe08a3c, -1.5, 3.1, 'fox');
+
+const labelRoot = $('#labels');
+let labels = [];
+function clearLabels() { labels.splice(0).forEach((item) => item.node.remove()); }
+function addLabel(text, x, y, z) {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  node.textContent = text;
+  labelRoot.appendChild(node);
+  const object = new THREE.Object3D();
+  object.position.set(x, y, z);
+  stage.add(object);
+  labels.push({ node, object });
+}
+
+function rebuildScene() {
+  beatGroup.clear();
+  clearLabels();
+  const beats = currentBeats();
+  let cursor = 0;
+  beats.forEach((units) => {
+    const start = cursor;
+    cursor += units;
+    const mid = (start + units / 2) / 8;
+    const angle = mid * Math.PI * 2 - Math.PI / 2;
+    const radius = 1.45;
+    const shape = new THREE.Shape();
+    const a0 = (start / 8) * Math.PI * 2 - Math.PI / 2;
+    const a1 = ((start + units) / 8) * Math.PI * 2 - Math.PI / 2;
+    shape.moveTo(0, 0);
+    shape.absarc(0, 0, 2.15, a0, a1, false);
+    shape.lineTo(0, 0);
+    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false, curveSegments: 18 }), mat(BEATS[units].color, { roughness: 0.35 }));
+    wedge.rotation.x = -Math.PI / 2;
+    wedge.position.y = 0.58;
+    beatGroup.add(wedge);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, Math.max(0.28, units * 0.28)), mat(BEATS[units].color, { roughness: 0.3 }));
+    block.position.set(Math.cos(angle) * radius, 0.86, Math.sin(angle) * radius);
+    block.rotation.y = -angle;
+    beatGroup.add(block);
+  });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.28), mat(i === playStep ? 0xfff1a8 : 0xf6efe4));
+    tick.position.set(Math.cos(a) * 2.15, 0.6, Math.sin(a) * 2.15);
+    tick.rotation.y = -a;
+    beatGroup.add(tick);
+  }
+  addLabel(lang === 'zh' ? '一小节 = 1' : 'One measure = 1', 0, 1.15, 0);
+  if (missionIndex === 1) addLabel(lang === 'zh' ? '目标 1/4' : 'Target 1/4', 0, 1.55, -1.6);
+}
+
+function applyCamera() {
+  const portrait = innerWidth / innerHeight < 0.85;
+  const w = innerWidth;
+  const usable = (w > 960 ? $('#sidePanel').getBoundingClientRect().left : w) / w;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const span = portrait ? 3.7 : 4.4;
+  const byWidth = span / (tanV * camera.aspect * usable);
+  const byHeight = (portrait ? 5.6 : 4.2) / tanV;
+  const dist = Math.max(byWidth, byHeight);
+  const elevation = portrait ? 0.92 : 0.72;
+  const dir = new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation));
+  const up = new THREE.Vector3(0, Math.cos(elevation), -Math.sin(elevation));
+  const screenX = usable / 2;
+  const screenY = portrait ? 0.34 : 0.52;
+  const look = new THREE.Vector3(0, 0.5, 0.4);
+  look.x += (0.5 - screenX) * 2 * dist * tanV * camera.aspect;
+  look.addScaledVector(up, (screenY - 0.5) * 2 * dist * tanV);
+  camera.position.copy(look).addScaledVector(dir, dist);
+  camera.lookAt(look);
+}
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+  }
+  applyCamera();
+  updateLabels();
+}
+function updateLabels() {
+  const panelLeft = innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth;
+  const panelTop = innerWidth > 960 ? innerHeight : $('#sidePanel').getBoundingClientRect().top;
+  labels.forEach((item) => {
+    const pos = new THREE.Vector3();
+    item.object.getWorldPosition(pos);
+    pos.project(camera);
+    const x = (pos.x * 0.5 + 0.5) * innerWidth;
+    const y = (-pos.y * 0.5 + 0.5) * innerHeight;
+    item.node.hidden = pos.z > 1 || x < 8 || x > panelLeft - 8 || y < 68 || y > panelTop - 6;
+    item.node.style.left = x + 'px';
+    item.node.style.top = y + 'px';
+  });
+}
+
+function makeBlock(units, target = false) {
+  const beat = BEATS[units];
+  const block = document.createElement('div');
+  block.className = 'beat-block';
+  block.style.flex = '0 0 ' + (units * 12.5) + '%';
+  block.style.background = '#' + beat.color.toString(16).padStart(6, '0');
+  block.textContent = target ? t('target') : beat.fraction;
+  return block;
+}
+function renderNav() {
+  el.nav.innerHTML = '';
+  MISSIONS.forEach((mission, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mission-btn' + (index === missionIndex ? ' current' : '') + (completed.has(index) ? ' done' : '');
+    button.textContent = String(index + 1).padStart(2, '0');
+    button.disabled = index > unlocked;
+    button.setAttribute('aria-label', button.disabled ? t('lockedMission') : t('missionLabel', index + 1, t(mission.title)));
+    button.addEventListener('click', () => switchMission(index));
+    el.nav.appendChild(button);
+  });
+}
+function render() {
+  const mission = MISSIONS[missionIndex];
+  el.missionNumber.textContent = String(missionIndex + 1).padStart(2, '0');
+  el.missionKicker.textContent = t(mission.kicker);
+  el.missionTitle.textContent = t(mission.title);
+  el.missionText.textContent = t(mission.text);
+  el.status.textContent = statusText();
+  el.nav.setAttribute('aria-label', t('missionsLabel'));
+  el.palette.querySelector('[data-units="4"]').setAttribute('aria-label', t('addHalf'));
+  el.palette.querySelector('[data-units="2"]').setAttribute('aria-label', t('addQuarter'));
+  el.palette.querySelector('[data-units="1"]').setAttribute('aria-label', t('addEighth'));
+  el.track.replaceChildren(...currentBeats().map((units) => makeBlock(units)));
+  el.targetTrack.replaceChildren();
+  el.targetRow.hidden = missionIndex !== 1;
+  if (missionIndex === 1) el.targetTrack.append(makeBlock(2, true));
+  const total = totalUnits(currentBeats());
+  el.fractionTotal.textContent = fractionForTotal(total);
+  if (missionIndex === 1 && equalsQuarterByTwoEighths(currentBeats()) && statusMessage.key === 'mission2Done') el.equation.textContent = '1/4 = 2/8';
+  else el.equation.textContent = total === 8 ? '1' : (total + '/8');
+  el.soundBtn.textContent = sound.muted ? '🔇' : '🔊';
+  el.soundBtn.setAttribute('aria-pressed', String(sound.muted));
+  el.soundBtn.setAttribute('aria-label', t(sound.muted ? 'soundOn' : 'soundOff'));
+  renderNav();
+  rebuildScene();
+  applyCamera();
+  updateLabels();
+}
+
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = I18N[lang].demo[i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').innerHTML = i === 4 ? '<span>' + t('demoFinish') + '</span> ✓' : '<span>' + t('demoNext') + '</span> →';
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+  if (i === 0) { missionIndex = 0; beatsByMission = [[], [], []]; }
+  if (i === 1) { missionIndex = 0; beatsByMission = [[4, 2, 2], [], []]; }
+  if (i === 2) { missionIndex = 1; beatsByMission = [[4, 2, 2], [1], []]; }
+  if (i === 3) { missionIndex = 1; beatsByMission = [[4, 2, 2], [1, 1], []]; setStatus('mission2Done'); }
+  if (i === 4) { missionIndex = 2; beatsByMission = [[4, 2, 2], [1, 1], [2, 1, 1, 4]]; }
+  el.next.hidden = true;
+  render();
+}
+function startDemo() { demo.active = true; $('#demoCard').hidden = false; applyDemoStep(0); }
+function stopDemo() { demo.active = false; $('#demoCard').hidden = true; restartAll(); }
+
+el.palette.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-units]');
+  if (button) addBeat(Number(button.dataset.units));
+});
+el.play.addEventListener('click', playSequence);
+el.check.addEventListener('click', checkMission);
+el.next.addEventListener('click', () => switchMission(Math.min(2, missionIndex + 1)));
+el.undo.addEventListener('click', () => {
+  const beats = currentBeats();
+  if (!beats.length) { setStatus('cannotUndo'); render(); return; }
+  beats.pop();
+  playedFinal = false;
+  setStatus('undone');
+  render();
+});
+el.clear.addEventListener('click', () => {
+  beatsByMission[missionIndex] = [];
+  playedFinal = false;
+  setStatus('cleared');
+  render();
+});
+el.hint.addEventListener('click', () => {
+  setStatus(['hint1', 'hint2', 'hint3'][missionIndex]);
+  sound.play('tap');
+  render();
+});
+el.soundBtn.addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, String(sound.muted)); } catch {}
+  render();
+});
+el.langBtn.addEventListener('click', () => window.cool.preferences.toggleLang());
+el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
+el.playAgain.addEventListener('click', restartAll);
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+addEventListener('resize', resize);
+
+window.cool.bindI18n(I18N, {
+  onChange({ t: translate, lang: next, theme }) {
+    t = translate;
+    lang = next;
+    document.title = t('doc');
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    el.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
+    el.theme.textContent = theme === 'light' ? '🌙' : '☀️';
+    document.querySelectorAll('[data-t]').forEach((node) => {
+      const value = I18N[lang][node.dataset.t];
+      if (typeof value === 'string') node.textContent = value;
+    });
+    render();
+  },
+});
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  last = now;
+  if (!softwareGL) {
+    disco.rotation.y = now / 1400;
+    stage.rotation.y = playStep >= 0 ? playStep * 0.02 : Math.sin(now / 2400) * 0.03;
+  }
+  renderer.render(scene, camera);
+  updateLabels();
+}
+resize();
+render();
+requestAnimationFrame(frame);
