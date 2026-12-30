@@ -185,7 +185,7 @@ let renderer = null;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
 const softwareGL = renderer ? detectSoftware() : false;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x3a241c);
+scene.background = new THREE.Color(0x6a4332);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
 function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.06, ...extra }); }
 function box(parent, w, h, d, color, x, y, z, extra) {
@@ -205,7 +205,7 @@ scene.add(lamp);
 const room = new THREE.Group();
 scene.add(room);
 box(room, 18, 0.28, 14, 0x8a5536, 0, -0.14, 0, { roughness: 0.32, metalness: 0.12 });
-box(room, 18, 7, 0.28, 0x6d3d32, 0, 3.3, -5.5);
+box(room, 18, 7, 0.28, 0x8a5640, 0, 3.3, -5.5);
 box(room, 3.6, 1.5, 0.1, 0xf6e2c4, -3.6, 3.3, -5.28);
 box(room, 2.2, 0.12, 0.7, 0x5a3424, 3.5, 2.3, -5.1);
 // kitchen shelf plates
@@ -229,9 +229,28 @@ function chef() {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), mat(0xe7b48a));
   head.position.y = 1.5;
   g.add(head);
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.36, 14), mat(0xfffaf2));
-  hat.position.y = 1.9;
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.42, 14), mat(0xfffaf2));
+  hat.position.y = 2.12;
   g.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 16), mat(0xfffaf2));
+  brim.position.y = 1.9;
+  g.add(brim);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.08), mat(0xf7f1e4));
+  apron.position.set(0, 0.72, 0.4);
+  g.add(apron);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.06), mat(0xe7d3b0));
+  strap.position.set(0, 1.05, 0.38);
+  g.add(strap);
+  const spatula = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), mat(0x6b4226));
+  handle.rotation.z = 0.9;
+  spatula.add(handle);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.42), mat(0xcfd6de, { metalness: 0.55, roughness: 0.25 }));
+  blade.position.set(0.42, -0.28, 0);
+  spatula.add(blade);
+  spatula.position.set(0.55, 1.05, 0.35);
+  g.add(spatula);
+  g.userData.spatula = spatula;
   [-0.12, 0.12].forEach((x) => {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(0x241810));
     eye.position.set(x, 1.54, 0.32);
@@ -246,9 +265,99 @@ function chef() {
 }
 const cook = chef();
 
-box(room, 5.4, 0.22, 3.6, 0x3a2a28, 0.3, 0.72, -0.2, { metalness: 0.35, roughness: 0.28 });
+const decoSoy = new THREE.Group();
+decoSoy.position.set(-4.5, 0, 1.5);
+const decoBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.45, 18), mat(0xe7edf4, { metalness: 0.5, roughness: 0.25 }));
+decoBody.position.y = 0.85;
+decoSoy.add(decoBody);
+const decoLid = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.12, 16), mat(0x7f97b0, { metalness: 0.55 }));
+decoLid.position.y = 1.62;
+decoSoy.add(decoLid);
+room.add(decoSoy);
+
+
+// stall atmosphere
+const signBoard = box(room, 3.4, 1.15, 0.12, 0xf3d7a2, -0.2, 4.15, -5.2);
+const signTexCanvas = document.createElement('canvas');
+signTexCanvas.width = 512; signTexCanvas.height = 160;
+{
+  const ctx = signTexCanvas.getContext('2d');
+  ctx.fillStyle = '#f6e2b8';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.fillStyle = '#8a3b22';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.fillText('朝食煎饼', 110, 100);
+}
+const signTex = new THREE.CanvasTexture(signTexCanvas);
+signTex.colorSpace = THREE.SRGBColorSpace;
+signBoard.material = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 });
+[[-2.4, 0xffc27a], [1.6, 0xffd7a0]].forEach(([x, color]) => {
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), mat(0x3a2a22));
+  cord.position.set(x, 5.3, -2.2);
+  room.add(cord);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.32, 16, 1, true), mat(color, { emissive: 0xaa6a20, emissiveIntensity: 0.45, side: THREE.DoubleSide }));
+  shade.position.set(x, 4.85, -2.2);
+  room.add(shade);
+  const light = new THREE.PointLight(0xffc27a, 1.1, 8);
+  light.position.set(x, 4.6, -1.8);
+  scene.add(light);
+});
+[[-4.6, 1.6, 0xc44536], [-4.1, 1.7, 0xe0b13a], [-3.6, 1.55, 0x6a8f3a]].forEach(([x, z, color]) => {
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.42, 10), mat(color, { roughness: 0.3 }));
+  bottle.position.set(x, 0.95, z);
+  room.add(bottle);
+});
+function customer(color, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mat(color));
+  body.scale.set(1, 1.15, 0.9);
+  body.position.y = 0.55;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mat(0xf0c8a0));
+  head.position.y = 1.08;
+  g.add(head);
+  [-0.08, 0.08].forEach((ex) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat(0x241810));
+    eye.position.set(ex, 1.12, 0.22);
+    g.add(eye);
+  });
+  room.add(g);
+  return g;
+}
+const queue = [customer(0xd97848, 3.6, 2.5), customer(0x6f8fbf, 4.3, 2.15), customer(0xc9844a, 4.9, 1.8)];
+const steam = [];
+for (let i = 0; i < 6; i++) {
+  const puff = new THREE.Mesh(new THREE.SphereGeometry(0.12 + (i % 3) * 0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6ea, transparent: true, opacity: 0.28, depthWrite: false }));
+  puff.position.set(-0.4 + (i % 3) * 0.7, 1.5, -0.4);
+  room.add(puff);
+  steam.push(puff);
+}
+
+
+box(room, 5.4, 0.22, 3.6, 0x8d939c, 0.3, 0.72, -0.2, { metalness: 0.72, roughness: 0.22 });
 box(room, 5.8, 0.7, 3.9, 0x6b422c, 0.3, 0.32, -0.2);
 
+const pancakeCanvas = document.createElement('canvas');
+pancakeCanvas.width = 128;
+pancakeCanvas.height = 128;
+{
+  const ctx = pancakeCanvas.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, '#f6d27a');
+  g.addColorStop(0.7, '#e0a24a');
+  g.addColorStop(1, '#b86a28');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = 'rgba(120, 60, 20,' + (0.12 + (i % 4) * 0.05) + ')';
+    ctx.beginPath();
+    ctx.arc((i * 37) % 128, (i * 53) % 128, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+const pancakeTex = new THREE.CanvasTexture(pancakeCanvas);
+pancakeTex.colorSpace = THREE.SRGBColorSpace;
 const slots = [];
 for (let i = 0; i < 6; i++) {
   const round = Math.floor(i / 2);
@@ -256,7 +365,7 @@ for (let i = 0; i < 6; i++) {
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.76, 0.08, 24), mat(0x2a2428, { metalness: 0.4, roughness: 0.3 }));
   pad.position.set(-0.9 + spot * 2.15, 0.88, -1.35 + round * 1.45);
   room.add(pad);
-  const cake = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.22, 22), mat(0xe0a24a, { roughness: 0.42 }));
+  const cake = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.22, 22), new THREE.MeshStandardMaterial({ map: pancakeTex, color: 0xffffff, roughness: 0.55 }));
   cake.position.copy(pad.position);
   cake.position.y = 1.08;
   cake.visible = false;
@@ -265,7 +374,8 @@ for (let i = 0; i < 6; i++) {
 }
 
 const soy = new THREE.Group();
-soy.position.set(3.3, 0, 1.1);
+soy.position.set(3.15, 0, 0.6);
+soy.scale.setScalar(1.45);
 room.add(soy);
 const soyBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.1, 18), mat(0xd9dde6, { metalness: 0.45, roughness: 0.28 }));
 soyBody.position.y = 0.7;
@@ -301,7 +411,7 @@ slots.forEach((slot, index) => {
     if (!slot.cake.visible) return lang === 'zh' ? '第' + round + '轮' : 'R' + round;
     const { pancake, side } = tokenParts(slot.token);
     return t('sideShort', pancake, side === '1' ? (lang === 'zh' ? '正' : 'front') : (lang === 'zh' ? '反' : 'back'));
-  }, () => new THREE.Vector3(slot.pad.position.x + (innerWidth <= 960 ? (index % 2 ? 0.55 : -0.55) : 0), 1.55 + (index % 2) * 0.45, slot.pad.position.z));
+  }, () => new THREE.Vector3(slot.pad.position.x, 2.15 + (Math.floor(index / 2) === 0 ? 0.55 : 0), slot.pad.position.z));
 });
 addLabel(() => lang === 'zh' ? '煎饼师傅' : 'Chef', () => new THREE.Vector3(-3.3, 2.35, 1.3));
 addLabel(() => soyRunning ? (lang === 'zh' ? '豆浆制作中' : 'Soy cooking') : (lang === 'zh' ? '豆浆机' : 'Soy maker'), () => new THREE.Vector3(3.3, 1.8, 1.1));
@@ -359,19 +469,19 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 5.4 : 6.8;
+  const span = portrait ? 4.5 : 5.3;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const dist = Math.max(span / (tanV * camera.aspect * usable), (portrait ? 5.8 : 4.8) / tanV);
-  const elevation = portrait ? 0.85 : 0.62;
+  const dist = Math.max(span / (tanV * camera.aspect * usable), (portrait ? 3.6 : 3.7) / tanV);
+  const elevation = portrait ? 0.62 : 0.55;
   camera.position.set(0.2, Math.sin(elevation) * dist + 0.3, Math.cos(elevation) * dist);
   const look = new THREE.Vector3(0, 1.0, 0);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
-  if (portrait) look.y -= 0.7;
+  if (portrait) { look.y -= 0.7; look.x -= 1.15; }
   camera.lookAt(look);
 }
 function resize() {
   if (!renderer) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 0.75 : 2));
   renderer.setSize(innerWidth, innerHeight, false);
   applyCamera();
 }
@@ -644,9 +754,14 @@ function frame(now) {
   last = now;
   cook.position.y = Math.sin(now / 480) * 0.03;
   cook.rotation.y = Math.sin(now / 1100) * 0.12;
+  if (cook.userData.spatula) cook.userData.spatula.rotation.z = pulse > 0 ? -0.9 * Math.sin((1 - pulse) * Math.PI) : Math.sin(now / 700) * 0.08;
+  steam.forEach((puff, i) => { puff.position.y = 1.35 + ((now / 900 + i * 0.35) % 1.4); puff.material.opacity = 0.32 * (1 - ((now / 900 + i * 0.35) % 1.4) / 1.4); });
+  queue.forEach((who, i) => { who.position.y = Math.sin(now / 420 + i) * 0.04; });
   slots.forEach((slot, index) => {
     if (!slot.cake.visible) return;
-    slot.cake.position.y = 1.02 + Math.sin(now / 360 + index) * 0.015 + (pulse > 0 ? 0.06 * pulse : 0);
+    const hop = pulse > 0 ? Math.sin((1 - pulse) * Math.PI) * 0.55 : 0;
+    slot.cake.position.y = 1.02 + Math.sin(now / 360 + index) * 0.015 + hop;
+    slot.cake.rotation.z = pulse > 0 ? (1 - pulse) * Math.PI * 2 : 0;
   });
   if (pulse > 0) pulse = Math.max(0, pulse - dt * 1.8);
   if (soy.visible && (soyRunning || demo.active)) soy.rotation.y += dt * 0.6;
