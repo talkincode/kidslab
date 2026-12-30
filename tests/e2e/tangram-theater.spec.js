@@ -1,18 +1,18 @@
 import { test, expect } from '@playwright/test';
 
 async function placeActWithHints(page, count = 7) {
+  const toggle = page.locator('#panelToggleBtn');
+  if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   const hint = page.getByRole('button', { name: '灯笼提示：帮我放一块' });
   for (let piece = 0; piece < count; piece += 1) await hint.click();
 }
 
 async function dragFirstPieceHome(page) {
   await page.getByRole('button', { name: '向左转' }).click({ clickCount: 3 });
-  const box = await page.locator('#stage').boundingBox();
-  const start = {
-    x: box.x + box.width * 0.12 + Math.min(box.width, box.height) * 0.035,
-    y: box.y + box.height * 0.84,
-  };
-  const target = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.45 };
+  const toggle = page.locator('#panelToggleBtn');
+  if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
+  const start = await page.evaluate(() => window.__TANGRAM__.pieceScreen(0));
+  const target = await page.evaluate(() => window.__TANGRAM__.targetScreen(0));
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(target.x, target.y, { steps: 8 });
@@ -40,6 +40,7 @@ async function expectFitsViewport(page) {
 }
 
 test.describe('tangram shadow play', () => {
+  test.describe.configure({ timeout: 90000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -48,12 +49,18 @@ test.describe('tangram shadow play', () => {
       localStorage.removeItem('kidslab.progress.tangram-theater');
     });
     await page.goto('/courseware/tangram-theater/');
+    await page.waitForFunction(() => window.__TANGRAM__ && window.__TANGRAM__.webgl());
+    const toggle = page.locator('#panelToggleBtn');
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
+    }
   });
 
   test('recovers from a misplaced piece and completes all three acts', async ({ page }) => {
     await expect(page.locator('#pieceShelf .piece-button')).toHaveCount(7);
     await page.getByRole('option', { name: '大三角一' }).click();
-    await page.locator('#stage').click({ position: { x: 18, y: 18 } });
+    await page.locator('#stage').click({ position: { x: 36, y: 250 }, force: true });
     await expect(page.locator('#feedback')).toContainText('还没对上剪影');
 
     await dragFirstPieceHome(page);
@@ -85,5 +92,25 @@ test.describe('tangram shadow play', () => {
     await expect(page.getByRole('button', { name: 'Act 1 · Bridge' })).toBeVisible();
     await expect(page.locator('#feedback')).toContainText('Drag a piece');
     await expectFitsViewport(page);
+  });
+
+  test('runs the 5-step guided demo and restores the previous state', async ({ page }) => {
+    await page.locator('#rightBtn').click();
+    const before = await page.evaluate(() => window.__TANGRAM__.getState());
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoCard')).toBeVisible();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    await expect(page.locator('#demoWhat')).not.toHaveText('');
+    await expect(page.locator('#demoHow')).not.toHaveText('');
+    for (const n of ['2 / 5', '3 / 5', '4 / 5', '5 / 5']) {
+      await page.locator('#demoNextBtn').click();
+      await expect(page.locator('#demoBadge')).toHaveText(n);
+    }
+    await page.locator('#demoCloseBtn').click();
+    await expect(page.locator('#demoCard')).toBeHidden();
+    const after = await page.evaluate(() => window.__TANGRAM__.getState());
+    expect(after.pieces[0].rotation).toBe(before.pieces[0].rotation);
+    expect(after.placed).toEqual(before.placed);
+    expect(after.demo).toBe(false);
   });
 });

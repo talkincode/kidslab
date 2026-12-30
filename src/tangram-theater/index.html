@@ -4,62 +4,98 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>七巧板皮影戏 · KidsLab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AD%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('kidslab.theme')
+          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        const lang = localStorage.getItem('kidslab.lang')
+          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      } catch {}
+    })();
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
 </head>
 <body>
+  <canvas id="stage" aria-label="可拖动的七巧板拼图舞台"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 皮影戏台。可以用右侧木片桌继续玩。<br />WebGL is not available.</div>
+
   <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🎭 <span data-t="title">七巧板皮影戏</span></h1>
+    <div class="bar__left">
+      <a class="pill back-pill" href="../../index.html" id="backLink">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🎭</span> <span data-t="title">七巧板皮影戏</span></h1>
+    </div>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="demoStart">完整演示</span></button>
+      <button class="pill pill--panel" id="panelToggleBtn" type="button" aria-expanded="false">🎭 <span data-t="controls">木片桌</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill" id="langBtn" type="button">EN</button>
+      <button class="pill lang-pill" id="langBtn" type="button" aria-label="Switch to English">EN</button>
     </div>
   </header>
 
-  <main class="app">
-    <section class="story-strip">
-      <div class="story-strip__seal" aria-hidden="true">影</div>
-      <div class="story-strip__copy">
-        <p class="eyebrow" data-t="eyebrow">今晚演出：狐狸过河</p>
-        <p id="mission">第一幕缺一座桥。把七块木片都送进发光剪影，故事才能继续！</p>
+  <section class="hud-strip" aria-label="演出读数">
+    <div class="hud-chip hud-chip--accent">
+      <span class="hud-chip__label" data-t="act">幕</span>
+      <strong class="hud-chip__val" id="actNumber">1</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="progress">归位</span>
+      <strong class="hud-chip__val" id="progressCount">0/7</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="pieceHud">木片</span>
+      <strong class="hud-chip__val" id="hudPiece">大三角一</strong>
+    </div>
+  </section>
+
+  <div class="cam-presets" id="camPresets" role="group" aria-label="镜头预设">
+    <button class="cam-btn is-active" type="button" data-cam="hero" data-t="camHero">全景</button>
+    <button class="cam-btn" type="button" data-cam="stage" data-t="camStage">戏台</button>
+    <button class="cam-btn" type="button" data-cam="pieces" data-t="camPieces">木片</button>
+    <button class="cam-btn" type="button" data-cam="top" data-t="camTop">俯瞰</button>
+  </div>
+
+  <div class="game-shell" hidden aria-hidden="true"></div>
+
+  <aside class="side-panel" id="sidePanel" aria-label="后台木片桌">
+    <div class="panel-header">
+      <span class="panel-header__title" data-t="workbench">后台木片桌</span>
+      <button class="pill pill--icon panel-close" id="panelCloseBtn" type="button" aria-label="收起木片桌">✕</button>
+    </div>
+
+    <div class="card mission-card">
+      <div class="card-row">
+        <span class="field-label" data-t="eyebrow">今晚演出：狐狸过河</span>
+        <span class="chapter-stamp-mini" id="missionStamp">1</span>
       </div>
-      <div class="progress-chip"><span data-t="progress">归位</span> <strong id="progressCount">0/7</strong></div>
-    </section>
+      <h2 class="mission-title" id="missionTitle">第一幕 · 桥</h2>
+      <p class="tip" id="mission">第一幕缺一座桥。把七块木片都送进发光剪影，故事才能继续！</p>
+      <nav class="chapters scene-tabs" id="sceneTabs" aria-label="故事幕次"></nav>
+    </div>
 
-    <nav class="scene-tabs" id="sceneTabs" aria-label="故事幕次"></nav>
-
-    <section class="game-shell">
-      <section class="theater" aria-label="皮影戏舞台">
-        <div class="curtain curtain--left" aria-hidden="true"></div>
-        <div class="curtain curtain--right" aria-hidden="true"></div>
-        <canvas id="stage" role="img" aria-label="可拖动的七巧板拼图舞台"></canvas>
-        <div class="stage-badge"><span data-t="act">幕</span> <strong id="actNumber">1</strong></div>
-      </section>
-
-      <aside class="toolbox">
-        <div class="toolbox__head">
-          <div>
-            <p class="eyebrow" data-t="workbench">后台木片桌</p>
-            <h2 id="pieceName">大三角一</h2>
-          </div>
-          <button class="reset-button" id="resetBtn" type="button" aria-label="重开本幕">↻</button>
-        </div>
-
-        <p class="feedback" id="feedback" aria-live="polite">拖住木片送到同形剪影。方向不对，就转一转！</p>
-
-        <div class="piece-shelf" id="pieceShelf" role="listbox" aria-label="七巧板木片"></div>
-
-        <div class="control-row" role="group" aria-label="木片动作">
-          <button class="control" id="leftBtn" type="button" aria-label="向左转">↶ <span data-t="turnLeft">左转</span></button>
-          <button class="control" id="rightBtn" type="button" aria-label="向右转"><span data-t="turnRight">右转</span> ↷</button>
-          <button class="control" id="flipBtn" type="button" aria-label="翻面">⇋ <span data-t="flip">翻面</span></button>
-        </div>
-
-        <button class="hint-button" id="hintBtn" type="button" aria-label="灯笼提示：帮我放一块"><span aria-hidden="true">🏮</span> <span data-t="hint">灯笼提示：帮我放一块</span></button>
-      </aside>
-    </section>
-  </main>
+    <div class="card">
+      <div class="card-row">
+        <h2 class="mission-title" id="pieceName">大三角一</h2>
+        <button class="btn btn--ghost" id="resetBtn" type="button" aria-label="重开本幕">↻</button>
+      </div>
+      <p class="feedback" id="feedback" aria-live="polite">拖住木片送到同形剪影。方向不对，就转一转！</p>
+      <div class="piece-shelf" id="pieceShelf" role="listbox" aria-label="七巧板木片"></div>
+      <div class="control-row" role="group" aria-label="木片动作">
+        <button class="control btn" id="leftBtn" type="button" aria-label="向左转">↶ <span data-t="turnLeft">左转</span></button>
+        <button class="control btn" id="rightBtn" type="button" aria-label="向右转"><span data-t="turnRight">右转</span> ↷</button>
+        <button class="control btn" id="flipBtn" type="button" aria-label="翻面">⇋ <span data-t="flip">翻面</span></button>
+      </div>
+      <button class="hint-button btn btn--hint" id="hintBtn" type="button" aria-label="灯笼提示：帮我放一块"><span aria-hidden="true">🏮</span> <span data-t="hint">灯笼提示：帮我放一块</span></button>
+    </div>
+  </aside>
 
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
     <div class="modal__card">
@@ -68,10 +104,34 @@
       <div class="modal__art" id="modalArt" aria-hidden="true">🦊🌉</div>
       <h2 id="modalTitle">桥架起来了！</h2>
       <p id="modalText">七块木片没有变大或缩小，只是滑动、转向和翻面，就组成了新的轮廓。</p>
-      <button class="next-button" id="nextBtn" type="button">下一幕 →</button>
+      <button class="next-button btn btn--primary" id="nextBtn" type="button">下一幕 →</button>
     </div>
   </div>
 
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" aria-label="引导演示" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true">
+        <span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span>
+      </div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block">
+      <span class="demo-tag" data-t="demoWhatTag">这是什么</span>
+      <p class="demo-text" id="demoWhat"></p>
+    </div>
+    <div class="demo-block">
+      <span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span>
+      <p class="demo-text" id="demoHow"></p>
+    </div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn btn--primary" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+
+  <div class="cam-hint" id="camHint" data-t="camHint">拖动木片拼进剪影 · 拖空白处转动戏台 · 左转、右转或翻面后再放下</div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
