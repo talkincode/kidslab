@@ -218,3 +218,26 @@ button, a, .pill { font-size: 16px; }
   .equation { font-size: 24px; }
   .side-panel { max-height: 55vh; }
 }
+
+#actNav .mission-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  line-height: 1;
+  text-align: center;
+  box-sizing: border-box;
+}
+#actNav .mission-btn.current {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
+.scene-label { font-size: 22px; padding: 4px 10px; }
+.scene-label.lead { font-size: 24px; }
+@media (max-width: 960px) {
+  .scene-label { font-size: 20px; }
+  .scene-label.lead { font-size: 22px; }
+}

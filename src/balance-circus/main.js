@@ -25,6 +25,9 @@ const I18N = {
     operationDivide: (n) => '两边都分成 ' + n + ' 份',
     operationStep: (label, equation) => label + ' → ' + equation,
     solved: (value) => '稳稳水平！蒙面演员 x 重 ' + value + ' kg。',
+    stepFeedback: (label, equation, next) => label + '，跷跷板仍然水平：' + equation + '。' + next,
+    nextDo: (label) => '下一步可以「' + label + '」。',
+    nextLook: '看看两边还剩下什么。',
     invalid: '这一步现在搬不动。看看两边还有没有同样的演员。',
     sneakFail: '哎呀！只动一边，演员全滚下来了——原题还在，再试一次。',
     ringmaster: '团长',
@@ -62,6 +65,9 @@ const I18N = {
     operationDivide: (n) => 'Split both sides into ' + n,
     operationStep: (label, equation) => label + ' → ' + equation,
     solved: (value) => 'Perfectly balanced! The masked x weighs ' + value + ' kg.',
+    stepFeedback: (label, equation, next) => label + '. The seesaw is still level: ' + equation + '. ' + next,
+    nextDo: (label) => 'Next you can “' + label + '”.',
+    nextLook: 'Look at what remains on both sides.',
     invalid: 'That move cannot happen now. Check whether both sides still share that performer.',
     sneakFail: 'Whoops! Touching one side sent everyone tumbling—the equation is safe, so try again.',
     ringmaster: 'Ringmaster',
@@ -280,7 +286,7 @@ function person(options) {
 }
 
 const ringmaster = person({ coat: 0xb4334c, hat: 'top', skin: 0xf2c9a4 });
-ringmaster.position.set(-4.15, 0, 1.55);
+ringmaster.position.set(-3.15, 0, 1.15);
 ringmaster.scale.setScalar(1.15);
 room.add(ringmaster);
 const bow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xf2d38a));
@@ -366,7 +372,7 @@ function makePiece(piece, index, count) {
     who.scale.setScalar(0.72);
     g.add(who);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('x', '#fff6e4', '#6b2d7a'), transparent: true }));
-    tag.scale.set(0.55, 0.28, 1);
+    tag.scale.set(0.78, 0.4, 1);
     tag.position.set(0, 1.55, 0.2);
     g.add(tag);
   } else {
@@ -377,7 +383,7 @@ function makePiece(piece, index, count) {
     band.position.y = 0.26;
     g.add(band);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(piece.label, '#fff8ee', '#3a2418'), transparent: true }));
-    tag.scale.set(0.62, 0.31, 1);
+    tag.scale.set(0.9, 0.46, 1);
     tag.position.set(0, 0.78, 0.15);
     g.add(tag);
   }
@@ -407,9 +413,9 @@ function addLabel(className) {
 const leftLabel = addLabel('lead');
 const rightLabel = addLabel('lead');
 const hostLabel = addLabel('');
-leftLabel.getPos = () => new THREE.Vector3(-2.3, 3.15, 0.4);
-rightLabel.getPos = () => new THREE.Vector3(2.05, 3.15, 0.4);
-hostLabel.getPos = () => new THREE.Vector3(-4.15, 2.55, 1.7);
+leftLabel.getPos = () => new THREE.Vector3(-2.3, 2.55, 0.4);
+rightLabel.getPos = () => new THREE.Vector3(2.05, 2.55, 0.4);
+hostLabel.getPos = () => new THREE.Vector3(-3.15, 3.15, 1.3);
 
 function syncScene() {
   fillSide(leftGroup, state.left);
@@ -447,12 +453,12 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 5.4 : 6.3;
+  const span = portrait ? 3.7 : 5.15;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const byWidth = span / (tanV * camera.aspect * usable);
-  const byHeight = (portrait ? 4.4 : 3.8) / tanV;
+  const byHeight = (portrait ? 2.35 : 2.9) / tanV;
   const dist = Math.max(byWidth, byHeight);
-  const elevation = portrait ? 0.5 : 0.38;
+  const elevation = portrait ? 0.42 : 0.32;
   camera.position.set(0, Math.sin(elevation) * dist + 0.6, Math.cos(elevation) * dist);
   const look = new THREE.Vector3(-0.2, portrait ? 1.15 : 1.55, 0.2);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
@@ -460,6 +466,8 @@ function applyCamera() {
     const panelTop = $('#sidePanel').getBoundingClientRect().top;
     const visible = Math.max(0.28, panelTop / innerHeight);
     look.y -= (0.5 - visible / 2) * 2 * dist * tanV;
+    look.y += 1.05;
+    look.x -= 0.28;
   }
   camera.lookAt(look);
 }
@@ -475,6 +483,22 @@ function operationLabel(operation) {
   if (operation.type === 'x') return t('operationX');
   if (operation.type === 'divide') return t('operationDivide', operation.amount);
   return t('operationConstant', constantAmount(operation, state.left, state.right));
+}
+
+
+function stepFeedback() {
+  const step = state.steps[state.steps.length - 1];
+  const label = operationLabel(step);
+  const equation = equationText(state.left, state.right);
+  const next = nextStepHint();
+  return t('stepFeedback', label, equation, next);
+}
+
+function nextStepHint() {
+  const ops = LEVELS[state.level].operations;
+  const usable = ops.filter((operation) => canApply(operation, state.left, state.right, state.solved));
+  if (!usable.length) return t('nextLook');
+  return t('nextDo', operationLabel(usable[0]));
 }
 
 function setStatus(text, tone = '') {
@@ -499,7 +523,10 @@ function render() {
   $('#actKicker').textContent = copy.kicker;
   $('#actTitle').textContent = copy.title;
   $('#actPrompt').textContent = copy.prompt;
-  if (!state.solved && tumble === 0) setStatus(copy.status);
+  if (!state.solved && tumble === 0) {
+    if (state.steps.length) setStatus(stepFeedback(), 'good');
+    else setStatus(copy.status);
+  }
   if (state.solved) setStatus(t('solved', LEVELS[state.level].answer), 'good');
   $('#equation').textContent = equationText(state.left, state.right);
   $('#soundBtn').setAttribute('aria-label', sound.muted ? t('soundOn') : t('soundOff'));
