@@ -1,0 +1,1 @@
+export const rowOf=r=>Math.floor((r-1)/10),colOf=r=>(r-1)%10;export function minSteps(r,n){return Math.abs(rowOf(r)-rowOf(n))+Math.abs(colOf(r)-colOf(n))}export function validMove(r,n){return n===-10?r>10:n===10?r<=90:n===-1?colOf(r)>0:n===1?colOf(r)<9:!1}export function starsFor(r,n){return r===n?3:r<=n+2?2:1}

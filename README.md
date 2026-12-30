@@ -29,8 +29,8 @@
 - **搜索过滤** — 标题 / 描述 / 标签双语实时搜索(按 `/` 聚焦)
 - **侧栏收拢** — 桌面端窄轨模式,移动端抽屉
 - **置顶课件** — Three.js 3D 欢迎页锁定第一位
-- **全屏 Three.js 3D 场景** — 111 个课件中 84 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
-- **流程化引导演示** — 61 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
+- **全屏 Three.js 3D 场景** — 111 个课件中 86 个为 Three.js 3D，模型、光影材质与镜头动效按质量规约打磨；第三方库全部本地 `vendor/`，零 CDN
+- **流程化引导演示** — 63 个 3D 课件内置「▶ 完整演示」，分步用「这是什么 / 怎么玩」标签引导
 - **多样化共享 BGM** — 10 首原创无缝循环曲目，按学科与场景分配不同风格，由平台 SDK 或课件自管播放器播放
 
 ## 📊 项目现状（2026-12-24 实查）
@@ -42,15 +42,15 @@
 | 课件总数 | **111** | `courseware/index.json` 与 `src/*/course.json` 一一对应 |
 | 分类分布 | 精选 1 · 数学 35 · 科学 24 · 编程 21 · 逻辑 17 · 物理 10 · 化学 3 | `course.json.category` |
 | 学段覆盖 | 含小学 94 · 含初中 40 · 含高中 20（一个课件可跨学段） | `course.json.levels` |
-| Three.js 3D 课件 | **84**（2D / Canvas 课件 27） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
-| 流程化引导演示 | **61**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
+| Three.js 3D 课件 | **86**（2D / Canvas 课件 25） | `src/<id>/` 中（不含 `vendor/`）出现 `WebGLRenderer`，且带本地 `vendor/` three.js |
+| 流程化引导演示 | **63**，全部为 3D 课件 | `index.html` 含 `#demoCard` 分步演示卡（「这是什么 / 怎么玩」） |
 | 共享 BGM 曲库 | **10** 首原创无缝循环 OGG | `assets/audio/bgm/*.ogg`、`scripts/bgm/catalog.json` |
 | 知识断言 | **105** 个课件有 `facts.md`；`scripts/facts-legacy.json` 存量债务剩 **6** 个 | 二者合计覆盖全部 111 个 |
-| 单元测试 | **631** 项（82 个测试文件），全部通过 | `npm run test:unit` |
+| 单元测试 | **637** 项（84 个测试文件），全部通过 | `npm run test:unit` |
 | E2E | **100** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
 | 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
 
-- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 19/35、编程 10/21，加上精选欢迎页，共 84 个 Three.js 课件。其余 27 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 21/35、编程 10/21，加上精选欢迎页，共 86 个 Three.js 课件。其余 25 个为 2D / Canvas 课件，是后续 3D 翻新的候选。
 - **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
 
 ## 🎵 多样化共享 BGM 曲库
@@ -198,7 +198,7 @@ npm run preview   # http://localhost:8080
 ```bash
 npm ci                  # 安装依赖(esbuild、three、@playwright/test)
 npm run build           # src/ → courseware/:校验 course.json / facts、压缩、内联 SDK、注入 BGM、生成 index.json 与 sw.js
-npm run test:unit       # node --test tests/unit/*.test.mjs(当前 631 项)
+npm run test:unit       # node --test tests/unit/*.test.mjs(当前 637 项)
 npm run preview         # 本地预览 http://localhost:8080
 npm run test:e2e        # Playwright 全量 E2E(桌面 + 手机,99 个 spec 文件)
 KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/smoke.spec.js --workers=2   # 指定端口只跑主站 smoke
@@ -260,13 +260,13 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🐹 [仓鼠围栏](courseware/hamster-fence/) | `hamster-fence` | 数学 | 小学 | 3D | ✅ | 港湾圆舞 |
 | 🪙 [找零售货机](courseware/change-vending/) | `change-vending` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
 | 🔭 [数字宇宙](courseware/zoom-ten/) | `zoom-ten` | 数学 | 小学·初中 | 3D | — | 星空航行 |
-| 🎡 [滚轮乐园](courseware/rolling-park/) | `rolling-park` | 数学 | 小学·初中 | 2D | — | 活力跃动 |
+| 🎡 [滚轮乐园](courseware/rolling-park/) | `rolling-park` | 数学 | 小学·初中 | 3D | ✅ | 晶莹魔药 |
 | 🔦 [立体影子剧场](courseware/shadow-theater/) | `shadow-theater` | 数学 | 小学 | 3D | — | 星空航行 |
 | 📷 [方块摄影棚](courseware/voxel-studio/) | `voxel-studio` | 数学 | 小学 | 3D | — | 巧手工坊 |
 | 🐠 [体积水族馆](courseware/volume-aquarium/) | `volume-aquarium` | 数学 | 小学·初中 | 3D | — | 港湾圆舞 |
 | 🍦 [冰淇淋几何](courseware/icecream-geometry/) | `icecream-geometry` | 数学 | 小学·初中 | 3D | — | 晶莹魔药 |
 | 📈 [函数变形记](courseware/function-grapher/) | `function-grapher` | 数学 | 初中·高中 | 3D | ✅ | 硅基脉动（自管） |
-| 🚇 [百数地铁](courseware/hundred-metro/) | `hundred-metro` | 数学 | 小学 | 2D | — | 妙趣拨弦 |
+| 🚇 [百数地铁](courseware/hundred-metro/) | `hundred-metro` | 数学 | 小学 | 3D | ✅ | 星空航行 |
 | 🕰️ [时钟小镇](courseware/clock-town/) | `clock-town` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
 | ⛳ [角度高尔夫](courseware/angle-golf/) | `angle-golf` | 数学 | 小学 | 3D | ✅ | 活力跃动 |
 | ⚙️ [进位工厂](courseware/carry-factory/) | `carry-factory` | 数学 | 小学 | 3D | ✅ | 巧手工坊 |
