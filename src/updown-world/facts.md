@@ -13,3 +13,7 @@
 ## 来源
 - [S1] OpenStax, *Prealgebra 2e*, §3.1 “Introduction to Integers”; https://openstax.org/books/prealgebra-2e/pages/3-1-introduction-to-integers
 - [S2] OpenStax, *Prealgebra 2e*, §3.2 “Add Integers” 与 §3.3 “Subtract Integers”; https://openstax.org/books/prealgebra-2e/pages/3-2-add-integers
+
+## 3D 翻新
+
+- 全屏 Three.js 竖直数轴：海平面为 0，升降艇位置、面板上的现在位置和算式一致。负数用减号 −，正数带 +。比较 −2 和 −7、以及 7 + (−12) = −5 只在答对后写出结论。每次移动或选择后，状态条给出这一步的反馈和下一步。内置五步「这是什么 / 怎么玩」演示。
