@@ -333,3 +333,12 @@ input[type="range"] {
     bottom: 66px; z-index: 30;
   }
 }
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .bar__title { display: none; }
+  .bar { left: 6px; right: 6px; gap: 4px; }
+  .bar__actions { gap: 4px; }
+  .bar a.pill span { display: none; }
+  .pill { padding-left: 8px; padding-right: 8px; }
+}

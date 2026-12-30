@@ -688,3 +688,12 @@ button, a {
     transform: translateX(0);
   }
 }
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .topbar { left: 6px; right: 6px; gap: 4px; }
+  .topbar__left, .topbar__actions { gap: 4px; }
+  .topbar__title { display: none; }
+  .topbar a.pill span, .pill--drawer span, .pill--demo span { display: none; }
+  .topbar .pill { padding-left: 8px; padding-right: 8px; }
+}

@@ -257,3 +257,12 @@ input[type="range"]::-moz-range-thumb {
   }
   .foot-tip { bottom: 188px; font-size: 16px; max-width: 92vw; padding: 8px 14px; }
 }
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .bar { left: 6px; right: 6px; gap: 4px; }
+  .bar__title { display: none; }
+  .bar__actions { gap: 4px; }
+  .bar a.pill span { display: none; }
+  .pill { padding-left: 8px; padding-right: 8px; }
+}

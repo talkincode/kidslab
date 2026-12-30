@@ -128,3 +128,11 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   .demo-card { left: 8px; right: 8px; width: auto; bottom: calc(42vh + 16px); }
   .guide { display: none; }
 }
+
+@media (max-width: 480px) {
+  .bar { left: 6px; right: 6px; }
+  .bar__left, .bar__actions { gap: 4px; }
+  .bar a.pill span { display: none; }
+  .pill { padding: 0 8px; }
+  .pill--demo { padding: 0 8px; }
+}

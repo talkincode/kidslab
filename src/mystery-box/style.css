@@ -828,3 +828,12 @@ html, body {
 @media (prefers-reduced-motion: reduce) { .suspect.is-last { animation: none; } }
 
 @media (max-width: 960px) { .cam-presets { left: 10px; bottom: auto; } }
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .bar { left: 6px; right: 6px; gap: 4px; }
+  .bar__left, .bar__actions { gap: 4px; }
+  .bar__title { display: none; }
+  .bar a.pill span, .pill--panel span, .pill--demo span { display: none; }
+  .bar .pill { padding-left: 8px; padding-right: 8px; }
+}

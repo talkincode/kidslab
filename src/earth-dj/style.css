@@ -710,3 +710,14 @@ button, input {
     font-size: 11.5px;
   }
 }
+
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .topbar, .bar { left: 6px; right: 6px; gap: 4px; }
+  .topbar__left, .topbar__actions, .bar__left, .bar__actions { gap: 4px; }
+  .topbar__title, .bar__title { display: none; }
+  .topbar a.pill span, .bar a.pill span, .pill--drawer span, .pill--demo span, .pill--panel span, .pill--mobile span { display: none; }
+  .topbar .pill, .bar .pill { padding-left: 8px; padding-right: 8px; }
+  .pill--drawer, .pill--mobile { min-width: 44px; }
+}

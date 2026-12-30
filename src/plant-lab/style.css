@@ -533,3 +533,11 @@ html[data-theme="dark"] .curve-box { background: rgba(255, 255, 255, 0.04); }
   .views { left: 12px; bottom: 14px; gap: 4px; }
   .pill--view { padding: 0 9px; font-size: 12px; }
 }
+
+/* kidslab-narrow-bar */
+@media (max-width: 480px) {
+  .bar { left: 6px; right: 6px; gap: 4px; }
+  .bar__actions { gap: 4px; }
+  .bar a.pill span { display: none; }
+  .pill { padding-left: 8px; padding-right: 8px; }
+}
