@@ -97,4 +97,21 @@ test.describe('rolling park', () => {
     await expect(page.locator('#tip')).not.toContainText('π');
     await expect(page.locator('#recordTable .row')).toHaveCount(2);
   });
+  test('场景标签完整显示且不遮住操作面板', async ({ page }) => {
+    await page.goto('/courseware/rolling-park/?state=done');
+    await expect(page.locator('#sceneLabels .scene-label:visible', { hasText: '1d' })).toBeVisible();
+    const viewport = page.viewportSize();
+    const limit = viewport.width > 960 ? (await page.locator('#sidePanel').boundingBox()).x : viewport.width;
+    const labels = page.locator('#sceneLabels .scene-label:visible');
+    expect(await labels.count()).toBeGreaterThanOrEqual(5);
+    for (const label of await labels.all()) {
+      const b = await label.boundingBox();
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(limit);
+      expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
+    }
+    await expect(page.locator('#sceneLabels')).toContainText('+0.14d');
+  });
+
 });

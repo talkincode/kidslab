@@ -141,47 +141,6 @@ if (renderer) {
   }
 }
 
-function labelSprite(text, opt = {}) {
-  const c = document.createElement('canvas');
-  c.width = opt.w || 768; c.height = opt.h || 160;
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, c.width, c.height);
-  g.fillStyle = opt.bg || 'rgba(255,248,230,0.94)';
-  g.strokeStyle = opt.stroke || '#3a2a1a';
-  g.lineWidth = 8;
-  const r = 36;
-  g.beginPath();
-  g.moveTo(r, 8); g.arcTo(c.width - 8, 8, c.width - 8, c.height - 8, r); g.arcTo(c.width - 8, c.height - 8, 8, c.height - 8, r); g.arcTo(8, c.height - 8, 8, 8, r); g.arcTo(8, 8, c.width - 8, 8, r); g.closePath();
-  g.fill(); g.stroke();
-  g.fillStyle = opt.color || '#2a2118';
-  g.font = '800 ' + (opt.size || 64) + 'px sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, c.width / 2, c.height / 2 + 4);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  sp.scale.set(opt.sx || 2.1, opt.sy || 0.62, 1);
-  sp.userData.canvas = c;
-  return sp;
-}
-function setLabel(sprite, text, opt = {}) {
-  if (!sprite) return;
-  const c = sprite.userData.canvas;
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, c.width, c.height);
-  g.fillStyle = opt.bg || 'rgba(255,248,230,0.94)';
-  g.strokeStyle = '#3a2a1a'; g.lineWidth = 8;
-  const r = 36;
-  g.beginPath();
-  g.moveTo(r, 8); g.arcTo(c.width - 8, 8, c.width - 8, c.height - 8, r); g.arcTo(c.width - 8, c.height - 8, 8, c.height - 8, r); g.arcTo(8, c.height - 8, 8, 8, r); g.arcTo(8, 8, c.width - 8, 8, r); g.closePath();
-  g.fill(); g.stroke();
-  g.fillStyle = opt.color || '#2a2118';
-  g.font = '800 ' + (opt.size || 64) + 'px sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, c.width / 2, c.height / 2 + 4);
-  sprite.material.map.needsUpdate = true;
-}
-
 let mode = 'roll';
 let radius = 60;
 let roll = 0;
@@ -224,217 +183,655 @@ const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const world = new THREE.Group();
 scene.add(world);
 let wheel, rider, squareWheel, squareRider, paintLine, blocks = [], diameterLabel, statusLabel, areaGroup, flag, finishFlag;
-const labels = {};
+
+const matCache = new Map();
+function mat(color, extra = {}) {
+  const key = color + JSON.stringify(extra);
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.62, ...extra }));
+  return matCache.get(key);
+}
+function part(parent, geo, color, x = 0, y = 0, z = 0, extra = {}) {
+  const m = new THREE.Mesh(geo, typeof color === 'number' ? mat(color, extra) : color);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+function box(parent, w, h, d, color, x = 0, y = 0, z = 0, extra = {}) {
+  return part(parent, new THREE.BoxGeometry(w, h, d), color, x, y, z, extra);
+}
+function cyl(parent, rt, rb, h, color, x = 0, y = 0, z = 0, seg = 20, extra = {}) {
+  return part(parent, new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y, z, extra);
+}
+function ball(parent, r, color, x = 0, y = 0, z = 0, extra = {}) {
+  return part(parent, new THREE.SphereGeometry(r, 16, 12), color, x, y, z, extra);
+}
+function between(parent, a, b, radius, color) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+  const dir = vb.clone().sub(va);
+  const m = cyl(parent, radius, radius, dir.length(), color, 0, 0, 0, 8);
+  m.position.copy(va).add(vb).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return m;
+}
+
+let hemi, sun, foreground;
+const animatedPark = [];
+const labelRegistry = new Set();
+let labelLayer;
+
+function labelSprite(text, opt = {}) {
+  if (!labelLayer) {
+    labelLayer = document.createElement('div');
+    labelLayer.id = 'sceneLabels';
+    labelLayer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(labelLayer);
+  }
+  const anchor = new THREE.Object3D();
+  const el = document.createElement('div');
+  el.className = 'scene-label' + (opt.small ? ' scene-label--tick' : '');
+  el.textContent = text;
+  labelLayer.appendChild(el);
+  anchor.userData.el = el;
+  anchor.userData.priority = opt.priority || 0;
+  labelRegistry.add(anchor);
+  if (opt.done) el.classList.add('is-done');
+  return anchor;
+}
+function setLabel(sprite, text, opt = {}) {
+  if (!sprite) return;
+  const el = sprite.userData.el;
+  if (el.textContent !== text) el.textContent = text;
+  el.classList.toggle('is-done', !!opt.done);
+}
+function removeLabel(obj) {
+  obj.traverse((o) => {
+    if (labelRegistry.has(o)) {
+      o.userData.el.remove();
+      labelRegistry.delete(o);
+    }
+  });
+}
+function visibleInScene(o) {
+  let p = o;
+  while (p) {
+    if (!p.visible) return false;
+    if (p === scene) return true;
+    p = p.parent;
+  }
+  return false;
+}
+function updateLabels() {
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld();
+  const w = innerWidth, h = innerHeight;
+  const rightLimit = w > 960 ? $('#sidePanel').getBoundingClientRect().left - 10 : w - 10;
+  const occupied = [];
+  const demoCard = $('#demoCard');
+  if (demoCard && !demoCard.hidden) {
+    const r = demoCard.getBoundingClientRect();
+    occupied.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height });
+  }
+  const list = [...labelRegistry].sort((a, b) => b.userData.priority - a.userData.priority);
+  for (const anchor of list) {
+    const el = anchor.userData.el;
+    if (!visibleInScene(anchor)) { el.hidden = true; continue; }
+    const v = anchor.getWorldPosition(new THREE.Vector3()).project(camera);
+    if (v.z < -1 || v.z > 1) { el.hidden = true; continue; }
+    el.hidden = false;
+    const ew = el.offsetWidth, eh = el.offsetHeight;
+    let x = (v.x * 0.5 + 0.5) * w;
+    let y = (-v.y * 0.5 + 0.5) * h;
+    x = Math.max(10 + ew / 2, Math.min(rightLimit - ew / 2, x));
+    y = Math.max(12 + eh / 2, Math.min(h - 12 - eh / 2, y));
+    const hit = () => occupied.some((r) => Math.abs(r.x - x) < (r.w + ew) / 2 + 3 && Math.abs(r.y - y) < (r.h + eh) / 2 + 3);
+    if (hit()) {
+      const base = y;
+      for (const off of [eh + 4, -eh - 4, 2 * (eh + 4), -2 * (eh + 4), -3 * (eh + 4), -4 * (eh + 4), -5 * (eh + 4), -6 * (eh + 4)]) {
+        y = base + off;
+        if (!hit()) break;
+      }
+    }
+    occupied.push({ x, y, w: ew, h: eh });
+    el.style.transform = 'translate(-50%, -50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+  }
+}
+
+function makeTree(parent, x, z, s = 1, pink = false) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z); g.scale.setScalar(s);
+  cyl(g, 0.12, 0.2, 1.2, 0x8b5b3c, 0, 0.6, 0, 9);
+  const colors = pink ? [0xf4a6b8, 0xf7bed0, 0xe98ca8] : [0x4eaa68, 0x69bb70, 0x3d965e];
+  [[0, 1.55, 0, 0.68], [-0.43, 1.28, 0.08, 0.48], [0.43, 1.32, 0.02, 0.5]].forEach(([a, b, c, r], i) => {
+    const leaf = part(g, new THREE.IcosahedronGeometry(r, 1), colors[i], a, b, c, { flatShading: true });
+    leaf.scale.y = 0.92;
+  });
+  parent.add(g);
+  return g;
+}
+function flowerBed(parent, x, z, sx = 1.6, sz = 0.65) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); parent.add(g);
+  const rim = cyl(g, 1, 1, 0.18, 0xfff0ce, 0, 0.09, 0, 32);
+  rim.scale.set(sx, 1, sz);
+  const soil = cyl(g, 0.91, 0.91, 0.19, 0x5c9b50, 0, 0.11, 0, 32);
+  soil.scale.set(sx, 1, sz);
+  const count = Math.max(8, Math.round(sx * 7));
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.399;
+    const rr = Math.sqrt((i + 0.5) / count);
+    const fx = Math.cos(a) * rr * sx * 0.78, fz = Math.sin(a) * rr * sz * 0.72;
+    const fh = 0.25 + (i % 3) * 0.07;
+    cyl(g, 0.018, 0.018, fh, 0x347b43, fx, 0.2 + fh / 2, fz, 5);
+    const color = [0xff7c9c, 0xffd45c, 0xfff8e8, 0xb99af0][i % 4];
+    ball(g, 0.105, color, fx, 0.2 + fh, fz).scale.y = 0.55;
+    ball(g, 0.04, 0xf5a623, fx, 0.25 + fh, fz);
+  }
+  return g;
+}
+function lamp(parent, x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); parent.add(g);
+  cyl(g, 0.12, 0.16, 0.12, 0x355d70, 0, 0.06, 0);
+  cyl(g, 0.035, 0.05, 1.65, 0x355d70, 0, 0.88, 0, 10);
+  ball(g, 0.16, 0xfff2bd, 0, 1.77, 0, { emissive: 0xffd98a, emissiveIntensity: 0.55 });
+  cyl(g, 0.03, 0.22, 0.16, 0xd95362, 0, 1.94, 0, 12);
+}
+function parkBench(parent, x, z, ry = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g);
+  for (let i = 0; i < 3; i++) box(g, 1.25, 0.055, 0.12, 0xc88b50, 0, 0.4, -0.14 + i * 0.14);
+  for (let i = 0; i < 2; i++) box(g, 1.25, 0.12, 0.055, 0xd99c5e, 0, 0.58 + i * 0.17, -0.23);
+  for (const s of [-1, 1]) {
+    box(g, 0.06, 0.4, 0.38, 0x355d70, s * 0.46, 0.2, 0);
+    box(g, 0.06, 0.48, 0.06, 0x355d70, s * 0.46, 0.6, -0.23);
+  }
+}
+function candyKiosk(parent, x, z, color = 0xe85d75, scale = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(scale); parent.add(g);
+  box(g, 1.8, 1.25, 1.15, 0xfff2d6, 0, 0.65, 0);
+  box(g, 1.35, 0.62, 0.04, 0x485c70, 0, 0.88, 0.59);
+  box(g, 1.95, 0.12, 1.4, color, 0, 0.55, 0.08);
+  for (let i = 0; i < 8; i++) {
+    const stripe = box(g, 0.25, 0.1, 0.8, i % 2 ? 0xfff8e8 : color, -0.875 + i * 0.25, 1.48, 0.65);
+    stripe.rotation.x = 0.22;
+    const flap = part(g, new THREE.CylinderGeometry(0.125, 0.125, 0.06, 12), i % 2 ? 0xfff8e8 : color, -0.875 + i * 0.25, 1.36, 1.04);
+    flap.rotation.x = Math.PI / 2;
+  }
+  const roof = part(g, new THREE.ConeGeometry(1.35, 0.75, 4), color, 0, 1.91, 0);
+  roof.rotation.y = Math.PI / 4;
+  cyl(g, 0.025, 0.025, 0.55, 0xfff2d6, 0, 2.45, 0, 6);
+  box(g, 0.38, 0.22, 0.03, 0xffd15c, 0.19, 2.6, 0);
+  for (let i = 0; i < 4; i++) {
+    cyl(g, 0.1, 0.07, 0.2, 0xfff8e8, -0.45 + i * 0.3, 0.7, 0.66, 10);
+    ball(g, 0.11, [0xff8fab, 0x9ee6cf, 0xffdc70, 0xb7a0ef][i], -0.45 + i * 0.3, 0.84, 0.66);
+  }
+  return g;
+}
+function carousel(parent, x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g);
+  cyl(g, 1.65, 1.75, 0.22, 0x477f91, 0, 0.11, 0, 32);
+  cyl(g, 1.52, 1.62, 0.12, 0xffe8b8, 0, 0.28, 0, 32);
+  const spin = new THREE.Group(); g.add(spin);
+  cyl(spin, 0.16, 0.2, 2.2, 0xf2c45c, 0, 1.35, 0, 12, { metalness: 0.3, roughness: 0.35 });
+  for (let i = 0; i < 12; i++) {
+    const a0 = i / 12 * Math.PI * 2, a1 = (i + 1) / 12 * Math.PI * 2;
+    const shape = new THREE.BufferGeometry();
+    const verts = new Float32Array([0, 3.05, 0, Math.cos(a1) * 1.85, 2.25, Math.sin(a1) * 1.85, Math.cos(a0) * 1.85, 2.25, Math.sin(a0) * 1.85]);
+    shape.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    shape.computeVertexNormals();
+    part(spin, shape, i % 2 ? 0xfff5df : 0xe76880, 0, 0, 0, { side: THREE.DoubleSide });
+  }
+  const band = part(spin, new THREE.TorusGeometry(1.83, 0.08, 8, 40), 0xf2c45c, 0, 2.23, 0);
+  band.rotation.x = Math.PI / 2;
+  ball(spin, 0.14, 0xf2c45c, 0, 3.1, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    const px = Math.cos(a) * 1.12, pz = Math.sin(a) * 1.12;
+    cyl(spin, 0.025, 0.025, 1.9, 0xe8c36e, px, 1.28, pz, 6);
+    const horse = new THREE.Group(); horse.position.set(px, 0.85 + (i % 2) * 0.15, pz); horse.rotation.y = -a; spin.add(horse);
+    const hc = [0xfffaf0, 0x8ed5e5, 0xf5b5c8][i % 3];
+    const hb = ball(horse, 0.22, hc, 0, 0, 0); hb.scale.set(0.65, 0.75, 1.45);
+    box(horse, 0.18, 0.38, 0.18, hc, 0, 0.23, 0.25).rotation.x = 0.3;
+    const hh = ball(horse, 0.14, hc, 0, 0.42, 0.35); hh.scale.z = 1.5;
+    for (const lx of [-0.09, 0.09]) for (const lz of [-0.18, 0.18]) box(horse, 0.06, 0.32, 0.06, hc, lx, -0.23, lz);
+    box(horse, 0.3, 0.06, 0.22, 0xd95362, 0, 0.15, 0);
+  }
+  animatedPark.push((now) => { spin.rotation.y = now / 6500; });
+  return g;
+}
+function fountain(parent, x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g);
+  cyl(g, 1.35, 1.45, 0.3, 0xffefd0, 0, 0.15, 0, 40);
+  cyl(g, 1.16, 1.16, 0.06, 0x55c4d2, 0, 0.32, 0, 40, { roughness: 0.2, metalness: 0.1 });
+  cyl(g, 0.18, 0.3, 0.75, 0xffefd0, 0, 0.65, 0);
+  cyl(g, 0.65, 0.3, 0.18, 0xe8c58f, 0, 1.02, 0, 24);
+  cyl(g, 0.55, 0.55, 0.04, 0x70d5de, 0, 1.12, 0, 24);
+  const drops = [];
+  for (let i = 0; i < 10; i++) drops.push(ball(g, 0.055, 0xc5f5fa, 0, 1, 0, { transparent: true, opacity: 0.85 }));
+  animatedPark.push((now) => {
+    drops.forEach((d, i) => {
+      const p = ((now / 1400) + i / 10) % 1;
+      const a = i * 2.4;
+      d.position.set(Math.cos(a) * p * 0.8, 1.12 + Math.sin(p * Math.PI) * 0.65 - p * 0.65, Math.sin(a) * p * 0.8);
+    });
+  });
+  return g;
+}
+function bunting(parent, x1, x2, y, z) {
+  const n = 16;
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const p = i / n;
+    const x = lerp(x1, x2, p);
+    const yy = y - Math.sin(p * Math.PI) * 0.45;
+    if (prev) between(parent, prev, [x, yy, z], 0.012, 0xfff4dc);
+    prev = [x, yy, z];
+    if (i < n) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.13, 0); shape.lineTo(0.13, 0); shape.lineTo(0, -0.28); shape.closePath();
+      part(parent, new THREE.ShapeGeometry(shape), [0xf2748d, 0xffd166, 0x5ec4c1, 0x8f9cf0][i % 4], x + (x2 - x1) / n / 2, yy, z + 0.01, { side: THREE.DoubleSide });
+    }
+  }
+  for (const x of [x1, x2]) cyl(parent, 0.045, 0.055, y, 0xfff4dc, x, y / 2, z, 8);
+}
+
+function makeRider() {
+  const g = new THREE.Group();
+  const body = part(g, new THREE.CapsuleGeometry(0.13, 0.17, 4, 10), 0x3c83d8, 0, 0.25, 0);
+  body.scale.z = 0.8;
+  ball(g, 0.17, 0xffdfbd, 0, 0.55, 0);
+  const cap = part(g, new THREE.SphereGeometry(0.18, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xef5d69, 0, 0.59, 0);
+  cap.scale.y = 0.8;
+  box(g, 0.25, 0.035, 0.17, 0xef5d69, 0.06, 0.6, 0.14);
+  for (const s of [-1, 1]) {
+    ball(g, 0.025, 0x252532, s * 0.06, 0.55, 0.155);
+    const arm = part(g, new THREE.CapsuleGeometry(0.045, 0.16, 4, 8), 0x3c83d8, s * 0.2, 0.34, 0);
+    arm.rotation.z = s * 0.8;
+    ball(g, 0.05, 0xffdfbd, s * 0.27, 0.43, 0);
+    ball(g, 0.07, 0x3c3c50, s * 0.09, 0.05, 0.05);
+  }
+  const smile = part(g, new THREE.TorusGeometry(0.045, 0.012, 6, 12, Math.PI), 0x7b3934, 0, 0.49, 0.16);
+  smile.rotation.z = Math.PI;
+  return g;
+}
+
+let wheelFace, dripGroup, shadowBlob, mark, tickDividers = [], tickLabels = [], diameterBar;
+const dripItems = [];
 
 function buildWorld() {
   scene.background = new THREE.Color(theme === 'dark' ? 0x1b2740 : 0x8fd0f2);
-  scene.fog = new THREE.Fog(theme === 'dark' ? 0x1b2740 : 0xb9e4f7, 18, 42);
-  scene.add(new THREE.HemisphereLight(0xfff6e0, 0x6aa05a, 0.95));
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.15);
-  sun.position.set(-4, 10, 6);
+  scene.fog = new THREE.Fog(theme === 'dark' ? 0x1b2740 : 0xbce6f5, 48, 100);
+  hemi = new THREE.HemisphereLight(0xfff8e8, 0x73965e, 1.45);
+  scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xfff1d0, 2.0);
+  sun.position.set(-4, 10, 7);
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xcce8ff, 0.65);
+  fill.position.set(6, 5, 3); scene.add(fill);
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x7dbe62, roughness: 0.9 }));
+  const ground = part(scene, new THREE.PlaneGeometry(120, 120), 0x8ccb77, 0, 0, 0, { roughness: 0.95 });
   ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  const road = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 2.4), new THREE.MeshStandardMaterial({ color: 0x6d6a78, roughness: 0.7 }));
-  road.position.set(0.4, 0.06, 0.2);
-  scene.add(road);
-  const curb = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: 0xf0d48a }));
-  curb.position.set(0.4, 0.1, 1.45);
-  scene.add(curb);
 
-  [[-8, -6, 4.2], [2, -8, 5.5], [9, -5.5, 4]].forEach(([x, z, r]) => {
-    const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), new THREE.MeshStandardMaterial({ color: 0x5ea34e, roughness: 0.92 }));
-    hill.scale.y = 0.38;
-    hill.position.set(x, -0.5, z);
-    scene.add(hill);
+  [[-12, -12, 6], [-4, -14, 7], [6, -13, 6.5], [14, -11, 5]].forEach(([x, z, r], i) => {
+    const hill = ball(scene, r, i % 2 ? 0x79bba0 : 0x6eaf82, x, -1.4, z);
+    hill.scale.y = 0.42;
   });
-  for (let i = 0; i < 9; i++) {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.1, 7), new THREE.MeshStandardMaterial({ color: 0x7a4a28 }));
-    trunk.position.y = 0.55;
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2f8a42 : 0x247538 }));
-    crown.position.y = 1.4;
-    tree.add(trunk, crown);
-    tree.position.set(-8 + i * 1.8, 0, -4.6 - (i % 3) * 0.3);
-    scene.add(tree);
-  }
 
+  // A designed runway with a raised cream border and a separate measuring lane.
+  box(scene, 40, 0.12, 3.65, 0xfff1d2, 0, 0.06, 0.42);
+  box(scene, 40, 0.13, 2.0, 0x303b57, 0, 0.07, -0.05);
+  box(scene, 40, 0.13, 0.72, 0x46516b, 0, 0.07, 1.39);
+  for (const z of [-1.38, 2.22]) {
+    box(scene, 40, 0.22, 0.16, 0xf5ddb4, 0, 0.1, z);
+  }
+  for (let i = -30; i <= 30; i++) {
+    box(scene, 0.52, 0.035, 0.17, i % 2 ? 0xe56e7d : 0xfff8e8, i * 0.65, 0.225, -1.38);
+    box(scene, 0.52, 0.035, 0.17, i % 2 ? 0xe56e7d : 0xfff8e8, i * 0.65, 0.225, 2.22);
+  }
+  box(scene, 40, 0.015, 0.035, 0x78849f, 0, 0.145, -0.91);
+  const startStripe = box(scene, 0.07, 0.025, 1.9, 0xfff4dc, 0, 0.15, -0.05);
+  startStripe.name = 'startStripe';
+
+  const backFence = new THREE.Group(); scene.add(backFence);
+  for (let i = -20; i <= 20; i++) {
+    box(backFence, 0.09, 0.62, 0.09, 0xfff5df, i * 0.8, 0.31, -1.85);
+  }
+  box(backFence, 32, 0.07, 0.06, 0xfff5df, 0, 0.25, -1.85);
+  box(backFence, 32, 0.07, 0.06, 0xfff5df, 0, 0.49, -1.85);
+
+  // Ferris wheel: the supports stay fixed while the rim rotates.
+  const ferrisBase = new THREE.Group();
+  ferrisBase.position.set(-3.0, 0, -6.0);
+  ferrisBase.scale.setScalar(0.55); scene.add(ferrisBase);
+  between(ferrisBase, [-1.15, 0, -0.15], [0, 2.65, -0.15], 0.09, 0xd65e78);
+  between(ferrisBase, [1.15, 0, -0.15], [0, 2.65, -0.15], 0.09, 0xd65e78);
+  between(ferrisBase, [-1.15, 0, 0.15], [0, 2.65, 0.15], 0.06, 0xd65e78);
+  between(ferrisBase, [1.15, 0, 0.15], [0, 2.65, 0.15], 0.06, 0xd65e78);
+  box(ferrisBase, 2.8, 0.18, 0.9, 0xffefd0, 0, 0.09, 0);
   const ferris = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 8, 28), new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.45, roughness: 0.3 }));
-  ferris.add(rim);
-  for (let i = 0; i < 8; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.3, 0.05), new THREE.MeshStandardMaterial({ color: 0xf7e7b0 }));
-    spoke.rotation.z = (i * Math.PI) / 8;
-    ferris.add(spoke);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.28), new THREE.MeshStandardMaterial({ color: [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c][i % 4], roughness: 0.4 }));
-    const a = (i / 8) * Math.PI * 2;
-    cab.position.set(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0.12);
+  ferris.position.set(0, 2.65, 0); ferris.name = 'parkFerris'; ferrisBase.add(ferris);
+  part(ferris, new THREE.TorusGeometry(1.8, 0.065, 8, 56), 0xf3c65e, 0, 0, 0, { metalness: 0.35, roughness: 0.3 });
+  part(ferris, new THREE.TorusGeometry(1.55, 0.035, 8, 56), 0xfff1cf);
+  const hubF = cyl(ferris, 0.23, 0.23, 0.3, 0xd65e78); hubF.rotation.x = Math.PI / 2;
+  const cabins = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    between(ferris, [0, 0, 0], [Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0], 0.022, 0xfff1cf);
+    const cab = new THREE.Group();
+    cab.position.set(Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0.08);
     ferris.add(cab);
+    const color = [0xf07886, 0x62b6df, 0xffd166, 0x8dcc8b, 0xb69be0][i % 5];
+    box(cab, 0.4, 0.3, 0.3, color, 0, -0.22, 0);
+    box(cab, 0.28, 0.12, 0.32, 0xe9f7ff, 0, -0.15, 0);
+    cyl(cab, 0.05, 0.29, 0.12, 0xfff5df, 0, -0.02, 0, 4);
+    cabins.push(cab);
   }
-  const standL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0xd9486a }));
-  standL.position.set(-0.45, -1.5, 0); standL.rotation.z = 0.25;
-  const standR = standL.clone(); standR.position.x = 0.45; standR.rotation.z = -0.25;
-  ferris.add(standL, standR);
-  ferris.position.set(-3.6, 2.8, -5.4);
-  ferris.name = 'ferris';
-  scene.add(ferris);
-
-  const tent = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 1.1, 12), new THREE.MeshStandardMaterial({ color: 0xfff4dc }));
-  body.position.y = 0.55;
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.1, 12), new THREE.MeshStandardMaterial({ color: 0xe24b4b }));
-  roof.position.y = 1.6;
-  tent.add(body, roof);
-  tent.position.set(5.4, 0, -4.4);
-  scene.add(tent);
-
-  [[-3.4, 3.3], [3.6, 3.5], [-1.2, 4.1], [1.8, 4.3], [5.2, 2.8], [-5.2, 2.6]].forEach(([x, z], i) => {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.24, 8), new THREE.MeshStandardMaterial({ color: 0xc46a3a }));
-    pot.position.set(x, 0.12, z);
-    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: [0xff7aa2, 0xffd15a, 0xffffff, 0xff8d5a][i % 4], emissive: 0x442200, emissiveIntensity: 0.12 }));
-    bloom.position.set(x, 0.36, z);
-    scene.add(pot, bloom);
-  });
-  [[-4.6, 3.8], [4.4, 3.9], [0.2, 4.6]].forEach(([x, z]) => {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.4), new THREE.MeshStandardMaterial({ color: 0xa86a38 }));
-    bench.position.set(x, 0.38, z);
-    scene.add(bench);
+  animatedPark.push((now) => {
+    ferris.rotation.z = now / 9000;
+    cabins.forEach((c) => { c.rotation.z = -ferris.rotation.z; });
   });
 
-  [[-2.6, 5.4], [0.4, 5.8], [2.6, 5.2], [-4.2, 5.0], [4.6, 5.6]].forEach(([x, z], i) => {
-    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x3e8f45 : 0x2f7a3a }));
-    bush.scale.y = 0.7; bush.position.set(x, 0.22, z); scene.add(bush);
-    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshStandardMaterial({ color: [0xff7aa2, 0xffd15a, 0xffffff][i % 3], emissive: 0x331100, emissiveIntensity: 0.2 }));
-    bloom.position.set(x + 0.28, 0.28, z + 0.1); scene.add(bloom);
-  });
+  const tent = new THREE.Group(); tent.position.set(3.6, 0, -6.0); tent.scale.setScalar(0.85); scene.add(tent);
+  for (let i = 0; i < 16; i++) {
+    const a0 = i / 16 * Math.PI * 2;
+    const span = Math.PI * 2 / 16;
+    const color = i % 2 ? 0xfff4dc : 0x4e9fc5;
+    part(tent, new THREE.CylinderGeometry(1.35, 1.45, 1.35, 1, 1, true, a0, span), color, 0, 0.68, 0, { side: THREE.DoubleSide });
+  }
+  const roofGeo = [];
+  for (let i = 0; i < 16; i++) {
+    const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 2.5, 0, Math.cos(a1) * 1.72, 1.32, Math.sin(a1) * 1.72, Math.cos(a0) * 1.72, 1.32, Math.sin(a0) * 1.72]), 3));
+    geo.computeVertexNormals();
+    part(tent, geo, i % 2 ? 0xfff4dc : 0x4e9fc5, 0, 0, 0, { side: THREE.DoubleSide });
+  }
+  box(tent, 0.65, 0.95, 0.08, 0x3c496e, 0, 0.48, 1.43);
+  cyl(tent, 0.03, 0.03, 0.7, 0xfff4dc, 0, 2.75, 0, 6);
+  box(tent, 0.5, 0.28, 0.03, 0xffd166, 0.25, 2.98, 0);
 
-  wheel = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.22, 36), new THREE.MeshStandardMaterial({ color: 0xf0b429, metalness: 0.35, roughness: 0.32 }));
-  tire.rotation.x = Math.PI / 2;
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xfff4d0, metalness: 0.3 }));
-  hub.rotation.x = Math.PI / 2;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.4, side: THREE.DoubleSide }));
-  wheel.add(tire, hub, face);
+  candyKiosk(scene, 0.5, -3.8, 0xe96d83, 0.78);
+  candyKiosk(scene, 8.0, -3.8, 0x4aa9a0, 0.9);
+  candyKiosk(scene, -8.0, -3.7, 0x8e7bd0, 0.9);
+  [[-10, -5.5, 1.3], [-6.6, -6.2, 1.0], [-5.2, -8.0, 0.85], [-0.45, -7.4, 1.05], [1.7, -7.6, 1.0], [6.7, -6.4, 1.2], [10, -5.6, 1.2], [-11.5, -3, 1]].forEach(([x, z, s], i) => makeTree(scene, x, z, s, i % 3 === 1));
+  bunting(scene, -5.4, -0.65, 1.25, -3.0);
+  bunting(scene, 1.65, 5.5, 1.25, -3.1);
+  for (const x of [-6.2, -1.25, 5.8]) lamp(scene, x, -2.05);
+
+  // Foreground plaza: a central circular garden and symmetrical attractions.
+  foreground = new THREE.Group(); scene.add(foreground);
+  const plaza = cyl(foreground, 1, 1, 0.06, 0xf4e5c5, 0, 0.025, 7.0, 64);
+  plaza.scale.set(8.0, 1, 3.1);
+  const walk = box(foreground, 40, 0.035, 1.35, 0xead9b8, 0, 0.018, 2.98);
+  walk.receiveShadow = false;
+  for (let i = -18; i <= 18; i++) box(foreground, 0.025, 0.04, 1.3, 0xdcc9a6, i * 0.9, 0.02, 2.98);
+
+  flowerBed(foreground, -3.5, 3.75, 1.55, 0.48);
+  flowerBed(foreground, 3.5, 3.75, 1.55, 0.48);
+  flowerBed(foreground, -7.2, 3.8, 1.3, 0.48);
+  flowerBed(foreground, 7.2, 3.8, 1.3, 0.48);
+
+  fountain(foreground, 0, 5.1, 1.0).name = 'frontFountain';
+  carousel(foreground, -4.3, 5.65, 0.92).name = 'frontCarousel';
+  // Teacup ride on the right mirrors the carousel.
+  const tea = new THREE.Group(); tea.name = 'frontTea'; tea.position.set(4.3, 0, 5.65); foreground.add(tea);
+  cyl(tea, 1.55, 1.65, 0.18, 0xd97b91, 0, 0.09, 0, 40);
+  cyl(tea, 1.4, 1.4, 0.08, 0xfff0d5, 0, 0.22, 0, 40);
+  const teaSpin = new THREE.Group(); tea.add(teaSpin);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    const cup = new THREE.Group(); cup.position.set(Math.cos(a) * 0.82, 0.28, Math.sin(a) * 0.82); teaSpin.add(cup);
+    const color = [0x5cb8c5, 0xf2b84b, 0xa58bd5, 0xed8295][i];
+    cyl(cup, 0.48, 0.34, 0.45, color, 0, 0.28, 0, 24);
+    cyl(cup, 0.4, 0.4, 0.03, 0xfff8e8, 0, 0.51, 0, 24);
+    const handle = part(cup, new THREE.TorusGeometry(0.17, 0.055, 8, 16), color, 0.49, 0.3, 0);
+    handle.rotation.y = 0;
+  }
+  animatedPark.push((now) => { teaSpin.rotation.y = -now / 5000; });
+
+  parkBench(foreground, -1.85, 5.4, Math.PI / 2);
+  parkBench(foreground, 1.85, 5.4, -Math.PI / 2);
+  [[-7.4, 6.2], [7.4, 6.2], [-9, 9], [9, 9], [-3, 10], [3, 10]].forEach(([x, z], i) => makeTree(foreground, x, z, 1.15, i % 2 === 0));
+  flowerBed(foreground, -2.1, 8.4, 1.7, 0.8);
+  flowerBed(foreground, 2.1, 8.4, 1.7, 0.8);
+  flowerBed(foreground, 0, 11.5, 3.0, 1.0);
+  for (const x of [-6.3, 6.3]) lamp(foreground, x, 4.6);
+
+  // Side gardens remain visible in wider views.
+  flowerBed(scene, -2, -2.45, 1.0, 0.32);
+  flowerBed(scene, 0.0, -2.45, 0.65, 0.32);
+
+  wheel = new THREE.Group(); scene.add(wheel);
+  const rubber = 0x293044;
+  const tire = part(wheel, new THREE.TorusGeometry(0.855, 0.115, 16, 64), rubber, 0, 0, 0, { roughness: 0.85 });
+  tire.scale.z = 1.65;
+  const tireCore = cyl(wheel, 0.79, 0.79, 0.12, 0x217f91, 0, 0, 0, 64);
+  tireCore.rotation.x = Math.PI / 2;
+  // Open up the center visually by covering the core with a dark inner ring.
+  const treadGeo = new THREE.BoxGeometry(0.13, 0.065, 0.39);
+  const treads = new THREE.InstancedMesh(treadGeo, mat(0x3d465c, { roughness: 0.8 }), 32);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 32; i++) {
+    const a = i / 32 * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * 0.966, Math.sin(a) * 0.966, 0);
+    dummy.rotation.set(0, 0, a - Math.PI / 2);
+    dummy.updateMatrix();
+    treads.setMatrixAt(i, dummy.matrix);
+  }
+  wheel.add(treads);
+
+  // Front and back rims.
+  for (const z of [-0.16, 0.16]) {
+    part(wheel, new THREE.TorusGeometry(0.72, 0.065, 12, 64), 0xffc94d, 0, 0, z, { metalness: 0.3, roughness: 0.3 });
+    part(wheel, new THREE.TorusGeometry(0.65, 0.025, 8, 64), 0xfff0bd, 0, 0, z + Math.sign(z) * 0.02);
+  }
+  const innerBand = part(wheel, new THREE.CylinderGeometry(0.71, 0.71, 0.3, 64, 1, true), 0xe8a93c, 0, 0, 0, { side: THREE.DoubleSide, metalness: 0.2 });
+  innerBand.rotation.x = Math.PI / 2;
   for (let i = 0; i < 8; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.28, 0.05), new THREE.MeshStandardMaterial({ color: 0xffe8a3 }));
-    spoke.rotation.z = (i * Math.PI) / 8;
-    wheel.add(spoke);
+    const a = i / 8 * Math.PI * 2;
+    const spoke = box(wheel, 0.085, 0.46, 0.1, i % 2 ? 0x36a9b5 : 0x58c1c5, Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.02, { roughness: 0.35 });
+    spoke.rotation.z = a - Math.PI / 2;
+    const bolt = ball(wheel, 0.035, 0xfff4d6, Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0.23);
+    bolt.scale.z = 0.5;
   }
-  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe23b6a, emissive: 0xaa2048, emissiveIntensity: 0.4 }));
-  mark.position.set(0, -0.72, 0.12);
-  wheel.add(mark);
-  rider = new THREE.Group();
-  const bodyR = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 4, 8), new THREE.MeshStandardMaterial({ color: 0x3d7bd6 }));
-  bodyR.position.y = 0.28;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), new THREE.MeshStandardMaterial({ color: 0xffe0bd }));
-  head.position.y = 0.62;
-  const eyeM = new THREE.MeshStandardMaterial({ color: 0x1b1b1b });
-  [-0.06, 0.06].forEach((x) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), eyeM); e.position.set(x, 0.66, 0.15); rider.add(e); });
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 10, Math.PI), new THREE.MeshStandardMaterial({ color: 0x8a3b32 }));
-  smile.position.set(0, 0.58, 0.15); smile.rotation.z = Math.PI;
-  rider.add(bodyR, head, smile);
-  rider.position.y = 0.78;
-  wheel.add(rider);
-  scene.add(wheel);
+
+  // Pink paint coats part of the outer tire and runs down its side.
+  const paintColor = 0xff3f8e;
+  const paintExtra = { emissive: 0x8f104d, emissiveIntensity: 0.25, roughness: 0.25 };
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * 1.5 + (i - 3) * 0.16;
+    const blob = ball(wheel, 0.12, paintColor, Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.17, paintExtra);
+    blob.scale.set(1.35, 0.65, 0.65);
+    blob.rotation.z = a + Math.PI / 2;
+  }
+  const dripLens = [0.16, 0.27, 0.12, 0.23];
+  dripLens.forEach((len, i) => {
+    const a = Math.PI * 1.5 + (i - 1.5) * 0.25;
+    const x = Math.cos(a), y = Math.sin(a);
+    between(wheel, [x * 0.9, y * 0.9, 0.23], [x * (0.9 - len), y * (0.9 - len), 0.23], 0.035, paintColor);
+    ball(wheel, 0.052, paintColor, x * (0.9 - len), y * (0.9 - len), 0.23, paintExtra);
+  });
+  mark = ball(wheel, 0.085, 0xffffff, 0, -0.77, 0.27);
+  const markRing = part(wheel, new THREE.TorusGeometry(0.1, 0.025, 8, 20), paintColor, 0, -0.77, 0.27);
+
+  const hub = cyl(wheel, 0.34, 0.34, 0.4, 0xffc94d, 0, 0, 0.04, 40, { metalness: 0.2, roughness: 0.32 });
+  hub.rotation.x = Math.PI / 2;
+  wheelFace = new THREE.Group(); wheelFace.position.z = 0.255; wheel.add(wheelFace);
+  const faceDisc = part(wheelFace, new THREE.CircleGeometry(0.3, 40), 0xfff1c9);
+  faceDisc.renderOrder = 1;
+  const eyes = new THREE.Group(); wheelFace.add(eyes); wheelFace.userData.eyes = eyes;
+  for (const s of [-1, 1]) {
+    const eye = ball(eyes, 0.073, 0xffffff, s * 0.105, 0.065, 0.015);
+    eye.scale.set(0.8, 1.2, 0.4);
+    const pupil = ball(eyes, 0.042, 0x202638, s * 0.105 + 0.012, 0.063, 0.045);
+    pupil.scale.set(0.85, 1.25, 0.45);
+    ball(eyes, 0.014, 0xffffff, s * 0.105 + 0.022, 0.087, 0.064);
+    const cheek = ball(wheelFace, 0.052, 0xff9eaa, s * 0.19, -0.055, 0.012);
+    cheek.scale.set(1.2, 0.65, 0.2);
+  }
+  const smile = part(wheelFace, new THREE.TorusGeometry(0.085, 0.018, 8, 20, Math.PI), 0x713b40, 0, -0.045, 0.025);
+  smile.rotation.z = Math.PI;
+
+  rider = new THREE.Group(); scene.add(rider);
+  const riderBody = makeRider(); riderBody.scale.setScalar(0.78); rider.add(riderBody);
+  rider.userData.body = riderBody;
 
   squareWheel = new THREE.Group();
-  const sq = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 0.28), new THREE.MeshStandardMaterial({ color: 0xf0a04b, roughness: 0.45 }));
-  squareWheel.add(sq);
-  squareRider = rider.clone();
-  squareRider.position.y = 0.85;
-  squareWheel.add(squareRider);
-  squareWheel.visible = false;
-  scene.add(squareWheel);
+  box(squareWheel, 1.5, 1.5, 0.38, 0xf0a04b);
+  box(squareWheel, 1.25, 1.25, 0.42, 0xffd58a);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) ball(squareWheel, 0.07, 0x8b5b3c, sx * 0.52, sy * 0.52, 0.23);
+  for (const s of [-1, 1]) ball(squareWheel, 0.1, 0x293044, s * 0.23, 0.12, 0.23);
+  const worried = part(squareWheel, new THREE.TorusGeometry(0.15, 0.035, 8, 16, Math.PI), 0x713b40, 0, -0.25, 0.23);
+  worried.scale.y = 0.7;
+  squareRider = makeRider(); squareRider.position.y = 0.76; squareWheel.add(squareRider);
+  squareWheel.visible = false; scene.add(squareWheel);
 
-  paintLine = new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.28), new THREE.MeshStandardMaterial({ color: 0xff5d8f, emissive: 0xff3d78, emissiveIntensity: 0.35 }));
-  paintLine.position.y = 0.14;
-  scene.add(paintLine);
-  for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 0.32), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffd166 : 0xff9f68 }));
-    b.position.y = 0.13;
-    b.visible = false;
-    blocks.push(b);
-    scene.add(b);
+  const shadowTexCanvas = document.createElement('canvas');
+  shadowTexCanvas.width = shadowTexCanvas.height = 64;
+  const sg = shadowTexCanvas.getContext('2d');
+  const grad = sg.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(20,30,45,.48)'); grad.addColorStop(1, 'rgba(20,30,45,0)');
+  sg.fillStyle = grad; sg.fillRect(0, 0, 64, 64);
+  const shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowTexCanvas), transparent: true, depthWrite: false });
+  shadowBlob = part(scene, new THREE.PlaneGeometry(1, 1), shadowMat, 0, 0.15, 0);
+  shadowBlob.rotation.x = -Math.PI / 2;
+
+  dripGroup = new THREE.Group(); scene.add(dripGroup);
+  for (let i = 0; i < 6; i++) {
+    const drop = ball(dripGroup, 0.045, paintColor, 0, 0, 0, paintExtra);
+    drop.scale.y = 1.5;
+    dripItems.push(drop);
   }
-  flag = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xf4f0e6 }));
-  pole.position.y = 0.55;
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), new THREE.MeshStandardMaterial({ color: 0xff5a5a, side: THREE.DoubleSide }));
-  cloth.position.set(0.24, 0.92, 0);
-  flag.add(pole, cloth);
-  scene.add(flag);
-  finishFlag = flag.clone();
-  finishFlag.visible = false;
-  scene.add(finishFlag);
+  // Paint dispenser standing behind the start line.
+  const dispenser = new THREE.Group(); dispenser.name = 'paintDispenser'; scene.add(dispenser);
+  cyl(dispenser, 0.25, 0.2, 0.42, 0xfff4dc, 0, 0.34, 0);
+  cyl(dispenser, 0.26, 0.26, 0.06, paintColor, 0, 0.56, 0);
+  cyl(dispenser, 0.21, 0.21, 0.015, 0xdc2878, 0, 0.595, 0);
+  const handle = part(dispenser, new THREE.TorusGeometry(0.22, 0.025, 8, 20, Math.PI), 0x526078, 0, 0.55, 0);
+  handle.rotation.y = 0;
+  for (let i = 0; i < 3; i++) {
+    const d = ball(dispenser, 0.055, paintColor, -0.12 + i * 0.12, 0.43 - (i % 2) * 0.06, 0.23, paintExtra);
+    d.scale.y = 1.8;
+  }
 
-  diameterLabel = labelSprite('直径 d');
-  statusLabel = labelSprite('蘸好颜料啦'); statusLabel.visible = false;
+  paintLine = box(scene, 1, 0.035, 0.62, paintColor, 0, 0.16, 0.12, paintExtra);
+
+  // Diameter indicator attached independently so it stays readable.
+  diameterBar = new THREE.Group(); scene.add(diameterBar);
+  between(diameterBar, [0, -1, 0], [0, 1, 0], 0.018, 0xffffff);
+  for (const s of [-1, 1]) box(diameterBar, 0.2, 0.035, 0.04, 0xffffff, 0, s, 0);
+
+  const blockColors = [0x63d6cf, 0xffdc70, 0x8eb5ff, 0xff8fbd];
+  for (let i = 0; i < 4; i++) {
+    const b = box(scene, 1, 0.09, 0.46, blockColors[i], 0, 0.18, 1.39, { roughness: 0.38 });
+    b.visible = false; blocks.push(b);
+    const tick = box(scene, 0.045, 0.05, 0.48, 0xfffdf5, 0, 0.19, 0.12);
+    tick.visible = false; tickDividers.push(tick);
+    const lab = labelSprite(i < 3 ? (i + 1) + 'd' : '0.14d', { small: true, priority: 1 });
+    lab.visible = false;
+    tickLabels.push(lab); scene.add(lab);
+  }
+
+  flag = new THREE.Group();
+  cyl(flag, 0.035, 0.035, 1.25, 0xfff8e8, 0, 0.62, 0, 10);
+  ball(flag, 0.065, 0xffcc4d, 0, 1.28, 0);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+    box(flag, 0.12, 0.12, 0.025, (row + col) % 2 ? 0x303b57 : 0xffffff, 0.06 + col * 0.12, 1.16 - row * 0.12, 0);
+  }
+  flag.scale.setScalar(0.8);
+  scene.add(flag);
+  finishFlag = flag.clone(); finishFlag.visible = false; scene.add(finishFlag);
+
+  diameterLabel = labelSprite('直径 d', { priority: 3 });
+  statusLabel = labelSprite('蘸好颜料啦', { priority: 5 }); statusLabel.visible = false;
   scene.add(diameterLabel, statusLabel);
-  areaGroup = new THREE.Group();
-  scene.add(areaGroup);
+  areaGroup = new THREE.Group(); scene.add(areaGroup);
 }
 
-function wheelRadius() { return 0.42 + (radius - 35) / 60 * 0.38; }
-function startX() { return -4.6; }
+const ROAD_Y = 0.14;
+function wheelRadius() { return 0.82 + (radius - 35) / 60 * 0.4; }
+function startX() {
+  if (mode === 'challenge') return -3.7;
+  return -Math.PI * wheelRadius();
+}
 
 function placeWheel() {
   const r = wheelRadius();
   const circ = Math.PI * 2 * r;
   const x = startX() + circ * roll;
-  wheel.scale.setScalar(r / 0.72);
-  wheel.position.set(x, r * (r / 0.72) / (r / 0.72), 0.25);
-  wheel.position.y = r;
-  wheel.rotation.y = 0;
-  wheel.rotation.z = -roll * Math.PI * 2;
-  wheel.visible = mode === 'roll' && !square.on || mode === 'challenge';
-  flag.position.set(startX(), 0, 0.9);
+  wheel.scale.setScalar(r);
+  wheel.position.set(x, ROAD_Y + r, 0.12);
+  wheel.rotation.set(0, 0, -roll * Math.PI * 2);
+  wheel.visible = mode === 'roll' && !square.on;
+  flag.position.set(startX() - 0.1, ROAD_Y, -1.02);
   const covered = circ * roll;
   paintLine.visible = mode !== 'area' && roll > 0.01 && !square.on;
   paintLine.scale.x = Math.max(0.02, covered);
-  paintLine.position.set(startX() + covered / 2, 0.14, 0.25);
+  paintLine.position.set(startX() + covered / 2, 0.16, 0.12);
+
   const d = 2 * r;
   blocks.forEach((b, k) => {
     const bs = k * d;
-    const show = mode === 'roll' && covered > bs + 0.02 && !square.on;
-    b.visible = show;
-    if (!show) return;
     const full = k < 3 ? d : Math.max(0.05, circ - 3 * d);
+    const show = mode === 'roll' && covered > bs + 0.001 && !square.on;
+    b.visible = show;
+    tickDividers[k].visible = show && covered >= bs + full - 0.015;
+    tickLabels[k].visible = tickDividers[k].visible;
+    if (!show) return;
     const w = Math.min(full, covered - bs);
-    b.scale.x = Math.max(0.02, w);
-    b.position.set(startX() + bs + w / 2, 0.13, 1.05);
+    const gap = Math.min(0.035, w * 0.15);
+    b.scale.x = Math.max(0.015, w - gap);
+    b.position.set(startX() + bs + w / 2, 0.18, 1.39);
+    tickDividers[k].position.set(startX() + bs + full, 0.19, 0.12);
+    tickDividers[k].scale.z = 1.4;
+    if (k < 3) {
+      setLabel(tickLabels[k], (k + 1) + 'd');
+      tickLabels[k].position.set(startX() + bs + full / 2, 0.27, 1.43);
+    } else {
+      setLabel(tickLabels[k], '+0.14d');
+      tickLabels[k].position.set(startX() + circ + (camera.aspect < 0.85 ? 0.55 : 0.48), 0.27, 1.43);
+    }
   });
-  diameterLabel.position.set(camera.aspect < 0.85 ? x + 2.15 : x - r - 1.15, camera.aspect < 0.85 ? r - 0.15 : r + 0.15, 0.55);
+
+  // The diameter bracket is shown beside the wheel, on whichever side has room.
+  diameterBar.visible = mode === 'roll' && !square.on;
+  diameterBar.scale.setScalar(r);
+  const side = roll < 0.12 ? 1 : -1;
+  diameterBar.position.set(x + side * (r + 0.16), ROAD_Y + r, -0.05);
+  diameterLabel.position.set(x + side * (r + 0.82), ROAD_Y + r + 0.28, -0.05);
   setLabel(diameterLabel, t('lblD'));
-  diameterLabel.visible = mode === 'roll' && !square.on;
+  diameterLabel.visible = diameterBar.visible;
+
   if (square.on && mode === 'roll') {
     squareWheel.visible = true;
     wheel.visible = false;
     const p = square.p;
-    squareWheel.position.set(startX() + 4.2 * p, 0.58 + Math.abs(Math.sin(p * Math.PI * 8)) * 0.45, 0.25);
+    squareWheel.position.set(startX() + 4.2 * p, ROAD_Y + 0.75 + Math.abs(Math.sin(p * Math.PI * 8)) * 0.45, 0.12);
     squareWheel.rotation.z = -p * Math.PI * 4;
-    squareRider.position.y = 0.85 + p * 0.8;
-    setLabel(statusLabel, t('lblClunk'), { bg: 'rgba(255, 214, 90, 0.95)' });
-    statusLabel.position.set(squareWheel.position.x, 2.1, 0.4);
-    statusLabel.visible = true;
+    squareRider.position.y = 0.76 + p * 0.8;
+    setLabel(statusLabel, t('lblClunk'), { done: true });
   } else {
     squareWheel.visible = false;
     if (mode === 'roll') {
-      statusLabel.visible = true;
-      setLabel(statusLabel, roll >= 0.99 ? t('rollDone') : t('lblPaint'), { bg: roll >= 0.99 ? 'rgba(255, 214, 90, 0.95)' : 'rgba(255,248,230,0.94)' });
-      statusLabel.position.set(startX() + circ * 0.45, 2.15, 0.3);
+      setLabel(statusLabel, roll >= 0.99 ? t('rollDone') : t('lblPaint'), { done: roll >= 0.99 });
     }
   }
+  statusLabel.visible = true;
+  let statusX = 0;
+  if (camera.aspect < 0.85) {
+    const progress = square.on ? square.p : roll;
+    const initialCenter = startX() + 0.675;
+    statusX = lerp(initialCenter, 0, progress);
+  }
+  statusLabel.position.set(statusX, 0.12, 2.85);
 }
 
 function rebuildArea() {
   while (areaGroup.children.length) {
     const c = areaGroup.children.pop();
-    c.geometry?.dispose?.();
+    areaGroup.remove(c);
+    removeLabel(c);
+    c.traverse((o) => o.geometry?.dispose?.());
   }
   areaGroup.visible = mode === 'area';
-  areaGroup.position.x = camera.aspect < 0.85 ? -0.7 : -1.5;
+  areaGroup.position.set(0.4, 0, -1.42);
   if (mode !== 'area') return;
   statusLabel.visible = false;
   diameterLabel.visible = false;
@@ -444,15 +841,21 @@ function rebuildArea() {
   squareWheel.visible = false;
   const n = slices;
   const r = 1.35;
+  const platform = box(areaGroup, 5.25, 0.12, 3.35, 0xfff4dc, -0.4, 0.12, 1.82);
+  platform.name = 'areaPlatform';
+  const inset = box(areaGroup, 5.05, 0.04, 3.15, 0x40516e, -0.4, 0.19, 1.82);
+
   if (!areaSliced) {
     const disk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.16, 48), new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.45 }));
-    disk.position.set(-0.4, 0.2, 0.2);
+    disk.position.set(-0.4, 0.28, 1.82);
     areaGroup.add(disk);
     const rad = labelSprite(t('lblR'));
-    rad.position.set(0.5, 0.7, 0.6);
+    rad.position.set(0.27, 0.48, 2.18);
     areaGroup.add(rad);
+    between(areaGroup, [-0.4, 0.38, 1.82], [0.95, 0.38, 1.82], 0.025, 0xffffff);
+    ball(areaGroup, 0.06, 0xffffff, -0.4, 0.39, 1.82);
     const tip = labelSprite(t('pickSlice'));
-    tip.position.set(-0.4, 2.0, 0.4);
+    tip.position.set(-0.4, 0.3, 3.85);
     areaGroup.add(tip);
     return;
   }
@@ -470,7 +873,7 @@ function rebuildArea() {
     const h = r * Math.cos(th / 2);
     const rowW = (n + 1) * b / 2;
     const x0 = -0.4 - rowW / 2 + b / 2;
-    const from = new THREE.Vector3(-0.4 + Math.cos(mid) * 0.08, 0.2, 0.2 + Math.sin(mid) * 0.08);
+    const from = new THREE.Vector3(-0.4 + Math.cos(mid) * 0.08, 0.2, 1.82 + Math.sin(mid) * 0.08);
     const to = new THREE.Vector3(x0 + i * b / 2, 0.22, i % 2 ? 1.15 : 1.15 + h);
     mesh.position.lerpVectors(from, to, pe);
     mesh.rotation.x = -Math.PI / 2;
@@ -480,11 +883,11 @@ function rebuildArea() {
     areaGroup.add(mesh);
   }
   const tag = labelSprite(areaAnim > 0.9 ? t('lblLen') : t('lblSlices')(n), { sx: 2.4 });
-  tag.position.set(-0.4, 2.3, 0.2);
+  tag.position.set(-0.4, 0.3, 3.85);
   areaGroup.add(tag);
   if (areaAnim > 0.9) {
     const wid = labelSprite(t('lblWid'));
-    wid.position.set(camera.aspect < 0.85 ? -1.5 : -3.3, 0.8, 1.6);
+    wid.position.set(-0.4, 0.3, 0.48);
     areaGroup.add(wid);
   }
 }
@@ -499,61 +902,185 @@ function placeChallenge() {
   const r = Math.max(0.22, d * 0.28);
   const circ = Math.PI * 2 * r;
   const total = Math.max(circ * laps, isFwd ? 0 : q.dist * (circ / (Math.PI * d)));
-  const scale = 8.2 / Math.max(total, 0.1);
+  const scale = 7.4 / Math.max(total, 0.1);
   const rr = r * scale;
   const cc = circ * scale;
   const p = clamp01(roll);
   const dist = cc * laps * p;
   wheel.visible = true;
-  wheel.scale.setScalar(rr / 0.72);
-  wheel.position.set(startX() + dist, rr, 0.25);
-  wheel.rotation.y = 0;
-  wheel.rotation.z = -p * Math.PI * 2 * laps;
+  squareWheel.visible = false;
+  blocks.forEach((b) => { b.visible = false; });
+  wheel.scale.setScalar(rr);
+  wheel.position.set(startX() + dist, ROAD_Y + rr, 0.12);
+  wheel.rotation.set(0, 0, -p * Math.PI * 2 * laps);
   paintLine.visible = p > 0.01;
   paintLine.scale.x = Math.max(0.02, dist);
-  paintLine.position.set(startX() + dist / 2, 0.14, 0.25);
+  paintLine.position.set(startX() + dist / 2, 0.16, 0.12);
+  flag.position.set(startX() - 0.1, ROAD_Y, -1.02);
   finishFlag.visible = !isFwd;
   if (!isFwd) {
     const fx = startX() + q.dist * (cc / (Math.PI * d));
-    finishFlag.position.set(fx, 0, 0.9);
+    finishFlag.position.set(fx, ROAD_Y, -1.02);
   }
   diameterLabel.visible = true;
   setLabel(diameterLabel, t('chD')(d));
-  diameterLabel.position.set(startX() + 1.4, 2.3, 0.4);
+  diameterLabel.position.set(-1.35, 0.12, 2.65);
   statusLabel.visible = true;
-  setLabel(statusLabel, p >= 0.99 ? t('chDist')(fmt(Math.PI * d * laps)) : t('chLaps')(laps));
-  statusLabel.position.set(startX() + Math.max(1.6, dist), 2.2, 0.5);
+  setLabel(statusLabel, p >= 0.99 ? t('chDist')(fmt(Math.PI * d * laps)) : t('chLaps')(laps), { done: p >= 0.99 });
+  statusLabel.position.set(1.35, 0.12, 2.65);
 }
 
+let cameraModeKey = '';
 function syncScene() {
-  scene.background = new THREE.Color(theme === 'dark' ? 0x172033 : 0x8fd0f2);
-  if (mode === 'area') rebuildArea();
-  else {
+  if (!wheel) return;
+  const dark = theme === 'dark';
+  scene.background = new THREE.Color(dark ? 0x172033 : 0x9ddcf5);
+  scene.fog.color.set(dark ? 0x172033 : 0xbce6f5);
+  hemi.intensity = dark ? 0.95 : 1.45;
+  sun.intensity = dark ? 1.15 : 2.0;
+  tickDividers.forEach((o) => { if (mode !== 'roll') o.visible = false; });
+  tickLabels.forEach((o) => { if (mode !== 'roll') o.visible = false; });
+  if (mode === 'area') {
+    rebuildArea();
+    diameterBar.visible = false;
+  } else {
     areaGroup.visible = false;
     if (mode === 'roll') placeWheel();
-    else placeChallenge();
+    else {
+      placeChallenge();
+      diameterBar.visible = false;
+    }
   }
+  flag.visible = mode !== 'area';
+  const stripe = scene.getObjectByName('startStripe');
+  stripe.visible = mode !== 'area';
+  stripe.position.x = startX();
+  const dispenser = scene.getObjectByName('paintDispenser');
+  dispenser.visible = mode !== 'area';
+  dispenser.position.set(startX() - 0.85, 0, -0.85);
+  const key = [mode, radius, camera.aspect.toFixed(3), innerWidth, cam.name].join('|');
+  if (key !== cameraModeKey || (camera.aspect < 0.85 && cam.name === 'hero')) {
+    cameraModeKey = key;
+    applyCamera();
+  }
+  updateCharacters(performance.now());
+}
+
+function framedCamera(left, right, opts = {}) {
+  const w = innerWidth, h = innerHeight;
+  const portrait = camera.aspect < 0.85;
+  const panelLeft = w > 960 ? $('#sidePanel').getBoundingClientRect().left : w;
+  const usableW = panelLeft / w;
+  const fov = THREE.MathUtils.degToRad(camera.fov);
+  const tanV = Math.tan(fov / 2);
+  const elevation = opts.elevation || (portrait ? 0.72 : 0.56);
+  const span = right - left;
+  const margin = portrait ? 0.90 : 0.96;
+  let dist = span / (2 * tanV * camera.aspect * usableW * margin);
+  dist = Math.max(dist, opts.minDist || (portrait ? 10 : 7.5));
+  const centerX = (left + right) / 2;
+  const focusZ = opts.z ?? 0.55;
+  const halfW = dist * tanV * camera.aspect;
+  const halfH = dist * tanV;
+  const screenX = usableW / 2;
+  const screenY = opts.screenY || (portrait ? 0.43 : 0.49);
+  const shiftX = (0.5 - screenX) * 2 * halfW;
+  const shiftScreenY = (screenY - 0.5) * 2 * halfH;
+  // Move the target so the focus appears at the desired screen position.
+  const look = new THREE.Vector3(centerX + shiftX, 0.55, focusZ);
+  const dir = new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation));
+  const up = new THREE.Vector3(0, Math.cos(elevation), -Math.sin(elevation));
+  look.addScaledVector(up, shiftScreenY);
+  const pos = look.clone().addScaledVector(dir, dist);
+  return { pos: pos.toArray(), look: look.toArray() };
+}
+
+function heroCamera() {
+  const portrait = camera.aspect < 0.85;
+  if (mode === 'area') {
+    return framedCamera(-3.05, 3.05, { elevation: portrait ? 0.92 : 0.78, z: 0.4, minDist: portrait ? 10 : 9.2, screenY: portrait ? 0.44 : 0.53 });
+  }
+  if (mode === 'challenge') {
+    return framedCamera(-4.55, 4.55, { z: 0.55 });
+  }
+  const r = wheelRadius();
+  const circ = 2 * Math.PI * r;
+  const left = startX() - r - (portrait ? 0.18 : 0.55);
+  const right = startX() + circ + r + (portrait ? 0.18 : 0.45);
+  if (portrait) {
+    // Begin closer to the wheel, then widen to reveal the whole painted length.
+    const progress = square.on ? square.p : roll;
+    const initialLeft = startX() - r - 0.65;
+    const initialRight = startX() + r + 2.0;
+    const l = lerp(initialLeft, left, progress);
+    const rr = lerp(initialRight, right, progress);
+    return framedCamera(l, rr, { z: 0.55, screenY: 0.43 });
+  }
+  return framedCamera(left, right, { z: 0.55 });
 }
 
 function applyCamera() {
   const portrait = camera.aspect < 0.85;
-  const presets = portrait ? {
-    hero: { pos: [-1.6, 7.4, 20.5], look: [-1.5, 0.4, 0.4] },
-    wheel: { pos: [-6.5, 4.2, 3.2], look: [-3.6, 0.6, 0.3] },
-    track: { pos: [-8.5, 7.2, 1.2], look: [0.6, 0.2, 0.3] },
-    top: { pos: [0, 14, 0.2], look: [0, 0, 0.2] },
-  } : {
-    hero: { pos: [-1.5, 3.1, 10.4], look: [-1.7, 0.85, 0.15] },
-    wheel: { pos: [-3.4, 2.8, 5.2], look: [-3.2, 0.7, 0.2] },
-    track: { pos: [0.2, 5.2, 8.2], look: [0.4, 0.3, 0.2] },
-    top: { pos: [0.2, 13, 0.4], look: [0.2, 0, 0.2] },
-  };
-  let p = presets[cam.name] || presets.hero;
-  if (portrait && mode === 'area' && cam.name === 'hero') p = { pos: [-1.7, 8.6, 20.8], look: [-1.7, 0.2, 0.7] };
+  const r = wheelRadius();
+  let p;
+  if (cam.name === 'wheel') {
+    const x = wheel ? wheel.position.x : startX();
+    p = framedCamera(x - r * 1.5, x + r * 1.5, { elevation: 0.22, z: 0.12, minDist: portrait ? 8 : 6.5 });
+  } else if (cam.name === 'track') {
+    p = framedCamera(startX() - 1, startX() + 2 * Math.PI * r + 1, { elevation: 0.85, z: 0.8 });
+  } else if (cam.name === 'top') {
+    p = framedCamera(startX() - r, startX() + 2 * Math.PI * r + r, { elevation: 1.48, z: 0.6 });
+  } else {
+    p = heroCamera();
+  }
+  if (foreground) {
+    if (portrait) {
+      const distance = new THREE.Vector3(...p.pos).distanceTo(new THREE.Vector3(...p.look));
+      const sc = Math.min(1, Math.max(0.48, distance / 23));
+      foreground.scale.setScalar(sc);
+      foreground.position.set(p.pos[0], 0, 2.3 * (1 - sc));
+    } else {
+      const sc = 0.58;
+      foreground.scale.setScalar(sc);
+      foreground.position.set(0, 0, 2.3 * (1 - sc));
+    }
+  }
   camera.position.set(...p.pos);
   controls?.target.set(...p.look);
-  camera.lookAt(controls?.target || new THREE.Vector3(...p.look));
+  camera.lookAt(new THREE.Vector3(...p.look));
+  camera.updateMatrixWorld();
 }
+
+function updateCharacters(now) {
+  if (!wheel) return;
+  const active = square.on && mode === 'roll' ? squareWheel : wheel;
+  wheelFace.rotation.z = -wheel.rotation.z;
+  const r = wheel.scale.x;
+  rider.visible = wheel.visible && mode !== 'area';
+  rider.position.set(wheel.position.x, wheel.position.y + r + 0.01, wheel.position.z - 0.02);
+  rider.scale.setScalar(Math.max(0.45, r * 0.78));
+  const happy = roll >= 0.99;
+  rider.userData.body.position.y = happy ? Math.abs(Math.sin(now / 230)) * 0.1 : 0;
+  rider.userData.body.rotation.z = Math.sin(now / 350) * 0.05;
+  const blink = (now % 3600) < 130;
+  wheelFace.userData.eyes.scale.y = blink ? 0.15 : 1;
+  shadowBlob.visible = active.visible && mode !== 'area';
+  shadowBlob.position.set(active.position.x, 0.15, active.position.z);
+  const ar = mode === 'roll' && square.on ? 0.85 : r;
+  shadowBlob.scale.set(ar * 2.1, 1.0, 1);
+  dripGroup.visible = wheel.visible && mode !== 'area';
+  dripItems.forEach((drop, i) => {
+    const phase = ((now / 900) + i / dripItems.length) % 1;
+    drop.position.set(
+      wheel.position.x - r * (0.15 + i * 0.12),
+      ROAD_Y + 0.04 + (1 - phase) * r * 0.35,
+      0.48 + (i % 2) * 0.07
+    );
+    drop.visible = rolling || roll < 0.03 || phase < 0.5;
+    drop.scale.set(r * 0.65, r * 1.05, r * 0.65);
+  });
+}
+
 function resize() {
   const w = innerWidth, h = innerHeight;
   camera.aspect = w / h;
@@ -736,6 +1263,7 @@ function restore(s) {
   $('#radius').value = String(radius); $('#slices').value = String(slices);
   $('#tip').textContent = s.tip;
   setupQuestion();
+  roll = s.roll;
   render();
 }
 function applyDemoStep(i) {
@@ -749,7 +1277,7 @@ function applyDemoStep(i) {
     [42, 60, 82].forEach((r) => { const d = r * 2; records.push({ d, c: circumference(d), ratio: Math.PI }); });
   }
   if (i === 3) { mode = 'area'; areaSliced = true; areaAnim = 1; areaTarget = 1; slices = 16; }
-  if (i === 4) { mode = 'challenge'; qIndex = 0; roll = 1; setupQuestion(); }
+  if (i === 4) { mode = 'challenge'; qIndex = 0; setupQuestion(); roll = 1; }
   const step = t('demo')[i];
   $('#demoBadge').textContent = (i + 1) + ' / 5';
   $('#demoTitle').textContent = step.title;
@@ -824,8 +1352,12 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!dragging || mode !== 'roll') return;
   const rect = canvas.getBoundingClientRect();
+  const start = new THREE.Vector3(startX(), ROAD_Y, 0.12).project(camera);
+  const end = new THREE.Vector3(startX() + Math.PI * 2 * wheelRadius(), ROAD_Y, 0.12).project(camera);
+  const sx = (start.x * 0.5 + 0.5) * innerWidth;
+  const ex = (end.x * 0.5 + 0.5) * innerWidth;
   const nx = (e.clientX - rect.left) / rect.width;
-  roll = clamp01((nx - 0.12) / 0.62);
+  roll = clamp01((e.clientX - sx) / Math.max(1, ex - sx));
   square.on = false;
   syncScene();
 });
@@ -856,10 +1388,10 @@ resize();
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || !renderer) return;
-  const ferris = scene.getObjectByName('ferris');
-  if (ferris) ferris.rotation.z = now / 4000;
-  if (rider) rider.rotation.z = Math.sin(now / 500) * 0.04;
+  animatedPark.forEach((fn) => fn(now));
+  updateCharacters(now);
   controls?.update();
+  updateLabels();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

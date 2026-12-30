@@ -1286,3 +1286,30 @@ button, .pill, .level-btn, .cell, .cam-btn, .btn { font-size: 16px; }
 #modeStrip { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .scene-tab, .chapter-btn { min-height: 44px; font-size: 16px; }
 button, .pill, .cam-btn { font-size: 16px; }
+
+/* Screen-sized labels anchored to the 3D park */
+#sceneLabels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; }
+.scene-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  padding: 5px 12px; border-radius: 10px;
+  background: rgba(255, 250, 237, 0.97); color: #304057;
+  border: 1.5px solid rgba(48, 64, 87, 0.16);
+  box-shadow: 0 3px 9px rgba(25, 39, 60, 0.18);
+  font: 700 16px/1.25 system-ui, sans-serif;
+}
+.scene-label[hidden] { display: none; }
+.scene-label.is-done { background: #fff0ad; color: #593d12; border-color: #e8c65f; }
+.scene-label--tick {
+  padding: 1px 6px; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9); color: #24334e;
+  font-size: 14px; box-shadow: none;
+}
+@media (max-width: 960px) {
+  .scene-label { font-size: 16px; padding: 4px 9px; }
+  .scene-label--tick { font-size: 14px; padding: 1px 4px; }
+}
+
+.scene-label { max-width: calc(100vw - 32px); white-space: normal; text-align: center; box-sizing: border-box; }
+@media (min-width: 961px) {
+  .scene-label { max-width: calc(100vw - 370px); }
+}
