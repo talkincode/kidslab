@@ -37,7 +37,7 @@ const I18N = {
     ],
   },
   en: {
-    doc: 'Hundred Metro · KidsLab', back: 'Back', title: 'Hundred Metro', guidedDemo: 'Guided demo', controls: 'Platform', workbench: 'Platform',
+    doc: 'Hundred-Chart Metro · KidsLab', back: 'Back', title: 'Hundred-Chart Metro', guidedDemo: 'Guided demo', controls: 'Platform', workbench: 'Platform',
     passenger: 'Passenger mission', mission: 'Trip', moves: 'Moves', best: 'Best',
     tip0: 'Ride the vertical ±10 express, then the horizontal ±1 local.',
     now: 'Now', destination: 'Goal', drive: 'Which train?', trackLegend: 'Tracks: orange ±1 local · teal ±10 express',

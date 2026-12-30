@@ -202,9 +202,12 @@ npm run build           # src/ → courseware/:校验 course.json / facts、压�
 npm run test:unit       # node --test tests/unit/*.test.mjs(当前 637 项)
 npm run preview         # 本地预览 http://localhost:8080
 npm run test:e2e        # Playwright 全量 E2E(桌面 + 手机,99 个 spec 文件)
-KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/smoke.spec.js --workers=2   # 指定端口只跑主站 smoke
+KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/smoke.spec.js --workers=2   # 指定端口只跑主站 smoke（搜索/分类、星图、分数披萨店）
+KIDSLAB_E2E_PORT=4446 npx playwright test tests/e2e/all-courseware.spec.js --workers=2   # 遍历 index.json 全部 111 个课件的桌面+手机加载验收
 npx playwright test tests/e2e/<id>.spec.js    # 只跑某个课件的 E2E
 ```
+
+`tests/e2e/smoke.spec.js` 覆盖主站搜索/分类筛选、知识星图、课件卡片状态和分数披萨店近似换算。`tests/e2e/all-courseware.spec.js` 遍历 `courseware/index.json` 的全部 111 个课件，在桌面与手机视口检查页面 200、无控制台错误/pageerror/资源失败、关键容器可见、标题与清单中英文名一致。含 `WebGLRenderer` 的重型 3D 课件自动识别，彼此串行并使用更长的就绪等待；轻量课件并行。
 
 `KIDSLAB_E2E_PORT` 可指定预览端口,多个工作区并行时避免端口冲突。
 
