@@ -179,3 +179,12 @@ button, a, .pill { font-size: 16px; }
   .side-panel .card { padding: 8px; }
   .demo-card { bottom: calc(70vh + 12px); }
 }
+@media (max-width: 960px) {
+  .side-panel { max-height: 55vh; gap: 6px; padding: 6px; }
+  .side-panel .card { padding: 6px 8px; }
+  .demo-card { bottom: calc(55vh + 12px); }
+  .mission-nav { margin-top: 4px; }
+  #missionKicker, #consoleKicker { display: none; }
+  #missionTitle { font-size: 18px; margin: 0; }
+  .tally-btn, .chart-choices button, .answer-btn { min-height: 44px; }
+}

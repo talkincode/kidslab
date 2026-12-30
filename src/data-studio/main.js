@@ -186,7 +186,7 @@ try {
 }
 const softwareGL = renderer ? detectSoftware() : false;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2a1c28);
+scene.background = new THREE.Color(0x4a3048);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
 const labelsRoot = $('#labels');
 
@@ -200,8 +200,8 @@ function box(parent, w, h, d, color, x, y, z, extra) {
   return mesh;
 }
 
-scene.add(new THREE.HemisphereLight(0xffe6c8, 0x3a2430, 1.05));
-const key = new THREE.DirectionalLight(0xffd2a1, 1.35);
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x6a4550, 1.55));
+const key = new THREE.DirectionalLight(0xffe2bc, 2.1);
 key.position.set(-3, 7, 5);
 scene.add(key);
 const rim = new THREE.PointLight(0xff8ab0, 1.1, 16);
@@ -214,8 +214,8 @@ scene.add(warm);
 const room = new THREE.Group();
 scene.add(room);
 const floor = box(room, 18, 0.3, 14, 0x6b3e32, 0, -0.15, 0, { roughness: 0.35, metalness: 0.15 });
-floor.material = mat(0x7a4636, { roughness: 0.28, metalness: 0.22 });
-box(room, 18, 7.2, 0.3, 0x3d2740, 0, 3.4, -5.6);
+floor.material = mat(0xb06a4a, { roughness: 0.12, metalness: 0.38 });
+box(room, 18, 7.2, 0.3, 0x6a3d58, 0, 3.4, -5.6);
 box(room, 6.4, 2.4, 0.12, 0x1b2438, 0.2, 3.5, -5.35);
 for (let i = 0; i < 8; i++) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(i % 2 ? 0xffd27a : 0xff8fb0, { emissive: i % 2 ? 0xaa6a20 : 0xaa4060, emissiveIntensity: 0.7 }));
@@ -272,14 +272,67 @@ lens.rotation.x = Math.PI / 2;
 lens.position.set(4.3, 1.55, 1.75);
 room.add(lens);
 box(room, 0.08, 1.2, 0.08, 0x3a3038, 4.3, 0.7, 2.3);
-[-1.5, 0.2, 1.9].forEach((x, i) => {
-  box(room, 1.35, 0.85, 0.08, 0x172033, x, 4.35, -5.25);
-  const glow = box(room, 1.15, 0.65, 0.04, [0xd64570, 0x2aa7b8, 0xe0b13a][i], x, 4.35, -5.18, { emissive: [0x6a2038, 0x145868, 0x6a5010][i], emissiveIntensity: 0.45 });
+box(room, 6.6, 2.7, 0.12, 0x2a1c28, 0.15, 2.55, -5.32);
+const screenCanvas = document.createElement('canvas');
+screenCanvas.width = 768;
+screenCanvas.height = 320;
+const screenTex = new THREE.CanvasTexture(screenCanvas);
+screenTex.colorSpace = THREE.SRGBColorSpace;
+const bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.35), new THREE.MeshBasicMaterial({ map: screenTex }));
+bigScreen.position.set(0.15, 2.55, -5.22);
+room.add(bigScreen);
+
+// overhead spotlights and beams
+[[-2.2, 0xffe0b0], [0.4, 0xfff4dc], [2.6, 0xffd0a8]].forEach(([x, color]) => {
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.32, 12), mat(0x2a2430, { metalness: 0.45 }));
+  housing.position.set(x, 5.85, -1.2);
+  room.add(housing);
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(1.15, 4.6, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.10, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  beam.position.set(x * 0.55, 3.4, -0.2);
+  beam.rotation.x = 0.18;
+  room.add(beam);
+  const spot = new THREE.SpotLight(color, 2.4, 16, 0.55, 0.45, 1);
+  spot.position.set(x, 5.7, -0.6);
+  spot.target.position.set(x * 0.4, 0.4, 0.2);
+  scene.add(spot);
+  scene.add(spot.target);
 });
-const host = person(0xe08a4a, -3.3, 0.4, 1.15);
-const viewer = person(0xf0d2b0, -1.7, 2.3, 0.95);
-person(0xc9844a, 2.8, 2.6, 0.8);
-person(0xd7c4a4, 3.7, 2.2, 0.75);
+const host = person(0xe08a4a, -3.3, 0.4, 1.25);
+const mic = new THREE.Group();
+const micHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.42, 8), mat(0x2a2430, { metalness: 0.5 }));
+micHandle.position.set(0.42, 1.05, 0.28);
+micHandle.rotation.z = -0.5;
+mic.add(micHandle);
+const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mat(0xd8dde6, { metalness: 0.6, roughness: 0.25 }));
+micHead.position.set(0.58, 1.28, 0.32);
+mic.add(micHead);
+host.add(mic);
+const viewer = person(0xf0d2b0, -1.7, 2.3, 1.05);
+const audience = [viewer, person(0xc9844a, 2.8, 2.6, 0.95), person(0xd7c4a4, 3.7, 2.2, 0.9)];
+const signs = [];
+audience.forEach((who, i) => {
+  const arm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat(who === viewer ? 0xf0d2b0 : 0xc9844a));
+  arm.scale.set(0.7, 1.6, 0.7);
+  arm.position.set(0.38, 1.15, 0.15);
+  who.add(arm);
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 128; signCanvas.height = 88;
+  const sctx = signCanvas.getContext('2d');
+  sctx.fillStyle = ['#fff4df', '#ffe08a', '#ffd0e0'][i];
+  sctx.fillRect(0, 0, 128, 88);
+  sctx.fillStyle = '#7a3048';
+  sctx.font = 'bold 48px sans-serif';
+  sctx.fillText(['投', '票', '正'][i], 38, 62);
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.38, 0.05), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 }));
+  sign.position.set(0.48, 1.62, 0.22);
+  who.add(sign);
+  signs.push(sign);
+});
 
 const chartRoot = new THREE.Group();
 chartRoot.position.set(0.35, 0, -0.4);
@@ -289,7 +342,7 @@ const bars = [];
 SONGS.forEach((song, index) => {
   const group = new THREE.Group();
   group.position.set(-2.05 + index * 1.35, 0.22, 0.15);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1, 0.72), mat(COLORS[song.id], { roughness: 0.32, metalness: 0.12 }));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1, 0.78), mat(COLORS[song.id], { roughness: 0.22, metalness: 0.18, emissive: COLORS[song.id], emissiveIntensity: 0.28 }));
   bar.position.y = 0.5;
   group.add(bar);
   const cap = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.78), mat(0xfff4df, { roughness: 0.4 }));
@@ -348,7 +401,7 @@ function addLabel(text, getPos) {
 const barLabels = SONGS.map((song, index) => addLabel('', () => {
   const b = bars[index];
   const portrait = innerWidth <= 960;
-  return new THREE.Vector3(b.group.position.x + chartRoot.position.x, 0.7 + b.bar.scale.y + 0.35 + (index % 2) * (portrait ? 0.7 : 0.42), b.group.position.z + chartRoot.position.z);
+  return new THREE.Vector3(b.group.position.x + chartRoot.position.x, 0.55 + Math.min(b.bar.scale.y, 1.35) + 0.28 + (index % 2) * (portrait ? 0.35 : 0.15), b.group.position.z + chartRoot.position.z + 1.15);
 }));
 const hostLabel = addLabel('', () => new THREE.Vector3(-3.3, 2.15, 0.4));
 
@@ -374,7 +427,7 @@ function syncChart() {
   const values = shownCounts();
   bars.forEach((item) => {
     const value = missionIndex === 0 && !demo.active ? values[item.song.id] : item.song.target;
-    item.targetHeight = Math.max(0.28, value * 0.42);
+    item.targetHeight = Math.max(0.45, value * 0.72);
     item.group.visible = mode === 'bar';
   });
   lineRoot.visible = mode === 'line';
@@ -386,11 +439,109 @@ function syncChart() {
     label.node.textContent = innerWidth <= 960 ? String(value) : (t(song.id) + ' ' + value);
   });
   hostLabel.node.textContent = lang === 'zh' ? '主持人' : 'Host';
+  paintScreen(mode, values);
+  const tallest = bars.reduce((best, item) => (item.targetHeight > best.targetHeight ? item : best), bars[0]);
+  bars.forEach((item) => {
+    const lead = item === tallest && item.targetHeight > 0.4;
+    item.bar.material.emissiveIntensity = lead ? 1.35 : 0.32;
+    item.cap.material.emissive = new THREE.Color(lead ? 0xfff1a8 : 0x000000);
+    item.cap.material.emissiveIntensity = lead ? 0.6 : 0;
+  });
+}
+
+function drawTally(ctx, x, y, value) {
+  const groups = Math.floor(value / 5);
+  const rest = value % 5;
+  ctx.strokeStyle = '#ffd27a';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  let cursor = x;
+  for (let g = 0; g < groups; g++) {
+    ctx.beginPath();
+    ctx.moveTo(cursor, y + 4); ctx.lineTo(cursor + 34, y + 4);
+    ctx.moveTo(cursor + 17, y + 4); ctx.lineTo(cursor + 17, y + 32);
+    ctx.moveTo(cursor + 6, y + 18); ctx.lineTo(cursor + 30, y + 18);
+    ctx.moveTo(cursor + 2, y + 32); ctx.lineTo(cursor + 36, y + 32);
+    ctx.stroke();
+    cursor += 46;
+  }
+  for (let r = 0; r < rest; r++) {
+    ctx.beginPath();
+    ctx.moveTo(cursor, y + 4); ctx.lineTo(cursor, y + 32);
+    ctx.stroke();
+    cursor += 14;
+  }
+  if (value === 0) {
+    ctx.fillStyle = '#ffd27a';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText('·', x, y + 28);
+  }
+}
+
+function paintScreen(mode, values) {
+  const ctx = screenCanvas.getContext('2d');
+  ctx.fillStyle = '#1b2438';
+  ctx.fillRect(0, 0, 768, 320);
+  ctx.fillStyle = '#ffe7c2';
+  ctx.font = 'bold 28px sans-serif';
+  const title = mode === 'line' ? (lang === 'zh' ? '收视走势' : 'Viewer trend') : mode === 'pie' ? (lang === 'zh' ? '选票占比' : 'Vote share') : (lang === 'zh' ? '正字计票' : 'Tally marks');
+  ctx.fillText(title, 28, 42);
+  if (mode === 'line') {
+    ctx.strokeStyle = '#5ad0d8';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    TREND.forEach((value, index) => {
+      const x = 70 + index * 120;
+      const y = 270 - value * 9;
+      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    TREND.forEach((value, index) => {
+      const x = 70 + index * 120;
+      const y = 270 - value * 9;
+      ctx.fillStyle = '#ffe08a';
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff6e8';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(String(value), x - 10, y - 16);
+    });
+  } else if (mode === 'pie') {
+    let angle = -Math.PI / 2;
+    const colors = ['#d64570', '#2aa7b8', '#e0b13a', '#3d6fd6'];
+    SONGS.forEach((song, index) => {
+      const slice = song.target / 20 * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(230, 180);
+      ctx.fillStyle = colors[index];
+      ctx.arc(230, 180, 100, angle, angle + slice);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff6e8';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(t(song.id) + ' ' + Math.round(song.target / 20 * 100) + '%', 400, 110 + index * 46);
+      angle += slice;
+    });
+  } else {
+    SONGS.forEach((song, index) => {
+      const value = song.target;
+      const y = 88 + index * 54;
+      ctx.fillStyle = ['#d64570', '#2aa7b8', '#e0b13a', '#3d6fd6'][index];
+      ctx.fillRect(28, y - 24, 16, 36);
+      ctx.fillStyle = '#fff6e8';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(t(song.id), 58, y);
+      drawTally(ctx, 250, y - 18, value);
+      ctx.fillStyle = '#fff6e8';
+      ctx.fillText(String(value), 520, y);
+    });
+  }
+  screenTex.needsUpdate = true;
 }
 
 function updateLabels() {
   const rect = canvas.getBoundingClientRect();
   const panelLeft = innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth;
+  const panelTop = innerWidth <= 960 ? $('#sidePanel').getBoundingClientRect().top : innerHeight;
   labels.forEach((label) => {
     if (label.node.hidden) return;
     const p = label.getPos().clone().project(camera);
@@ -399,7 +550,7 @@ function updateLabels() {
     label.node.style.left = x + 'px';
     label.node.style.top = y + 'px';
     const half = label.node.offsetWidth / 2;
-    if (x + half > panelLeft - 8 || x - half < 6 || y < 70 || p.z > 1) label.node.style.visibility = 'hidden';
+    if (x + half > panelLeft - 8 || x - half < 6 || y < 70 || y > panelTop - 4 || p.z > 1) label.node.style.visibility = 'hidden';
     else label.node.style.visibility = 'visible';
   });
 }
@@ -409,14 +560,14 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 6.2 : 6.6;
+  const span = portrait ? 4.2 : 4.6;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const byWidth = span / (tanV * camera.aspect * usable);
-  const byHeight = (portrait ? 5.6 : 4.6) / tanV;
+  const byHeight = (portrait ? 3.6 : 3.3) / tanV;
   const dist = Math.max(byWidth, byHeight);
-  const elevation = portrait ? 0.72 : 0.48;
+  const elevation = portrait ? 0.58 : 0.42;
   camera.position.set(0, Math.sin(elevation) * dist + 0.4, Math.cos(elevation) * dist);
-  const look = new THREE.Vector3(-0.2, portrait ? 1.15 : 1.35, 0);
+  const look = new THREE.Vector3(-0.2, portrait ? 1.15 : 1.7, 0);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
   if (portrait) look.y -= 0.55;
   camera.lookAt(look);
@@ -424,7 +575,7 @@ function applyCamera() {
 
 function resize() {
   if (!renderer) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 0.75 : 2));
   renderer.setSize(innerWidth, innerHeight, false);
   applyCamera();
 }
@@ -705,8 +856,21 @@ function frame(now) {
   });
   const bob = Math.sin(now / 420) * 0.03;
   host.position.y = bob + (pulse > 0 ? Math.sin(pulse * 12) * 0.08 : 0);
-  viewer.position.y = Math.sin(now / 500 + 1) * 0.025;
-  viewer.rotation.y = Math.sin(now / 900) * 0.15;
+  mic.rotation.z = Math.sin(now / 380) * 0.08;
+  audience.forEach((who, index) => {
+    who.position.y = Math.sin(now / 500 + index) * 0.03;
+    who.rotation.y = Math.sin(now / 900 + index) * 0.12;
+  });
+  signs.forEach((sign, index) => {
+    sign.rotation.z = Math.sin(now / 320 + index) * 0.12;
+    sign.position.y = 1.62 + Math.sin(now / 280 + index) * 0.06;
+  });
+  const blink = (now % 3200) > 3000 ? 0.15 : 1;
+  [host, ...audience].forEach((who) => {
+    who.traverse((node) => {
+      if (node.isMesh && node.geometry?.type === 'SphereGeometry' && node.geometry.parameters.radius < 0.08 && node.geometry.parameters.radius > 0.04) node.scale.y = blink;
+    });
+  });
   if (pulse > 0) pulse = Math.max(0, pulse - dt * 1.6);
   if (shake > 0) {
     shake = Math.max(0, shake - dt * 2);
