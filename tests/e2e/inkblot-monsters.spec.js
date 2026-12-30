@@ -58,19 +58,11 @@ test.describe('inkblot monsters', () => {
     await expect(page.getByRole('heading', { name: '补回另一半' })).toBeVisible();
     await page.getByRole('button', { name: '候选点 A' }).click();
     await expect(page.locator('#status')).toContainText('距离不同');
-    const mirrorCanvas = await page.locator('#inkCanvas').boundingBox();
-    const mirrorScale = Math.min(mirrorCanvas.width / 900, mirrorCanvas.height / 460);
-    const mirrorOffsetX = (mirrorCanvas.width - 900 * mirrorScale) / 2;
-    const mirrorOffsetY = (mirrorCanvas.height - 460 * mirrorScale) / 2;
-    await page.mouse.click(
-      mirrorCanvas.x + mirrorOffsetX + 605 * mirrorScale,
-      mirrorCanvas.y + mirrorOffsetY + 260 * mirrorScale,
-    );
+    const wrongMirror = await page.evaluate(() => window.__kidslabProject(605, 260));
+    await page.mouse.click(wrongMirror.x, wrongMirror.y);
     await expect(page.locator('#status')).toContainText('距离不同');
-    await page.mouse.click(
-      mirrorCanvas.x + mirrorOffsetX + 605 * mirrorScale,
-      mirrorCanvas.y + mirrorOffsetY + 150 * mirrorScale,
-    );
+    const rightMirror = await page.evaluate(() => window.__kidslabProject(605, 150));
+    await page.mouse.click(rightMirror.x, rightMirror.y);
     await page.getByRole('button', { name: '候选点 A' }).click();
     await page.getByRole('button', { name: '候选点 C' }).click();
 
@@ -99,9 +91,8 @@ test.describe('inkblot monsters', () => {
   });
 
   test('supports canvas input, hints, sound, language, and theme controls', async ({ page }) => {
-    const canvas = page.locator('#inkCanvas');
-    const box = await canvas.boundingBox();
-    await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.45);
+    const blot = await page.evaluate(() => window.__kidslabProject(280, 210));
+    await page.mouse.click(blot.x, blot.y);
     await expect(page.locator('#progressValue')).toHaveText('1/3');
 
     await page.locator('#hintBtn').click();
