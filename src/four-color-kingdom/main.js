@@ -162,11 +162,14 @@ function buildWorld() {
     paint.position.y = 0.58;
     g.add(cup, paint);
     g.userData.color = color.id;
-    g.position.set(-2.4 + i * 1.2, 0.2, 5.3);
-    g.userData.baseX = -2.4 + i * 1.2;
+    g.position.set(-3.3 + i * 1.05, 0.2, 5.3);
+    g.userData.baseX = -3.3 + i * 1.05;
     scene.add(g);
     buckets.push(g);
   });
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.16, 9.4), std(0xe7d7b8));
+  backing.position.y = -0.02;
+  mapRoot.add(backing);
   rebuildMap();
 }
 
@@ -191,6 +194,22 @@ function rebuildMap() {
     mapRoot.add(mesh);
     regionMeshes.push(mesh);
   });
+  if (map.id === 'lord') {
+    for (const tri of [[[28, 48], [28, 60], [36, 60]], [[72, 48], [72, 60], [64, 60]], [[36, 36], [28, 48], [36, 48]], [[64, 36], [72, 48], [64, 48]]]) {
+      const shape = new THREE.Shape();
+      tri.forEach(([x, y], i) => {
+        const px = (x - 50) / 9;
+        const py = (50 - y) / 9;
+        if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+      });
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, std(0xe7d3b4));
+      mesh.position.y = -0.01;
+      mapRoot.add(mesh);
+      regionMeshes.push(mesh);
+    }
+  }
   mapRoot.position.set(camera.aspect < 0.85 ? 0 : -1.1, 0.18, -0.4);
   mapRoot.scale.setScalar(camera.aspect < 0.85 ? 0.52 : 0.82);
 }
@@ -246,7 +265,7 @@ function resize() {
   if (regionMeshes.length) mapRoot.position.set(camera.aspect < 0.85 ? 0 : -1.1, 0.18, -0.4);
   buckets.forEach((g, i) => {
     const portrait = camera.aspect < 0.85;
-    g.position.x = portrait ? -1.5 + i * 1.0 : -2.4 + i * 1.2;
+    g.position.x = portrait ? -2.0 + i * 0.95 : -3.3 + i * 1.05;
     g.scale.setScalar(portrait ? 0.85 : 1);
   });
   mapRoot.scale.setScalar(camera.aspect < 0.85 ? 0.52 : 0.82);

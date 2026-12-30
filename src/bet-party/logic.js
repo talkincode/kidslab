@@ -802,12 +802,16 @@
       counts: state.counts.slice(),
       total: state.total,
       pending: state.pending,
+      collideIndex: state.collideIndex,
       phase: state.phase,
       busy: state.busy,
       betOpened: state.betOpened,
       sure: sureNumber(mission().drawers, mission().need),
       drawers: mission().drawers,
       need: mission().need,
+      labels: drawerLabels(),
+      pendingEmoji: state.pendingEmoji,
+      wizardMood: state.wizardMood,
     }),
     sureNumber,
     invite,
@@ -819,6 +823,21 @@
       openBet();
     },
     setMission: (i) => goMission(i),
+    restore: (saved) => {
+      if (!saved) return;
+      state.mission = saved.mission;
+      state.cleared = Array.isArray(saved.cleared) ? saved.cleared.slice() : state.cleared;
+      state.counts = Array.isArray(saved.counts) ? saved.counts.slice() : [];
+      state.total = saved.total || 0;
+      state.pending = !!saved.pending;
+      state.pendingEmoji = saved.pendingEmoji || state.pendingEmoji;
+      state.phase = saved.phase || 'play';
+      state.busy = false;
+      state.wizardMood = saved.wizardMood || state.wizardMood;
+      state.collideIndex = Number.isInteger(saved.collideIndex) ? saved.collideIndex : -1;
+      state.betOpened = !!saved.betOpened;
+      render();
+    },
     reset: () => resetRound(),
     setCleared: (arr) => {
       state.cleared = MISSIONS.map((_, i) => !!arr[i]);

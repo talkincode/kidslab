@@ -330,10 +330,10 @@ function buildRoom() {
 function layoutRoots() {
   const portrait = camera.aspect < 0.85;
   if (portrait) {
-    paperRoot.position.set(0.35, 0.16, -0.55);
-    paperRoot.scale.setScalar(0.88);
-    boardRoot.position.set(0.05, 0.08, 3.05);
-    boardRoot.scale.setScalar(0.78);
+    paperRoot.position.set(0.45, 0.16, -0.85);
+    paperRoot.scale.setScalar(0.92);
+    boardRoot.position.set(0.02, 0.08, 3.15);
+    boardRoot.scale.setScalar(0.86);
   } else {
     paperRoot.position.set(-2.55, 0.16, 0.45);
     paperRoot.scale.setScalar(1.35);
@@ -387,7 +387,7 @@ function isPortrait() { return camera.aspect < 0.85; }
 function setCameraPreset(name) {
   const portrait = isPortrait();
   const presets = portrait ? {
-    hero: { pos: [0.0, 11.6, 10.2], look: [0, 0.0, 0.6] },
+    hero: { pos: [0.0, 10.4, 9.4], look: [0, 0.0, 0.7] },
     paper: { pos: [0, 8.2, 4.2], look: [0, 0.2, -2.2] },
     board: { pos: [0, 8.4, 8.6], look: [0, 0.1, 2.4] },
     top: { pos: [0, 16, 0.4], look: [0, 0, 0.2] },
