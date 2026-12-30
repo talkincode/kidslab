@@ -13,3 +13,6 @@
 - [S1] Open Resources for Community College Algebra, “Cartesian Coordinates”; https://spot.pcc.edu/math/orcca/ed2/html/section-cartesian-coordinates.html
 - [S2] CK-12 Foundation, “Translations on the Coordinate Plane”; https://flexbooks.ck12.org/cbook/ck-12-interactive-middle-school-math-8-for-ccss/section/1.8/primary/lesson/translations-on-the-coordinate-plane-msm8-ccss/
 - [S3] Essentials of Geographic Information Systems, §2.2 “Map Scale, Coordinate Systems, and Map Projections”; https://geo.libretexts.org/Bookshelves/Geography_(Physical)/Essentials_of_Geographic_Information_Systems_(Campbell_and_Shin)/02%3A_Map_Anatomy/2.02%3A_Map_Scale_Coordinate_Systems_and_Map_Projections
+## 呈现约定
+- 坐标写作 (x, y)，横坐标在前；正方向带 +，负方向使用 Unicode 减号 −，例如 (+1, −2)。
+- 预计到达在发射前显示 —，不提前露出落点；航线选项只给出图上厘米数和比例尺，确认前不写出换算后的千米数。

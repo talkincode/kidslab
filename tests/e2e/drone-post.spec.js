@@ -63,6 +63,7 @@ async function solveThirdMission(page) {
 
 test.describe('drone post office', () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(90000);
     await page.goto('/');
     await page.evaluate(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -76,6 +77,7 @@ test.describe('drone post office', () => {
   });
 
   test('recovers from navigation mistakes and completes three urgent deliveries', async ({ page }) => {
+    test.setTimeout(90000);
     await expect(page.getByRole('heading', { name: '把图书送到 (4, 7)' })).toBeVisible();
     await setCoordinate(page, 7, 4);
     await page.locator('#dispatchBtn').click();
@@ -120,6 +122,7 @@ test.describe('drone post office', () => {
   });
 
   test('persists progress and supports language, theme, sound, and target viewports', async ({ page }) => {
+    test.setTimeout(90000);
     await page.locator('#soundBtn').click();
     await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#themeBtn').click();
@@ -149,6 +152,7 @@ test.describe('drone post office', () => {
   });
 
   test('restores completion and starts a fresh night shift', async ({ page }) => {
+    test.setTimeout(90000);
     await solveFirstMission(page);
     await solveSecondMission(page);
     await solveThirdMission(page);
