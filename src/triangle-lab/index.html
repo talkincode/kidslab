@@ -6,92 +6,90 @@
   <title>三角形实验室 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill pill--back" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1><span aria-hidden="true">🔺</span> <span data-t="title">三角形实验室</span></h1>
+  <canvas id="labScene" class="stage" aria-label="三角形实验室的三维实验台"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。<br />WebGL is unavailable. Use the side panel.</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🔺</span> <span data-t="title">三角形实验室</span></h1>
+    </div>
     <div class="bar__actions">
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
       <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
       <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
-      <button class="pill pill--lang" id="langBtn" type="button">EN</button>
+      <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="course">
-    <section class="mission card">
-      <div class="mission__badge" aria-hidden="true"><small>LAB</small><strong id="missionNumber">01</strong></div>
-      <div class="mission__copy">
-        <p id="missionKicker">实验一 · 结构抗震</p>
-        <h2 id="missionTitle">斜撑让货架不再变形</h2>
-        <p id="missionText">先放上大象测试方框，再加斜撑重试。</p>
-      </div>
-      <nav class="mission-nav" id="missionNav" aria-label="实验项目"></nav>
-    </section>
-
-    <section class="workspace">
-      <section class="stage card">
-        <div class="stage__hud">
-          <p class="status" id="status" role="status" aria-live="polite">方框看着结实，真的扛得住吗？先放上大象。</p>
-          <div class="result-chip"><span data-t="records">记录</span><strong id="recordCount">0/3</strong></div>
+  <section class="hud-strip">
+    <div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">方框看着结实，真的扛得住吗？先放上大象。</p></div>
+  </section>
+  <main class="course" id="course">
+    <aside class="side-panel" id="sidePanel" data-phase="0" data-result="idle">
+      <div class="card action-card" id="caseDesk">
+        <div class="console__actions" id="stabilityControls">
+          <button class="action" id="loadBtn" type="button"><span data-t="loadElephant">放上大象</span></button>
+          <button class="action" id="braceBtn" type="button"><span data-t="addBrace">加一根斜撑</span></button>
         </div>
-        <div class="canvas-shell" id="canvasShell">
-          <canvas id="labCanvas" aria-label="三角形实验台"></canvas>
-          <div class="canvas-label" id="canvasLabel">SQUARE FRAME / 方框货架</div>
-          <div class="formula" id="formula" aria-live="polite"></div>
+        <div class="console__actions" id="angleControls" hidden>
+          <button class="action" id="tearBtn" type="button"><span data-t="tearAngles">撕下三个角</span></button>
+          <button class="secondary" id="newTriangleBtn" type="button"><span data-t="newTriangle">换个三角形</span></button>
         </div>
-      </section>
-
-      <aside class="console card">
-        <div class="console__head">
-          <div>
-            <p id="consoleKicker">STRUCTURE BENCH / 结构台</p>
-            <strong id="consoleTitle">让货架经受重量测试</strong>
-          </div>
-          <span class="console__stamp" id="consoleStamp" aria-hidden="true">01</span>
+        <div class="console__actions" id="sticksControls" hidden>
+          <p class="stick-question" id="stickQuestion" data-t="stickQuestion">这三根木条能围成三角形吗？</p>
+          <button class="action" id="canBuildBtn" type="button"><span data-t="canBuild">能围成</span></button>
+          <button class="action" id="cannotBuildBtn" type="button"><span data-t="cannotBuild">围不成</span></button>
         </div>
-
-        <section class="lesson-panel">
-          <span id="lessonIcon" aria-hidden="true">🏗️</span>
-          <p id="lessonText">方框能在边长不变时改变角度；一根斜撑会把它分成两个稳定的三角形。</p>
-        </section>
-
-        <section class="controls" id="stabilityControls">
-          <button class="action action--primary" id="loadBtn" type="button"><span aria-hidden="true">🐘</span> <span data-t="loadElephant">放上大象</span></button>
-          <button class="action" id="braceBtn" type="button"><span aria-hidden="true">🪵</span> <span data-t="addBrace">加一根斜撑</span></button>
-        </section>
-
-        <section class="controls" id="angleControls" hidden>
-          <button class="action action--primary" id="tearBtn" type="button"><span aria-hidden="true">✂️</span> <span data-t="tearAngles">撕下三个角</span></button>
-          <button class="action" id="newTriangleBtn" type="button"><span aria-hidden="true">🔄</span> <span data-t="newTriangle">换个三角形</span></button>
-        </section>
-
-        <section class="controls" id="sticksControls" hidden>
-          <p class="control-label" data-t="stickQuestion">这三根木条能围成三角形吗？</p>
-          <div class="answer-row">
-            <button class="answer answer--yes" id="canBuildBtn" type="button"><span aria-hidden="true">△</span><strong data-t="canBuild">能围成</strong></button>
-            <button class="answer answer--no" id="cannotBuildBtn" type="button"><span aria-hidden="true">—</span><strong data-t="cannotBuild">围不成</strong></button>
-          </div>
-        </section>
-
         <div class="console__actions">
-          <button class="secondary" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
-          <button class="action action--next" id="nextLabBtn" type="button" hidden><span data-t="nextLab">去下一个实验</span> <span aria-hidden="true">→</span></button>
+          <button class="action" id="nextLabBtn" type="button" hidden><span id="nextLabel" data-t="nextLab">去下一个实验</span> →</button>
+          <button class="secondary" id="hintBtn" type="button"><span data-t="hint">轻提示</span></button>
         </div>
-      </aside>
-    </section>
+      </div>
+      <div class="card">
+        <p class="eyebrow" id="missionKicker">实验一 · 结构抗震</p>
+        <h2 id="missionTitle">斜撑让货架不再变形</h2>
+        <p id="missionPrompt">先放上大象测试方框，再加斜撑重试。</p>
+        <nav class="mission-nav" id="missionNav" aria-label="实验项目"></nav>
+        <p class="record-line"><span data-t="records">记录</span> <strong id="recordCount">0/3</strong></p>
+      </div>
+      <div class="card readout-card" id="readoutCard">
+        <div><span id="readALabel">状态</span><strong id="readA">方框</strong></div>
+        <div><span id="readBLabel">斜撑</span><strong id="readB">未装</strong></div>
+        <div><span id="readCLabel">结果</span><strong id="readC">?</strong></div>
+      </div>
+      <div class="card lesson-card" id="formulaCard" hidden>
+        <p id="formula"></p>
+      </div>
+      <div class="card lesson-card" id="lessonCard" hidden>
+        <p id="lessonText"></p>
+      </div>
+    </aside>
   </main>
-
-  <div class="modal" id="completeModal" hidden>
-    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
-      <div class="trophy" aria-hidden="true">🔺<span>✨</span></div>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag" data-t="demoWhatTag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
       <p data-t="finalKicker">三项实验记录完成</p>
-      <h2 id="completeTitle" data-t="finalTitle">三角形专家认证！</h2>
-      <p data-t="finalText">你用斜撑造出稳定结构，把三个内角拼成 180°，还找到了木条能围成三角形的严格条件。</p>
-      <button class="action action--primary" id="playAgainBtn" type="button" data-t="playAgain">重新做实验</button>
+      <h2 id="finalTitle" data-t="finalTitle">三角形专家认证！</h2>
+      <p data-t="finalText">你用斜撑造出稳定结构，把三个内角拼成平角，还找到了木条能围成三角形的严格条件。</p>
+      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">重新做实验</button>
     </section>
   </div>
-
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
