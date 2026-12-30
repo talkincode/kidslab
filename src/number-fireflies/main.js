@@ -274,12 +274,33 @@ function buildWorld() {
     scene.add(hill);
   });
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(0.72, 24, 18), new THREE.MeshBasicMaterial({ color: 0xfff4cc }));
-  moon.position.set(2.5, 1.55, -6.8);
+  const moonCanvas = document.createElement('canvas');
+  moonCanvas.width = 256; moonCanvas.height = 256;
+  const moonMap = new THREE.CanvasTexture(moonCanvas);
+  ((g) => {
+    const grd = g.createRadialGradient(96, 88, 12, 128, 128, 128);
+    grd.addColorStop(0, '#fff8dc');
+    grd.addColorStop(0.55, '#f3e2b0');
+    grd.addColorStop(1, '#c9b48a');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 256);
+    const craters = [[70, 80, 22], [150, 64, 16], [176, 140, 26], [96, 168, 18], [58, 140, 12], [128, 112, 10], [190, 96, 9]];
+    craters.forEach(([x, y, r]) => {
+      g.fillStyle = 'rgba(150, 128, 92, 0.45)';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255, 246, 214, 0.35)';
+      g.beginPath(); g.arc(x - r * 0.25, y - r * 0.25, r * 0.55, 0, Math.PI * 2); g.fill();
+    });
+  })(moonCanvas.getContext('2d'));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 20), new THREE.MeshStandardMaterial({ map: moonMap, roughness: 0.85, emissive: 0xffe7b0, emissiveIntensity: 0.35 }));
+  moon.position.set(2.05, 1.85, -7.0);
   scene.add(moon);
-  const moonHalo = makeGlow(3.4, 0xdde8ff);
+  const moonHalo = makeGlow(2.1, 0xffe7b8, 0.42);
   moonHalo.position.copy(moon.position);
   scene.add(moonHalo);
+  const moonSoft = makeGlow(3.2, 0xd7e6ff, 0.16);
+  moonSoft.position.copy(moon.position);
+  scene.add(moonSoft);
 
   for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2;
@@ -358,7 +379,7 @@ function buildWorld() {
     fl.position.set(x, 0, z);
     scene.add(fl);
   });
-  [[3.8, 4.6], [5.0, 3.8], [-2.0, 4.6], [1.2, 5.0], [-3.6, 3.4], [2.4, 4.8]].forEach(([x, z], i) => {
+  [[4.2, 2.6], [5.4, 2.2], [-1.6, 2.8], [1.6, 3.0], [-2.2, 2.2], [2.8, 2.7]].forEach(([x, z], i) => {
     const m = new THREE.Group();
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.28, 8), stemMat);
     stem.position.y = 0.14;
@@ -366,7 +387,7 @@ function buildWorld() {
     cap.position.y = 0.26;
     m.add(stem, cap);
     m.position.set(x, 0, z);
-    m.scale.setScalar(1.8 + (i % 2) * 0.3);
+    m.scale.setScalar(0.95 + (i % 2) * 0.12);
     scene.add(m);
   });
   for (let i = 0; i < 36; i++) {
