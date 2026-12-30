@@ -3,98 +3,78 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🍳 机器人早餐 · KidsLab</title>
+  <title>机器人早餐 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
-  <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
-    (() => {
-      try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
-    })();
-  </script>
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🍳 <span data-t="title">机器人早餐</span></h1>
+  <canvas id="kitchenScene" class="stage" aria-label="机器人早餐的三维厨房"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。<br />WebGL is unavailable. Use the side panel.</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🍳</span> <span data-t="title">机器人早餐</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音" aria-pressed="false">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="wrap">
-    <section class="hero card">
-      <div class="kid-card">
-        <div class="kid" id="kid">🧒</div>
-        <div class="bubble">
-          <p class="mini" data-t="wish">今日订单</p>
-          <div id="wishIcons" class="wish-icons" aria-live="polite"></div>
+  <section class="hud-strip">
+    <div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">厨房准备好了。下一步从指令卡里选一张，放进程序轨道。</p></div>
+  </section>
+  <main class="course" id="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card action-card">
+        <div class="console__actions">
+          <button class="action" id="runBtn" type="button"><span data-t="run">运行程序</span></button>
+          <button class="secondary" id="clearBtn" type="button"><span data-t="clear">重排</span></button>
+          <button class="action" id="nextBtn" type="button" hidden><span data-t="next">下一关</span> →</button>
         </div>
-      </div>
-      <div class="hud">
-        <button class="level-chip" id="prevBtn" type="button">‹</button>
-        <div>
-          <p class="mini" data-t="level">关卡</p>
-          <h2 id="levelName">—</h2>
-          <p id="levelGoal" class="goal">—</p>
-        </div>
-        <button class="level-chip" id="nextBtn" type="button">›</button>
-      </div>
-      <div class="stars" id="stars">☆☆☆</div>
-    </section>
-
-    <p class="tip" id="tip" data-t="tip0">点卡片，再点空槽；也可以拖进去。机器人会一张张照做！</p>
-
-    <section class="game-grid">
-      <aside class="card panel">
-        <div class="panel-title"><span data-t="pool">指令卡池</span><b>👇</b></div>
+        <p class="pool-title" data-t="pool">指令卡</p>
         <div id="cardPool" class="card-pool"></div>
-      </aside>
-
-      <section class="stage card" aria-live="polite">
-        <div class="kitchen">
-          <div class="shelf">🍯 🧁 🍌</div>
-          <div class="robot" id="robot"><span class="face">🤖</span><span class="arm">—</span></div>
-          <div class="oven" id="oven"><span>🔥</span><i id="smoke">💨</i></div>
-          <div class="counter">
-            <span id="toastLayer" class="toast-item">⬜</span>
-            <span id="spreadLayer" class="spread-layer"></span>
-            <span id="drinkLayer" class="drink-item">🥛</span>
-          </div>
-          <div class="table" id="table"><span>🍽️</span></div>
-          <div class="splatter" id="splatter"></div>
-        </div>
-        <div class="runline" id="runline">▶︎</div>
-      </section>
-
-      <aside class="card panel program-panel">
-        <div class="panel-title"><span data-t="program">程序轨道</span><b id="limitBadge"></b></div>
+        <p class="pool-title"><span data-t="program">程序轨道</span> <b id="stepBadge">第 0 / 0 步</b></p>
         <div id="slots" class="slots"></div>
-        <div class="controls">
-          <button id="demoBtn" class="btn btn--ghost" type="button" data-t="demo">看前两步</button>
-          <button id="clearBtn" class="btn btn--ghost" type="button" data-t="clear">重排</button>
-          <button id="runBtn" class="btn" type="button" data-t="run">▶️ 运行</button>
-        </div>
-      </aside>
-    </section>
-
-    <section class="win" id="win" hidden>
-      <div class="win__card">
-        <p class="win__emoji" id="winEmoji">💖</p>
-        <h2 id="winTitle">早餐上桌！</h2>
-        <p id="winText">—</p>
-        <button class="btn" id="againBtn" type="button" data-t="next">下一关 →</button>
       </div>
-    </section>
+      <div class="card">
+        <p class="eyebrow" id="missionKicker">第 1 关</p>
+        <h2 id="missionTitle">烤面包</h2>
+        <p id="missionPrompt">把指令按机器人要做的先后顺序排好，再运行。</p>
+        <nav class="mission-nav" id="missionNav" aria-label="早餐关卡"></nav>
+      </div>
+      <div class="card readout-card">
+        <div><span data-t="stepNow">当前步</span><strong id="stepNow">—</strong></div>
+        <div><span data-t="stepTotal">已排</span><strong id="stepTotal">0</strong></div>
+        <div><span data-t="orderNow">订单</span><strong id="orderNow">烤面包</strong></div>
+      </div>
+    </aside>
   </main>
-
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag" data-t="demoWhatTag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how" data-t="demoHowTag">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← <span data-t="demoPrev">上一步</span></button>
+      <button class="btn" id="demoNextBtn" type="button"><span data-t="demoNext">下一步</span> →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
+      <p data-t="finalKicker">早餐厨房全部完成</p>
+      <h2 id="finalTitle" data-t="finalTitle">机器人把早餐端上桌了！</h2>
+      <p data-t="finalText">你按顺序排好指令，机器人一步一步照做。顺序对了，早餐才完整。</p>
+      <button class="action" id="playAgainBtn" type="button" data-t="playAgain">再做一次早餐</button>
+    </section>
+  </div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
