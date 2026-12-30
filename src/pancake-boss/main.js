@@ -229,16 +229,19 @@ function chef() {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), mat(0xe7b48a));
   head.position.y = 1.5;
   g.add(head);
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.42, 14), mat(0xfffaf2));
-  hat.position.y = 2.12;
-  g.add(hat);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 16), mat(0xfffaf2));
-  brim.position.y = 1.9;
-  g.add(brim);
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.08), mat(0xf7f1e4));
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.18 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.16, 16), white);
+  band.position.y = 1.86;
+  g.add(band);
+  [[0, 2.12, 0, 0.28], [-0.16, 2.08, 0.04, 0.2], [0.16, 2.08, 0.02, 0.2], [0, 2.1, -0.14, 0.2], [0.02, 2.22, 0.02, 0.18]].forEach(([x, y, z, r]) => {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), white);
+    puff.position.set(x, y, z);
+    g.add(puff);
+  });
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.08), white);
   apron.position.set(0, 0.72, 0.4);
   g.add(apron);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.06), mat(0xe7d3b0));
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.06), white);
   strap.position.set(0, 1.05, 0.38);
   g.add(strap);
   const spatula = new THREE.Group();
@@ -266,7 +269,8 @@ function chef() {
 const cook = chef();
 
 const decoSoy = new THREE.Group();
-decoSoy.position.set(-4.5, 0, 1.5);
+decoSoy.position.set(-2.7, 0, 0.15);
+decoSoy.scale.setScalar(0.82);
 const decoBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.45, 18), mat(0xe7edf4, { metalness: 0.5, roughness: 0.25 }));
 decoBody.position.y = 0.85;
 decoSoy.add(decoBody);
@@ -411,7 +415,7 @@ slots.forEach((slot, index) => {
     if (!slot.cake.visible) return lang === 'zh' ? '第' + round + '轮' : 'R' + round;
     const { pancake, side } = tokenParts(slot.token);
     return t('sideShort', pancake, side === '1' ? (lang === 'zh' ? '正' : 'front') : (lang === 'zh' ? '反' : 'back'));
-  }, () => new THREE.Vector3(slot.pad.position.x, 2.15 + (Math.floor(index / 2) === 0 ? 0.55 : 0), slot.pad.position.z));
+  }, () => new THREE.Vector3(slot.pad.position.x, 1.48, slot.pad.position.z));
 });
 addLabel(() => lang === 'zh' ? '煎饼师傅' : 'Chef', () => new THREE.Vector3(-3.3, 2.35, 1.3));
 addLabel(() => soyRunning ? (lang === 'zh' ? '豆浆制作中' : 'Soy cooking') : (lang === 'zh' ? '豆浆机' : 'Soy maker'), () => new THREE.Vector3(3.3, 1.8, 1.1));
@@ -469,14 +473,14 @@ function applyCamera() {
   const usable = (innerWidth > 960 ? $('#sidePanel').getBoundingClientRect().left : innerWidth) / innerWidth;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const span = portrait ? 4.5 : 5.3;
+  const span = portrait ? 3.9 : 5.3;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const dist = Math.max(span / (tanV * camera.aspect * usable), (portrait ? 3.6 : 3.7) / tanV);
+  const dist = Math.max(span / (tanV * camera.aspect * usable), (portrait ? 3.1 : 3.7) / tanV);
   const elevation = portrait ? 0.62 : 0.55;
   camera.position.set(0.2, Math.sin(elevation) * dist + 0.3, Math.cos(elevation) * dist);
   const look = new THREE.Vector3(0, 1.0, 0);
   look.x += (0.5 - usable / 2) * 2 * dist * tanV * camera.aspect;
-  if (portrait) { look.y -= 0.7; look.x -= 1.15; }
+  if (portrait) { look.y -= 1.35; look.x -= 0.85; }
   camera.lookAt(look);
 }
 function resize() {
