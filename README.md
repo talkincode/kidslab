@@ -51,7 +51,7 @@
 | E2E | **100** 个 Playwright spec 文件（桌面 1280×800 + 手机 375×667 两档） | `tests/e2e/*.spec.js` |
 | 第三方依赖 | **零 CDN**：Three.js 及附加模块以本地 `vendor/` 文件随课件发布 | 源码中无外部脚本/样式引用 |
 
-- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 35/35、编程 19/21，加上精选欢迎页，共 109 个 Three.js 课件。其余 2 个为 2D / Canvas 课件，全部是编程课件，是后续 3D 翻新的候选。
+- **3D 覆盖进展**：物理 10/10、化学 3/3、科学 24/24、逻辑 17/17、数学 35/35、编程 20/21，加上精选欢迎页，共 110 个 Three.js 课件。其余 1 个为 2D / Canvas 课件，全部是编程课件，是后续 3D 翻新的候选。
 - **3D 尚未配引导演示的课件**（23 个）：`welcome`、`zoom-ten`、`shadow-theater`、`voxel-studio`、`volume-aquarium`、`icecream-geometry`、`pendulum-lab`、`density-detective-lab`、`motion-tracker-lab`、`optics-lab`、`projectile-motion-lab`、`statistics-sampling-lab`、`ph-lab`、`magic-cube`、`huarong-dao`、`pyramid-cube`、`venn-port`、`ice-maker-lab`、`organic-builder-lab`、`circular-orbit-lab`、`dna-replication-lab`、`mass-conservation-lab`、`microscope-cell-lab`。其中 `huarong-dao`、`venn-port` 有首次进入引导卡与解法演示，`magic-cube`、`pyramid-cube` 有首次操作引导，但不属于分步「这是什么 / 怎么玩」演示卡。
 
 ## 🎵 多样化共享 BGM 曲库
@@ -317,7 +317,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | 🗼 [二进制灯塔](courseware/binary-lighthouse/) | `binary-lighthouse` | 编程 | 小学 | 3D | ✅ | 港湾圆舞 |
 | 🖼️ [像素邮局](courseware/pixel-post/) | `pixel-post` | 编程 | 小学 | 3D | ✅ | 巧手工坊 |
 | 🤖 [扫地机器人研究所](courseware/vacuum-lab/) | `vacuum-lab` | 编程 | 小学 | 3D | ✅ | 硅基脉动 |
-| 🔐 [密码社](courseware/cipher-club/) | `cipher-club` | 编程 | 小学 | 2D | — | 硅基脉动 |
+| 🔐 [密码社](courseware/cipher-club/) | `cipher-club` | 编程 | 小学 | 3D | ✅ | 妙趣拨弦 |
 | 🐶 [机器宠物学校](courseware/robo-pet-school/) | `robo-pet-school` | 编程 | 小学 | 2D | — | 硅基脉动 |
 | 🧠 [神经网络游乐场](courseware/neural-net-lab/) | `neural-net-lab` | 编程 | 全部 | 3D | ✅ | 硅基脉动（自管） |
 | 🔮 [大模型接龙实验室](courseware/llm-next-word-lab/) | `llm-next-word-lab` | 编程 | 全部 | 3D | ✅ | 硅基脉动（自管） |
