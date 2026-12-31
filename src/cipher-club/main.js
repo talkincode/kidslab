@@ -71,26 +71,35 @@ box(world, 14, 3.4, 0.25, 0x3d3148, -0.2, 1.7, -3.2);
 box(world, 6.2, 0.9, 2.4, 0x8a5a36, -0.3, 0.48, 0.8);
 box(world, 6.4, 0.1, 2.6, 0xc49258, -0.3, 0.98, 0.8);
 
-function person(parent, x, z, coat, hat) {
+function person(parent, x, z, coat, hat, pants) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cylinder(g, 0.28, 0.34, 0.72, coat, 0, 0.56, 0, 14);
-  sphere(g, 0.26, 0xf0c7a0, 0, 1.14, 0);
-  cylinder(g, 0.3, 0.3, 0.1, hat, 0, 1.36, 0, 14);
-  const armL = cylinder(g, 0.07, 0.07, 0.55, coat, -0.38, 0.74, 0.04, 10);
-  armL.rotation.z = 0.75;
-  const armR = cylinder(g, 0.07, 0.07, 0.55, coat, 0.38, 0.74, 0.04, 10);
-  armR.rotation.z = -0.75;
-  sphere(g, 0.08, 0xf0c7a0, -0.56, 0.54, 0.1);
-  sphere(g, 0.08, 0xf0c7a0, 0.56, 0.54, 0.1);
-  box(g, 0.16, 0.4, 0.16, 0x2c3144, -0.12, 0.22, 0);
-  box(g, 0.16, 0.4, 0.16, 0x2c3144, 0.12, 0.22, 0);
+  for (const lx of [-0.12, 0.12]) {
+    cylinder(g, 0.075, 0.08, 0.42, pants || 0x2c3144, lx, 0.28, 0, 10);
+    box(g, 0.16, 0.1, 0.26, 0x2a211c, lx, 0.05, 0.05);
+  }
+  cylinder(g, 0.24, 0.28, 0.58, coat, 0, 0.78, 0, 14);
+  box(g, 0.4, 0.14, 0.26, coat, 0, 0.52, 0);
+  sphere(g, 0.24, 0xf0c7a0, 0, 1.28, 0);
+  sphere(g, 0.035, 0x1d1a22, -0.08, 1.32, 0.2);
+  sphere(g, 0.035, 0x1d1a22, 0.08, 1.32, 0.2);
+  cylinder(g, 0.28, 0.28, 0.08, hat, 0, 1.5, 0, 14);
+  cylinder(g, 0.16, 0.17, 0.14, hat, 0, 1.6, 0, 12);
+  const armL = cylinder(g, 0.06, 0.065, 0.46, coat, -0.32, 0.82, 0.02, 10);
+  armL.rotation.z = 0.35;
+  const armR = cylinder(g, 0.06, 0.065, 0.46, coat, 0.32, 0.82, 0.02, 10);
+  armR.rotation.z = -0.35;
+  sphere(g, 0.07, 0xf0c7a0, -0.4, 0.6, 0.04);
+  sphere(g, 0.07, 0xf0c7a0, 0.4, 0.6, 0.04);
   parent.add(g);
   return g;
 }
-const member = person(world, -3.5, 2.3, 0x3d5a80, 0x1d2c44);
+const member = person(world, -3.5, 2.3, 0x3d5a80, 0x1d2c44, 0x243044);
+box(member, 0.18, 0.42, 0.05, 0xf4efe6, 0, 0.82, 0.2);
+box(member, 0.1, 0.22, 0.04, 0x8a3d4a, 0, 0.78, 0.24);
 box(member, 0.42, 0.28, 0.06, 0xf4efe6, 0.62, 0.48, 0.16);
-const friend = person(world, 3.4, 2.35, 0x8a3d4a, 0x4a2030);
+const friend = person(world, 3.4, 2.35, 0x8a3d4a, 0x4a2030, 0x3a2a32);
+box(friend, 0.36, 0.28, 0.08, 0xf4e2b8, 0.48, 0.58, 0.12);
 
 const wheel = new THREE.Group();
 wheel.position.set(-0.2, 3.05, -0.55);
@@ -129,11 +138,35 @@ for (let i = 0; i < 26; i++) {
   const innerTile = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), new THREE.MeshBasicMaterial({ map: letterTexture(ALPHABET[i], '#fff8ea', '#8a3d2a') }));
   innerTile.position.set(Math.cos(a) * 0.86, -Math.sin(a) * 0.86, 0.13);
   innerRing.add(innerTile);
+  innerTile.userData.inner = true;
 }
 box(world, 1.6, 0.7, 0.08, 0xf7f1e4, -2.3, 1.35, 1.5);
 box(world, 1.4, 0.55, 0.08, 0xf4e2b8, 3.05, 1.32, 1.7);
 cylinder(world, 0.18, 0.22, 0.42, 0x3f6f9a, 3.8, 0.24, 0.6, 12);
 box(world, 0.28, 1.3, 0.22, 0x6b4226, -0.2, 1.6, -0.7);
+// club room
+box(world, 2.2, 2.4, 0.35, 0x6b4226, -4.6, 1.5, -2.7);
+for (const y of [0.7, 1.4, 2.1]) box(world, 2.0, 0.06, 0.32, 0x8d5a36, -4.6, y, -2.55);
+for (const [x,y,c] of [[-5.3,0.95,0xb5523a],[-5.0,0.95,0x3d5a80],[-4.7,0.95,0xc9a36a],[-4.4,0.95,0x2f6f8f],[-5.2,1.65,0x8a3d4a],[-4.85,1.65,0xd9c7a2],[-4.5,1.65,0x3f6f9a],[-5.15,2.35,0xc46a3a],[-4.75,2.35,0x6b8f4a]]) box(world, 0.22, 0.42, 0.22, c, x, y, -2.5);
+box(world, 2.4, 1.5, 0.08, 0x24382c, 3.6, 2.3, -2.9);
+box(world, 2.55, 1.65, 0.05, 0x6b4226, 3.6, 2.3, -2.96);
+const freqCanvas = document.createElement('canvas');
+freqCanvas.width = 256; freqCanvas.height = 160;
+const fctx = freqCanvas.getContext('2d');
+fctx.fillStyle = '#24382c'; fctx.fillRect(0,0,256,160);
+fctx.fillStyle = '#f4efe6'; fctx.font = '20px sans-serif';
+[['H',90],['V',36],['W',36],['P',26],['K',18]].forEach((item, i) => {
+  fctx.fillRect(28 + i*42, 130 - item[1], 24, item[1]);
+  fctx.fillText(item[0], 32 + i*42, 150);
+});
+const freqTex = new THREE.CanvasTexture(freqCanvas);
+freqTex.colorSpace = THREE.SRGBColorSpace;
+const chart = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.35), new THREE.MeshBasicMaterial({ map: freqTex }));
+chart.position.set(3.6, 2.3, -2.84);
+world.add(chart);
+cylinder(world, 0.08, 0.1, 0.7, 0xc9a36a, 2.3, 1.4, 1.15, 10);
+sphere(world, 0.22, 0xffe2a0, 2.3, 1.85, 1.15, { emissive: 0xffc56a, emissiveIntensity: 0.6 });
+
 
 const labels = [];
 function addLabel() {
@@ -288,7 +321,8 @@ function shownKey() {
   return state.key;
 }
 function paintWheel() {
-  wheel.scale.setScalar(innerWidth <= 960 ? 1.28 : 1);
+  wheel.scale.setScalar(innerWidth <= 960 ? 1.42 : 1);
+  innerRing.children.forEach((child) => { if (child.userData.inner) child.scale.setScalar(innerWidth <= 960 ? 1.45 : 1); });
   const key = shownKey();
   innerRing.rotation.z = -(key / 26) * Math.PI * 2;
 }
