@@ -717,10 +717,13 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   wroomGroup.add(shieldPivot);
   const shieldTex = makeShieldTexture();
   const shieldSideMat = new THREE.MeshStandardMaterial({
-    color: 0xc5c9ce, roughness: 0.34, metalness: 0.95, transparent: true, opacity: 1,
+    color: isSoftware ? 0xe6eaee : 0xc5c9ce, roughness: isSoftware ? 0.46 : 0.34, metalness: isSoftware ? 0.32 : 0.95, transparent: true, opacity: 1,
   });
   const shieldTopMat = new THREE.MeshStandardMaterial({
-    map: shieldTex, roughness: 0.28, metalness: 1, transparent: true, opacity: 1,
+    map: shieldTex, roughness: isSoftware ? 0.42 : 0.28, metalness: isSoftware ? 0.28 : 1, transparent: true, opacity: 1,
+    color: isSoftware ? 0xf2f4f6 : 0xffffff,
+    emissive: isSoftware ? 0x9aa3ad : 0x000000,
+    emissiveIntensity: isSoftware ? 0.35 : 0,
   });
   const shieldCan = new THREE.Mesh(
     new THREE.BoxGeometry(1.72, 0.34, 1.78),
@@ -824,14 +827,14 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   const sensorPcb = new THREE.Mesh(
     new RoundedBoxGeometry(1.75, 0.12, 1.55, 2, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x0d5a32, roughness: 0.46, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0x123a78, roughness: 0.42, metalness: 0.08 }),
   );
   sensorGroup.add(sensorPcb);
 
   // Blue DHT sensor housing
   const dhtBox = new THREE.Mesh(
     new RoundedBoxGeometry(0.68, 0.56, 0.44, 2, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.15 }),
+    new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.62, metalness: 0.02 }),
   );
   dhtBox.position.set(-0.42, 0.34, -0.32);
   sensorGroup.add(dhtBox);
@@ -844,6 +847,22 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.03), metalMat);
     leg.position.set(x, 0.08, -0.32);
     sensorGroup.add(leg);
+  });
+
+  // DHT22 pin header
+  const headerBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.72, 0.08, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.55 }),
+  );
+  headerBase.position.set(-0.42, 0.08, 0.62);
+  sensorGroup.add(headerBase);
+  [-0.66, -0.5, -0.34, -0.18].forEach((x) => {
+    const pin = new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, 0.22, 0.035),
+      new THREE.MeshStandardMaterial({ color: 0xd4af55, metalness: 0.85, roughness: 0.28 }),
+    );
+    pin.position.set(x, 0.18, 0.62);
+    sensorGroup.add(pin);
   });
 
   // Light sensor dome
@@ -1012,7 +1031,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   const routerBody = new THREE.Mesh(
     new RoundedBoxGeometry(1.75, 0.28, 1.15, 3, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.18 }),
+    new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.78, metalness: 0.04 }),
   );
   routerBody.position.set(0, 0.15, 0.15);
   cloudGroup.add(routerBody);
@@ -1029,46 +1048,92 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     cloudGroup.add(vent);
   }
 
-  // Dual router antennas
+  // Dual router antennas with base joints
   [-0.64, 0.64].forEach((x) => {
-    const ant = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.055, 0.95, 10),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.4 }),
+    const joint = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.55, metalness: 0.15 }),
     );
-    ant.position.set(x, 0.62, -0.32);
-    ant.rotation.x = -0.15;
+    joint.position.set(x, 0.32, -0.32);
+    cloudGroup.add(joint);
+    const ant = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.048, 0.95, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.62, metalness: 0.08 }),
+    );
+    ant.position.set(x, 0.78, -0.38);
+    ant.rotation.x = -0.18;
     cloudGroup.add(ant);
   });
+  // side cooling slots
+  for (let i = 0; i < 8; i++) {
+    const slot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.12, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x0c0e11, roughness: 0.8 }),
+    );
+    slot.position.set(-0.88, 0.16, -0.28 + i * 0.1);
+    cloudGroup.add(slot);
+  }
 
-  // Floating Cloud IoT Node
+  // Distant laptop showing a cloud dashboard instead of a cartoon cloud
   const cloudOrbGroup = new THREE.Group();
-  cloudOrbGroup.position.set(0, 1.55, 0);
+  cloudOrbGroup.position.set(0.15, 0.02, -1.15);
+  cloudOrbGroup.rotation.y = 0.35;
   cloudGroup.add(cloudOrbGroup);
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0xd7e6f2,
-    emissive: 0x8fb4cc,
-    emissiveIntensity: 0.18,
-    roughness: 0.55,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.55,
-  });
-  [
-    [0, 0.08, 0, 0.42],
-    [-0.36, -0.02, 0.05, 0.31],
-    [0.38, -0.02, -0.04, 0.33],
-    [0.14, 0.24, -0.08, 0.28],
-  ].forEach(([x, y, z, r]) => {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), cloudMat);
-    puff.position.set(x, y, z);
-    cloudOrbGroup.add(puff);
-  });
-  const cloudRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.72, 0.028, 10, 36),
-    new THREE.MeshBasicMaterial({ color: 0x8aa0ad, transparent: true, opacity: 0.18 }),
+  const laptopBodyMat = new THREE.MeshStandardMaterial({ color: 0x8d9298, roughness: 0.38, metalness: 0.72 });
+  const laptopBase = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.06, 1.05, 2, 0.02), laptopBodyMat);
+  laptopBase.position.y = 0.04;
+  cloudOrbGroup.add(laptopBase);
+  const keys = new THREE.Mesh(
+    new THREE.BoxGeometry(1.28, 0.012, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.55 }),
   );
-  cloudRing.rotation.x = Math.PI * 0.42;
+  keys.position.set(0, 0.075, 0.08);
+  cloudOrbGroup.add(keys);
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.06, -0.5);
+  lid.rotation.x = -1.15;
+  cloudOrbGroup.add(lid);
+  const lidShell = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.98, 0.045, 2, 0.015), laptopBodyMat);
+  lidShell.position.y = 0.49;
+  lid.add(lidShell);
+  const dash = document.createElement('canvas');
+  dash.width = 512; dash.height = 320;
+  const dctx = dash.getContext('2d');
+  dctx.fillStyle = '#0e1724';
+  dctx.fillRect(0, 0, 512, 320);
+  dctx.fillStyle = '#16324f';
+  dctx.fillRect(0, 0, 512, 42);
+  dctx.fillStyle = '#d7e6f2';
+  dctx.font = '600 22px sans-serif';
+  dctx.fillText('Cloud dashboard', 18, 28);
+  ['#38bdf8', '#34d399', '#fbbf24'].forEach((col, i) => {
+    dctx.fillStyle = '#132033';
+    dctx.fillRect(18 + i * 164, 62, 148, 110);
+    dctx.fillStyle = col;
+    dctx.fillRect(30 + i * 164, 128, 18 + i * 22, 28);
+    dctx.fillRect(58 + i * 164, 104, 18 + i * 16, 52);
+  });
+  dctx.strokeStyle = '#7dd3fc';
+  dctx.lineWidth = 3;
+  dctx.beginPath();
+  dctx.moveTo(24, 250);
+  for (let x = 24; x < 490; x += 18) dctx.lineTo(x, 236 + Math.sin(x * 0.04) * 16);
+  dctx.stroke();
+  const dashTex = new THREE.CanvasTexture(dash);
+  dashTex.colorSpace = THREE.SRGBColorSpace;
+  const cloudMat = new THREE.MeshStandardMaterial({
+    map: dashTex, emissive: 0xffffff, emissiveMap: dashTex, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.05,
+  });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.84), cloudMat);
+  screen.position.set(0, 0.49, 0.026);
+  lid.add(screen);
+  const cloudRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.02, 0.004, 6, 8),
+    new THREE.MeshBasicMaterial({ color: 0x8aa0ad, transparent: true, opacity: 0 }),
+  );
+  cloudRing.visible = false;
   cloudOrbGroup.add(cloudRing);
+
   tagPart(cloudGroup, 'cloud');
 
 
@@ -1192,9 +1257,18 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   // ==================== CURVED 3D JUMPER WIRES & DATA PULSES ====================
   const wirePulses = [];
   function addJumperWire(points, colorHex, pulseColor, direction = 1, kind = 'sensor') {
-    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const pts = points.map((p) => new THREE.Vector3(...p));
+    const sagged = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      sagged.push(pts[i]);
+      const mid = pts[i].clone().lerp(pts[i + 1], 0.5);
+      mid.y = Math.min(pts[i].y, pts[i + 1].y) - 0.16;
+      sagged.push(mid);
+    }
+    sagged.push(pts[pts.length - 1]);
+    const curve = new THREE.CatmullRomCurve3(sagged);
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 26, 0.036, 8, false),
+      new THREE.TubeGeometry(curve, 36, 0.016, 7, false),
       new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.48, metalness: 0.12 }),
     );
     scene.add(tube);
@@ -1203,19 +1277,19 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     [0, 1].forEach((u) => {
       const p = curve.getPointAt(u);
       const tan = curve.getTangentAt(u);
-      const plug = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.2, 0.11, 2, 0.02), plugMat);
+      const plug = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.16, 0.055, 1, 0.008), plugMat);
       plug.position.copy(p);
       plug.position.y -= 0.06;
       plug.rotation.y = Math.atan2(tan.x, tan.z);
       scene.add(plug);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.035, 0.116), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }));
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.02, 0.058), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }));
       band.position.copy(plug.position);
       band.position.y += 0.06;
       scene.add(band);
     });
 
     const beadMat = new THREE.MeshBasicMaterial({ color: pulseColor });
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), beadMat);
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), beadMat);
     scene.add(bead);
     wirePulses.push({ curve, bead, direction, kind, t: Math.random() });
   }
@@ -1233,7 +1307,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   // ==================== RF RADIO WAVES & WI-FI PACKETS ====================
   const antennaOrigin = new THREE.Vector3(0, 0.42, -2.12);
-  const cloudTarget = new THREE.Vector3(-4.25, 1.65, -2.15);
+  const cloudTarget = new THREE.Vector3(-4.25, 0.42, -2.0);
   const rfWaves = [];
   const wifiPackets = [];
 
@@ -1429,21 +1503,25 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       const v = new THREE.Vector3();
       obj.getWorldPosition(v);
       const anchor = v.clone();
-      v.x += node.ox; v.z += node.oz; v.y += 0.55;
+      anchor.x += node.ox * 0.85;
+      anchor.z += node.oz * 0.85;
+      anchor.y += 1.15;
+      v.x += node.ox * 1.15; v.z += node.oz * 1.15; v.y += 1.55;
       v.project(camera);
       const x = rect.left + (v.x * 0.5 + 0.5) * rect.width;
       const y = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
       const behind = v.z > 1;
       node.el.style.display = behind ? 'none' : 'block';
       node.line.style.display = behind ? 'none' : 'block';
-      const ly = y - 28;
-      node.el.style.left = x + 'px';
-      node.el.style.top = ly + 'px';
       anchor.project(camera);
       const ax = rect.left + (anchor.x * 0.5 + 0.5) * rect.width;
       const ay = rect.top + (-anchor.y * 0.5 + 0.5) * rect.height;
-      node.line.setAttribute('x1', String(x));
-      node.line.setAttribute('y1', String(ly + 8));
+      const lx = ax;
+      const ly = ay - 36;
+      node.el.style.left = lx + 'px';
+      node.el.style.top = ly + 'px';
+      node.line.setAttribute('x1', String(lx));
+      node.line.setAttribute('y1', String(ly + 6));
       node.line.setAttribute('x2', String(ax));
       node.line.setAttribute('y2', String(ay));
     });
@@ -1580,7 +1658,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       routerLeds.forEach((led, i) => { led.material.emissiveIntensity = sleeping ? 0.05 : (i === 2 ? 0.5 + 0.9 * (Math.sin(tSec * 6) > 0 ? 1 : 0.2) : 1.2); });
 
       // Cloud float & flash
-      cloudOrbGroup.position.y = 1.55 + Math.sin(tSec * 2.2) * 0.08;
+      cloudOrbGroup.position.y = 0.02;
       cloudRing.rotation.z = tSec * 0.65;
       cloudFlash = Math.max(0, cloudFlash - dt * 1.8);
       cloudMat.emissiveIntensity = sleeping ? 0.12 : 0.45 + cloudFlash * 1.4;
