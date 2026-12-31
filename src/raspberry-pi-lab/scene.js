@@ -1011,14 +1011,14 @@ export function createScene(canvas, { onSelectPart } = {}) {
   scene.add(camGroup);
 
   const camStand = new THREE.Mesh(
-    new RoundedBoxGeometry(1.15, 0.1, 0.85, 2, 0.02),
-    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.4 }),
+    new RoundedBoxGeometry(0.95, 0.04, 0.7, 2, 0.01),
+    new THREE.MeshStandardMaterial({ color: '#1a1f24', roughness: 0.7, metalness: 0.15 }),
   );
   camStand.position.y = 0.05;
   camGroup.add(camStand);
 
   const camPcb = new THREE.Mesh(
-    new RoundedBoxGeometry(0.78, 0.72, 0.06, 2, 0.015),
+    new RoundedBoxGeometry(0.92, 0.86, 0.045, 2, 0.012),
     new THREE.MeshStandardMaterial({ color: '#146b3a', roughness: 0.45, metalness: 0.18 }),
   );
   camPcb.position.set(0, 0.54, 0);
@@ -1026,7 +1026,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
   camGroup.add(camPcb);
 
   const camBarrel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.32, 0.22),
+    new THREE.BoxGeometry(0.28, 0.28, 0.18),
     new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3, metalness: 0.55 }),
   );
   camBarrel.rotation.x = Math.PI / 2 - 0.18;
@@ -1045,6 +1045,18 @@ export function createScene(canvas, { onSelectPart } = {}) {
   const camLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), camLedMat);
   camLed.position.set(0.32, 0.78, 0.08);
   camGroup.add(camLed);
+  const camFpc = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.08, 0.12),
+    new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45 }),
+  );
+  camFpc.position.set(0, 0.16, 0.02);
+  camGroup.add(camFpc);
+  const camFpcGold = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.02, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#e0b84a', metalness: 0.7, roughness: 0.3 }),
+  );
+  camFpcGold.position.set(0, 0.21, 0.06);
+  camGroup.add(camFpcGold);
   registerPickable(camGroup, 'camera');
 
   const csiCurve = new THREE.CatmullRomCurve3([
@@ -1232,9 +1244,14 @@ export function createScene(canvas, { onSelectPart } = {}) {
     }
   });
 
+  const selShape = new THREE.Shape();
+  selShape.moveTo(-0.78, -0.78); selShape.lineTo(0.78, -0.78); selShape.lineTo(0.78, 0.78); selShape.lineTo(-0.78, 0.78); selShape.closePath();
+  const selHole = new THREE.Path();
+  selHole.moveTo(-0.72, -0.72); selHole.lineTo(-0.72, 0.72); selHole.lineTo(0.72, 0.72); selHole.lineTo(0.72, -0.72); selHole.closePath();
+  selShape.holes.push(selHole);
   const selRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.72, 0.76, 48),
-    new THREE.MeshBasicMaterial({ color: '#f0d78a', transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
+    new THREE.ShapeGeometry(selShape),
+    new THREE.MeshBasicMaterial({ color: '#f0d78a', transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
   );
   selRing.rotation.x = -Math.PI / 2;
   selRing.position.set(-0.35, 0.34, 0.05);
