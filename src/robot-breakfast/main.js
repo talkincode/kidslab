@@ -242,9 +242,49 @@ cylinder(world, 0.06, 0.06, 0.08, 0xd9dde2, 1.9, 2.15, 0.42);
 // foreground
 cylinder(world, 0.28, 0.34, 0.42, 0xc46a3a, -3.5, 0.21, 3.1);
 sphere(world, 0.32, 0x3f8f55, -3.5, 0.62, 3.1);
-box(world, 0.7, 0.38, 0.5, 0xb77945, 3.3, 0.19, 3.0);
-sphere(world, 0.16, 0xf2c14e, 3.15, 0.46, 2.85);
+cylinder(world, 0.22, 0.26, 0.42, 0xf4efe6, 3.25, 0.21, 3.0);
+sphere(world, 0.18, 0xf7f2e8, 3.25, 0.48, 3.0);
+cylinder(world, 0.16, 0.18, 0.36, 0xf7fbff, 3.7, 0.18, 2.75);
 
+function buildRobot() {
+  const g = new THREE.Group();
+  const metal = { metalness: 0.72, roughness: 0.28 };
+  const dark = { metalness: 0.55, roughness: 0.35 };
+  box(g, 0.62, 0.7, 0.42, 0xb7c3d1, 0, 0.95, 0, metal);
+  box(g, 0.5, 0.16, 0.44, 0x8ea0b3, 0, 0.58, 0, dark);
+  sphere(g, 0.055, 0x3dffa8, -0.12, 1.05, 0.22, { emissive: 0x2dff9a, emissiveIntensity: 0.9 });
+  sphere(g, 0.055, 0xffd15a, 0, 1.05, 0.22, { emissive: 0xffc23a, emissiveIntensity: 0.8 });
+  sphere(g, 0.055, 0xff6b6b, 0.12, 1.05, 0.22, { emissive: 0xff4d4d, emissiveIntensity: 0.7 });
+  box(g, 0.28, 0.12, 0.28, 0x8ea0b3, 0, 1.36, 0, dark);
+  box(g, 0.7, 0.52, 0.5, 0xc5d0dc, 0, 1.7, 0, metal);
+  box(g, 0.52, 0.28, 0.04, 0x163044, 0, 1.7, 0.26, { metalness: 0.3, roughness: 0.2 });
+  const eyeL = box(g, 0.14, 0.1, 0.03, 0x5cf0ff, -0.13, 1.72, 0.29, { emissive: 0x3ad7ff, emissiveIntensity: 1.1 });
+  const eyeR = box(g, 0.14, 0.1, 0.03, 0x5cf0ff, 0.13, 1.72, 0.29, { emissive: 0x3ad7ff, emissiveIntensity: 1.1 });
+  box(g, 0.22, 0.035, 0.02, 0x7dffe0, 0, 1.58, 0.28, { emissive: 0x49e0c0, emissiveIntensity: 0.6 });
+  cylinder(g, 0.025, 0.025, 0.28, 0x9aabbd, 0, 2.08, 0, 10, metal);
+  sphere(g, 0.06, 0xff5d6c, 0, 2.24, 0, { emissive: 0xff3b4e, emissiveIntensity: 0.8 });
+  cylinder(g, 0.34, 0.36, 0.08, 0xf7f4ee, 0, 1.98, 0);
+  cylinder(g, 0.2, 0.24, 0.2, 0xf7f4ee, 0, 2.1, 0);
+  function arm(side) {
+    const a = new THREE.Group();
+    a.position.set(side * 0.42, 1.18, 0);
+    sphere(a, 0.09, 0x8ea0b3, 0, 0, 0, dark);
+    cylinder(a, 0.06, 0.07, 0.28, 0xb7c3d1, 0, -0.18, 0, 12, metal);
+    sphere(a, 0.075, 0x6f8296, 0, -0.34, 0, dark);
+    cylinder(a, 0.055, 0.06, 0.26, 0xb7c3d1, 0, -0.5, 0, 12, metal);
+    box(a, 0.12, 0.1, 0.1, 0x8ea0b3, 0, -0.66, 0.02, dark);
+    g.add(a);
+    return a;
+  }
+  const armL = arm(-1);
+  const armR = arm(1);
+  cylinder(g, 0.08, 0.09, 0.36, 0x8ea0b3, -0.16, 0.28, 0, 12, dark);
+  cylinder(g, 0.08, 0.09, 0.36, 0x8ea0b3, 0.16, 0.28, 0, 12, dark);
+  box(g, 0.2, 0.08, 0.28, 0x6f8296, -0.16, 0.06, 0.04, dark);
+  box(g, 0.2, 0.08, 0.28, 0x6f8296, 0.16, 0.06, 0.04, dark);
+  g.userData = { armL, armR, eyeL, eyeR };
+  return g;
+}
 function person(kind) {
   const g = new THREE.Group();
   const skin = kind === 'robot' ? 0xd5dee8 : 0xf1c7a4;
@@ -283,16 +323,20 @@ function person(kind) {
   g.userData = { armL, armR, head, mouth };
   return g;
 }
-const robot = person('robot');
+const robot = buildRobot();
 const kid = person('kid');
 world.add(robot, kid);
 const rug = new THREE.Mesh(new THREE.CircleGeometry(1.6, 28), mat(0xc46b4a, { roughness: 0.9 }));
 rug.rotation.x = -Math.PI / 2;
 rug.position.set(0.1, 0.01, 3.3);
 world.add(rug);
-box(world, 0.9, 0.28, 0.55, 0xb77945, -1.5, 0.14, 3.5);
-cylinder(world, 0.18, 0.22, 0.28, 0xf4efe4, -1.5, 0.4, 3.5);
-box(world, 0.7, 0.22, 0.46, 0x8d5a34, 1.6, 0.11, 3.45);
+cylinder(world, 0.32, 0.26, 0.28, 0xf3efe6, -1.55, 0.14, 3.45);
+sphere(world, 0.12, 0xe23b3b, -1.68, 0.34, 3.45);
+sphere(world, 0.11, 0xf0c14a, -1.42, 0.34, 3.5);
+sphere(world, 0.1, 0x7dbe55, -1.55, 0.36, 3.32);
+cylinder(world, 0.2, 0.22, 0.16, 0xe7d3b0, 1.55, 0.08, 3.4);
+sphere(world, 0.16, 0xe0b15a, 1.55, 0.24, 3.4);
+sphere(world, 0.13, 0xd7a15a, 1.78, 0.22, 3.32);
 
 const bread = box(world, 0.55, 0.16, 0.38, 0xe0b15a, -0.7, 1.26, 0.35);
 bread.visible = false;
@@ -689,9 +733,26 @@ function frame(now) {
   if (document.hidden || !renderer) return;
   robot.position.y = Math.sin(now / 700) * 0.02;
   kid.position.y = Math.sin(now / 820 + 1) * 0.016;
-  const swing = acting ? Math.sin(now / 120) * 0.7 : Math.sin(now / 540) * 0.12;
-  robot.userData.armR.rotation.z = -0.25 + swing;
-  robot.userData.armL.rotation.z = 0.2 + Math.sin(now / 640) * 0.08;
+  const swing = acting ? Math.sin(now / 120) : Math.sin(now / 540) * 0.08;
+  if (acting === 'toast') {
+    robot.userData.armR.rotation.x = -1.15 + swing * 0.15;
+    robot.userData.armR.rotation.z = -0.15;
+    robot.userData.armL.rotation.z = 0.2;
+  } else if (acting === 'bread' || acting === 'serve') {
+    robot.userData.armR.rotation.x = -0.85 + swing * 0.25;
+    robot.userData.armL.rotation.x = -0.7 - swing * 0.2;
+    robot.userData.armR.rotation.z = -0.35;
+    robot.userData.armL.rotation.z = 0.35;
+  } else if (acting) {
+    robot.userData.armR.rotation.x = -0.55 + swing * 0.45;
+    robot.userData.armL.rotation.x = -0.25;
+    robot.userData.armR.rotation.z = -0.2;
+  } else {
+    robot.userData.armR.rotation.x = 0;
+    robot.userData.armL.rotation.x = 0;
+    robot.userData.armR.rotation.z = -0.18 + swing;
+    robot.userData.armL.rotation.z = 0.18 + swing * 0.5;
+  }
   kid.userData.armL.rotation.z = 0.25 + Math.sin(now / 600) * 0.1;
   ovenGlow.material.emissiveIntensity = acting === 'toast' ? 0.9 : 0.18;
   renderer.render(scene, camera);
