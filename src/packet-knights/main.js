@@ -1,878 +1,780 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import {
+  LETTER, ROUTES, splitLetter, assignRoute, dispatchSplit, reassemble,
+  chooseShortest, startRescue, rerouteMissing, routeCost,
+} from './model.mjs';
 
-  const I18N = {
-    zh: {
-      doc: '数据包骑士 · KidsLab',
-      back: '返回平台',
-      title: '数据包骑士',
-      mission: '任务',
-      sender: '晨星堡',
-      receiver: '月桂城',
-      packetTeam: '骑士小队',
-      desk: '皇家调度台',
-      wholeLetter: '整封送出',
-      tooWide: '最快？',
-      splitLetter: '拆成 4 包',
-      numbered: '自动编号',
-      hint: '问信鸮',
-      dispatch: '吹号出发',
-      redispatch: '改道出发',
-      next: '下一项任务',
-      finish: '领取骑士勋章',
-      reset: '重置本次调度',
-      playAgain: '再巡一次王国',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      theme: '切换主题',
-      navLabel: '任务进度',
-      mapLabel: '王国路由地图',
-      bridgeDown: '主桥坍塌！',
-      finalKicker: '三封王国急件全部送达',
-      finalTitle: '授予你“网络守护骑士”勋章！',
-      finalText: '数据被拆开后可以分路前进；编号负责重组，路由负责找路，断线时只需改道或重发没到的包。',
-      finalRule1: '编号 → 乱序也能拼回',
-      finalRule2: '断线 → 未到包改道',
-      states: ['驿道畅通', '河谷拥塞', '主桥已断'],
-      deskTitles: ['准备数据包', '计算最短驿道', '断线立即改道'],
-      routePrompts: [
-        '先点一个数据包，再为它选择驿道。4 个包要分走两条路。',
-        '比较每条路线的总时间，选一条最快且不拥塞的路。',
-        '先走主桥；桥塌后，只给还没送达的 3、4 号包改走备用路。',
-      ],
-      missions: [
-        {
-          kicker: '骑士入队 · 分头送信',
-          title: '把长信拆成 4 个编号包',
-          prompt: '城门太窄，整封信过不去。拆开、编号，再让小队走两条驿道。',
-          lesson: '编号不是装饰：即使 3 号先到、1 号后到，收信城也能按 1→4 拼回原文。',
-          icon: '✉',
-          start: '先试试整封送出，或直接把信拆成 4 个小包。',
-          hint: '拆包后，逐个点骑士，再让奇数包走北路、偶数包走南路。',
-        },
-        {
-          kicker: '路由试炼 · 避开拥塞',
-          title: '找出总时间最短的驿道',
-          prompt: '每段路都有时间，堵车还会额外等待。把沿途数字相加再决定。',
-          lesson: '路由器像驿站调度官：比较下一站和整条路线的代价，把包转发给更合适的下一跳。',
-          icon: '⌁',
-          start: '河谷驿站堵住了。三条路分别要 9、7、11 个时辰，选出最短的一条。',
-          hint: '不要只看第一段。把每条路线的两段时间相加，最小的是 3+4。',
-        },
-        {
-          kicker: '风暴试炼 · 断线改道',
-          title: '主桥塌了，救回未到的数据包',
-          prompt: '先派队伍走 6 时辰主路；断桥后，不用重送全部，只改道没到的包。',
-          lesson: '网络可以在链路失效后换一条仍可达的路。编号和确认让我们知道究竟缺哪几个包。',
-          icon: '⚡',
-          start: '先选择主桥路线送出。风暴正在逼近，但前两个包也许来得及通过。',
-          hint: '桥塌后，1、2 号已经送达。不要重送它们，也不要再点红色断桥，改走松林备用路。',
-        },
-      ],
-      routes: [
-        [
-          { name: '北塔驿道', meta: '6 时辰', icon: '🏰' },
-          { name: '南湖驿道', meta: '8 时辰', icon: '⛵' },
-        ],
-        [
-          { name: '山门大道', meta: '4 + 5 = 9', icon: '⛰' },
-          { name: '风车小径', meta: '3 + 4 = 7', icon: '🌬' },
-          { name: '河谷驿道', meta: '2 + 3 + 堵 6 = 11', icon: '🌊' },
-        ],
-        [
-          { name: '银桥主路', meta: '2 + 4 = 6', icon: '🌉' },
-          { name: '河谷旧路', meta: '拥塞中', icon: '🌊' },
-          { name: '松林备用路', meta: '4 + 5 = 9', icon: '🌲' },
-        ],
-      ],
-      splitDone: '咔嚓！信件变成 1、2、3、4 号数据包。现在给每位骑士安排路线。',
-      wholeFailed: '整封信卡在窄城门了！内容没有丢，拆成小包就能继续。',
-      selectPacketFirst: '先点亮一位数据包骑士，再选择他的驿道。',
-      selectRouteFirst: '先选择一条驿道，再吹号让数据包出发。',
-      packetSelected: (n) => `${n} 号骑士待命。选择一条驿道。`,
-      routeAssigned: (packet, route) => `${packet} 号骑士记住了“${route}”。继续安排其他骑士。`,
-      needAllPackets: '还有骑士没拿到路线。4 个包都要安排后才能出发。',
-      needTwoRoutes: '小队挤在同一条路上了。让两条驿道都分担数据包，网络会更有韧性。',
-      level1Correct: '4、2、1、3 号先后到达，但编号让收信城按 1→4 拼回了“守护星光”！',
-      routeChosen: (route) => `已选择“${route}”。确认总时间后吹号出发。`,
-      shortestWrong: '这条路不是最快：要把所有路段和拥塞等待都算进去。路线还在，可以原地换路。',
-      shortestCorrect: '选对了！3 + 4 = 7 个时辰，比 9 和 11 都短。数据包沿风车小径飞驰抵达。',
-      mainWrong: '这条路现在拥塞或绕得太远。任务要求先走 6 时辰的银桥主路。',
-      stormStarts: '1、2 号刚过桥，轰隆！银桥坍塌。3、4 号还在晨星堡，请改走仍可达的备用路。',
-      collapsedWrong: '银桥已经断了，骑士安全退回。只需给 3、4 号换一条仍可达的路。',
-      backupWrong: '河谷正在拥塞，不能及时送达。松林备用路仍然畅通。',
-      rerouteCorrect: '改道成功！3、4 号穿过松林到达，接收端按编号补齐了整封信。',
-      restored: '已恢复上次的骑士调度进度。',
-    },
-    en: {
-      doc: 'Packet Knights · KidsLab',
-      back: 'Back to platform',
-      title: 'Packet Knights',
-      mission: 'MISSION',
-      sender: 'Dawnstar Keep',
-      receiver: 'Laurel City',
-      packetTeam: 'KNIGHT SQUAD',
-      desk: 'ROYAL DISPATCH DESK',
-      wholeLetter: 'Send it whole',
-      tooWide: 'Fastest?',
-      splitLetter: 'Split into 4',
-      numbered: 'Auto-number',
-      hint: 'Ask the signal owl',
-      dispatch: 'Sound the horn',
-      redispatch: 'Reroute now',
-      next: 'Next mission',
-      finish: 'Claim knight medal',
-      reset: 'Reset this dispatch',
-      playAgain: 'Patrol the kingdom again',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      theme: 'Switch theme',
-      navLabel: 'Mission progress',
-      mapLabel: 'Kingdom routing map',
-      bridgeDown: 'MAIN BRIDGE DOWN!',
-      finalKicker: 'ALL THREE ROYAL MESSAGES DELIVERED',
-      finalTitle: 'You are a Guardian Knight of the Network!',
-      finalText: 'Split data can travel along different paths. Numbers restore the order, routing finds a path, and only missing packets need rerouting or resending.',
-      finalRule1: 'Numbers → rebuild out of order',
-      finalRule2: 'Broken link → reroute missing packets',
-      states: ['ROADS CLEAR', 'VALLEY CONGESTED', 'MAIN BRIDGE DOWN'],
-      deskTitles: ['Prepare packets', 'Find the shortest route', 'Reroute around failure'],
-      routePrompts: [
-        'Tap a packet, then give it a relay route. Use both routes across the four packets.',
-        'Add every segment and delay. Choose the fastest uncongested route.',
-        'Start on the main bridge. After it falls, reroute only packets 3 and 4.',
-      ],
-      missions: [
-        {
-          kicker: 'SQUAD TRIAL · SPLIT THE MESSAGE',
-          title: 'Turn One Long Letter into 4 Numbered Packets',
-          prompt: 'The gate is too narrow for the whole letter. Split, number, and send the squad along two roads.',
-          lesson: 'Numbers matter: even if packet 3 arrives before packet 1, Laurel City can rebuild the message in order from 1 to 4.',
-          icon: '✉',
-          start: 'Try sending the whole letter, or split it straight into four small packets.',
-          hint: 'After splitting, tap each knight. Send odd packets north and even packets south.',
-        },
-        {
-          kicker: 'ROUTING TRIAL · DODGE CONGESTION',
-          title: 'Find the Relay Route with the Lowest Total Time',
-          prompt: 'Every road takes time, and traffic adds a wait. Add the full route before choosing.',
-          lesson: 'A router is like a relay dispatcher: it compares path costs and forwards each packet toward a useful next hop.',
-          icon: '⌁',
-          start: 'The valley relay is jammed. The three routes take 9, 7, and 11 hours. Choose the shortest.',
-          hint: 'Do not inspect only the first road. Add both segments; the smallest total is 3+4.',
-        },
-        {
-          kicker: 'STORM TRIAL · REROUTE',
-          title: 'The Bridge Fell—Rescue the Undelivered Packets',
-          prompt: 'Start on the 6-hour main road. After the break, reroute only what has not arrived.',
-          lesson: 'A network can choose another reachable route after a link fails. Numbers and acknowledgements reveal exactly which packets are missing.',
-          icon: '⚡',
-          start: 'Choose the main bridge first. A storm is closing in, but two packets may cross in time.',
-          hint: 'Packets 1 and 2 already arrived. Do not resend them or use the red bridge; take the Pinewood backup.',
-        },
-      ],
-      routes: [
-        [
-          { name: 'North Tower Road', meta: '6 hours', icon: '🏰' },
-          { name: 'South Lake Road', meta: '8 hours', icon: '⛵' },
-        ],
-        [
-          { name: 'Mountain Gate', meta: '4 + 5 = 9', icon: '⛰' },
-          { name: 'Windmill Path', meta: '3 + 4 = 7', icon: '🌬' },
-          { name: 'River Valley', meta: '2 + 3 + jam 6 = 11', icon: '🌊' },
-        ],
-        [
-          { name: 'Silver Bridge', meta: '2 + 4 = 6', icon: '🌉' },
-          { name: 'Old Valley Road', meta: 'congested', icon: '🌊' },
-          { name: 'Pinewood Backup', meta: '4 + 5 = 9', icon: '🌲' },
-        ],
-      ],
-      splitDone: 'Snip! The letter is now packets 1, 2, 3, and 4. Give every knight a route.',
-      wholeFailed: 'The whole letter is stuck in the narrow gate! Nothing was lost—split it to continue.',
-      selectPacketFirst: 'Choose a packet knight first, then assign a relay route.',
-      selectRouteFirst: 'Choose a relay route before sounding the departure horn.',
-      packetSelected: (n) => `Knight ${n} is ready. Choose a route.`,
-      routeAssigned: (packet, route) => `Knight ${packet} memorized “${route}.” Keep assigning the squad.`,
-      needAllPackets: 'Some knights still need routes. Assign all four before departure.',
-      needTwoRoutes: 'The whole squad is crowding one road. Share the packets across both roads for resilience.',
-      level1Correct: 'Packets 4, 2, 1, and 3 arrived in that order, but their numbers rebuilt “Guard the Starlight” from 1 to 4!',
-      routeChosen: (route) => `“${route}” selected. Check the total time, then sound the horn.`,
-      shortestWrong: 'That is not the fastest path. Add every road segment and congestion delay, then switch routes here.',
-      shortestCorrect: 'Correct! 3 + 4 = 7 hours, less than 9 or 11. The packets race down Windmill Path.',
-      mainWrong: 'That route is congested or too long. This mission starts on the 6-hour Silver Bridge.',
-      stormStarts: 'Packets 1 and 2 crossed—BOOM! The bridge fell. Packets 3 and 4 remain at Dawnstar; reroute them.',
-      collapsedWrong: 'The Silver Bridge is down, so the knights returned safely. Give packets 3 and 4 a reachable route.',
-      backupWrong: 'The valley is congested and cannot deliver in time. Pinewood remains open.',
-      rerouteCorrect: 'Reroute complete! Packets 3 and 4 crossed Pinewood, and the receiver filled the numbered gaps.',
-      restored: 'Your previous knight dispatch was restored.',
-    },
-  };
+const $ = (s) => document.querySelector(s);
+const STORAGE_KEY = 'kidslab.packet-knights';
+const SOUND_KEY = 'kidslab.sound.muted';
+let lang = 'zh';
 
-  const STORAGE_KEY = 'kidslab.packet-knights';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const $ = (selector) => document.querySelector(selector);
-  const elements = {
-    course: $('#course'),
-    topbar: $('#topbar'),
-    kingdom: $('.kingdom'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionPrompt: $('#missionPrompt'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    networkState: $('#networkState'),
-    bridgeAlert: $('#bridgeAlert'),
-    deliveryCount: $('#deliveryCount'),
-    packets: [...document.querySelectorAll('.packet')],
-    messageParts: [...document.querySelectorAll('#messageStrip span')],
-    deskTitle: $('#deskTitle'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    starterActions: $('#starterActions'),
-    wholeLetterBtn: $('#wholeLetterBtn'),
-    splitBtn: $('#splitBtn'),
-    routePanel: $('#routePanel'),
-    routePrompt: $('#routePrompt'),
-    routeList: $('#routeList'),
-    hintBtn: $('#hintBtn'),
-    dispatchBtn: $('#dispatchBtn'),
-    nextBtn: $('#nextBtn'),
-    resetBtn: $('#resetBtn'),
-    soundBtn: $('#soundBtn'),
-    themeBtn: $('#themeBtn'),
-    langBtn: $('#langBtn'),
-    finale: $('#finale'),
-    playAgainBtn: $('#playAgainBtn'),
-    canvas: $('#mapCanvas'),
-  };
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
 
-  let t = (key) => key;
-  let lang = 'zh';
-  let muted = false;
-  let audioContext = null;
-  let state = loadState();
-  let animationStart = 0;
-  let animationKind = '';
-  let frameId = 0;
-
-  function freshState() {
-    return {
-      level: 0,
-      phase: 'start',
-      selectedPacket: null,
-      assignments: [null, null, null, null],
-      selectedRoute: null,
-      delivered: 0,
-      solved: false,
-      completed: false,
-      feedback: 'start',
-    };
-  }
-
-  function loadState() {
-    const fallback = freshState();
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (!saved || !Number.isInteger(saved.level) || saved.level < 0 || saved.level > 2) return fallback;
-      const assignments = Array.isArray(saved.assignments) && saved.assignments.length === 4
-        ? saved.assignments.map((value) => value === 0 || value === 1 ? value : null)
-        : [null, null, null, null];
-      const validPhases = ['start', 'split', 'bridge-down', 'solved'];
-      const phase = validPhases.includes(saved.phase) ? saved.phase : 'start';
-      return {
-        level: saved.level,
-        phase,
-        selectedPacket: Number.isInteger(saved.selectedPacket) && saved.selectedPacket >= 0 && saved.selectedPacket < 4
-          ? saved.selectedPacket
-          : null,
-        assignments,
-        selectedRoute: Number.isInteger(saved.selectedRoute) && saved.selectedRoute >= 0 && saved.selectedRoute < 3
-          ? saved.selectedRoute
-          : null,
-        delivered: [0, 2, 4].includes(saved.delivered) ? saved.delivered : 0,
-        solved: Boolean(saved.solved),
-        completed: Boolean(saved.completed),
-        feedback: typeof saved.feedback === 'string' ? saved.feedback : 'start',
-      };
-    } catch {
-      return fallback;
-    }
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Play continues if storage is unavailable.
-    }
-  }
-
-  function mission() {
-    return t('missions')[state.level];
-  }
-
-  function routes() {
-    return t('routes')[state.level];
-  }
-
-  function feedbackText() {
-    if (state.feedback === 'start') return mission().start;
-    if (state.feedback === 'hint') return mission().hint;
-    if (state.feedback === 'packet' && state.selectedPacket !== null) return t('packetSelected', state.selectedPacket + 1);
-    if (state.feedback === 'assigned') return t('routePrompts')[state.level];
-    if (state.feedback === 'route' && state.selectedRoute !== null) return t('routeChosen', routes()[state.selectedRoute].name);
-    const value = t(state.feedback);
-    return typeof value === 'string' ? value : mission().start;
-  }
-
-  function splitLetter() {
-    if (state.level !== 0 || state.phase !== 'start') return;
-    ensureAudio();
-    state.phase = 'split';
-    state.feedback = 'splitDone';
-    playSound('split');
-    window.cool?.track?.('split_message_into_packets');
-    saveState();
-    render();
-  }
-
-  function tryWholeLetter() {
-    if (state.level !== 0 || state.phase !== 'start') return;
-    ensureAudio();
-    state.feedback = 'wholeFailed';
-    playSound('error');
-    window.cool?.track?.('try_whole_message');
-    saveState();
-    render();
-  }
-
-  function selectPacket(index) {
-    if (state.level !== 0 || state.phase !== 'split' || state.solved) return;
-    ensureAudio();
-    state.selectedPacket = index;
-    state.feedback = 'packet';
-    playSound('select');
-    saveState();
-    render();
-    elements.status.textContent = t('packetSelected', index + 1);
-  }
-
-  function selectRoute(index) {
-    if (state.solved) return;
-    ensureAudio();
-    if (state.level === 0) {
-      if (state.selectedPacket === null) {
-        state.feedback = 'selectPacketFirst';
-        playSound('error');
-        render();
-        return;
-      }
-      state.assignments[state.selectedPacket] = index;
-      state.feedback = 'assigned';
-      playSound('select');
-      window.cool?.track?.('assign_packet_route', { packet: state.selectedPacket + 1, route: index + 1 });
-      const assignedPacket = state.selectedPacket;
-      state.selectedPacket = null;
-      saveState();
-      render();
-      elements.status.textContent = t('routeAssigned', assignedPacket + 1, routes()[index].name);
-      return;
-    }
-
-    state.selectedRoute = index;
-    state.feedback = 'route';
-    playSound('select');
-    window.cool?.track?.('choose_network_route', { mission: state.level + 1, route: index + 1 });
-    saveState();
-    render();
-    elements.status.textContent = t('routeChosen', routes()[index].name);
-  }
-
-  function dispatch() {
-    ensureAudio();
-    if (state.level === 0) {
-      if (state.assignments.some((route) => route === null)) {
-        state.feedback = 'needAllPackets';
-        playSound('error');
-        saveState();
-        render();
-        return;
-      }
-      if (new Set(state.assignments).size < 2) {
-        state.feedback = 'needTwoRoutes';
-        playSound('error');
-        saveState();
-        render();
-        return;
-      }
-      solveMission('level1Correct', 'multipath');
-      return;
-    }
-
-    if (state.selectedRoute === null) {
-      state.feedback = 'selectRouteFirst';
-      playSound('error');
-      render();
-      return;
-    }
-
-    if (state.level === 1) {
-      if (state.selectedRoute !== 1) {
-        state.feedback = 'shortestWrong';
-        playSound('error');
-        saveState();
-        render();
-        return;
-      }
-      solveMission('shortestCorrect', 'shortest');
-      return;
-    }
-
-    if (state.phase === 'start') {
-      if (state.selectedRoute !== 0) {
-        state.feedback = 'mainWrong';
-        playSound('error');
-        saveState();
-        render();
-        return;
-      }
-      state.phase = 'bridge-down';
-      state.delivered = 2;
-      state.selectedRoute = null;
-      state.feedback = 'stormStarts';
-      playSound('collapse');
-      window.cool?.stage?.('mission3-reroute');
-      window.cool?.track?.('bridge_failure_detected');
-      startAnimation('collapse');
-      saveState();
-      render();
-      return;
-    }
-
-    if (state.selectedRoute === 0) {
-      state.feedback = 'collapsedWrong';
-      playSound('error');
-      saveState();
-      render();
-      return;
-    }
-    if (state.selectedRoute === 1) {
-      state.feedback = 'backupWrong';
-      playSound('error');
-      saveState();
-      render();
-      return;
-    }
-    solveMission('rerouteCorrect', 'reroute');
-  }
-
-  function solveMission(feedback, animation) {
-    state.solved = true;
-    state.phase = 'solved';
-    state.delivered = 4;
-    state.feedback = feedback;
-    playSound('success');
-    window.cool?.stage?.(`mission${state.level + 1}`);
-    window.cool?.track?.('deliver_all_packets', { mission: state.level + 1 });
-    startAnimation(animation);
-    saveState();
-    render();
-  }
-
-  function nextMission() {
-    if (!state.solved) return;
-    ensureAudio();
-    if (state.level < 2) {
-      const nextLevel = state.level + 1;
-      state = freshState();
-      state.level = nextLevel;
-      playSound('page');
-      window.cool?.track?.('open_next_network_mission', { mission: state.level + 1 });
-      saveState();
-      render();
-      return;
-    }
-    state.completed = true;
-    saveState();
-    playSound('complete');
-    window.cool?.complete?.();
-    window.cool?.track?.('earn_network_knight_medal');
-    render();
-  }
-
-  function resetMission() {
-    ensureAudio();
-    const level = state.level;
-    state = freshState();
-    state.level = level;
-    playSound('page');
-    window.cool?.track?.('reset_packet_dispatch', { mission: level + 1 });
-    saveState();
-    render();
-  }
-
-  function showHint() {
-    ensureAudio();
-    state.feedback = 'hint';
-    playSound('hint');
-    window.cool?.track?.('ask_routing_hint', { mission: state.level + 1 });
-    saveState();
-    render();
-  }
-
-  function playAgain() {
-    state = freshState();
-    saveState();
-    playSound('page');
-    render();
-  }
-
-  function trapFinaleFocus(event) {
-    if (state.completed && event.key === 'Tab') {
-      event.preventDefault();
-      elements.playAgainBtn.focus();
-    }
-  }
-
-  function renderRoutes() {
-    elements.routeList.replaceChildren();
-    routes().forEach((route, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'route-btn';
-      button.dataset.route = String(index);
-      if (state.selectedRoute === index) button.classList.add('is-selected');
-      if (state.level === 2 && state.phase === 'bridge-down' && index === 0) button.classList.add('is-collapsed');
-      if (state.solved && ((state.level === 1 && index === 1) || (state.level === 2 && index === 2))) {
-        button.classList.add('is-right');
-      }
-      if (!state.solved && ['shortestWrong', 'mainWrong', 'collapsedWrong', 'backupWrong'].includes(state.feedback) && state.selectedRoute === index) {
-        button.classList.add('is-wrong');
-      }
-      button.disabled = state.solved;
-      button.innerHTML = `<span aria-hidden="true">${route.icon}</span><strong>${route.name}</strong><small>${route.meta}</small>`;
-      button.addEventListener('click', () => selectRoute(index));
-      elements.routeList.append(button);
-    });
-  }
-
-  function renderPackets() {
-    elements.packets.forEach((packet, index) => {
-      const assigned = state.assignments[index];
-      packet.disabled = state.level !== 0 || state.phase === 'start' || state.solved;
-      packet.className = 'packet';
-      if (state.selectedPacket === index) packet.classList.add('is-selected');
-      if (assigned !== null || state.level > 0) packet.classList.add('is-assigned');
-      if (index < state.delivered) packet.classList.add('is-delivered');
-      packet.querySelector('small').textContent = assigned === null
-        ? '—'
-        : assigned === 0 ? (lang === 'zh' ? '北' : 'N') : (lang === 'zh' ? '南' : 'S');
-    });
-    elements.messageParts.forEach((part, index) => {
-      part.classList.toggle('is-restored', index < state.delivered);
-      part.textContent = lang === 'zh' ? ['守', '护', '星', '光'][index] : ['G', 'U', 'A', 'R'][index];
-    });
-  }
-
-  function render() {
-    const current = mission();
-    elements.missionNumber.textContent = String(state.level + 1);
-    elements.missionKicker.textContent = current.kicker;
-    elements.missionTitle.textContent = current.title;
-    elements.missionPrompt.textContent = current.prompt;
-    elements.deskTitle.textContent = t('deskTitles')[state.level];
-    elements.lessonIcon.textContent = current.icon;
-    elements.lessonText.textContent = current.lesson;
-    elements.routePrompt.textContent = t('routePrompts')[state.level];
-    elements.status.textContent = feedbackText();
-    elements.networkState.textContent = t('states')[state.level];
-    elements.kingdom.dataset.phase = state.phase;
-    elements.kingdom.dataset.result = state.solved ? 'right' : state.feedback.includes('Wrong') || state.feedback.includes('Failed') ? 'wrong' : 'idle';
-    elements.bridgeAlert.hidden = !(state.level === 2 && state.phase === 'bridge-down');
-    elements.deliveryCount.textContent = `${state.delivered} / 4`;
-
-    elements.missionNav.replaceChildren();
-    for (let index = 0; index < 3; index += 1) {
-      const dot = document.createElement('span');
-      dot.textContent = index < state.level ? '✓' : String(index + 1);
-      if (index < state.level) dot.className = 'is-done';
-      if (index === state.level) dot.className = 'is-current';
-      elements.missionNav.append(dot);
-    }
-    elements.missionNav.setAttribute('aria-label', t('navLabel'));
-    elements.canvas.setAttribute('aria-label', t('mapLabel'));
-
-    elements.starterActions.hidden = state.level !== 0 || state.phase !== 'start';
-    elements.routePanel.hidden = state.level === 0 && state.phase === 'start';
-    elements.dispatchBtn.hidden = state.solved || (state.level === 0 && state.phase === 'start');
-    elements.dispatchBtn.querySelector('[data-t]').textContent = state.level === 2 && state.phase === 'bridge-down'
-      ? t('redispatch')
-      : t('dispatch');
-    elements.nextBtn.hidden = !state.solved;
-    elements.nextBtn.querySelector('[data-t]').textContent = state.level === 2 ? t('finish') : t('next');
-
-    renderRoutes();
-    renderPackets();
-    elements.course.inert = state.completed;
-    elements.topbar.inert = state.completed;
-    elements.finale.hidden = !state.completed;
-    if (state.completed) requestAnimationFrame(() => elements.playAgainBtn.focus());
-
-    elements.soundBtn.textContent = muted ? '🔇' : '🔊';
-    elements.soundBtn.setAttribute('aria-label', muted ? t('soundOn') : t('soundOff'));
-    elements.soundBtn.setAttribute('aria-pressed', String(muted));
-    elements.themeBtn.setAttribute('aria-label', t('theme'));
-    drawMap();
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-
-  function routeGeometry(level, index) {
-    const geometries = [
-      [
-        [[0.13, 0.55], [0.36, 0.24], [0.65, 0.27], [0.87, 0.5]],
-        [[0.13, 0.55], [0.38, 0.79], [0.67, 0.75], [0.87, 0.5]],
-      ],
-      [
-        [[0.13, 0.55], [0.34, 0.2], [0.67, 0.24], [0.87, 0.5]],
-        [[0.13, 0.55], [0.43, 0.46], [0.68, 0.44], [0.87, 0.5]],
-        [[0.13, 0.55], [0.34, 0.82], [0.61, 0.75], [0.87, 0.5]],
-      ],
-      [
-        [[0.13, 0.55], [0.42, 0.4], [0.68, 0.42], [0.87, 0.5]],
-        [[0.13, 0.55], [0.34, 0.8], [0.66, 0.78], [0.87, 0.5]],
-        [[0.13, 0.55], [0.35, 0.2], [0.66, 0.22], [0.87, 0.5]],
-      ],
-    ];
-    return geometries[level][index];
-  }
-
-  function drawMap(timestamp = performance.now()) {
-    const canvas = elements.canvas;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(rect.width * ratio);
-    const height = Math.round(rect.height * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const context = canvas.getContext('2d');
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, rect.width, rect.height);
-
-    const routeColor = cssVar('--route');
-    const selectedColor = cssVar('--gold');
-    const openColor = cssVar('--cyan');
-    const dangerColor = cssVar('--red');
-    const ink = '#fff4d6';
-    const routeCount = state.level === 0 ? 2 : 3;
-    for (let index = 0; index < routeCount; index += 1) {
-      const points = routeGeometry(state.level, index).map(([x, y]) => [x * rect.width, y * rect.height]);
-      const selected = state.selectedRoute === index || (state.level === 0 && state.assignments.includes(index));
-      context.beginPath();
-      context.moveTo(...points[0]);
-      points.slice(1).forEach((point) => context.lineTo(...point));
-      context.strokeStyle = state.level === 2 && state.phase === 'bridge-down' && index === 0
-        ? dangerColor
-        : selected ? selectedColor : routeColor;
-      context.lineWidth = selected ? 5 : 3;
-      context.setLineDash(state.level === 2 && state.phase === 'bridge-down' && index === 0 ? [8, 9] : [3, 8]);
-      context.lineCap = 'round';
-      context.lineJoin = 'round';
-      context.stroke();
-      context.setLineDash([]);
-
-      points.slice(1, -1).forEach(([x, y], pointIndex) => {
-        context.beginPath();
-        context.arc(x, y, 12, 0, Math.PI * 2);
-        context.fillStyle = '#173641';
-        context.fill();
-        context.strokeStyle = selected ? selectedColor : openColor;
-        context.lineWidth = 3;
-        context.stroke();
-        context.fillStyle = ink;
-        context.font = '900 12px sans-serif';
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        context.fillText(String(pointIndex + 1), x, y);
-      });
-    }
-
-    drawCastle(context, rect.width * 0.11, rect.height * 0.56, selectedColor, 'A');
-    drawCastle(context, rect.width * 0.89, rect.height * 0.51, openColor, 'B');
-
-    if (state.level === 2 && state.phase === 'bridge-down') {
-      context.save();
-      context.translate(rect.width * 0.55, rect.height * 0.41);
-      context.rotate(-0.12);
-      context.strokeStyle = dangerColor;
-      context.lineWidth = 6;
-      context.beginPath();
-      context.moveTo(-22, -8);
-      context.lineTo(-4, 8);
-      context.lineTo(7, -9);
-      context.lineTo(24, 8);
-      context.stroke();
-      context.restore();
-    }
-
-    if (animationKind) {
-      const elapsed = Math.min((timestamp - animationStart) / 800, 1);
-      drawAnimatedPackets(context, rect, elapsed);
-      if (elapsed < 1) {
-        frameId = requestAnimationFrame(drawMap);
-      } else {
-        animationKind = '';
-      }
-    }
-  }
-
-  function drawCastle(context, x, y, color, label) {
-    context.save();
-    context.translate(x, y);
-    context.fillStyle = '#091b21';
-    context.strokeStyle = color;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.roundRect(-25, -22, 50, 43, 5);
-    context.fill();
-    context.stroke();
-    [-18, 0, 18].forEach((offset) => {
-      context.fillRect(offset - 6, -31, 12, 12);
-      context.strokeRect(offset - 6, -31, 12, 12);
-    });
-    context.fillStyle = color;
-    context.font = '900 16px sans-serif';
-    context.textAlign = 'center';
-    context.fillText(label, 0, 8);
-    context.restore();
-  }
-
-  function drawAnimatedPackets(context, rect, progress) {
-    const routesToUse = animationKind === 'multipath'
-      ? state.assignments
-      : animationKind === 'reroute' ? [2, 2] : [state.level === 1 ? 1 : 0, state.level === 1 ? 1 : 0];
-    routesToUse.forEach((routeIndex, index) => {
-      const delayed = Math.max(0, Math.min(1, progress * 1.3 - index * 0.11));
-      const points = routeGeometry(state.level, routeIndex);
-      const segmentProgress = delayed * (points.length - 1);
-      const segment = Math.min(Math.floor(segmentProgress), points.length - 2);
-      const local = segmentProgress - segment;
-      const start = points[segment];
-      const end = points[segment + 1];
-      const x = (start[0] + (end[0] - start[0]) * local) * rect.width;
-      const y = (start[1] + (end[1] - start[1]) * local) * rect.height;
-      context.beginPath();
-      context.arc(x, y, 11, 0, Math.PI * 2);
-      context.fillStyle = cssVar('--gold');
-      context.fill();
-      context.strokeStyle = '#2b1910';
-      context.lineWidth = 2;
-      context.stroke();
-      context.fillStyle = '#271a12';
-      context.font = '900 12px sans-serif';
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.fillText(String(animationKind === 'reroute' ? index + 3 : index + 1), x, y);
-    });
-  }
-
-  function startAnimation(kind) {
-    cancelAnimationFrame(frameId);
-    animationKind = kind;
-    animationStart = performance.now();
-    frameId = requestAnimationFrame(drawMap);
-  }
-
-  function ensureAudio() {
-    if (muted) return null;
-    try {
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) return null;
-      if (!audioContext) audioContext = new AudioCtor();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      return audioContext;
-    } catch {
-      return null;
-    }
-  }
-
-  function playSound(kind) {
-    const context = ensureAudio();
-    if (!context || muted) return;
-    const sounds = {
-      select: { notes: [330], duration: 0.08, type: 'triangle', gain: 0.045 },
-      split: { notes: [680, 520, 760], duration: 0.07, type: 'square', gain: 0.025 },
-      hint: { notes: [523, 659], duration: 0.1, type: 'sine', gain: 0.04 },
-      error: { notes: [180, 135], duration: 0.14, type: 'sawtooth', gain: 0.035 },
-      collapse: { notes: [220, 150, 95], duration: 0.18, type: 'sawtooth', gain: 0.045 },
-      success: { notes: [392, 523, 659], duration: 0.12, type: 'triangle', gain: 0.055 },
-      page: { notes: [294, 392], duration: 0.1, type: 'sine', gain: 0.04 },
-      complete: { notes: [392, 494, 587, 784], duration: 0.15, type: 'triangle', gain: 0.06 },
-    };
-    const sound = sounds[kind] || sounds.select;
-    sound.notes.forEach((frequency, index) => {
-      const start = context.currentTime + index * sound.duration * 0.72;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = sound.type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(sound.gain, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + sound.duration);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + sound.duration + 0.02);
-    });
-  }
-
-  function toggleSound() {
-    muted = !muted;
-    try {
-      localStorage.setItem(SOUND_KEY, muted ? '1' : '0');
-    } catch {
-      // Sound preference remains in memory if storage is unavailable.
-    }
-    if (!muted) playSound('select');
-    render();
-  }
-
-  elements.wholeLetterBtn.addEventListener('click', tryWholeLetter);
-  elements.splitBtn.addEventListener('click', splitLetter);
-  elements.packets.forEach((packet, index) => packet.addEventListener('click', () => selectPacket(index)));
-  elements.dispatchBtn.addEventListener('click', dispatch);
-  elements.nextBtn.addEventListener('click', nextMission);
-  elements.resetBtn.addEventListener('click', resetMission);
-  elements.hintBtn.addEventListener('click', showHint);
-  elements.playAgainBtn.addEventListener('click', playAgain);
-  elements.finale.addEventListener('keydown', trapFinaleFocus);
-  elements.soundBtn.addEventListener('click', toggleSound);
-  elements.langBtn.addEventListener('click', () => window.cool.preferences.toggleLang());
-  elements.themeBtn.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  addEventListener('resize', () => drawMap());
-  addEventListener('themechange', () => drawMap());
-
+function detectSoftware() {
   try {
-    muted = localStorage.getItem(SOUND_KEY) === '1';
-  } catch {
-    muted = false;
-  }
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#scene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd0ef);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 140);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 14, extra) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cone(parent, r, h, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(color));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+scene.add(new THREE.HemisphereLight(0xfff6e4, 0x6d8f55, 1.05));
+const key = new THREE.DirectionalLight(0xfff1d0, 1.15);
+key.position.set(-2, 9, 4);
+scene.add(key);
+const lamp = new THREE.PointLight(0xffe2a8, 1.1, 18);
+lamp.position.set(0, 5.2, 1.2);
+scene.add(lamp);
+const sun = sphere(world, 0.42, 0xffe08a, -4.6, 5.4, -4.2, { emissive: 0xffc857, emissiveIntensity: 0.7 });
+cylinder(world, 0.05, 0.05, 1.1, 0x8d6a3a, 0.2, 4.6, -1.2);
+sphere(world, 0.28, 0xfff1c2, 0.2, 4.0, -1.2, { emissive: 0xffd27a, emissiveIntensity: 0.85 });
 
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang: nextLang, theme }) {
-      t = translate;
-      lang = nextLang;
-      document.title = t('doc');
-      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-      elements.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-      elements.themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-      render();
-    },
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 28), mat(0x79b15a, { roughness: 0.92 }));
+ground.rotation.x = -Math.PI / 2;
+world.add(ground);
+box(world, 28, 6, 0.3, 0x8ec8ea, 0, 3, -7.2);
+
+function castle(x, z, wall, roof) {
+  const g = new THREE.Group();
+  box(g, 1.8, 1.5, 1.4, wall, 0, 0.75, 0);
+  for (const dx of [-0.85, 0.85]) {
+    cylinder(g, 0.32, 0.36, 2.1, wall, dx, 1.05, 0.35);
+    cone(g, 0.42, 0.7, roof, dx, 2.4, 0.35);
+  }
+  box(g, 0.42, 0.7, 0.08, 0x5a3a22, 0, 0.4, 0.72);
+  cone(g, 0.7, 0.8, roof, 0, 1.9, 0);
+  g.position.set(x, 0, z);
+  world.add(g);
+  return g;
+}
+castle(-4.3, -0.2, 0xd9c7a4, 0xb5523a);
+castle(4.4, -0.4, 0xcfd6de, 0x3d6f9a);
+for (const [x, z] of [[-5.6, -4.6], [5.4, -4.4], [-2.2, -5.2], [2.4, -5.1]]) {
+  cylinder(world, 0.14, 0.18, 1.1, 0x7a4e2a, x, 0.55, z);
+  sphere(world, 0.7, 0x3f8a45, x, 1.5, z);
+}
+for (let i = -6; i <= 6; i++) cylinder(world, 0.045, 0.05, 0.62, 0xb08958, i * 0.75, 0.31, -5.6, 6);
+box(world, 9.4, 0.05, 0.05, 0xc9a36a, 0, 0.5, -5.6);
+for (let i = -5; i <= 5; i++) cylinder(world, 0.05, 0.06, 0.5, 0xc9a36a, i * 0.72, 0.25, 3.7, 8);
+box(world, 7.6, 0.06, 0.06, 0xd7b27a, 0, 0.4, 3.7);
+cylinder(world, 0.28, 0.32, 0.42, 0x8d5a34, -2.6, 0.21, 4.3);
+cylinder(world, 0.24, 0.28, 0.36, 0xa56b3c, 2.4, 0.18, 4.35);
+box(world, 0.7, 0.32, 0.5, 0xc9a36a, 0.2, 0.16, 4.4);
+sphere(world, 0.16, 0xe36b8a, -1.3, 0.16, 4.15);
+sphere(world, 0.14, 0xf2c14e, 1.4, 0.14, 4.2);
+
+const roadColors = [0xd7b27a, 0xc9b48a, 0xe0c48a];
+const roads = [];
+function makeRoad(points, color) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const geo = new THREE.TubeGeometry(curve, 40, 0.16, 8, false);
+  const mesh = new THREE.Mesh(geo, mat(color, { roughness: 0.8 }));
+  world.add(mesh);
+  roads.push({ mesh, curve, color });
+  return roads[roads.length - 1];
+}
+makeRoad([[-3.4, 0.08, 0.2], [-1.6, 0.08, -1.7], [1.5, 0.08, -1.8], [3.5, 0.08, 0.1]], roadColors[0]);
+makeRoad([[-3.4, 0.08, 0.4], [-1.2, 0.08, 1.5], [1.6, 0.08, 1.6], [3.5, 0.08, 0.3]], roadColors[1]);
+makeRoad([[-3.3, 0.08, 0.3], [-0.4, 0.08, -0.2], [1.2, 0.08, -0.15], [3.5, 0.08, 0.15]], roadColors[2]);
+const bridge = box(world, 1.1, 0.12, 0.7, 0xb9c2cc, 0.3, 0.16, -0.15);
+const river = box(world, 0.7, 0.04, 3.4, 0x4f9dcc, 0.3, 0.03, 0.1);
+
+function knight(color, parcelNo) {
+  const g = new THREE.Group();
+  for (const x of [-0.11, 0.11]) {
+    cylinder(g, 0.07, 0.08, 0.38, 0x3d4a62, x, 0.22, 0);
+    box(g, 0.14, 0.08, 0.22, 0x3a2a22, x, 0.04, 0.04);
+  }
+  cylinder(g, 0.2, 0.24, 0.48, color, 0, 0.62, 0);
+  box(g, 0.42, 0.36, 0.08, 0xd9dee8, 0, 0.66, 0.16);
+  const cape = box(g, 0.36, 0.5, 0.05, 0xb5523a, 0, 0.62, -0.2);
+  cape.rotation.x = 0.15;
+  cylinder(g, 0.055, 0.06, 0.36, color, -0.26, 0.66, 0.02).rotation.z = 0.4;
+  const armR = new THREE.Group();
+  armR.position.set(0.24, 0.82, 0.04);
+  cylinder(armR, 0.055, 0.06, 0.34, color, 0, -0.16, 0);
+  const parcel = box(armR, 0.28, 0.22, 0.22, 0xc9843a, 0.08, -0.34, 0.12);
+  box(armR, 0.3, 0.04, 0.24, 0xf2d38a, 0.08, -0.24, 0.12);
+  g.add(armR);
+  sphere(g, 0.18, 0xf1c7a4, 0, 1.02, 0);
+  sphere(g, 0.03, 0x1d1a22, -0.06, 1.04, 0.15);
+  sphere(g, 0.03, 0x1d1a22, 0.06, 1.04, 0.15);
+  cylinder(g, 0.2, 0.22, 0.16, 0xb9c2cc, 0, 1.18, 0);
+  box(g, 0.08, 0.16, 0.04, 0xd64545, 0, 1.34, 0);
+  g.userData.parcel = parcel;
+  g.userData.no = parcelNo;
+  g.userData.arm = armR;
+  return g;
+}
+
+const squad = new THREE.Group();
+world.add(squad);
+const knights = [];
+const knightColors = [0x3f6f9a, 0x3f8a62, 0x8a5a9a, 0xc47a32];
+for (let i = 0; i < 4; i++) {
+  const k = knight(knightColors[i], i + 1);
+  squad.add(k);
+  knights.push(k);
+}
+const wholeLetter = box(world, 1.1, 0.16, 0.8, 0xf6e7c1, -3.3, 0.7, 1.5);
+box(world, 1.14, 0.04, 0.12, 0xb5523a, -3.3, 0.8, 1.5);
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const knightLabels = knights.map(() => addLabel());
+const startLabel = addLabel();
+const endLabel = addLabel();
+const roadLabels = [addLabel(), addLabel(), addLabel()];
+const shelfLabels = [addLabel(), addLabel(), addLabel(), addLabel()];
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
+  };
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y - h / 2 - 8, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (Math.abs(best.x - o.x) < (best.w + o.w) / 2 + 4 && Math.abs(best.y - o.y) < (best.h + o.h) / 2 + 4) best.y = o.y - h - 6;
+    }
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
+  }
+}
+
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(0, 0.48, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-5.2, 0, 2.2); push(5.4, 2.4, 1.2); push(-4.6, 2.6, -2.2); push(5.2, 2.6, -2.2);
+  push(-2, 5.2, -4.4); push(2, 2.8, -5.4); push(-3.4, 0.2, 4.6); push(3.2, 0.2, 4.6);
+  if (portrait) { push(-3.6, 0.2, 3.2); push(3.4, 1.8, 2.4); }
+  const target = new THREE.Vector3(portrait ? 0 : -0.15, portrait ? 0.7 : 1.0, 0.3);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+  }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
+  }
+  let low = 2, high = 80;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
+  }
+  setDist(high * (portrait ? 0.78 : 1.02));
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
+
+const MISSIONS = {
+  zh: [
+    { kicker: '第 1 关', title: '把长信拆成 4 个编号包', prompt: '城门太窄，整封信过不去。拆开、编号，再让骑士走不同驿道。' },
+    { kicker: '第 2 关', title: '找出总时间最短的驿道', prompt: '把每段路程和等待时间加起来，再选一条路。' },
+    { kicker: '第 3 关', title: '主桥塌了，救回未到的数据包', prompt: '先走主桥。桥断后，只改道还没送到的包；丢掉的包要重传。' },
+  ],
+  en: [
+    { kicker: 'Level 1', title: 'Turn One Long Letter into 4 Numbered Packets', prompt: 'The gate is too narrow for the whole letter. Split it, number the packets, and use different routes.' },
+    { kicker: 'Level 2', title: 'Find the Shortest Relay Route', prompt: 'Add every segment and any waiting time, then choose a route.' },
+    { kicker: 'Level 3', title: 'The Main Bridge Fell. Rescue Missing Packets', prompt: 'Start on the main bridge. After it falls, reroute only packets that have not arrived. A lost packet must be sent again.' },
+  ],
+};
+const ROUTE_NAMES = {
+  zh: { north: '北岭驿道', south: '南湾驿道', valley: '河谷驿道', windmill: '风车驿道', ridge: '山脊驿道', silver: '银桥主路', pine: '松林驿道' },
+  en: { north: 'North Ridge', south: 'South Bay', valley: 'Valley', windmill: 'Windmill', ridge: 'Ridge', silver: 'Silver Bridge', pine: 'Pinewood' },
+};
+
+function freshState() {
+  return {
+    level: 0, unlocked: 0, completed: [],
+    split: false, packets: LETTER.map((glyph, i) => ({ id: i + 1, glyph, route: null })),
+    selected: null, route: null,
+    delivered: [], arrival: [], assembled: '',
+    phase: 'start', solved: false, feedback: '',
+  };
+}
+let state = freshState();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (saved) {
+    state.level = Math.min(2, Math.max(0, saved.level || 0));
+    state.unlocked = Math.min(2, Math.max(0, saved.unlocked || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < 3) : [];
+    state.solved = state.completed.includes(state.level);
+  }
+} catch {}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+  if (state.completed.length === 3) {
+    try { localStorage.setItem('kidslab.progress.packet-knights', JSON.stringify({ status: 'completed' })); } catch {}
+    window.cool?.complete?.();
+  }
+}
+function setFeedback(text) { state.feedback = text; $('#status').textContent = text; }
+function zh() { return lang === 'zh'; }
+
+let running = false;
+let demo = { active: false, step: 0, snapshot: null };
+let highlight = [];
+
+function homeSpot(i) {
+  const portrait = innerWidth <= 960;
+  if (portrait) return new THREE.Vector3(-1.55 + i * 0.95, 0, 2.25);
+  return new THREE.Vector3(-3.55 + i * 0.78, 0, 2.05);
+}
+function routeIndexFor(routeId) {
+  if (state.level === 0) return routeId === 'south' ? 1 : 0;
+  if (state.level === 1) return { valley: 0, windmill: 1, ridge: 2 }[routeId] ?? 0;
+  return { silver: 2, valley: 1, pine: 0 }[routeId] ?? 2;
+}
+function placeKnights() {
+  knights.forEach((k, i) => {
+    const show = state.level !== 0 || state.split || demo.active;
+    k.visible = state.level === 0 ? (state.split || state.phase === 'whole') : true;
+    if (state.level === 0 && !state.split) k.visible = false;
+    if (!k.userData.busy) {
+      const delivered = state.delivered.includes(i + 1);
+      if (delivered) {
+        k.position.set(2.55 + i * 0.62, 0, 1.85);
+      } else if (state.phase === 'lost' && i === 2) {
+        k.position.set(-2.6, 0, 1.7);
+      } else {
+        k.position.copy(homeSpot(i));
+      }
+    }
+    k.scale.setScalar(innerWidth <= 960 ? 1.15 : 1);
   });
-})();
+  wholeLetter.visible = state.level === 0 && !state.split;
+}
+
+function paintRoads() {
+  roads.forEach((road, i) => {
+    const on = highlight.includes(i);
+    road.mesh.material.color.set(on ? 0xff9f1c : road.color);
+    road.mesh.material.emissive = road.mesh.material.emissive || new THREE.Color(0x000000);
+    road.mesh.material.emissive.set(on ? 0x8a4b00 : 0x000000);
+    road.mesh.visible = state.level === 1 ? true : (state.level === 2 ? true : i < 2);
+  });
+  bridge.visible = true;
+  bridge.material.color.set(state.phase === 'broken' || state.phase === 'lost' ? 0x6d6258 : 0xb9c2cc);
+  if (state.phase === 'broken' || state.phase === 'lost') bridge.rotation.z = 0.45;
+  else bridge.rotation.z = 0;
+}
+
+function button(text, attrs, cls = 'secondary') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  Object.entries(attrs || {}).forEach(([k, v]) => b.setAttribute(k, v));
+  return b;
+}
+
+function renderPanel() {
+  const actions = $('#actions');
+  actions.innerHTML = '';
+  const routesBox = $('#routeList');
+  const packetsBox = $('#packetList');
+  routesBox.innerHTML = '';
+  packetsBox.innerHTML = '';
+  if (state.level === 0) {
+    const whole = button(zh() ? '整封送出' : 'Send whole letter', { id: 'wholeLetterBtn' });
+    const split = button(zh() ? '拆成 4 包' : 'Split into 4', { id: 'splitBtn' }, 'action');
+    whole.addEventListener('click', tryWhole);
+    split.addEventListener('click', doSplit);
+    actions.append(whole, split);
+  }
+  const dispatch = button(zh() ? '吹号出发' : 'Dispatch', { id: 'dispatchBtn' }, 'action');
+  dispatch.addEventListener('click', dispatchNow);
+  const next = button(zh() ? '下一项任务' : 'Next mission', { id: 'nextBtn' }, 'action');
+  next.hidden = !(state.solved && state.level < 2);
+  next.addEventListener('click', goNext);
+  const reset = button(zh() ? '重置' : 'Reset', { id: 'resetBtn' });
+  reset.addEventListener('click', resetLevel);
+  actions.append(dispatch, next, reset);
+
+  const list = state.level === 0 ? ROUTES.split : state.level === 1 ? ROUTES.shortest : ROUTES.rescue;
+  list.forEach((route, index) => {
+    let extra = '';
+    if (state.level === 1) extra = ' · ' + route.segments.join('+') + (route.delay ? '+' + route.delay : '');
+    if (state.level === 2) extra = ' · ' + route.hours + (zh() ? ' 时' : 'h');
+    const b = button((ROUTE_NAMES[lang][route.id] || route.id) + extra, { 'data-route': String(index) }, 'route-chip');
+    if (state.route === index) b.classList.add('is-selected');
+    b.addEventListener('click', () => chooseRoute(index));
+    routesBox.append(b);
+  });
+  if (state.level === 0 && state.split) {
+    state.packets.forEach((packet, index) => {
+      const routeName = packet.route ? ROUTE_NAMES[lang][packet.route] : '—';
+      const b = button((index + 1) + ' · ' + packet.glyph + ' · ' + routeName, { 'data-packet': String(index) }, 'packet-chip');
+      if (state.selected === index) b.classList.add('is-selected');
+      b.addEventListener('click', () => selectPacket(index));
+      packetsBox.append(b);
+    });
+  }
+  if (state.level === 2 && (state.phase === 'broken' || state.phase === 'lost')) {
+    const again = button(zh() ? '重传 3 号' : 'Resend packet 3', { id: 'retransmitBtn' }, 'action');
+    again.addEventListener('click', () => {
+      if (running || demo.active) return;
+      state.phase = 'lost';
+      setFeedback(zh() ? '3 号掉进河里丢了。下一步给还没到的 3、4 号选一条还能走的路，再吹号出发。' : 'Packet 3 fell in the river. Next, choose a route that still works for packets 3 and 4, then dispatch.');
+      render();
+    });
+    actions.append(again);
+  }
+}
+
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const b = button(String(i + 1), { 'data-level': String(i) }, 'mission-btn');
+    if (i === state.level) b.classList.add('current');
+    if (state.completed.includes(i)) b.classList.add('done');
+    b.disabled = i > state.unlocked;
+    b.addEventListener('click', () => {
+      if (running || demo.active || i > state.unlocked) return;
+      state.level = i;
+      resetLevel(true);
+    });
+    nav.append(b);
+  }
+}
+
+function render() {
+  const m = MISSIONS[lang][state.level];
+  $('#missionKicker').textContent = m.kicker;
+  $('#missionTitle').textContent = m.title;
+  $('#missionPrompt').textContent = m.prompt;
+  $('#status').textContent = state.feedback || (zh() ? '先试试整封送出，或把信拆成 4 个编号包。' : 'Try the whole letter, or split it into 4 numbered packets.');
+  $('#deliveryCount').textContent = state.delivered.length + ' / 4';
+  $('#arrivalNow').textContent = state.arrival.length ? state.arrival.join('、') : '—';
+  $('#assembledNow').textContent = state.assembled || '—';
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#finale').hidden = !(state.completed.includes(2) && state.level === 2 && state.solved && !demo.active);
+  renderPanel();
+  renderNav();
+  placeKnights();
+  paintRoads();
+  const names = zh() ? ['晨星堡', '月桂城'] : ['Dawnstar', 'Laurel City'];
+  startLabel.node.textContent = names[0];
+  endLabel.node.textContent = names[1];
+  startLabel.getPos = () => new THREE.Vector3(-4.3, 2.7, -0.2);
+  endLabel.getPos = () => new THREE.Vector3(4.4, 2.7, -0.4);
+  knightLabels.forEach((label, i) => {
+    label.visible = knights[i].visible;
+    label.node.textContent = String(i + 1);
+    label.getPos = () => knights[i].position.clone().add(new THREE.Vector3(0, 1.55 * knights[i].scale.y, 0.1));
+  });
+  const list = state.level === 0 ? ROUTES.split : state.level === 1 ? ROUTES.shortest : ROUTES.rescue;
+  roadLabels.forEach((label, i) => {
+    const route = list[i];
+    label.visible = Boolean(route) && roads[i].mesh.visible;
+    if (!route) return;
+    let text = ROUTE_NAMES[lang][route.id];
+    if (state.level === 1) text += ' ' + route.segments.join('+') + (route.delay ? '+' + route.delay : '');
+    label.node.textContent = text;
+    const p = roads[i].curve.getPoint(0.5);
+    label.getPos = () => p.clone().add(new THREE.Vector3(0, 0.55, 0));
+  });
+  shelfLabels.forEach((label, i) => {
+    const id = i + 1;
+    const arrived = state.delivered.includes(id);
+    label.visible = arrived && Boolean(state.assembled);
+    label.node.textContent = LETTER[i];
+    label.getPos = () => new THREE.Vector3(2.55 + i * 0.62, 2.15, 1.9);
+  });
+  placeLabels();
+}
+
+function tryWhole() {
+  if (running || demo.active || state.level !== 0) return;
+  state.phase = 'whole';
+  state.split = false;
+  setFeedback(zh() ? '整封信卡在窄城门，过不去。下一步把信拆成 4 个编号包。' : 'The whole letter is stuck in the narrow gate. Next, split it into 4 numbered packets.');
+  sound.tone(180, 0.12);
+  render();
+}
+function doSplit() {
+  if (running || demo.active || state.level !== 0) return;
+  const result = splitLetter(false);
+  state.split = true;
+  state.packets = result.packets;
+  state.phase = 'split';
+  setFeedback(zh() ? '信拆成了 1、2、3、4 号包。下一步先点一个骑士，再选驿道。' : 'The letter is now packets 1, 2, 3, and 4. Next, tap a knight, then a route.');
+  sound.tone(620, 0.1);
+  render();
+}
+function selectPacket(index) {
+  if (running || demo.active || state.level !== 0 || !state.split) return;
+  state.selected = index;
+  setFeedback(zh() ? (index + 1) + ' 号骑士待命。下一步选择一条驿道。' : 'Knight ' + (index + 1) + ' is ready. Next, choose a route.');
+  render();
+}
+function chooseRoute(index) {
+  if (running || demo.active) return;
+  if (state.level === 0) {
+    if (!state.split) {
+      setFeedback(zh() ? '先把信拆成 4 包。下一步再给骑士选路。' : 'Split the letter first. Next, assign routes.');
+      render();
+      return;
+    }
+    if (state.selected === null) {
+      setFeedback(zh() ? '先点一个数据包，再为它选择驿道。' : 'Choose a packet knight first, then assign a relay route.');
+      render();
+      return;
+    }
+    const routeId = ROUTES.split[index].id;
+    state.packets = assignRoute(state.packets, state.selected + 1, routeId);
+    setFeedback(zh() ? (state.selected + 1) + ' 号记住了“' + ROUTE_NAMES.zh[routeId] + '”。下一步继续安排其他骑士，或吹号出发。' : 'Knight ' + (state.selected + 1) + ' took that route. Next, assign the others or dispatch.');
+    state.selected = null;
+    render();
+    return;
+  }
+  state.route = index;
+  const list = state.level === 1 ? ROUTES.shortest : ROUTES.rescue;
+  setFeedback(zh() ? '已选择“' + ROUTE_NAMES.zh[list[index].id] + '”。下一步吹号出发。' : 'Route selected. Next, dispatch.');
+  render();
+}
+
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function moveAlong(mesh, curve, ms) {
+  const steps = Math.max(8, Math.round(ms / 40));
+  for (let s = 1; s <= steps; s++) {
+    const p = curve.getPoint(s / steps);
+    mesh.position.set(p.x, 0, p.z);
+    mesh.position.y = Math.sin((s / steps) * Math.PI) * 0.06;
+    await wait(ms / steps);
+  }
+}
+
+async function dispatchNow() {
+  if (running || demo.active) return;
+  if (state.level === 0) return dispatchSplitLevel();
+  if (state.level === 1) return dispatchShortest();
+  return dispatchRescue();
+}
+
+async function dispatchSplitLevel() {
+  if (!state.split) {
+    setFeedback(zh() ? '还没拆包。下一步先拆成 4 个编号包。' : 'The letter is not split yet. Next, split it into 4 packets.');
+    render();
+    return;
+  }
+  const result = dispatchSplit(state.packets);
+  if (!result.ok && result.reason === 'unassigned') {
+    setFeedback(zh() ? '还有骑士没选驿道。下一步给每个骑士选路。' : 'Some knights still need routes. Next, assign all four.');
+    render();
+    return;
+  }
+  if (!result.ok && result.reason === 'crowded') {
+    setFeedback(zh() ? '四个骑士挤在同一条路。下一步把包裹分到两条驿道。' : 'The squad is crowding one road. Next, share the packets across both roads.');
+    render();
+    return;
+  }
+  running = true;
+  highlight = [...new Set(state.packets.map((p) => routeIndexFor(p.route)))];
+  setFeedback(zh() ? '骑士带着编号包裹出发了，走过的驿道亮起来。' : 'The knights set off with numbered parcels. Their routes light up.');
+  render();
+  await Promise.all(state.packets.map((packet, i) => moveAlong(knights[i], roads[routeIndexFor(packet.route)].curve, 900 + i * 80)));
+  state.arrival = result.arrival;
+  state.delivered = [1, 2, 3, 4];
+  state.assembled = reassemble(state.packets);
+  state.solved = true;
+  if (!state.completed.includes(0)) state.completed.push(0);
+  state.unlocked = Math.max(state.unlocked, 1);
+  setFeedback(zh()
+    ? result.arrival.join('、') + ' 号先后到达。接收端按 1→4 拼回「' + state.assembled + '」。下一步进入下一项任务。'
+    : 'Arrival order ' + result.arrival.join(', ') + '. The receiver rebuilt “' + state.assembled + '” by number 1→4. Next mission.');
+  running = false;
+  saveState();
+  render();
+}
+
+async function dispatchShortest() {
+  if (state.route === null) {
+    setFeedback(zh() ? '先选择一条驿道。下一步再吹号出发。' : 'Choose a relay route before sounding the departure horn.');
+    render();
+    return;
+  }
+  const result = chooseShortest(state.route);
+  highlight = [state.route];
+  render();
+  if (!result.ok) {
+    setFeedback(zh() ? '这条路不是最快。下一步把每段路程和等待时间加起来，再换一条路。' : 'That is not the fastest path. Next, add every segment and delay, then switch routes.');
+    sound.tone(180, 0.12);
+    return;
+  }
+  running = true;
+  setFeedback(zh() ? '骑士沿选中的驿道出发，路径已高亮。' : 'The knights ride the highlighted route.');
+  await Promise.all(knights.map((k, i) => moveAlong(k, roads[state.route].curve, 860 + i * 60)));
+  state.delivered = [1, 2, 3, 4];
+  state.arrival = [1, 2, 3, 4];
+  state.assembled = LETTER.join('');
+  state.solved = true;
+  if (!state.completed.includes(1)) state.completed.push(1);
+  state.unlocked = Math.max(state.unlocked, 2);
+  setFeedback(zh() ? '正确！' + result.formula + '，比另外两条更短。下一步进入下一项任务。' : 'Correct! ' + result.formula + ', shorter than the other routes. Next mission.');
+  running = false;
+  saveState();
+  render();
+}
+
+async function dispatchRescue() {
+  const list = ROUTES.rescue;
+  if (state.phase === 'start') {
+    if (state.route === null) {
+      setFeedback(zh() ? '先选择一条驿道。下一步再吹号出发。' : 'Choose a route, then dispatch.');
+      render();
+      return;
+    }
+    const route = list[state.route];
+    const started = startRescue(route.id);
+    if (!started.ok) {
+      setFeedback(zh() ? '这条路拥塞或绕得太远。下一步先走主桥。' : 'That route is congested or too long. Next, start on the main bridge.');
+      render();
+      return;
+    }
+    running = true;
+    highlight = [routeIndexFor('silver')];
+    setFeedback(zh() ? '1、2 号先过桥。' : 'Packets 1 and 2 cross first.');
+    render();
+    await Promise.all([moveAlong(knights[0], roads[2].curve, 800), moveAlong(knights[1], roads[2].curve, 900)]);
+    state.delivered = [1, 2];
+    state.arrival = [1, 2];
+    state.phase = 'broken';
+    highlight = [];
+    setFeedback(zh() ? '1、2 号已过桥。主桥坍塌！3 号掉进河里丢了，4 号还在出发地。下一步重传 3 号，并只给没到的包改道。' : 'Packets 1 and 2 crossed. The bridge fell! Packet 3 was lost, and packet 4 is still at the start. Next, resend 3 and reroute only the missing packets.');
+    running = false;
+    render();
+    return;
+  }
+  if (state.route === null) {
+    setFeedback(zh() ? '先给未送达的包选择驿道。' : 'Choose a route for the missing packets.');
+    render();
+    return;
+  }
+  const route = list[state.route];
+  const result = rerouteMissing(route.id);
+  if (!result.ok && result.reason === 'bridge-down') {
+    setFeedback(zh() ? '银桥已经断了，骑士安全返回。下一步换一条还能走的路。' : 'The Silver Bridge is down. Next, choose a route that still works.');
+    render();
+    return;
+  }
+  if (!result.ok) {
+    setFeedback(zh() ? '河谷正在拥塞。下一步换一条还能走的路，只送没到的包。' : 'The valley is congested. Next, choose another open route for the missing packets.');
+    render();
+    return;
+  }
+  running = true;
+  highlight = [routeIndexFor('pine')];
+  setFeedback(zh() ? '重传的 3 号和 4 号沿高亮驿道出发。' : 'Retransmitted packet 3 and packet 4 ride the highlighted route.');
+  render();
+  knights[2].position.copy(homeSpot(2));
+  await Promise.all([moveAlong(knights[2], roads[0].curve, 900), moveAlong(knights[3], roads[0].curve, 980)]);
+  state.delivered = [1, 2, 3, 4];
+  state.arrival = [1, 2, 4, 3];
+  state.assembled = LETTER.join('');
+  state.phase = 'done';
+  state.solved = true;
+  if (!state.completed.includes(2)) state.completed.push(2);
+  setFeedback(zh() ? '改道成功！3、4 号到达，接收端按编号补齐「' + state.assembled + '」。' : 'Reroute complete! Packets 3 and 4 arrived, and the receiver filled the numbered gaps.');
+  running = false;
+  saveState();
+  render();
+}
+
+function resetLevel(keepFeedback) {
+  if (running) return;
+  state.split = false;
+  state.packets = LETTER.map((glyph, i) => ({ id: i + 1, glyph, route: null }));
+  state.selected = null;
+  state.route = null;
+  state.delivered = [];
+  state.arrival = [];
+  state.assembled = '';
+  state.phase = 'start';
+  state.solved = state.completed.includes(state.level);
+  highlight = [];
+  knights.forEach((k) => { k.userData.busy = false; });
+  if (keepFeedback !== true) setFeedback(zh() ? '本次调度已重置。下一步重新安排。' : 'Dispatch reset. Next, plan again.');
+  else setFeedback(zh() ? '进入这一关。下一步按任务说明操作。' : 'Level ready. Next, follow the mission.');
+  render();
+}
+function goNext() {
+  if (!state.solved || state.level >= 2) return;
+  state.level += 1;
+  resetLevel(true);
+  saveState();
+}
+
+const DEMO = {
+  zh: [
+    { title: '这是一座送信的王国', what: '左边是晨星堡，右边是月桂城。骑士要把一封信送到对岸。', how: '看城堡、驿道和骑士。下一步了解为什么要拆信。' },
+    { title: '拆包和编号', what: '整封信太宽，过不了窄城门。拆成小包后，每包都有编号。', how: '可以先点「整封送出」看看，再点「拆成 4 包」。' },
+    { title: '不同的驿道', what: '编号包裹可以分给不同的骑士，走不同的路。走过的路会亮起来。', how: '先点一个骑士，再点一条驿道。两条路都要用上。' },
+    { title: '按编号重组', what: '包裹不一定按 1、2、3、4 的顺序到达。编号能告诉收信城原来的顺序。', how: '出发后看到达顺序，再看右边按编号拼回的字。' },
+    { title: '丢包要重传', what: '桥断或包裹丢失时，已经送到的不用再送。缺的那一包要重传，并改走还能通行的路。', how: '第三关先走主桥。桥断后，只处理没到的包。看完就可以开始玩。' },
+  ],
+  en: [
+    { title: 'A kingdom that sends letters', what: 'Dawnstar is on the left, Laurel City on the right. Knights carry a letter across.', how: 'Look at the castles, roads, and knights. Next, see why the letter is split.' },
+    { title: 'Split and number', what: 'The whole letter is too wide for the narrow gate. Each small packet gets a number.', how: 'Try “Send whole letter”, then “Split into 4”.' },
+    { title: 'Different routes', what: 'Numbered parcels can take different roads. The road being used lights up.', how: 'Tap a knight, then a route. Use both roads.' },
+    { title: 'Rebuild by number', what: 'Packets may arrive out of order. The numbers tell the city the original order.', how: 'After dispatch, compare the arrival order with the rebuilt letters.' },
+    { title: 'Lost packets are sent again', what: 'If a bridge falls or a packet is lost, delivered packets stay delivered. Only the missing packet is sent again, on a road that still works.', how: 'In level 3, start on the main bridge. After it falls, handle only the missing packets.' },
+  ],
+};
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i === 4 ? (zh() ? '开始玩 ✓' : 'Start playing ✓') : (zh() ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+}
+function startDemo() {
+  if (running) return;
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+  render();
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); highlight = []; saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, sound.muted ? '1' : '0'); } catch {}
+  render();
+});
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({
+  zh: { doc: '数据包骑士 · KidsLab', back: '返回平台', title: '数据包骑士', guidedDemo: '完整演示' },
+  en: { doc: 'Packet Knights · KidsLab', back: 'Back to platform', title: 'Packet Knights', guidedDemo: 'Full demo' },
+}, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
+    render();
+  },
+});
+state.feedback = zh() ? '先试试整封送出，或把信拆成 4 个编号包。' : 'Try the whole letter, or split it into 4 numbered packets.';
+resize();
+render();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  sun.rotation.y = now / 4000;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
