@@ -3,91 +3,73 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🦁 如果动物园 · KidsLab</title>
+  <title>如果动物园 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
-  <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
-    (() => {
-      try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
-    })();
-  </script>
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🦁 <span data-t="title">如果动物园</span></h1>
+  <canvas id="zooScene" class="stage" aria-label="如果动物园的三维喂食口"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🦁</span> <span data-t="title">如果动物园</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="wrap">
-    <section class="top card">
-      <button class="level-chip" id="prevBtn" type="button">‹</button>
-      <div class="level-copy">
-        <p class="mini" data-t="level">关卡</p>
-        <h2 id="levelName">—</h2>
-        <p id="levelGoal">—</p>
-      </div>
-      <button class="level-chip" id="nextBtn" type="button">›</button>
-      <div class="score"><span data-t="fed">已喂饱</span><b id="fedCount">0/0</b></div>
-      <label class="speed"><input id="fastToggle" type="checkbox" /> <span data-t="fast">快速营业</span></label>
-    </section>
-
-    <p class="tip" id="tip" data-t="tip0">先读动物徽章，再让规则从上往下排队检查。</p>
-
-    <section class="zoo-grid">
-      <aside class="card rules-panel">
-        <div class="panel-title"><span data-t="rules">规则机</span><button id="addRuleBtn" class="btn btn--ghost" type="button" data-t="addRule">加规则</button></div>
+  <section class="hud-strip"><div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">动物园开门了。下一步先看规则，再点「营业」。</p></div></section>
+  <main class="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card">
+        <div class="console__actions">
+          <button class="action" id="runBtn" type="button">营业</button>
+          <button class="secondary" id="addRuleBtn" type="button">加规则</button>
+          <button class="secondary" id="resetBtn" type="button">重来</button>
+          <button class="action" id="nextBtn" type="button" hidden>下一关 →</button>
+        </div>
         <div id="rules" class="rules"></div>
-      </aside>
-
-      <section class="card stage">
-        <div class="gate" id="gate">
-          <span class="deco deco--c1">☁️</span>
-          <span class="deco deco--c2">☁️</span>
-          <span class="deco deco--tree">🌳</span>
-          <span class="deco deco--flower">🌼</span>
-          <div class="belt" id="belt"></div>
-          <div class="walker" id="walker">🐾</div>
-          <div class="scanner" id="scanner">👀</div>
-          <div class="food-drop" id="foodDrop">❔</div>
-          <div class="keeper" id="keeper">🧑‍🌾</div>
-        </div>
-        <div id="animalCard" class="animal-card">
-          <div class="animal-emoji">🐾</div>
-          <div><b id="animalName">—</b><div id="badges" class="badges"></div></div>
-        </div>
-        <div class="controls">
-          <button id="runBtn" class="btn" type="button" data-t="openZoo">▶️ 营业</button>
-          <button id="resetBtn" class="btn btn--ghost" type="button" data-t="reset">重来</button>
-        </div>
-      </section>
-
-      <aside class="card queue-panel">
-        <div class="panel-title"><span data-t="queue">巡游队伍</span><b id="queueLeft">0</b></div>
-        <div id="queue" class="queue"></div>
-      </aside>
-    </section>
-
-    <section class="win" id="win" hidden>
-      <div class="win__card">
-        <p class="win__emoji" id="winEmoji">🎉</p>
-        <h2 id="winTitle">全员吃饱！</h2>
-        <p id="winText">—</p>
-        <button class="btn" id="againBtn" type="button" data-t="next">下一关 →</button>
       </div>
-    </section>
+      <div class="card">
+        <p class="eyebrow" id="missionKicker">第 1 关</p>
+        <h2 id="missionTitle">草和肉</h2>
+        <p id="missionPrompt">规则从上往下检查。第一条成立的分支会被执行。</p>
+        <nav class="mission-nav" id="missionNav" aria-label="动物园关卡"></nav>
+      </div>
+      <div class="card readout-card">
+        <div><span>当前动物</span><strong id="animalNow">—</strong></div>
+        <div><span>执行分支</span><strong id="branchNow">—</strong></div>
+        <div><span>已喂饱</span><strong id="fedNow">0</strong></div>
+      </div>
+    </aside>
   </main>
-
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← 上一步</button>
+      <button class="btn" id="demoNextBtn" type="button">下一步 →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true">
+      <h2>全员吃饱！</h2>
+      <p>规则从上往下检查，动物走进了对应的食物门。</p>
+      <button class="action" id="playAgainBtn" type="button">再营业一次</button>
+    </section>
+  </div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

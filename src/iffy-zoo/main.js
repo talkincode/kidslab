@@ -1,358 +1,703 @@
-/* ============================================================
-   🦁 如果动物园 · KidsLab 双语/主题模板
-   —— 「语言 & 主题」段落是平台约定，整段复制、按需加 key，勿改机制
-   ============================================================ */
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { LEVELS, ZOO, decide } from './model.mjs';
 
-  /* ================= 语言 & 主题 · Language & Theme ================= */
-  const I18N = {
-    zh: {
-      doc: '🦁 如果动物园 · KidsLab',
-      back: '返回平台', title: '如果动物园', tip0: '先读动物徽章，再让规则从上往下排队检查。',
-      level: '关卡', fed: '已喂饱', fast: '快速营业', rules: '规则机', addRule: '加规则', queue: '巡游队伍', openZoo: '▶️ 营业', reset: '重来', next: '下一关 →', replay: '再巡游一次',
-      if: '如果', then: '→ 投', else: '否则 → 投', and: '且', or: '或', ruleLimit: (n) => `最多 ${n} 条规则`,
-      cond_herbivore: '🌿 食草的', cond_carnivore: '🥩 食肉的', cond_striped: '🦓 有条纹', cond_flies: '🪶 会飞', cond_nocturnal: '🌙 夜行', cond_huge: '🐘 很大', cond_panda: '🐼 是熊猫', cond_hungry: '😋 饿了', cond_swims: '💦 会游泳', cond_bird: '🐦 是鸟',
-      food_grass: '🌿 草', food_meat: '🥩 肉', food_bamboo: '🎋 竹子', food_fish: '🐟 鱼', food_nuts: '🥜 坚果', food_fruit: '🍌 水果',
-      checking: (r) => `第 ${r} 条规则正在打量：`, matched: (r, f) => `命中第 ${r} 条，投出 ${f}！`, elseHit: (f) => `都没命中，走“否则”，投出 ${f}。`,
-      good: (name) => `${name} 开心吃完，点头盖章 ✅`, bad: (name, got, want, facts) => `${name} 把 ${got} 吐成小喷泉：我其实 ${facts}，想吃 ${want}！`,
-      pauseFix: '营业暂停：改改规则，再从这只动物继续。', winTitle: '全员吃饱！', winText: (n) => `${n} 只动物一只不错。规则机像小海关一样自动分流！`, pandaTip: '熊猫是边界情况：特例要放在大规则前面。', andTip: '解锁“且/或”！“且”要两个条件都满足才命中。', orTip: '卡槽不够用？“或”能让一条规则同时接住两种动物。',
-      l1: '草和肉', l1g: '食草的给草，其他的给肉——先看看“否则”投的对不对。', l2: '条纹朋友', l2g: '有条纹就吃草吗？想想真正决定午餐的是什么。', l3: '熊猫插队', l3g: '熊猫也是食草的，可它只吃竹子——特例要排到前面去。', l4: '水边午餐', l4g: '会游泳的新朋友来了，给它们加一条吃鱼的规则。', l5: '果蝠专场', l5g: '会飞的不都吃水果！用“且”精准认出果蝠。', l6: '水果车来了', l6g: '果蝠会飞，猴子喊饿——用“或”让一条规则接住两位。', l7: '三个卡槽', l7g: '只有 3 个卡槽：想清楚谁必须插队，用好“否则”。', l8: '30 只大巡游', l8g: '15 种动物混排巡游，5 个卡槽加一个“否则”，一只不错就放彩带。',
-      up: '上移', down: '下移', del: '删除', duplicate: '复制',
-    },
-    en: {
-      doc: '🦁 The If-Zoo · KidsLab',
-      back: 'Back to platform', title: 'The If-Zoo', tip0: 'Read the badges, then let rules check from top to bottom.',
-      level: 'Level', fed: 'Fed', fast: 'Fast run', rules: 'Rule machine', addRule: 'Add rule', queue: 'Parade queue', openZoo: '▶️ Open', reset: 'Reset', next: 'Next level →', replay: 'Parade again',
-      if: 'IF', then: '→ feed', else: 'ELSE → feed', and: 'AND', or: 'OR', ruleLimit: (n) => `max ${n} rules`,
-      cond_herbivore: '🌿 herbivore', cond_carnivore: '🥩 carnivore', cond_striped: '🦓 striped', cond_flies: '🪶 flies', cond_nocturnal: '🌙 nocturnal', cond_huge: '🐘 huge', cond_panda: '🐼 panda', cond_hungry: '😋 hungry', cond_swims: '💦 swims', cond_bird: '🐦 bird',
-      food_grass: '🌿 grass', food_meat: '🥩 meat', food_bamboo: '🎋 bamboo', food_fish: '🐟 fish', food_nuts: '🥜 nuts', food_fruit: '🍌 fruit',
-      checking: (r) => `Rule ${r} is inspecting:`, matched: (r, f) => `Rule ${r} matched: drop ${f}!`, elseHit: (f) => `No rule matched. ELSE drops ${f}.`,
-      good: (name) => `${name} munches happily and stamps ✅`, bad: (name, got, want, facts) => `${name} spits ${got} like a fountain: I am ${facts}, I wanted ${want}!`,
-      pauseFix: 'Shop paused: tweak the rules, then continue from this animal.', winTitle: 'Everyone is fed!', winText: (n) => `${n} animals, zero mix-ups. Your rule machine sorts like a tiny customs gate!`, pandaTip: 'Panda is an edge case: put the special rule before the general rule.', andTip: 'AND/OR unlocked! AND matches only when both conditions are true.', orTip: 'Out of slots? OR lets one rule catch two kinds of animals.',
-      l1: 'Grass and meat', l1g: 'Herbivores get grass, the rest get meat — check what ELSE drops first.', l2: 'Striped friends', l2g: 'Do stripes mean grass? Think about what really decides lunch.', l3: 'Panda cuts in', l3g: 'A panda is a herbivore too, but it only eats bamboo — specials go first.', l4: 'Waterside lunch', l4g: 'Swimming friends arrived — add a fish rule for them.', l5: 'Fruit bat night', l5g: 'Not every flyer eats fruit! Use AND to spot the fruit bat.', l6: 'Fruit cart day', l6g: 'The bat flies, the monkey is hungry — catch both with one OR rule.', l7: 'Three slots only', l7g: 'Just 3 slots: decide who must cut in line, and use ELSE well.', l8: '30-animal parade', l8g: '15 species, 5 slots plus ELSE. A perfect run wins confetti.',
-      up: 'Up', down: 'Down', del: 'Delete', duplicate: 'Copy',
-    },
+const NAMES = {
+  zh: { cow: '奶牛', rabbit: '兔子', lion: '狮子', tiger: '老虎', zebra: '斑马', panda: '熊猫', duck: '鸭子', penguin: '企鹅' },
+  en: { cow: 'Cow', rabbit: 'Rabbit', lion: 'Lion', tiger: 'Tiger', zebra: 'Zebra', panda: 'Panda', duck: 'Duck', penguin: 'Penguin' },
+};
+const COND = {
+  zh: { herbivore: '食草的', carnivore: '食肉的', striped: '有条纹', panda: '是熊猫', swims: '会游泳', bird: '是鸟' },
+  en: { herbivore: 'herbivore', carnivore: 'carnivore', striped: 'striped', panda: 'panda', swims: 'swims', bird: 'bird' },
+};
+const FOOD = {
+  zh: { grass: '草', meat: '肉', bamboo: '竹子', fish: '鱼' },
+  en: { grass: 'grass', meat: 'meat', bamboo: 'bamboo', fish: 'fish' },
+};
+const TITLES = {
+  zh: ['草和肉', '条纹不一定食草', '熊猫要先判断', '会游泳的吃鱼'],
+  en: ['Grass and meat', 'Stripes are not diet', 'Panda comes first', 'Swimmers eat fish'],
+};
+const PROMPTS = {
+  zh: [
+    '食草的吃草，其余吃肉。先看否则投的是什么，再改规则。',
+    '有条纹的不一定吃草。想想真正决定午餐的条件。',
+    '熊猫也是食草的，但它只吃竹子。特殊规则要放在前面。',
+    '会游泳的朋友来了。给它们加一条鱼的规则。',
+  ],
+  en: [
+    'Herbivores eat grass, the rest eat meat. Check what ELSE drops first.',
+    'Stripes do not always mean grass. Find the condition that decides lunch.',
+    'A panda is a herbivore, but it eats bamboo. Put the special rule first.',
+    'Swimming animals arrived. Add a fish rule for them.',
+  ],
+};
+const DEMO = {
+  zh: [
+    { title: '第 1 步：走进如果动物园', what: '这里是动物园的喂食口。动物排队过来，饲养员按规则决定投哪一种食物。', how: '看中间的动物和食物门，再看右侧的如果 / 否则规则。' },
+    { title: '第 2 步：如果和否则', what: '「如果」后面是条件。条件成立，就执行这一条；都不成立，才走「否则」。', how: '点条件和食物可以改规则。规则从上往下检查。' },
+    { title: '第 3 步：哪条分支被执行', what: '营业时，正在检查的规则会高亮。命中的那一条会亮起来，动物走向对应的食物门。', how: '对照高亮的规则、动物走的门和状态条，确认它们是同一次判断。' },
+    { title: '第 4 步：顺序会改变结果', what: '第一条成立的规则会先执行。后面的规则不会再检查。', how: '如果特殊动物被前面的一般规则截住，就调整规则的顺序或条件。' },
+    { title: '第 5 步：开始营业', what: '每一关都有一队动物。你要让每只动物都吃到它该吃的食物。', how: '点「开始玩」，改好规则后点「营业」。' },
+  ],
+  en: [
+    { title: 'Step 1: Enter the zoo', what: 'Animals line up at the feeding gate. The keeper follows the rules.', how: 'Look at the animals and food gates, then the if / else rules.' },
+    { title: 'Step 2: If and else', what: 'An if checks a condition. The first true rule runs. If none match, else runs.', how: 'Tap a condition or food to change a rule. Rules are checked from top to bottom.' },
+    { title: 'Step 3: Which branch ran', what: 'The rule being checked is highlighted. The matching branch lights up, and the animal walks to that food gate.', how: 'Match the highlighted rule, the gate, and the status.' },
+    { title: 'Step 4: Order matters', what: 'The first true rule runs. Later rules are not checked.', how: 'If a special animal is caught by an earlier general rule, change the order or the condition.' },
+    { title: 'Step 5: Open the zoo', what: 'Each level has a line of animals. Feed each one the food it should get.', how: 'Tap Start playing, set the rules, then tap Open.' },
+  ],
+};
+
+const STORAGE_KEY = 'kidslab.iffy-zoo';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+let lang = 'zh';
+let t = (key) => key;
+
+function cloneRules(level) {
+  return level.start.map((r) => ({ ...r }));
+}
+function freshState() {
+  return { level: 0, unlocked: 0, completed: [], rules: cloneRules(LEVELS[0]), elseFood: LEVELS[0].elseFood, feedback: 'ready', solved: false };
+}
+function loadState() {
+  const state = freshState();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.unlocked = Math.min(LEVELS.length - 1, Math.max(0, Number(saved.unlocked) || 0));
+    state.level = Math.min(state.unlocked, Math.max(0, Number(saved.level) || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < LEVELS.length) : [];
+    state.rules = cloneRules(LEVELS[state.level]);
+    state.elseFood = LEVELS[state.level].elseFood;
+    state.solved = state.completed.includes(state.level);
+  } catch {}
+  return state;
+}
+let state = loadState();
+let demo = { active: false, step: 0, snapshot: null };
+let running = false;
+let currentAnimal = null;
+let activeBranch = null;
+let fed = 0;
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+}
+function done(i) { return state.completed.includes(i); }
+
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
+
+function detectSoftware() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#zooScene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb9ddf2);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 14, extra) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cone(parent, r, h, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(color));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+scene.add(new THREE.HemisphereLight(0xfff6e4, 0x6d8f55, 1.1));
+const key = new THREE.DirectionalLight(0xfff1d0, 1.2);
+key.position.set(-3, 8, 5);
+scene.add(key);
+const lamp = new THREE.PointLight(0xffe2a8, 0.8, 16);
+lamp.position.set(0, 4.5, 2);
+scene.add(lamp);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 24), mat(0x7fb35a, { roughness: 0.9 }));
+ground.rotation.x = -Math.PI / 2;
+world.add(ground);
+box(world, 24, 6, 0.3, 0x8ec8ea, 0, 3, -6.4);
+for (const x of [-5.2, 4.8]) {
+  cylinder(world, 0.18, 0.24, 1.4, 0x7a4e2a, x, 0.7, -4.6);
+  sphere(world, 0.9, 0x3f8a45, x, 1.8, -4.6);
+}
+box(world, 8, 0.08, 2.2, 0xd7b27a, 0, 0.04, 0.4);
+// foreground fence and flowers
+for (let i = -4; i <= 4; i++) cylinder(world, 0.05, 0.06, 0.55, 0xc9a36a, i * 0.7, 0.28, 3.5, 8);
+box(world, 6.2, 0.06, 0.06, 0xd7b27a, 0, 0.42, 3.5);
+sphere(world, 0.12, 0xf2c14e, -2.4, 0.16, 3.2);
+sphere(world, 0.12, 0xe36b8a, 2.5, 0.16, 3.25);
+cylinder(world, 0.22, 0.28, 0.3, 0x8d5a34, -1.6, 0.15, 4.3);
+sphere(world, 0.28, 0x3f8f45, -1.6, 0.48, 4.3);
+cylinder(world, 0.2, 0.26, 0.28, 0x8d5a34, 1.7, 0.14, 4.4);
+sphere(world, 0.26, 0x4c9a4a, 1.7, 0.44, 4.4);
+box(world, 0.7, 0.28, 0.4, 0xc9a36a, 0.1, 0.14, 4.5);
+
+function eyes(g, y, z, spread = 0.1) {
+  sphere(g, 0.045, 0x1d1a22, -spread, y, z);
+  sphere(g, 0.045, 0x1d1a22, spread, y, z);
+}
+function legs(g, color, xs, zs, h = 0.28) {
+  for (const x of xs) for (const z of zs) cylinder(g, 0.055, 0.065, h, color, x, h / 2, z);
+}
+function animal(kind) {
+  const g = new THREE.Group();
+  if (kind === 'rabbit') {
+    sphere(g, 0.3, 0xf7f1e6, 0, 0.38, 0);
+    legs(g, 0xf7f1e6, [-0.12, 0.12], [0.08], 0.16);
+    sphere(g, 0.24, 0xf7f1e6, 0, 0.78, 0.08);
+    for (const x of [-0.09, 0.09]) {
+      const ear = cylinder(g, 0.055, 0.07, 0.62, 0xf3e6d4, x, 1.22, 0.02);
+      ear.rotation.z = x < 0 ? 0.18 : -0.18;
+      const inner = cylinder(g, 0.028, 0.035, 0.46, 0xf0a0a8, x, 1.22, 0.06);
+      inner.rotation.z = x < 0 ? 0.18 : -0.18;
+    }
+    eyes(g, 0.82, 0.28);
+    sphere(g, 0.045, 0xe58b8b, 0, 0.72, 0.3);
+    sphere(g, 0.1, 0xffffff, 0, 0.36, -0.28);
+  } else if (kind === 'cow') {
+    const body = sphere(g, 0.42, 0xf7f4ee, 0, 0.62, -0.05);
+    body.scale.set(1.15, 0.78, 0.85);
+    for (const x of [-0.28, 0.28]) for (const z of [-0.22, 0.18]) {
+      cylinder(g, 0.07, 0.08, 0.38, 0xf4efe6, x, 0.2, z);
+      cylinder(g, 0.075, 0.08, 0.08, 0x2b2420, x, 0.04, z);
+    }
+    sphere(g, 0.28, 0xf7f4ee, 0, 0.92, 0.38);
+    sphere(g, 0.16, 0xf0b7a8, 0, 0.78, 0.6);
+    sphere(g, 0.035, 0x6a4038, -0.06, 0.78, 0.74);
+    sphere(g, 0.035, 0x6a4038, 0.06, 0.78, 0.74);
+    const earL = sphere(g, 0.12, 0xf7f4ee, -0.3, 1.02, 0.32); earL.scale.set(1.3, 0.55, 0.4);
+    const earR = sphere(g, 0.12, 0xf7f4ee, 0.3, 1.02, 0.32); earR.scale.set(1.3, 0.55, 0.4);
+    const hL = cone(g, 0.05, 0.26, 0xe8d7a8, -0.16, 1.2, 0.3); hL.rotation.z = 0.7;
+    const hR = cone(g, 0.05, 0.26, 0xe8d7a8, 0.16, 1.2, 0.3); hR.rotation.z = -0.7;
+    sphere(g, 0.16, 0x2c2c2c, -0.22, 0.7, 0.18);
+    sphere(g, 0.13, 0x2c2c2c, 0.2, 0.58, -0.22);
+    sphere(g, 0.1, 0x2c2c2c, 0.05, 0.82, -0.32);
+    eyes(g, 0.98, 0.6, 0.1);
+    cylinder(g, 0.025, 0.025, 0.28, 0xf4efe6, 0, 0.7, -0.42);
+    sphere(g, 0.05, 0x2c2c2c, 0, 0.54, -0.44);
+  } else if (kind === 'lion') {
+    const body = sphere(g, 0.36, 0xe0b15a, 0, 0.5, -0.08);
+    body.scale.set(1.2, 0.8, 0.9);
+    legs(g, 0xd7a24e, [-0.2, 0.2], [-0.16, 0.12], 0.28);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      sphere(g, 0.16, 0xb56a28, Math.cos(a) * 0.32, 0.98 + Math.sin(a) * 0.28, 0.16);
+    }
+    sphere(g, 0.26, 0xe8bc68, 0, 0.98, 0.28);
+    sphere(g, 0.1, 0xf0d2a0, 0, 0.88, 0.5);
+    sphere(g, 0.045, 0x5a3218, 0, 0.9, 0.58);
+    eyes(g, 1.04, 0.5, 0.09);
+  } else if (kind === 'tiger') {
+    const body = sphere(g, 0.36, 0xe8892e, 0, 0.5, -0.06);
+    body.scale.set(1.25, 0.78, 0.85);
+    legs(g, 0xe8892e, [-0.22, 0.22], [-0.16, 0.12], 0.26);
+    sphere(g, 0.28, 0xe8892e, 0, 0.92, 0.28);
+    sphere(g, 0.1, 0xf6f1e6, -0.2, 1.16, 0.22);
+    sphere(g, 0.1, 0xf6f1e6, 0.2, 1.16, 0.22);
+    sphere(g, 0.06, 0x2a2118, -0.2, 1.18, 0.28);
+    sphere(g, 0.06, 0x2a2118, 0.2, 1.18, 0.28);
+    for (const x of [-0.2, -0.07, 0.07, 0.2]) box(g, 0.045, 0.32, 0.05, 0x241c16, x, 0.52, 0.26);
+    for (const x of [-0.12, 0, 0.12]) box(g, 0.04, 0.16, 0.04, 0x241c16, x, 1.02, 0.52);
+    sphere(g, 0.09, 0xf6f1e6, 0, 0.82, 0.52);
+    eyes(g, 0.98, 0.52, 0.1);
+  } else if (kind === 'zebra') {
+    const body = sphere(g, 0.34, 0xf7f4ee, 0, 0.58, -0.08);
+    body.scale.set(1.25, 0.85, 0.8);
+    legs(g, 0xf7f4ee, [-0.22, 0.22], [-0.16, 0.1], 0.32);
+    sphere(g, 0.22, 0xf7f4ee, 0.02, 1.02, 0.28);
+    const muzzle = sphere(g, 0.12, 0x3a342e, 0.02, 0.9, 0.46);
+    muzzle.scale.set(0.8, 0.7, 0.8);
+    for (const x of [-0.22, -0.08, 0.06, 0.2]) box(g, 0.05, 0.42, 0.06, 0x222222, x, 0.6, 0.22);
+    for (const x of [-0.08, 0.1]) {
+      const ear = cone(g, 0.05, 0.2, 0xf7f4ee, x, 1.28, 0.22);
+      ear.rotation.z = x < 0 ? 0.2 : -0.2;
+    }
+    box(g, 0.08, 0.16, 0.06, 0x222222, 0.02, 1.22, 0.22);
+    eyes(g, 1.06, 0.46, 0.08);
+  } else if (kind === 'panda') {
+    sphere(g, 0.38, 0xf7f4ee, 0, 0.48, 0);
+    sphere(g, 0.16, 0x1d1a22, -0.22, 0.28, 0.16);
+    sphere(g, 0.16, 0x1d1a22, 0.22, 0.28, 0.16);
+    sphere(g, 0.3, 0xf7f4ee, 0, 1.0, 0.06);
+    sphere(g, 0.12, 0x1d1a22, -0.22, 1.26, 0.02);
+    sphere(g, 0.12, 0x1d1a22, 0.22, 1.26, 0.02);
+    const pL = sphere(g, 0.1, 0x1d1a22, -0.11, 1.02, 0.28); pL.scale.set(1, 1.3, 0.5);
+    const pR = sphere(g, 0.1, 0x1d1a22, 0.11, 1.02, 0.28); pR.scale.set(1, 1.3, 0.5);
+    eyes(g, 1.04, 0.34, 0.11);
+    sphere(g, 0.04, 0x1d1a22, 0, 0.92, 0.34);
+    cylinder(g, 0.03, 0.03, 0.55, 0x7cb342, 0.28, 0.7, 0.22);
+  } else if (kind === 'duck') {
+    const body = sphere(g, 0.32, 0xf2d15c, 0, 0.4, 0);
+    body.scale.set(1.15, 0.85, 1);
+    sphere(g, 0.22, 0xf2d15c, 0, 0.82, 0.1);
+    const beak = sphere(g, 0.1, 0xe08a32, 0, 0.76, 0.32);
+    beak.scale.set(1.1, 0.45, 1.3);
+    const wing = sphere(g, 0.16, 0xe6c04a, -0.26, 0.42, 0); wing.scale.set(0.5, 0.8, 1.1);
+    const wing2 = sphere(g, 0.16, 0xe6c04a, 0.26, 0.42, 0); wing2.scale.set(0.5, 0.8, 1.1);
+    eyes(g, 0.88, 0.28);
+    box(g, 0.08, 0.04, 0.16, 0xe08a32, -0.08, 0.06, 0.08);
+    box(g, 0.08, 0.04, 0.16, 0xe08a32, 0.08, 0.06, 0.08);
+  } else {
+    const body = sphere(g, 0.32, 0x1c2838, 0, 0.5, 0);
+    body.scale.set(0.9, 1.15, 0.8);
+    sphere(g, 0.22, 0xf7f4ee, 0, 0.48, 0.16);
+    sphere(g, 0.24, 0x1c2838, 0, 0.98, 0.02);
+    sphere(g, 0.16, 0xf7f4ee, 0, 0.96, 0.14);
+    const beak = cone(g, 0.055, 0.16, 0xe08a32, 0, 0.92, 0.3);
+    beak.rotation.x = Math.PI / 2;
+    const flip = sphere(g, 0.16, 0x1c2838, -0.28, 0.5, 0); flip.scale.set(0.35, 1.1, 0.5);
+    const flip2 = sphere(g, 0.16, 0x1c2838, 0.28, 0.5, 0); flip2.scale.set(0.35, 1.1, 0.5);
+    box(g, 0.12, 0.04, 0.18, 0xe08a32, -0.08, 0.03, 0.1);
+    box(g, 0.12, 0.04, 0.18, 0xe08a32, 0.08, 0.03, 0.1);
+    eyes(g, 1.0, 0.24);
+  }
+  return g;
+}
+const herd = new THREE.Group();
+world.add(herd);
+let walker = null;
+function showWalker(kind) {
+  if (walker) herd.remove(walker);
+  walker = animal(kind);
+  walker.position.set(-1.6, 0, 1.3);
+  herd.add(walker);
+}
+
+function keeper() {
+  const g = new THREE.Group();
+  cylinder(g, 0.26, 0.3, 0.7, 0x3f7d4e, 0, 0.8, 0);
+  sphere(g, 0.28, 0xf1c7a4, 0, 1.45, 0);
+  sphere(g, 0.3, 0xc9a36a, 0, 1.62, -0.02);
+  sphere(g, 0.045, 0x1d1a22, -0.09, 1.48, 0.24);
+  sphere(g, 0.045, 0x1d1a22, 0.09, 1.48, 0.24);
+  box(g, 0.1, 0.025, 0.02, 0xa24b45, 0, 1.38, 0.26);
+  box(g, 0.28, 0.36, 0.04, 0xf4efe4, 0.32, 0.95, 0.16);
+  const arm = cylinder(g, 0.07, 0.07, 0.46, 0x3f7d4e, 0.38, 0.95, 0);
+  g.userData.arm = arm;
+  world.add(g);
+  return g;
+}
+const keeperMesh = keeper();
+
+const gates = {};
+const gateColors = { grass: 0x6fbf4a, meat: 0xc4493a, bamboo: 0x8fbf4a, fish: 0x4a90c4 };
+function dressGate(g, food) {
+  if (food === 'grass') {
+    for (const x of [-0.16, 0, 0.16]) {
+      const blade = cone(g, 0.05, 0.42, 0x3f9a3a, x, 0.62, 0.16);
+      blade.rotation.z = x * 1.4;
+    }
+  } else if (food === 'meat') {
+    sphere(g, 0.16, 0xb5523a, 0, 0.68, 0.18);
+    cylinder(g, 0.035, 0.04, 0.22, 0xf2e6d0, 0.16, 0.58, 0.18);
+  } else if (food === 'bamboo') {
+    for (const x of [-0.1, 0.08]) {
+      cylinder(g, 0.035, 0.035, 0.55, 0x6aa84f, x, 0.7, 0.16);
+      cylinder(g, 0.04, 0.04, 0.03, 0x3d6b32, x, 0.55, 0.16);
+      cylinder(g, 0.04, 0.04, 0.03, 0x3d6b32, x, 0.82, 0.16);
+    }
+  } else {
+    const fish = sphere(g, 0.16, 0x4f8fbf, 0, 0.68, 0.18);
+    fish.scale.set(1.5, 0.7, 0.45);
+    const tail = cone(g, 0.08, 0.16, 0x3d739c, -0.26, 0.68, 0.18);
+    tail.rotation.z = Math.PI / 2;
+  }
+}
+['grass', 'meat', 'bamboo', 'fish'].forEach((food, i) => {
+  const g = new THREE.Group();
+  box(g, 0.9, 1.3, 0.18, gateColors[food], 0, 0.75, 0);
+  box(g, 0.7, 0.9, 0.08, 0xfff6e4, 0, 0.7, 0.1);
+  dressGate(g, food);
+  g.position.set(-2.4 + i * 1.5, 0, -1.5);
+  world.add(g);
+  gates[food] = g;
+});
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const animalLabel = addLabel();
+const keeperLabel = addLabel();
+const gateLabels = Object.fromEntries(Object.keys(gates).map((k) => [k, addLabel()]));
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function overlaps(a, b) {
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 4;
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
   };
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y - h / 2 - 10, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (overlaps(best, o)) best.y = o.y - h - 6;
+    }
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
+  }
+}
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  keeperMesh.position.set(portrait ? 1.5 : 2.6, 0, portrait ? 1.6 : 1.2);
+  const dir = new THREE.Vector3(0, 0.42, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-2.6, 0, 1.4); push(2.6, 2.2, 1.2); push(-2.8, 1.6, -1.6); push(2.6, 1.6, -1.6);
+  push(-2.2, 0.2, 3.6); push(2.2, 0.2, 3.6);
+  if (!portrait) { push(-5, 2.6, -4.6); push(5, 2.6, -4.6); }
+  const target = new THREE.Vector3(0, 1.0, 0.2);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+  }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
+  }
+  let low = 2, high = 70;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
+  }
+  setDist(high * 1.02);
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  const LS = { lang: 'kidslab.lang', theme: 'kidslab.theme' };
-  const store = {
-    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } },
-  };
+function setFeedback(text) { state.feedback = text; }
+function level() { return LEVELS[state.level]; }
 
-  let lang = store.get(LS.lang) || (navigator.language?.startsWith('zh') ? 'zh' : 'en');
-  if (!I18N[lang]) lang = 'zh';
-  let theme = store.get(LS.theme)
-    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  if (theme !== 'light' && theme !== 'dark') theme = 'light';
+function renderRules() {
+  const boxEl = $('#rules');
+  boxEl.innerHTML = '';
+  const lv = level();
+  state.rules.forEach((rule, i) => {
+    const row = document.createElement('div');
+    row.className = 'rule-row' + (activeBranch === i ? ' is-current' : '') + (activeBranch === 'check' + i ? ' is-check' : '');
+    row.dataset.rule = String(i);
+    const cond = document.createElement('button');
+    cond.type = 'button';
+    cond.className = 'cmd-card';
+    cond.textContent = (lang === 'zh' ? '如果 ' : 'IF ') + COND[lang][rule.c1];
+    cond.addEventListener('click', () => {
+      if (running || demo.active) return;
+      const list = lv.conds;
+      rule.c1 = list[(list.indexOf(rule.c1) + 1) % list.length];
+      setFeedback(lang === 'zh' ? '条件改好了。下一步继续改规则，或点「营业」。' : 'Condition changed. Next, keep editing or open the zoo.');
+      render();
+    });
+    const food = document.createElement('button');
+    food.type = 'button';
+    food.className = 'cmd-card';
+    food.textContent = (lang === 'zh' ? '投 ' : 'feed ') + FOOD[lang][rule.food];
+    food.addEventListener('click', () => {
+      if (running || demo.active) return;
+      rule.food = lv.foods[(lv.foods.indexOf(rule.food) + 1) % lv.foods.length];
+      setFeedback(lang === 'zh' ? '这条规则投的食物改了。下一步点「营业」看看动物走向哪扇门。' : 'Food changed. Next, open the zoo.');
+      render();
+    });
+    row.append(cond, food);
+    boxEl.append(row);
+  });
+  const els = document.createElement('div');
+  els.className = 'rule-row' + (activeBranch === -1 ? ' is-current' : '');
+  const tag = document.createElement('span');
+  tag.textContent = lang === 'zh' ? '否则' : 'ELSE';
+  const food = document.createElement('button');
+  food.type = 'button';
+  food.className = 'cmd-card';
+  food.textContent = (lang === 'zh' ? '投 ' : 'feed ') + FOOD[lang][state.elseFood];
+  food.addEventListener('click', () => {
+    if (running || demo.active) return;
+    state.elseFood = lv.foods[(lv.foods.indexOf(state.elseFood) + 1) % lv.foods.length];
+    setFeedback(lang === 'zh' ? '否则分支投的食物改了。下一步点「营业」。' : 'Else food changed. Next, open the zoo.');
+    render();
+  });
+  els.append(tag, food);
+  boxEl.append(els);
+}
 
-  /** 取当前语言文案；函数型 key 直接返回函数供调用方传参 */
-  const t = (key) => I18N[lang][key] ?? I18N.zh[key] ?? key;
-  /** 读取 CSS 主题变量（Canvas/three.js 取色必须走这里，勿硬编码） */
-  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  LEVELS.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = String(i + 1);
+    b.className = (i === state.level ? 'is-current' : '') + (done(i) ? ' is-done' : '');
+    b.disabled = i > state.unlocked || running;
+    b.addEventListener('click', () => {
+      if (running || demo.active || i > state.unlocked) return;
+      state.level = i;
+      state.rules = cloneRules(level());
+      state.elseFood = level().elseFood;
+      state.solved = done(i);
+      fed = 0; currentAnimal = null; activeBranch = null;
+      setFeedback(lang === 'zh' ? '换了一关。下一步检查规则，再点「营业」。' : 'Level changed. Next, check the rules.');
+      saveState();
+      render();
+    });
+    nav.append(b);
+  });
+}
 
-  const langBtn = document.getElementById('langBtn');
-  const themeBtn = document.getElementById('themeBtn');
+function render() {
+  const zh = lang === 'zh';
+  $('#status').textContent = state.feedback;
+  $('#missionKicker').textContent = (zh ? '第 ' : 'Level ') + (state.level + 1) + (zh ? ' 关' : '');
+  $('#missionTitle').textContent = TITLES[lang][state.level];
+  $('#missionPrompt').textContent = PROMPTS[lang][state.level];
+  $('#animalNow').textContent = currentAnimal ? NAMES[lang][currentAnimal] : '—';
+  $('#branchNow').textContent = activeBranch === null || String(activeBranch).startsWith('check') ? '—' : (activeBranch === -1 ? (zh ? '否则' : 'ELSE') : ((zh ? '如果 ' : 'IF ') + (activeBranch + 1)));
+  $('#fedNow').textContent = fed + ' / ' + level().animals.length;
+  $('#nextBtn').hidden = !(state.solved && state.level < LEVELS.length - 1);
+  $('#finale').hidden = !(done(LEVELS.length - 1) && state.solved && state.level === LEVELS.length - 1 && !demo.active);
+  $('#addRuleBtn').disabled = running || state.rules.length >= level().maxRules;
+  renderRules();
+  renderNav();
+  const kind = currentAnimal || level().animals[0];
+  if (!walker || walker.userData.kind !== kind) {
+    showWalker(kind);
+    walker.userData.kind = kind;
+  }
+  animalLabel.node.textContent = NAMES[lang][kind];
+  animalLabel.getPos = () => walker.position.clone().add(new THREE.Vector3(-1.05, 0.05, 0.85));
+  keeperLabel.node.textContent = zh ? '饲养员' : 'Keeper';
+  keeperLabel.getPos = () => keeperMesh.position.clone().add(new THREE.Vector3(0.45, 2.15, 0));
+  Object.entries(gateLabels).forEach(([food, label]) => {
+    label.node.textContent = FOOD[lang][food];
+    label.visible = level().foods.includes(food) || state.elseFood === food;
+    label.getPos = () => gates[food].position.clone().add(new THREE.Vector3(0, 1.85, 0));
+    gates[food].visible = label.visible;
+    gates[food].scale.setScalar(activeBranch !== null && !String(activeBranch).startsWith('check') && ((activeBranch === -1 && state.elseFood === food) || (activeBranch >= 0 && state.rules[activeBranch]?.food === food)) ? 1.12 : 1);
+  });
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  placeLabels();
+}
 
-  function applyLang() {
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function runZoo() {
+  if (running || demo.active) return;
+  running = true;
+  fed = 0;
+  const animals = level().animals;
+  let failed = false;
+  for (let n = 0; n < animals.length; n++) {
+    currentAnimal = animals[n];
+    showWalker(currentAnimal);
+    walker.userData.kind = currentAnimal;
+    walker.position.set(-1.6, 0, 1.4);
+    const result = decide(currentAnimal, state.rules, state.elseFood);
+    for (const check of result.checks) {
+      activeBranch = 'check' + check.index;
+      setFeedback((lang === 'zh' ? '正在检查第 ' : 'Checking rule ') + (check.index + 1) + (lang === 'zh' ? ' 条规则：' : ': ') + NAMES[lang][currentAnimal]);
+      render();
+      await wait(700);
+      if (check.hit) break;
+    }
+    activeBranch = result.branch;
+    const branchName = result.branch < 0 ? (lang === 'zh' ? '否则' : 'ELSE') : ((lang === 'zh' ? '如果 ' : 'IF ') + (result.branch + 1));
+    setFeedback((lang === 'zh' ? '执行' : 'Running ') + branchName + (lang === 'zh' ? '，投出' : ', drops ') + FOOD[lang][result.food] + (lang === 'zh' ? '。动物走向这扇门。' : '. The animal walks to that gate.'));
+    const gate = gates[result.food];
+    render();
+    sound.tone(result.ok ? 640 : 180, 0.12);
+    if (gate && walker) {
+      const from = walker.position.clone();
+      const to = new THREE.Vector3(gate.position.x, 0, gate.position.z + 1.15);
+      const steps = 16;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        walker.position.lerpVectors(from, to, t);
+        walker.position.y = Math.sin(t * Math.PI) * 0.08;
+        await wait(70);
+      }
+      walker.position.y = 0;
+    } else {
+      await wait(1100);
+    }
+    await wait(280);
+    if (!result.ok) {
+      failed = true;
+      setFeedback(lang === 'zh'
+        ? NAMES.zh[currentAnimal] + '吃到的不是它该吃的。停在' + branchName + '。下一步改规则，再点「营业」。'
+        : NAMES.en[currentAnimal] + ' got the wrong food. Stopped at ' + branchName + '. Next, fix the rules.');
+      break;
+    }
+    fed += 1;
+  }
+  running = false;
+  if (!failed) {
+    state.solved = true;
+    if (!state.completed.includes(state.level)) state.completed.push(state.level);
+    state.unlocked = Math.max(state.unlocked, Math.min(LEVELS.length - 1, state.level + 1));
+    setFeedback(lang === 'zh' ? '这一队都吃对了。下一步进入下一关。' : 'Every animal was fed correctly. Next level.');
+    if (state.level === LEVELS.length - 1) $('#finale').hidden = false;
+  }
+  saveState();
+  render();
+}
+
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i === 4 ? (lang === 'zh' ? '开始玩 ✓' : 'Start playing ✓') : (lang === 'zh' ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+}
+function startDemo() {
+  if (running) return;
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+  render();
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+
+$('#runBtn').addEventListener('click', runZoo);
+$('#addRuleBtn').addEventListener('click', () => {
+  if (running || demo.active || state.rules.length >= level().maxRules) return;
+  state.rules.push({ c1: level().conds[0], food: level().foods[0] });
+  setFeedback(lang === 'zh' ? '加了一条如果规则。下一步改它的条件和食物。' : 'Added an if rule. Next, set its condition and food.');
+  render();
+});
+$('#resetBtn').addEventListener('click', () => {
+  if (running) return;
+  state.rules = cloneRules(level());
+  state.elseFood = level().elseFood;
+  state.solved = false;
+  fed = 0; activeBranch = null; currentAnimal = null;
+  setFeedback(lang === 'zh' ? '规则回到本关开始的样子。下一步再改规则。' : 'Rules reset.');
+  render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  if (!state.solved || state.level >= LEVELS.length - 1) return;
+  state.level += 1;
+  state.rules = cloneRules(level());
+  state.elseFood = level().elseFood;
+  state.solved = done(state.level);
+  fed = 0; activeBranch = null; currentAnimal = null;
+  setFeedback(lang === 'zh' ? '下一关。下一步检查规则，再点「营业」。' : 'Next level.');
+  saveState();
+  render();
+});
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => { sound.muted = !sound.muted; render(); });
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({ zh: { doc: '如果动物园 · KidsLab', back: '返回平台', title: '如果动物园', guidedDemo: '完整演示' }, en: { doc: 'If Zoo · KidsLab', back: 'Back to platform', title: 'If Zoo', guidedDemo: 'Full demo' } }, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    document.querySelectorAll('[data-t]').forEach((n) => {
-      const v = I18N[lang][n.dataset.t];
-      if (typeof v === 'string') n.textContent = v;
-    });
-    if (langBtn) langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    render(); // 语言切换后重绘动态文案
-  }
-
-  function applyTheme() {
-    document.documentElement.dataset.theme = theme;
-    if (themeBtn) themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    /* Canvas / three.js 课件监听该事件重取 cssVar 配色 */
-    dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
     render();
-  }
-
-  langBtn?.addEventListener('click', () => {
-    lang = lang === 'zh' ? 'en' : 'zh';
-    store.set(LS.lang, lang);
-    applyLang();
-  });
-  themeBtn?.addEventListener('click', () => {
-    theme = theme === 'light' ? 'dark' : 'light';
-    store.set(LS.theme, theme);
-    applyTheme();
-  });
-
-  /* ======================= ✏️ 游戏区 · Game ======================= */
-  const $ = (s) => document.querySelector(s);
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const uid = () => Math.random().toString(36).slice(2, 9);
-
-  const CONDITIONS = ['herbivore', 'carnivore', 'striped', 'flies', 'nocturnal', 'huge', 'panda', 'hungry', 'swims', 'bird'];
-  const FOODS = ['grass', 'meat', 'bamboo', 'fish', 'nuts', 'fruit'];
-  const FOOD_EMOJI = { grass: '🌿', meat: '🥩', bamboo: '🎋', fish: '🐟', nuts: '🥜', fruit: '🍌' };
-
-  const ZOO = {
-    cow: { emoji: '🐮', zh: '奶牛', en: 'Cow', food: 'grass', a: ['herbivore', 'huge'] },
-    rabbit: { emoji: '🐰', zh: '兔子', en: 'Rabbit', food: 'grass', a: ['herbivore'] },
-    lion: { emoji: '🦁', zh: '狮子', en: 'Lion', food: 'meat', a: ['carnivore', 'huge'] },
-    tiger: { emoji: '🐯', zh: '老虎', en: 'Tiger', food: 'meat', a: ['carnivore', 'striped', 'huge'] },
-    zebra: { emoji: '🦓', zh: '斑马', en: 'Zebra', food: 'grass', a: ['herbivore', 'striped'] },
-    panda: { emoji: '🐼', zh: '熊猫', en: 'Panda', food: 'bamboo', a: ['panda', 'herbivore', 'huge'] },
-    duck: { emoji: '🦆', zh: '鸭子', en: 'Duck', food: 'fish', a: ['bird', 'flies', 'swims'] },
-    penguin: { emoji: '🐧', zh: '企鹅', en: 'Penguin', food: 'fish', a: ['bird', 'swims'] },
-    bat: { emoji: '🦇', zh: '果蝠', en: 'Fruit bat', food: 'fruit', a: ['flies', 'nocturnal', 'herbivore'] },
-    owl: { emoji: '🦉', zh: '猫头鹰', en: 'Owl', food: 'meat', a: ['bird', 'flies', 'nocturnal', 'carnivore'] },
-    elephant: { emoji: '🐘', zh: '大象', en: 'Elephant', food: 'grass', a: ['herbivore', 'huge', 'hungry'] },
-    hippo: { emoji: '🦛', zh: '河马', en: 'Hippo', food: 'grass', a: ['herbivore', 'huge', 'swims'] },
-    fox: { emoji: '🦊', zh: '狐狸', en: 'Fox', food: 'meat', a: ['carnivore', 'nocturnal'] },
-    monkey: { emoji: '🐵', zh: '猴子', en: 'Monkey', food: 'fruit', a: ['herbivore', 'hungry'] },
-    parrot: { emoji: '🦜', zh: '鹦鹉', en: 'Parrot', food: 'nuts', a: ['bird', 'flies'] },
-    whale: { emoji: '🐋', zh: '鲸鱼', en: 'Whale', food: 'fish', a: ['swims', 'huge'] },
-  };
-
-  /* 每关初始规则都藏着一个教学 bug：营业中途必然翻车，孩子修好它才算学会本关知识点 */
-  const A = (id) => ZOO[id];
-  const LEVELS = [
-    { key: 'l1', goal: 'l1g', animals: ['cow', 'rabbit', 'lion', 'tiger'], maxRules: 2, conds: ['herbivore', 'carnivore'], foods: ['grass', 'meat'], start: [{ c1: 'herbivore', food: 'grass' }], elseFood: 'grass' },
-    { key: 'l2', goal: 'l2g', animals: ['zebra', 'tiger', 'rabbit', 'lion', 'cow'], maxRules: 2, conds: ['herbivore', 'carnivore', 'striped'], foods: ['grass', 'meat'], start: [{ c1: 'striped', food: 'grass' }], elseFood: 'meat' },
-    { key: 'l3', goal: 'l3g', animals: ['tiger', 'zebra', 'panda', 'lion', 'panda', 'cow'], maxRules: 3, conds: ['panda', 'herbivore', 'carnivore', 'striped'], foods: ['grass', 'meat', 'bamboo'], start: [{ c1: 'herbivore', food: 'grass' }, { c1: 'panda', food: 'bamboo' }], elseFood: 'meat', note: 'pandaTip' },
-    { key: 'l4', goal: 'l4g', animals: ['rabbit', 'lion', 'duck', 'penguin', 'whale', 'tiger'], maxRules: 3, conds: ['swims', 'herbivore', 'carnivore', 'bird'], foods: ['grass', 'meat', 'fish'], start: [{ c1: 'herbivore', food: 'grass' }], elseFood: 'meat' },
-    { key: 'l5', goal: 'l5g', animals: ['penguin', 'duck', 'owl', 'bat', 'rabbit', 'fox'], maxRules: 3, combo: true, conds: ['flies', 'herbivore', 'nocturnal', 'swims', 'bird'], foods: ['grass', 'meat', 'fish', 'fruit'], start: [{ c1: 'flies', food: 'fruit' }, { c1: 'swims', food: 'fish' }, { c1: 'herbivore', food: 'grass' }], elseFood: 'meat', note: 'andTip' },
-    { key: 'l6', goal: 'l6g', animals: ['bat', 'monkey', 'cow', 'penguin', 'lion', 'zebra'], maxRules: 3, combo: true, conds: ['flies', 'hungry', 'herbivore', 'swims', 'carnivore', 'huge'], foods: ['grass', 'meat', 'fish', 'fruit'], start: [{ c1: 'flies', food: 'fruit' }, { c1: 'swims', food: 'fish' }, { c1: 'herbivore', food: 'grass' }], elseFood: 'meat', note: 'orTip' },
-    { key: 'l7', goal: 'l7g', animals: ['zebra', 'duck', 'panda', 'tiger', 'penguin', 'lion', 'rabbit'], maxRules: 3, combo: true, conds: ['panda', 'swims', 'herbivore', 'carnivore', 'striped'], foods: ['grass', 'meat', 'bamboo', 'fish'], start: [{ c1: 'herbivore', food: 'grass' }, { c1: 'swims', food: 'fish' }], elseFood: 'meat' },
-    { key: 'l8', goal: 'l8g', animals: ['cow', 'lion', 'panda', 'duck', 'zebra', 'bat', 'owl', 'rabbit', 'whale', 'tiger', 'parrot', 'penguin', 'elephant', 'fox', 'hippo', 'panda', 'bat', 'duck', 'cow', 'owl', 'tiger', 'penguin', 'rabbit', 'lion', 'zebra', 'fox', 'whale', 'elephant', 'hippo', 'parrot'], maxRules: 5, combo: true, conds: CONDITIONS, foods: FOODS, start: [{ c1: 'panda', food: 'bamboo' }, { c1: 'herbivore', food: 'grass' }, { c1: 'swims', food: 'fish' }], elseFood: 'meat' },
-  ];
-
-  const state = { level: 0, rules: [], elseFood: 'meat', current: 0, running: false, checkRule: -1, hitRule: -2, dragId: null };
-  const els = { rules: $('#rules'), queue: $('#queue'), levelName: $('#levelName'), levelGoal: $('#levelGoal'), fed: $('#fedCount'), left: $('#queueLeft'), tip: $('#tip'), animal: $('#animalCard'), animalName: $('#animalName'), badges: $('#badges'), drop: $('#foodDrop'), scanner: $('#scanner'), keeper: $('#keeper'), walker: $('#walker'), gate: $('#gate'), win: $('#win'), winTitle: $('#winTitle'), winText: $('#winText'), again: $('#againBtn') };
-
-  let actx = null;
-  function tone(freq = 520, dur = 0.08, delay = 0) {
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
-      const o = actx.createOscillator(); const g = actx.createGain(); const now = actx.currentTime + delay;
-      o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      o.connect(g).connect(actx.destination); o.start(now); o.stop(now + dur + 0.03);
-    } catch { /* ignore */ }
-  }
-  const sfx = { scan: () => tone(520), ok: () => [620, 820, 1040].forEach((f, i) => tone(f, 0.1, i * 0.06)), bad: () => tone(140, 0.24), win: () => [523, 659, 784, 1047, 1318].forEach((f, i) => tone(f, 0.16, i * 0.08)) };
-
-  function animalName(a) { return lang === 'zh' ? a.zh : a.en; }
-  function foodLabel(f) { return t(`food_${f}`); }
-  function condLabel(c) { return t(`cond_${c}`); }
-  function setTip(x) { els.tip.textContent = x; }
-
-  function initLevel() {
-    const l = LEVELS[state.level];
-    state.rules = l.start.map((r) => ({ id: uid(), c1: r.c1, op: r.op || '', c2: r.c2 || l.conds[0], food: r.food }));
-    state.elseFood = l.elseFood;
-    state.current = 0; state.running = false; state.checkRule = -1; state.hitRule = -2;
-    els.win.hidden = true; setTip(l.note ? t(l.note) : t('tip0')); render(); showAnimal();
-  }
-
-  function optionList(values, current, prefix) {
-    return values.map((v) => `<option value="${v}" ${v === current ? 'selected' : ''}>${prefix === 'cond' ? condLabel(v) : foodLabel(v)}</option>`).join('');
-  }
-
-  function renderRule(rule, i, level) {
-    const combo = level.combo;
-    const dis = state.running ? 'disabled' : '';
-    const div = document.createElement('div');
-    div.className = `rule-card ${state.checkRule === i ? 'checking' : ''} ${state.hitRule === i ? 'hit' : ''}`;
-    div.dataset.id = rule.id; div.draggable = false;
-    div.innerHTML = `<div class="rule-line"><span>${t('if')}</span>
-      <select data-field="c1" ${dis}>${optionList(level.conds, rule.c1, 'cond')}</select>
-      ${combo ? `<select data-field="op" ${dis}><option value=""></option><option value="and" ${rule.op === 'and' ? 'selected' : ''}>${t('and')}</option><option value="or" ${rule.op === 'or' ? 'selected' : ''}>${t('or')}</option></select><select data-field="c2" ${dis}>${optionList(level.conds, rule.c2, 'cond')}</select>` : ''}
-      <span>${t('then')}</span><select data-field="food" ${dis}>${optionList(level.foods, rule.food, 'food')}</select></div>
-      <div class="rule-tools"><button class="tiny" data-act="up" title="${t('up')}" ${dis}>↑</button><button class="tiny" data-act="down" title="${t('down')}" ${dis}>↓</button><button class="tiny" data-act="copy" title="${t('duplicate')}" ${dis}>⧉</button><button class="tiny" data-act="del" title="${t('del')}" ${dis}>×</button></div>`;
-    return div;
-  }
-
-  function renderElse(level) {
-    const div = document.createElement('div');
-    div.className = `rule-card else-card ${state.hitRule === -1 ? 'hit' : ''}`;
-    div.innerHTML = `<div class="rule-line"><span>${t('else')}</span><select data-else="food" ${state.running ? 'disabled' : ''}>${optionList(level.foods, state.elseFood, 'food')}</select></div>`;
-    return div;
-  }
-
-  function render() {
-    const level = LEVELS[state.level];
-    els.levelName.textContent = t(level.key); els.levelGoal.textContent = `${t(level.goal)} · ${t('ruleLimit')(level.maxRules)}`;
-    els.fed.textContent = `${Math.min(state.current, level.animals.length)}/${level.animals.length}`; els.left.textContent = String(Math.max(0, level.animals.length - state.current));
-    els.rules.innerHTML = ''; state.rules.forEach((r, i) => els.rules.append(renderRule(r, i, level))); els.rules.append(renderElse(level));
-    els.queue.innerHTML = ''; level.animals.forEach((id, i) => {
-      const a = A(id); const row = document.createElement('div'); row.className = `queue-animal ${i < state.current ? 'done' : ''} ${i === state.current ? 'current' : ''}`;
-      row.innerHTML = `<span class="qemoji">${a.emoji}</span><span>${animalName(a)}</span>`; els.queue.append(row);
-    });
-    $('#addRuleBtn').disabled = state.running || state.rules.length >= level.maxRules;
-    $('#runBtn').disabled = state.running;
-    $('#prevBtn').disabled = state.running || state.level === 0;
-    $('#nextBtn').disabled = state.running || state.level === LEVELS.length - 1;
-    els.gate.classList.toggle('running', state.running);
-    els.again.textContent = state.level === LEVELS.length - 1 ? t('replay') : t('next');
-  }
-
-  function showAnimal(status = '') {
-    const level = LEVELS[state.level];
-    const id = level.animals[Math.min(state.current, level.animals.length - 1)];
-    const a = A(id);
-    els.animal.className = `animal-card ${status}`;
-    els.animal.querySelector('.animal-emoji').textContent = a.emoji;
-    els.animalName.textContent = animalName(a);
-    els.badges.innerHTML = a.a.map((x) => `<span class="badge">${condLabel(x)}</span>`).join('');
-    els.walker.textContent = a.emoji;
-    els.walker.className = 'walker'; void els.walker.offsetWidth; // 重置动画再触发
-    els.walker.classList.add(status === 'happy' ? 'leave' : status === 'bad' ? 'sad' : 'enter');
-    if (!status) { els.drop.textContent = '❔'; els.drop.classList.remove('drop'); }
-    els.scanner.classList.remove('scan'); els.keeper.classList.remove('splat');
-  }
-
-  function evalCond(a, c) { return a.a.includes(c); }
-  function evalRule(rule, a) {
-    const one = evalCond(a, rule.c1);
-    if (!rule.op) return one;
-    const two = evalCond(a, rule.c2);
-    return rule.op === 'and' ? one && two : one || two;
-  }
-  function facts(a) { return a.a.slice(0, 3).map((x) => condLabel(x).replace(/^\S+\s*/, '')).join(lang === 'zh' ? '、' : ', '); }
-
-  async function inspectAnimal() {
-    const level = LEVELS[state.level];
-    const a = A(level.animals[state.current]);
-    const speed = $('#fastToggle').checked ? 170 : 470;
-    showAnimal();
-    await wait(Math.max(140, speed * 0.8)); // 等动物走进检查口
-    for (let i = 0; i < state.rules.length; i++) {
-      state.checkRule = i; state.hitRule = -2; render(); els.scanner.classList.add('scan'); sfx.scan();
-      setTip(t('checking')(i + 1)); await wait(speed);
-      if (evalRule(state.rules[i], a)) {
-        state.hitRule = i; state.checkRule = -1; render();
-        return { food: state.rules[i].food, rule: i };
-      }
-    }
-    state.checkRule = -1; state.hitRule = -1; render(); await wait(Math.max(120, speed * 0.7));
-    return { food: state.elseFood, rule: -1 };
-  }
-
-  async function dropFood(food) {
-    els.drop.textContent = FOOD_EMOJI[food];
-    els.drop.classList.add('drop');
-    await wait($('#fastToggle').checked ? 130 : 300);
-    els.drop.classList.remove('drop');
-  }
-
-  async function runZoo() {
-    if (state.running) return;
-    state.running = true; els.win.hidden = true; render();
-    const level = LEVELS[state.level];
-    while (state.current < level.animals.length) {
-      const a = A(level.animals[state.current]);
-      const result = await inspectAnimal();
-      setTip(result.rule < 0 ? t('elseHit')(foodLabel(result.food)) : t('matched')(result.rule + 1, foodLabel(result.food)));
-      await dropFood(result.food);
-      if (result.food !== a.food) {
-        showAnimal('bad'); els.keeper.classList.add('splat'); state.running = false; state.hitRule = -2; render(); sfx.bad();
-        setTip(`${t('bad')(animalName(a), foodLabel(result.food), foodLabel(a.food), facts(a))} ${t('pauseFix')}`);
-        return;
-      }
-      showAnimal('happy'); sfx.ok(); setTip(t('good')(animalName(a)));
-      state.current += 1; state.hitRule = -2; render();
-      await wait($('#fastToggle').checked ? 160 : 430);
-    }
-    state.running = false; render(); win();
-  }
-
-  function win() {
-    const level = LEVELS[state.level];
-    els.winTitle.textContent = t('winTitle'); els.winText.textContent = t('winText')(level.animals.length);
-    $('#winEmoji').textContent = state.level === LEVELS.length - 1 ? '🎊' : '🎉';
-    els.win.hidden = false; sfx.win(); confetti(state.level === LEVELS.length - 1 ? 90 : 28);
-  }
-
-  function confetti(n) {
-    for (let i = 0; i < n; i++) {
-      const c = document.createElement('i'); c.className = 'confetti';
-      c.style.left = `${Math.random() * 100}%`; c.style.background = [cssVar('--accent'), cssVar('--accent-2'), cssVar('--grass'), cssVar('--water')][i % 4];
-      c.style.animationDuration = `${1.5 + Math.random() * 1.8}s`; c.style.animationDelay = `${Math.random() * 0.5}s`;
-      document.body.append(c); setTimeout(() => c.remove(), 3800);
-    }
-  }
-
-  function addRule() {
-    const l = LEVELS[state.level];
-    if (state.rules.length >= l.maxRules) return;
-    state.rules.push({ id: uid(), c1: l.conds[0], op: '', c2: l.conds[1] || l.conds[0], food: l.foods[0] }); render();
-  }
-  function moveRule(i, d) {
-    const j = i + d; if (j < 0 || j >= state.rules.length) return;
-    [state.rules[i], state.rules[j]] = [state.rules[j], state.rules[i]]; render();
-  }
-  function copyRule(i) {
-    const l = LEVELS[state.level]; if (state.rules.length >= l.maxRules) return;
-    state.rules.splice(i + 1, 0, { ...state.rules[i], id: uid() }); render();
-  }
-  function deleteRule(i) { state.rules.splice(i, 1); render(); }
-
-  els.rules.addEventListener('change', (e) => {
-    if (state.running) { render(); return; } // 营业中不许改规则
-    const level = LEVELS[state.level];
-    if (e.target.dataset.else === 'food') { state.elseFood = e.target.value; render(); return; }
-    const card = e.target.closest('.rule-card'); if (!card) return;
-    const i = state.rules.findIndex((r) => r.id === card.dataset.id); if (i < 0) return;
-    state.rules[i][e.target.dataset.field] = e.target.value;
-    if (!level.combo) state.rules[i].op = '';
-    render();
-  });
-  els.rules.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-act]'); if (!btn || state.running) return;
-    const card = btn.closest('.rule-card'); const i = state.rules.findIndex((r) => r.id === card.dataset.id);
-    if (btn.dataset.act === 'up') moveRule(i, -1);
-    if (btn.dataset.act === 'down') moveRule(i, 1);
-    if (btn.dataset.act === 'copy') copyRule(i);
-    if (btn.dataset.act === 'del') deleteRule(i);
-  });
-
-  els.rules.addEventListener('pointerdown', (e) => {
-    const card = e.target.closest('.rule-card:not(.else-card)');
-    if (!card || e.target.closest('select,button') || state.running) return;
-    card.setPointerCapture(e.pointerId); state.dragId = card.dataset.id; card.classList.add('dragging');
-  });
-  els.rules.addEventListener('pointermove', (e) => {
-    if (!state.dragId) return;
-    els.rules.querySelectorAll('.drop-target').forEach((n) => n.classList.remove('drop-target'));
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.rule-card:not(.else-card)');
-    if (target && target.dataset.id !== state.dragId) target.classList.add('drop-target');
-  });
-  els.rules.addEventListener('pointerup', (e) => {
-    if (!state.dragId) return;
-    const from = state.rules.findIndex((r) => r.id === state.dragId);
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.rule-card:not(.else-card)');
-    const to = target ? state.rules.findIndex((r) => r.id === target.dataset.id) : -1;
-    if (from >= 0 && to >= 0 && from !== to) {
-      const [r] = state.rules.splice(from, 1); state.rules.splice(to, 0, r);
-    }
-    state.dragId = null; render();
-  });
-  els.rules.addEventListener('pointercancel', () => {
-    if (!state.dragId) return;
-    state.dragId = null; render();
-  });
-
-  $('#addRuleBtn').addEventListener('click', addRule);
-  $('#runBtn').addEventListener('click', runZoo);
-  $('#resetBtn').addEventListener('click', initLevel);
-  $('#prevBtn').addEventListener('click', () => { if (!state.running) { state.level = Math.max(0, state.level - 1); initLevel(); } });
-  $('#nextBtn').addEventListener('click', () => { if (!state.running) { state.level = Math.min(LEVELS.length - 1, state.level + 1); initLevel(); } });
-  els.again.addEventListener('click', () => { state.level = state.level === LEVELS.length - 1 ? 0 : state.level + 1; initLevel(); });
-  addEventListener('themechange', () => showAnimal());
-  addEventListener('resize', render);
-
-  /* ============================ 启动 ============================ */
-  initLevel();
-  applyTheme();
-  applyLang();
-})();
+  },
+});
+state.feedback = lang === 'zh' ? '动物园开门了。下一步先看规则，再点「营业」。' : 'The zoo is open. Next, read the rules, then open.';
+resize();
+render();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  keeperMesh.position.y = Math.sin(now / 700) * 0.015;
+  if (walker) walker.position.y = Math.sin(now / 500) * 0.02;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
