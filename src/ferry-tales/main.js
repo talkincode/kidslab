@@ -1296,8 +1296,9 @@ function renderLoop(now) {
   if (boat.arms) boat.arms.forEach((a, i) => { a.rotation.z = boatAnim && !reducedMotion ? Math.sin(sceneClock * 5.2 + (i ? 0 : 0)) * 0.35 : 0; });
   if (boat.ferryHead && !reducedMotion) boat.ferryHead.rotation.y = Math.sin(sceneClock * 0.7) * 0.25;
   // 镜头轻跟随小船（仅全景，用户拖动后不抢镜头）
-  if (boatAnim && camPreset === 'hero' && view === 'play' && !camAnim.active && !reducedMotion && !userOrbiting && !isPortrait()) {
-    const want = boat.root.position.x * 0.35;
+  if (boatAnim && camPreset === 'hero' && view === 'play' && !camAnim.active && !reducedMotion && !userOrbiting) {
+    // 横屏沿河平移；竖屏机位在河侧，船的航向是画面纵深，轻轻推近/拉远跟着船
+    const want = boat.root.position.x * (isPortrait() ? 0.22 : 0.35);
     const dx = (want - followX) * Math.min(1, dt * 1.6);
     followX += dx; camera.position.x += dx; controls.target.x += dx;
   }
