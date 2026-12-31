@@ -15,15 +15,15 @@ const EMOJI = { wolf: '🐺', goat: '🐐', cabbage: '🥬', redParrot: '🦜', 
 const I18N = {
   zh: {
     doc: '⛵ 摆渡奇遇 · KidsLab', back: '返回平台', title: '摆渡奇遇', chapter: '河上故事', trips: '航行',
-    hudBoat: '小船在', hudBest: '最短航程', controls: '摆渡台', panelTitle: '摆渡台',
+    hudBoat: '小船在', hudAboard: '船上', hudBest: '最短航程', controls: '摆渡台', panelTitle: '摆渡台',
     demoStart: '完整演示', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始摆渡',
     camHero: '全景', camLeft: '故事岸', camRight: '庆典岸', camTop: '俯瞰', camMap: '状态地图',
     camHint: '拖拽旋转 3D 河流 · 滚轮缩放 · 点船这边的角色上船，再点小船或「扬帆」',
     viewPlay: '⛵ 摆渡故事', viewMap: '🗺 状态地图',
-    startBank: '故事岸', goalBank: '庆典岸', undo: '退一步', restart: '重开', hint: '轻提示',
+    startBank: '故事岸', goalBank: '庆典岸', undo: '撤销一步', restart: '重来', hint: '轻提示', aboardEmpty: '空船 · 还能坐 1 位', aboardWith: (n) => n + ' · 座位已满', emptySeat: '空座位', loadEmpty: '🛶 船上：空船，还能坐 1 位乘客', loadWith: (n) => '🛶 船上：' + n + '，座位已满', busyTap: '小船正在航行，靠岸后再操作吧。',
     pickLabel: '船这边的乘客（点 3D 角色也可以）', safetyCard: '河岸守则', logTitle: '航程记录',
     mapLead: '每一座浮岛是一种「安全局面」：谁在哪一岸、船在哪一岸。桥是一次合法航行。',
-    mapSolution: '点亮一条最短航线', legendStart: '起点', legendGoal: '终点', legendCur: '现在', legendSeen: '走过',
+    mapSolution: '点亮一条最短航线（完成本章后解锁）', mapSolutionOpen: '点亮一条最短航线', legendStart: '起点', legendGoal: '终点', legendCur: '现在', legendSeen: '走过',
     mapTap: '点一座浮岛，看看那一刻两岸都有谁。',
     mapInsight: (n, e, best) => '这章有 ' + n + ' 种安全局面、' + e + ' 条合法航线，最短 ' + best + ' 趟到达庆典岸。',
     stateDetailNone: '还没有选浮岛。',
@@ -53,8 +53,8 @@ const I18N = {
     undoDone: '退回上一步。现在可以重新规划。',
     nothingToUndo: '还在故事开头，没有更早的一步啦。',
     restarted: '故事重新翻到这一章的开头。',
-    hintPassenger: (name) => '先观察船这一边：试试带上' + name + '。',
-    hintEmpty: '这一趟先让空船返回，才能接下一位乘客。',
+    hintPassenger: () => '先看看船这一边有谁：想一想，带走其中一位后，无人照看的那一岸还安全吗？',
+    hintEmpty: '这一趟船上没有乘客。想想对岸有谁在等船，再看看无人照看的那一岸。',
     alreadySolved: '大家已经到齐，庆典要开始啦！',
     completeKicker: (n) => '第 ' + n + ' 章完成',
     completeTitle: '所有乘客都安全抵达！',
@@ -64,31 +64,31 @@ const I18N = {
     finalText: '你会检查每一步的状态，也会为了最终目标勇敢返回。整本河上故事完成！',
     nextChapter: '翻到下一章', playAgain: '再玩一遍',
     soundOff: '关闭声音', soundOn: '打开声音', themeLabel: '切换主题', lockedChapter: '先完成前一章',
-    reactionEat: (a, b) => a + '：啊呜！ ' + b + '：快倒带！',
+    reactionEat: (a, b) => a + '想欺负' + b + '！',
     reactionArgue: (a, b) => a + ' + ' + b + ' 吵成一团！',
     logStart: '大家都在故事岸，准备出发。',
     logTrip: (i, name, bank) => '第 ' + i + ' 趟：' + (name ? '带' + name : '空船') + ' → ' + bank,
     logBack: '↩ 返回',
     bankSignLeft: '故事岸', bankSignRight: '庆典岸',
     demoSteps: [
-      { title: '第 1 步：这是什么', what: '一条河把故事岸和庆典岸分开。狼、羊和白菜都想去对岸参加庆典，可小船一次只能带一位乘客。', how: '你是摆渡人。拖动画面可以转动河流，点上方「完整演示」可以随时重看。' },
-      { title: '第 2 步：谁不能单独留下', what: '摆渡人跟着船走，船不在的那一岸就是「无人照看」。狼会欺负羊，羊会吃白菜。', how: '看看右边的河岸守则。每次靠岸后，都要检查无人照看的那一岸安不安全。' },
-      { title: '第 3 步：先带羊过河', what: '如果先带狼走，羊和白菜会被单独留在故事岸，羊会把白菜吃掉。', how: '点船这边的羊（或下面的乘客按钮），羊跳上船，再点「扬帆去庆典岸」。' },
-      { title: '第 4 步：走错会时光倒流', what: '看：要是先带狼过河，羊和白菜就会被单独留在故事岸，羊会把白菜吃掉！', how: '出错不会扣分，小船会「嗖」地倒回上一步。换个乘客再试就好。' },
-      { title: '第 5 步：有时要往回走', what: '把羊接回故事岸，再带白菜（或狼）过去，最后回来接羊。最短 7 趟就能全部安全到达。', how: '切到「状态地图」，每座浮岛是一种安全局面，金色路线就是一条最短航线。现在轮到你来摆渡！' },
+      { title: '第 1 步：这是什么', what: '一条河把故事岸和庆典岸分开。几位乘客都想去对岸参加庆典，可小船一次只能带一位乘客，而且必须由摆渡人来划。', how: '你就是摆渡人。先看看两岸的路牌：左边是故事岸，右边是庆典岸。拖动画面可以转动河流。' },
+      { title: '第 2 步：谁不能单独留下', what: '摆渡人跟着船走，船不在的那一岸就是「无人照看」。有些搭档单独留在无人照看的岸上会出事，河岸守则里写着是哪几对。', how: '每次靠岸后，看看「无人照看」的那一岸都有谁，再对照河岸守则检查安不安全。' },
+      { title: '第 3 步：怎么上船、开船', what: '船靠在哪一岸，那一岸能上船的乘客会亮起光圈。点一位乘客，它会跳上船；再点一次，它会跳回岸上。', how: '也可以点面板上的乘客按钮。选好后，点醒目的「开船」按钮或直接点小船，摆渡人就划桨出发。' },
+      { title: '第 4 步：走错了会怎样', what: '如果某一次靠岸后，无人照看的岸上留下了危险搭档，它们会闹起来，摆渡人会赶紧喊停。', how: '出错不扣分：小剧场演完后，小船会自动退回出错前的那一步，你可以换一位乘客再试。用「撤销一步」或「重来」也能重新规划。' },
+      { title: '第 5 步：记录与状态地图', what: '顶部会显示已经航行了几趟，以及这一章最少需要几趟。「状态地图」把每一种安全局面画成一座浮岛，桥代表一次合法航行。', how: '想一想：有时要先回到原来的岸，才能接着送下一位。完成本章后，状态地图才会解锁最短航线。现在轮到你来摆渡！' },
     ],
   },
   en: {
     doc: '⛵ Ferry Tales · KidsLab', back: 'Back to platform', title: 'Ferry Tales', chapter: 'River tales', trips: 'Trips',
-    hudBoat: 'Boat at', hudBest: 'Shortest', controls: 'Ferry desk', panelTitle: 'Ferry desk',
+    hudBoat: 'Boat at', hudAboard: 'Aboard', hudBest: 'Shortest', controls: 'Ferry desk', panelTitle: 'Ferry desk',
     demoStart: 'Guided demo', demoWhatTag: 'What is this', demoHowTag: 'How to play', demoPrev: 'Back', demoNext: 'Next', demoFinish: 'Start ferrying',
     camHero: 'Overview', camLeft: 'Story bank', camRight: 'Festival bank', camTop: 'Top', camMap: 'State map',
     camHint: 'Drag to orbit the 3D river · scroll to zoom · tap a character on the boat side, then tap the boat or Sail',
     viewPlay: '⛵ River story', viewMap: '🗺 State map',
-    startBank: 'Story bank', goalBank: 'Festival bank', undo: 'Undo', restart: 'Restart', hint: 'Small hint',
+    startBank: 'Story bank', goalBank: 'Festival bank', undo: 'Undo', restart: 'Restart', hint: 'Small hint', aboardEmpty: 'Empty · 1 seat free', aboardWith: (n) => n + ' · full', emptySeat: 'empty seat', loadEmpty: '🛶 Aboard: empty boat, 1 seat free', loadWith: (n) => '🛶 Aboard: ' + n + ', full', busyTap: 'The boat is sailing. Wait until it lands.',
     pickLabel: 'Passengers on the boat side (or tap them in 3D)', safetyCard: 'River rules', logTitle: 'Trip log',
     mapLead: 'Each floating island is one safe situation: who stands on which bank, and where the boat is. A bridge is one legal trip.',
-    mapSolution: 'Light up a shortest route', legendStart: 'Start', legendGoal: 'Goal', legendCur: 'Now', legendSeen: 'Visited',
+    mapSolution: 'Light up a shortest route (unlocks after this chapter)', mapSolutionOpen: 'Light up a shortest route', legendStart: 'Start', legendGoal: 'Goal', legendCur: 'Now', legendSeen: 'Visited',
     mapTap: 'Tap an island to see who is on each bank.',
     mapInsight: (n, e, best) => 'This chapter has ' + n + ' safe situations and ' + e + ' legal trips; the shortest route takes ' + best + ' trips.',
     stateDetailNone: 'No island selected yet.',
@@ -118,8 +118,8 @@ const I18N = {
     undoDone: 'Back one step. Plan again.',
     nothingToUndo: 'This is the start of the story; there is no earlier step.',
     restarted: 'The story is back at the start of this chapter.',
-    hintPassenger: (name) => 'Look at the boat side first: try taking the ' + name.toLowerCase() + '.',
-    hintEmpty: 'Send the empty boat back first, so it can pick up the next passenger.',
+    hintPassenger: () => 'Look at who is on the boat side: if one of them leaves, is the unattended bank still safe?',
+    hintEmpty: 'No passenger is aboard this trip. Think about who is waiting on the other bank and who is on the unattended bank.',
     alreadySolved: 'Everyone has arrived. Let the festival begin!',
     completeKicker: (n) => 'Chapter ' + n + ' complete',
     completeTitle: 'Everyone arrived safely!',
@@ -129,18 +129,18 @@ const I18N = {
     finalText: 'You checked every state and dared to go back for the final goal. The whole river tale is complete!',
     nextChapter: 'Next chapter', playAgain: 'Play again',
     soundOff: 'Turn sound off', soundOn: 'Turn sound on', themeLabel: 'Toggle theme', lockedChapter: 'Finish the previous chapter first',
-    reactionEat: (a, b) => a + ': Chomp! ' + b + ': Rewind!',
+    reactionEat: (a, b) => a + ' goes after ' + b + '!',
     reactionArgue: (a, b) => a + ' + ' + b + ' in a big quarrel!',
     logStart: 'Everyone is on the story bank, ready to go.',
     logTrip: (i, name, bank) => 'Trip ' + i + ': ' + (name ? 'with ' + name : 'empty boat') + ' → ' + bank,
     logBack: '↩ return',
     bankSignLeft: 'Story bank', bankSignRight: 'Festival bank',
     demoSteps: [
-      { title: 'Step 1: What is this', what: 'A river separates the story bank from the festival bank. The wolf, the goat and the cabbage all want to cross, but the boat carries only one passenger.', how: 'You are the ferryman. Drag to orbit the river, and tap “Guided demo” any time to watch again.' },
-      { title: 'Step 2: Who cannot be left alone', what: 'The ferryman travels with the boat, so the other bank is unattended. The wolf bullies the goat, and the goat eats the cabbage.', how: 'Check the river rules. After every landing, look at the unattended bank and see whether it is safe.' },
-      { title: 'Step 3: Take the goat first', what: 'If the wolf goes first, the goat and cabbage stay alone on the story bank and the goat eats the cabbage.', how: 'Tap the goat on the boat side (or its passenger button). The goat hops aboard; then tap “Sail”.' },
-      { title: 'Step 4: Mistakes rewind', what: 'Watch: if the goat is dropped off, the empty boat returns and the wolf crosses, the goat and cabbage left behind get into trouble!', how: 'Mistakes cost nothing. The boat whooshes back one step, and you simply try another passenger.' },
-      { title: 'Step 5: Sometimes go back', what: 'Bring the goat back to the story bank, take the cabbage (or wolf) across, then return for the goat. Seven trips is the shortest safe route.', how: 'Open the “State map”: each island is a safe situation, and the golden route is a shortest plan. Now it is your turn to ferry!' },
+      { title: 'Step 1: What is this', what: 'A river separates the story bank from the festival bank. Several passengers want to reach the festival, but the boat carries only one passenger and the ferryman must row it.', how: 'You are the ferryman. Read the signs: the story bank is on the left, the festival bank on the right. Drag to orbit the river.' },
+      { title: 'Step 2: Who cannot be left alone', what: 'The ferryman travels with the boat, so the other bank is unattended. Some pairs cause trouble when left alone on an unattended bank; the river rules list those pairs.', how: 'After every landing, look at who is on the unattended bank and check the river rules.' },
+      { title: 'Step 3: Boarding and sailing', what: 'Passengers who can board on the boat’s bank glow with a ring. Tap one and it hops aboard; tap it again and it hops back ashore.', how: 'You can also use the passenger buttons. Then tap the big Sail button or the boat itself, and the ferryman rows across.' },
+      { title: 'Step 4: What if it goes wrong', what: 'If a landing leaves a dangerous pair alone on the unattended bank, they start trouble and the ferryman calls a stop.', how: 'Mistakes cost nothing: after the little scene, the boat goes back to the step before the mistake, and you can try someone else. Undo and Restart also help you replan.' },
+      { title: 'Step 5: Trip count and state map', what: 'The top bar shows how many trips you have made and the fewest trips this chapter needs. The state map draws every safe situation as an island, and a bridge is one legal trip.', how: 'Think about it: sometimes you must go back before the next passenger can travel. The shortest route unlocks on the map only after you finish the chapter. Now it is your turn!' },
     ],
   },
 };
@@ -159,7 +159,7 @@ const els = {
   eyebrow: $('#eyebrow'), levelTitle: $('#levelTitle'), mission: $('#missionText'), chapterNav: $('#chapterNav'), chapterStamp: $('#chapterStamp'),
   playBody: $('#playBody'), mapBody: $('#mapBody'), passengerGrid: $('#passengerGrid'), sail: $('#sailBtn'), undo: $('#undoBtn'),
   restart: $('#restartBtn'), hint: $('#hintBtn'), status: $('#status'), ruleTitle: $('#ruleTitle'), rules: $('#ruleList'), bankCheck: $('#bankCheck'),
-  tripLog: $('#tripLog'), mapInsight: $('#mapInsight'), mapSolution: $('#mapSolution'), stateDetail: $('#stateDetail'),
+  tripLog: $('#tripLog'), aboardText: $('#aboardText'), boatLoad: $('#boatLoad'), mapInsight: $('#mapInsight'), mapSolution: $('#mapSolution'), stateDetail: $('#stateDetail'),
   modal: $('#completeModal'), completeKicker: $('#completeKicker'), completeTitle: $('#completeTitle'), completeText: $('#completeText'),
   completeStat: $('#completeStat'), next: $('#nextBtn'), demoCard: $('#demoCard'), demoBadge: $('#demoBadge'), demoProgress: $('#demoProgress'),
   demoCloseBtn: $('#demoCloseBtn'), demoTitle: $('#demoTitle'), demoWhat: $('#demoWhat'), demoHow: $('#demoHow'), demoPrevBtn: $('#demoPrevBtn'),
@@ -268,7 +268,7 @@ function initThree() {
   isSoftwareGL = detectSoftwareRenderer(renderer.getContext());
   renderer.setPixelRatio(isSoftwareGL ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = !isSoftwareGL;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -283,12 +283,12 @@ function initThree() {
   controls.enableDamping = true; controls.dampingFactor = 0.08;
   controls.minDistance = 4; controls.maxDistance = 48; controls.maxPolarAngle = Math.PI * 0.49;
   controls.addEventListener('change', wakeScene);
-  controls.addEventListener('start', () => { camAnim.active = false; });
+  controls.addEventListener('start', () => { camAnim.active = false; userOrbiting = true; });
   hemi = new THREE.HemisphereLight(0xeaf6ff, 0x3d5a2a, 1.0); scene.add(hemi);
   keyLight = new THREE.DirectionalLight(0xfff1d6, 2.3);
   keyLight.position.set(7, 14, 9);
   if (!isSoftwareGL) {
-    keyLight.castShadow = false;
+    keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1536, 1536);
     Object.assign(keyLight.shadow.camera, { left: -18, right: 18, top: 16, bottom: -16, near: 1, far: 50 });
     keyLight.shadow.bias = -0.0008;
@@ -342,7 +342,7 @@ function grassTexture() {
   }, 256, 256);
 }
 
-let waterMesh = null, waterBase = null;
+let waterMesh = null, waterBase = null, waterRipple = null, waterColorTex = null;
 function buildEnvironment() {
   disposeGroup(groups.env);
   disposeGroup(groups.water);
@@ -352,7 +352,40 @@ function buildEnvironment() {
   // 河流：可波动的水面
   const geo = new THREE.PlaneGeometry(RIVER_HALF * 2 + 0.4, 120, isSoftwareGL ? 12 : 28, isSoftwareGL ? 40 : 90);
   geo.rotateX(-Math.PI / 2);
-  waterMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: p.water, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.9 }));
+  const ripple = makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#8080ff'; ctx.fillRect(0, 0, w, h);
+    const rnd = mulberry(9);
+    for (let i = 0; i < 900; i += 1) {
+      const x = rnd() * w, y = rnd() * h, len = 6 + rnd() * 18;
+      const g = ctx.createLinearGradient(x, y, x + len, y);
+      g.addColorStop(0, 'rgba(128,128,255,0)'); g.addColorStop(0.5, rnd() > 0.5 ? 'rgba(200,200,255,0.9)' : 'rgba(70,70,255,0.8)'); g.addColorStop(1, 'rgba(128,128,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 1 + rnd() * 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + len / 2, y + (rnd() - 0.5) * 5, x + len, y); ctx.stroke();
+    }
+  }, 256, 256);
+  ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; ripple.repeat.set(2, 14); ripple.colorSpace = THREE.NoColorSpace;
+  waterRipple = ripple;
+  const waterCol = makeCanvasTexture((ctx, w, h) => {
+    const dark = theme === 'dark';
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, dark ? '#1b4a66' : '#3d8fae'); g.addColorStop(0.5, dark ? '#245f80' : '#4fa6c4'); g.addColorStop(1, dark ? '#1b4a66' : '#3d8fae');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const rnd = mulberry(13);
+    for (let i = 0; i < 700; i += 1) {
+      const x = rnd() * w, y = rnd() * h, len = 8 + rnd() * 26;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.08 + rnd() * 0.28).toFixed(2) + ')';
+      ctx.lineWidth = 0.8 + rnd() * 1.4;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (rnd() - 0.5) * 2); ctx.stroke();
+    }
+    // 岸边倒影：两侧偏绿偏暗
+    const e1 = ctx.createLinearGradient(0, 0, w * 0.18, 0); e1.addColorStop(0, 'rgba(40,80,40,0.45)'); e1.addColorStop(1, 'rgba(40,80,40,0)');
+    ctx.fillStyle = e1; ctx.fillRect(0, 0, w * 0.18, h);
+    const e2 = ctx.createLinearGradient(w, 0, w * 0.82, 0); e2.addColorStop(0, 'rgba(40,80,40,0.45)'); e2.addColorStop(1, 'rgba(40,80,40,0)');
+    ctx.fillStyle = e2; ctx.fillRect(w * 0.82, 0, w * 0.18, h);
+  }, 256, 512);
+  waterCol.wrapS = waterCol.wrapT = THREE.RepeatWrapping; waterCol.repeat.set(1, 6);
+  waterColorTex = waterCol;
+  waterMesh = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: waterColorTex, color: 0xffffff, roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.86, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 1, clearcoatRoughness: 0.06, reflectivity: 0.7 }));
   waterMesh.position.y = 0.02;
   waterBase = Float32Array.from(geo.attributes.position.array);
   groups.water.add(waterMesh);
@@ -369,6 +402,16 @@ function buildEnvironment() {
   // 树
   const spots = [[-12, -9, 1.2], [-15, -3, 1.5], [-10, 7, 1.1], [-17, 5, 1.3], [-13, 12, 1.4], [12, -8, 1.3], [16, -2, 1.5], [11, 8, 1.1], [18, 6, 1.2], [13, 13, 1.4], [-8, -14, 1.6], [8, -15, 1.5], [-20, -12, 1.7], [21, -11, 1.6]];
   spots.forEach(([x, z, s], i) => groups.env.add(i % 3 === 0 ? roundTree(x, z, s) : pineTree(x, z, s)));
+  // 两岸近景补树和灌木，避免庆典岸大片空草地
+  [[7.4, 2.6, 0.85], [8.6, -2.4, 0.75], [6.8, 5.4, 0.7], [-8.2, 3.6, 0.8], [-7.6, -3.8, 0.7]].forEach(([x, z, s], i) => groups.env.add(i % 2 ? roundTree(x, z, s) : pineTree(x, z, s)));
+  [[6.2, 1.2], [7.6, 4.4], [6.4, -4.2], [8.8, 0.4], [-6.6, 1.6], [-7.2, 5.2], [-6.4, -1.8]].forEach(([x, z]) => {
+    const bush = new THREE.Group();
+    [[0, 0.38, 0, 0.42], [0.32, 0.3, 0.12, 0.3], [-0.28, 0.28, -0.1, 0.28]].forEach(([a, b, c, r], i) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), std(i % 2 ? 0x3f8a3a : 0x57a046, { roughness: 0.9, flatShading: true }));
+      m.position.set(a, b, c); m.castShadow = true; bush.add(m);
+    });
+    bush.position.set(x, BANK_TOP, z); groups.env.add(bush);
+  });
   // 云
   for (let i = 0; i < 5; i += 1) {
     const cloud = new THREE.Group();
@@ -400,6 +443,38 @@ function buildEnvironment() {
     pad.rotation.x = -Math.PI / 2; pad.position.set((rnd() - 0.5) * 4.5, 0.08, (rnd() > 0.5 ? 1 : -1) * (4 + rnd() * 9));
     groups.water.add(pad);
     if (i % 2 === 0) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), std(0xf7b6d2, { roughness: 0.6 })); fl.position.copy(pad.position).add(new THREE.Vector3(0, 0.06, 0)); groups.water.add(fl); }
+  }
+  // 前景：近处两岸的芦苇丛、石头和睡莲，避免画面下方空荡
+  {
+    const rnd = mulberry(17);
+    [-1, 1].forEach((side) => {
+      for (let c = 0; c < 3; c += 1) {
+        const z = 6.5 + c * 3.2 + rnd() * 0.8;
+        const clump = new THREE.Group();
+        for (let k = 0; k < 7; k += 1) {
+          const h = 1.1 + rnd() * 0.9;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, h, 5), std(0x6f8f3a, { roughness: 0.9 }));
+          stem.position.set((rnd() - 0.5) * 0.6, h / 2, (rnd() - 0.5) * 0.6); stem.rotation.z = (rnd() - 0.5) * 0.3;
+          clump.add(stem);
+          const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.26, 3, 6), std(0x7a4a28, { roughness: 0.9 }));
+          head.position.set(stem.position.x, h + 0.12, stem.position.z); clump.add(head);
+          if (k % 2 === 0) { const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.9), std(0x7fa347, { side: THREE.DoubleSide })); leaf.position.set(stem.position.x + 0.1, h * 0.55, stem.position.z); leaf.rotation.z = 0.5; clump.add(leaf); }
+        }
+        clump.position.set(side * (RIVER_HALF - 0.1), -0.05, z);
+        groups.env.add(clump);
+      }
+      for (let k = 0; k < 4; k += 1) {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + rnd() * 0.35, 0), std(theme === 'dark' ? 0x555a62 : 0x8f8b82, { roughness: 0.95, flatShading: true }));
+        rock.position.set(side * (RIVER_HALF + 0.3 + rnd() * 0.8), BANK_TOP - 0.05, 5 + rnd() * 9);
+        rock.rotation.set(rnd(), rnd(), rnd()); rock.castShadow = true; groups.env.add(rock);
+      }
+    });
+    for (let i = 0; i < 5; i += 1) {
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.34 + rnd() * 0.16, 16, 0.3, Math.PI * 1.85), std(0x3f8a45, { roughness: 0.6, side: THREE.DoubleSide }));
+      pad.rotation.x = -Math.PI / 2; pad.position.set((rnd() - 0.5) * 4.2, 0.08, 5.5 + rnd() * 8);
+      groups.water.add(pad);
+      if (i % 2) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), std(0xf7b6d2)); fl.position.copy(pad.position).add(new THREE.Vector3(0, 0.06, 0)); groups.water.add(fl); }
+    }
   }
   // 夜里的萤火 / 白天的光点
   buildAmbient();
@@ -496,6 +571,41 @@ function buildBanks() {
       rock.position.set(side * (RIVER_HALF + 0.6 + rnd() * 1.2), BANK_TOP + 0.1, (rnd() > 0.5 ? 1 : -1) * (3 + rnd() * 8));
       rock.rotation.set(rnd(), rnd(), rnd()); rock.castShadow = true; bank.add(rock);
     }
+    // 草丛与野花，填满岸边空地
+    const tuftMat = std(theme === 'dark' ? 0x2c5236 : 0x5c9a3c, { roughness: 0.95 });
+    const flowerCols = [0xf7f1d0, 0xf4a6c1, 0xf6d34a, 0xffffff, 0xc7a6f2];
+    for (let i = 0; i < 46; i += 1) {
+      const x = side * (RIVER_HALF + 0.5 + rnd() * 12);
+      const z = -18 + rnd() * 36;
+      if (Math.abs(z) < 1.4 && Math.abs(x) < RIVER_HALF + 2.6) continue;
+      if (rnd() > 0.45) {
+        const tuft = new THREE.Group();
+        for (let k = 0; k < 5; k += 1) {
+          const h = 0.22 + rnd() * 0.22;
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, h, 4), tuftMat);
+          blade.position.set((rnd() - 0.5) * 0.18, h / 2, (rnd() - 0.5) * 0.18);
+          blade.rotation.z = (rnd() - 0.5) * 0.6; blade.rotation.x = (rnd() - 0.5) * 0.6;
+          tuft.add(blade);
+        }
+        tuft.position.set(x, BANK_TOP, z); bank.add(tuft);
+      } else {
+        const fl = new THREE.Group();
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.26, 4), tuftMat); stem.position.y = 0.13; fl.add(stem);
+        const col = flowerCols[Math.floor(rnd() * flowerCols.length)];
+        for (let k = 0; k < 5; k += 1) { const a = (k / 5) * Math.PI * 2; const pet = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), std(col, { roughness: 0.7 })); pet.scale.set(1, 0.4, 0.6); pet.position.set(Math.cos(a) * 0.04, 0.27, Math.sin(a) * 0.04); fl.add(pet); }
+        const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), std(0xf2b632)); ctr.position.y = 0.28; fl.add(ctr);
+        fl.position.set(x, BANK_TOP, z); bank.add(fl);
+      }
+    }
+    // 码头旁的系船柱与灯笼
+    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 10), std(p.woodDark, { roughness: 0.85 }));
+    bollard.position.set(side * (RIVER_HALF + 0.55), BANK_TOP + 0.35, 1.45); bollard.castShadow = true; bank.add(bollard);
+    const lampPost = new THREE.Group();
+    const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.2, 8), std(p.woodDark)); lp.position.y = 1.1; lampPost.add(lp);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa640, emissiveIntensity: theme === 'dark' ? 2.2 : 0.35, roughness: 0.4 }));
+    lantern.scale.set(1, 1.2, 1); lantern.position.y = 2.15; lampPost.add(lantern);
+    lampPost.position.set(side * (RIVER_HALF + 1.2), BANK_TOP, -2.2);
+    bank.add(lampPost);
     groups.banks.add(bank);
   });
   // 左岸小屋，右岸庆典帐篷与彩旗
@@ -543,6 +653,45 @@ function refreshLabels() {
   });
 }
 
+/* ---------- textures ---------- */
+function woodTexture(base = '#9c6234', dark = '#6b3f1d', planks = 7, vertical = false) {
+  const tex = makeCanvasTexture((ctx, w, h) => {
+    const rnd = mulberry(21);
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    const n = planks;
+    for (let i = 0; i < n; i += 1) {
+      const y0 = (i / n) * h;
+      ctx.fillStyle = i % 2 ? 'rgba(255,220,170,0.08)' : 'rgba(60,30,10,0.08)';
+      ctx.fillRect(0, y0, w, h / n);
+      ctx.fillStyle = dark; ctx.fillRect(0, y0, w, 2);
+    }
+    for (let g = 0; g < 160; g += 1) {
+      const y = rnd() * h; const x = rnd() * w;
+      ctx.strokeStyle = rnd() > 0.5 ? 'rgba(50,25,8,0.22)' : 'rgba(255,225,180,0.16)';
+      ctx.lineWidth = 0.6 + rnd() * 1.2;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + 30, y + (rnd() - 0.5) * 6, x + 70, y + (rnd() - 0.5) * 6, x + 40 + rnd() * 120, y + (rnd() - 0.5) * 4);
+      ctx.stroke();
+    }
+    for (let k = 0; k < 5; k += 1) { const x = rnd() * w, y = rnd() * h; ctx.fillStyle = 'rgba(55,28,10,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, 4 + rnd() * 4, 2.5 + rnd() * 2, 0, 0, Math.PI * 2); ctx.fill(); }
+  }, 256, 256);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  if (vertical) tex.rotation = Math.PI / 2;
+  return tex;
+}
+function furTexture(base, dark) {
+  return makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    const rnd = mulberry(5);
+    for (let i = 0; i < 2600; i += 1) {
+      ctx.strokeStyle = rnd() > 0.5 ? dark : 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 1;
+      const x = rnd() * w, y = rnd() * h;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 2 + rnd() * 3, y + 4 + rnd() * 5); ctx.stroke();
+    }
+  }, 256, 256);
+}
+
 /* ---------- boat ---------- */
 const boat = { root: new THREE.Group(), bob: 0, sail: null, flag: null, wake: null, ring: null };
 function buildBoat() {
@@ -552,19 +701,53 @@ function buildBoat() {
   hullShape.moveTo(-1.25, 0); hullShape.quadraticCurveTo(-1.35, 0.55, -0.9, 0.62); hullShape.lineTo(0.9, 0.62); hullShape.quadraticCurveTo(1.35, 0.55, 1.25, 0); hullShape.quadraticCurveTo(0, -0.25, -1.25, 0);
   const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.9, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 });
   hullGeo.rotateX(Math.PI / 2); hullGeo.translate(0, 0.42, 0.45);
-  const hull = new THREE.Mesh(hullGeo, std(0x9c5a2c, { roughness: 0.55 })); hull.castShadow = true; boat.root.add(hull);
-  const inside = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.08, 0.62, 1, 0.02), std(0xd9b27a, { roughness: 0.8 })); inside.position.y = 0.36; boat.root.add(inside);
+  const hullWood = woodTexture('#9a5b2e', '#5e3416', 6); hullWood.repeat.set(2, 1);
+  const hull = new THREE.Mesh(hullGeo, new THREE.MeshStandardMaterial({ map: hullWood, roughness: 0.48, metalness: 0.02 })); hull.castShadow = true; boat.root.add(hull);
+  const deckWood = woodTexture('#c99a62', '#8a6236', 5);
+  const inside = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.08, 0.62, 1, 0.02), new THREE.MeshStandardMaterial({ map: deckWood, roughness: 0.7 })); inside.position.y = 0.36; boat.root.add(inside);
   const trim = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.045, 6, 30), std(0x5e3b1e, { roughness: 0.7 })); trim.rotation.x = Math.PI / 2; trim.scale.set(1.05, 0.42, 1); trim.position.y = 0.44; boat.root.add(trim);
   [-0.35, 0.35].forEach((x) => { const seat = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.06, 0.8, 1, 0.02), std(0xc08a4e, { roughness: 0.75 })); seat.position.set(x, 0.46, 0); boat.root.add(seat); });
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.1, 8), std(p.woodDark)); mast.position.set(-0.55, 1.45, 0); boat.root.add(mast);
   const sailGeo = new THREE.PlaneGeometry(1.0, 1.35, 6, 6);
-  boat.sail = new THREE.Mesh(sailGeo, std(0xfbf6ea, { roughness: 0.9, side: THREE.DoubleSide, emissive: 0xf6efe0, emissiveIntensity: 0.72 }));
-  boat.sail.position.set(-0.02, 1.55, 0); boat.sail.rotation.y = Math.PI / 2; boat.sail.userData.base = Float32Array.from(sailGeo.attributes.position.array);
+  const sailTex = makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#fbf6ea'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#e7d3a8';
+    for (let i = 0; i < 5; i += 1) ctx.fillRect(0, 18 + i * 48, w, 10);
+    ctx.strokeStyle = 'rgba(120,80,40,0.35)'; ctx.lineWidth = 3;
+    for (let i = 1; i < 4; i += 1) { ctx.beginPath(); ctx.moveTo(0, i * h / 4); ctx.lineTo(w, i * h / 4); ctx.stroke(); }
+  }, 128, 192);
+  boat.sail = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({ map: sailTex, roughness: 0.88, side: THREE.DoubleSide }));
+  // 帆面朝向河的流向，桌面全景能看到帆布；竖屏侧视时帆是侧面，不会挡住摆渡人
+  boat.sail.position.set(-0.55, 1.7, 0); boat.sail.rotation.y = 0; boat.sail.scale.set(0.72, 0.78, 1); boat.sail.userData.base = Float32Array.from(sailGeo.attributes.position.array);
   boat.root.add(boat.sail);
   boat.flag = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.2), std(0xe2557a, { side: THREE.DoubleSide })); boat.flag.position.set(-0.36, 2.45, 0); boat.root.add(boat.flag);
   // 船灯
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb347, emissiveIntensity: theme === 'dark' ? 2 : 0.3 }));
   lamp.position.set(1.15, 0.62, 0); boat.root.add(lamp);
+  // 船桨：两侧各一支，航行时划动
+  boat.oars = [];
+  [-1, 1].forEach((sd) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(-0.1, 0.6, sd * 0.5);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.9, 8), new THREE.MeshStandardMaterial({ map: woodTexture('#b9854c', '#7a5228', 3), roughness: 0.6 }));
+    shaft.position.y = -0.55; pivot.add(shaft);
+    const blade = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), std(0xa8743f, { roughness: 0.55 }));
+    blade.scale.set(0.55, 1.9, 0.22); blade.position.y = -1.5; pivot.add(blade);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), std(0x5e3b1e)); grip.position.y = 0.36; pivot.add(grip);
+    const lock = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12), std(0x3d3d3d, { metalness: 0.6, roughness: 0.4 })); lock.position.set(-0.1, 0.64, sd * 0.5); boat.root.add(lock);
+    pivot.rotation.x = sd * 0.42;
+    pivot.userData.side = sd;
+    boat.root.add(pivot);
+    boat.oars.push(pivot);
+  });
+  // 船头缆绳
+  const ropeCoil = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 18), std(0xd8c49a, { roughness: 0.95 }));
+  ropeCoil.rotation.x = Math.PI / 2; ropeCoil.position.set(0.95, 0.44, 0.12); boat.root.add(ropeCoil);
+  // 摆渡人
+  boat.ferryman = makeFerryman();
+  boat.ferryman.position.set(-0.62, 0.4, 0);
+  boat.ferryman.rotation.y = Math.PI / 2 - 0.55;
+  boat.root.add(boat.ferryman);
   boat.ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: 0.0 }));
   boat.ring.rotation.x = Math.PI / 2; boat.ring.position.y = 0.1; boat.root.add(boat.ring);
   boat.wake = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.0, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }));
@@ -572,6 +755,35 @@ function buildBoat() {
   boat.root.scale.setScalar(1.25);
   groups.boat.add(boat.root);
   boat.root.traverse((o) => { o.userData.boat = true; });
+}
+
+function makeFerryman() {
+  const g = new THREE.Group();
+  const skin = std(0xf1c9a0, { roughness: 0.7 });
+  const coat = std(0x2f5d8a, { roughness: 0.8 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.28, 4, 12), coat); torso.position.y = 0.42; torso.castShadow = true; g.add(torso);
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.215, 0.22, 14, 1, true), std(0xd98b3a, { roughness: 0.85, side: THREE.DoubleSide })); vest.position.y = 0.42; g.add(vest);
+  const head = new THREE.Group(); head.position.y = 0.86; g.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 14), skin); skull.castShadow = true; head.add(skull);
+  eyes(head, 0.16, 0.02, 0, 0.8);
+  [-1, 1].forEach((sd) => { const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), std(0xf0a08c, { roughness: 0.9 })); cheek.position.set(0.15, -0.05, sd * 0.09); head.add(cheek); });
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 5, 12, Math.PI), std(0x7a3b2e)); smile.position.set(0.18, -0.07, 0); smile.rotation.y = Math.PI / 2; smile.rotation.x = Math.PI; head.add(smile);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std(0xe8e2d6, { roughness: 0.95 })); beard.scale.set(0.7, 0.8, 0.95); beard.position.set(0.08, -0.1, 0); head.add(beard);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 16), std(0xe6c36a, { roughness: 0.9 })); hat.position.y = 0.17; head.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.025, 20), std(0xd9b256, { roughness: 0.9 })); brim.position.y = 0.12; head.add(brim);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.222, 0.04, 16), std(0xb23a3a)); band.position.y = 0.14; head.add(band);
+  g.userData.head = head;
+  boat.ferryHead = head;
+  boat.arms = [];
+  [-1, 1].forEach((sd) => {
+    const arm = new THREE.Group(); arm.position.set(0.02, 0.58, sd * 0.22);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.3, 3, 8), coat); upper.position.set(0.14, -0.08, sd * 0.06); upper.rotation.z = -1.15; arm.add(upper);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), skin); hand.position.set(0.3, -0.02, sd * 0.1); arm.add(hand);
+    g.add(arm); boat.arms.push(arm);
+  });
+  [-1, 1].forEach((sd) => { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.18, 3, 8), std(0x3b3a44)); leg.position.set(0.16, 0.12, sd * 0.09); leg.rotation.z = Math.PI / 2; g.add(leg); const boot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), std(0x2a211c)); boot.scale.set(1.3, 0.7, 0.9); boot.position.set(0.3, 0.08, sd * 0.09); g.add(boot); });
+  g.scale.setScalar(0.95);
+  return g;
 }
 
 /* ---------- characters ---------- */
@@ -583,10 +795,19 @@ function eyes(g, x, y, z, s = 1, color = 0x1b1410) {
     const hi = new THREE.Mesh(new THREE.SphereGeometry(0.016 * s, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     hi.position.set(x + 0.035 * s, y + 0.018 * s, z + sd * 0.11 * s + 0.012); g.add(hi);
   });
+  if (g.userData.noCheeks) return;
+}
+function faceDetails(head, x, y, z, s = 1, cheek = 0xf2a0a0, brow = null) {
+  [-1, 1].forEach((sd) => {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(0.04 * s, 8, 6), std(cheek, { roughness: 0.9 }));
+    c.scale.set(0.5, 0.7, 1); c.position.set(x, y - 0.07 * s, z + sd * 0.17 * s); head.add(c);
+    if (brow !== null) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.02 * s, 0.018 * s, 0.09 * s), std(brow)); b.position.set(x + 0.01 * s, y + 0.09 * s, z + sd * 0.11 * s); b.rotation.x = sd * 0.35; head.add(b); }
+  });
 }
 function quadruped(o) {
   const g = new THREE.Group();
-  const fur = std(o.color, { roughness: 0.8 });
+  const furTex = furTexture('#' + o.color.toString(16).padStart(6, '0'), o.furDark || 'rgba(0,0,0,0.25)');
+  const fur = new THREE.MeshStandardMaterial({ map: furTex, roughness: 0.92 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), fur); body.scale.set(1.35, 0.95, 0.9); body.position.y = 0.5; body.castShadow = true; g.add(body);
   if (o.belly) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), std(o.belly, { roughness: 0.85 })); b.scale.set(1.2, 0.8, 0.85); b.position.set(0.08, 0.4, 0); g.add(b); }
   [[-0.28, 0.16], [0.26, 0.16], [-0.28, -0.16], [0.26, -0.16]].forEach(([x, z]) => { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.26, 3, 8), fur); leg.position.set(x, 0.2, z); leg.castShadow = true; g.add(leg); });
@@ -602,6 +823,7 @@ function makeWolf() {
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), std(0x1b1410)); nose.position.set(0.45, -0.04, 0); head.add(nose);
   [-1, 1].forEach((s) => { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 6), std(0x6a6f79)); ear.position.set(-0.05, 0.27, s * 0.13); head.add(ear); const inner = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), std(0xd9a0a8)); inner.position.set(-0.02, 0.26, s * 0.13); head.add(inner); });
   eyes(head, 0.2, 0.06, 0, 1);
+  faceDetails(head, 0.2, 0.06, 0, 1, 0xb9a3a8, 0x3a3d45);
   const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.42, 3, 8), std(0x6a6f79)); tail.position.set(-0.55, 0.62, 0); tail.rotation.z = 0.9; g.add(tail);
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), std(0xd9dbe0)); tip.position.set(-0.74, 0.84, 0); g.add(tip);
   g.userData.tail = tail;
@@ -617,6 +839,8 @@ function makeGoat() {
   });
   const beard = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), std(0xffffff)); beard.position.set(0.2, -0.24, 0); beard.rotation.x = Math.PI; head.add(beard);
   eyes(head, 0.2, 0.05, 0, 1);
+  faceDetails(head, 0.21, 0.05, 0, 1, 0xf3c2c2);
+  [-1, 1].forEach((sd) => { const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), std(0xfbf8f0, { roughness: 1 })); fluff.position.set(-0.1 + sd * 0.05, 0.62, sd * 0.2); g.add(fluff); });
   const tail = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), std(0xffffff)); tail.position.set(-0.5, 0.66, 0); g.add(tail);
   return g;
 }
@@ -647,7 +871,12 @@ function makeCat() {
 }
 function makeCabbage() {
   const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), std(0xb9dc7a, { roughness: 0.7 })); core.scale.set(1, 0.9, 1); core.position.y = 0.36; core.castShadow = true; g.add(core);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), std(0xd4ee96, { roughness: 0.62 })); core.scale.set(1, 0.92, 1); core.position.y = 0.4; core.castShadow = true; g.add(core);
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 + 0.4;
+    const wrap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), std(i % 2 ? 0xc6e67e : 0xb5dc68, { roughness: 0.7 }));
+    wrap.scale.set(0.85, 0.72, 0.28); wrap.position.set(Math.cos(a) * 0.16, 0.46, Math.sin(a) * 0.16); wrap.rotation.y = -a; wrap.castShadow = true; g.add(wrap);
+  }
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2;
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), std(i % 2 ? 0x7fbf4d : 0x6cae42, { roughness: 0.75 }));
@@ -732,10 +961,15 @@ function rebuildCharacters() {
 
 /* 角色站位：每岸按固定槽位排列 */
 function slotPosition(side, slot, count) {
-  const spread = 1.7;
-  const z = (slot - (count - 1) / 2) * spread;
-  const x = side === 0 ? -(RIVER_HALF + 2.1) - slot * 0.9 : (RIVER_HALF + 2.1) + slot * 0.9;
-  return new THREE.Vector3(x, BANK_TOP, z * 1.25 + 1.2);
+  // 沿河岸前后排开，靠近码头，避免跑到右侧面板底下
+  const rows = count <= 2 ? [[0, 1.6], [0, -1.3]] : count === 3 ? [[0, 2.3], [0.15, -1.5], [1.9, 0.5]] : [[0, 2.6], [0, -1.9], [1.9, 1.0], [2.0, -0.8]];
+  // 竖屏侧视时屏幕左右就是河岸前后，把角色沿河岸拉开，标签才不会叠在一起
+  const portraitRows = count <= 2 ? [[0, 2.4], [0, -2.2]] : count === 3 ? [[0, 3.3], [0, -3.1], [0, 0.1]] : [[0, 3.6], [0, -3.4], [0, 1.2], [0, -1.1]];
+  const [dx, z] = (isPortrait() ? portraitRows : rows)[Math.min(slot, rows.length - 1)];
+  const x = isPortrait()
+    ? (side === 0 ? -(RIVER_HALF + 0.85) - dx * 0.12 : (RIVER_HALF + 0.85) + dx * 0.12)
+    : (side === 0 ? -(RIVER_HALF + 2.0) - dx : (RIVER_HALF + 1.5) + dx * 0.6);
+  return new THREE.Vector3(x, BANK_TOP, z);
 }
 const boatTargetX = () => (state.boat === 0 ? -DOCK_X : DOCK_X);
 function placeCharacters(instant = false) {
@@ -847,7 +1081,7 @@ function updateMapHighlight() {
   const visited = new Set([M.stateKey(M.initialState(level()))]);
   history.forEach((h) => visited.add(M.stateKey(h.before)));
   visited.add(cur);
-  const sol = els.mapSolution.checked ? M.solutionStates(level()) : [];
+  const sol = els.mapSolution.checked && completed.has(levelIndex) ? M.solutionStates(level()) : [];
   const solEdges = new Set();
   for (let i = 0; i + 1 < sol.length; i += 1) solEdges.add([sol[i], sol[i + 1]].sort().join('~'));
   mapNodes.forEach((n, k) => {
@@ -889,25 +1123,30 @@ let reactionSprite = null;
 function showReaction(text) {
   if (!webglReady) return;
   if (reactionSprite) { groups.fx.remove(reactionSprite); reactionSprite.material.map.dispose(); reactionSprite.material.dispose(); reactionSprite = null; }
+  const banner = document.getElementById('sceneBanner');
+  if (banner) { banner.hidden = !text; banner.textContent = text ? '✋ ' + text : ''; }
   if (!text) return;
+  if (isPortrait() || demo.active) return;
   reactionSprite = labelSprite(text.replace(/\n/g, ' '), { bg: 'rgba(196,60,60,0.92)', color: '#fff', border: 'rgba(255,255,255,0.8)' });
-  reactionSprite.scale.set(3.6, 1.35, 1);
+  reactionSprite.scale.set(2.3, 0.86, 1);
   const side = reaction ? reaction.side : 1 - state.boat;
-  reactionSprite.position.set(side === 0 ? -(RIVER_HALF + 2.3) : RIVER_HALF + 2.3, BANK_TOP + 2.6, 0.6);
+  reactionSprite.position.set(side === 0 ? -(RIVER_HALF + 1.6) : RIVER_HALF + 1.6, BANK_TOP + 2.6, 2.4);
   groups.fx.add(reactionSprite);
 }
 
 /* ---------- camera ---------- */
 const PORTRAIT_CAMERAS = (dl) => ({
-  hero: { pos: [-1.6, 20.5 + dl, 29.5 + dl], look: [-1.8, 0.2, 0.6] },
-  left: { pos: [-0.2, 8.4, 15.5], look: [-5.4, 0.8, 0.4] },
-  right: { pos: [0.2, 8.4, 15.5], look: [5.4, 0.8, 0.4] },
-  top: { pos: [-0.4, 50 + dl, 9], look: [-0.4, 0, -0.2] },
-  map: { pos: [0, 19, 36], look: [0, 6.0, -1.2] },
+  hero: { pos: [15.5 + dl, 13.5 + dl, 0.6], look: [0, -0.4, 0.6] },
+  left: { pos: [-3.2, 6.2, 9.5], look: [-5.2, 0.6, -0.2] },
+  right: { pos: [3.2, 6.2, 9.5], look: [5.2, 0.6, -0.2] },
+  top: { pos: [-0.4, 30 + dl, 6], look: [-0.4, 0, -1.5] },
+  map: { pos: [0, 17, 30], look: [0, 6.0, -1.2] },
 });
 const PORTRAIT_POSES = PORTRAIT_CAMERAS;
 function isPortrait() { return window.innerWidth / Math.max(1, window.innerHeight) < 0.85; }
 const camAnim = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+let followX = 0;
+let userOrbiting = false;
 let camPreset = 'hero';
 function presetPose(name) {
   const narrow = window.innerWidth < 960;
@@ -935,10 +1174,12 @@ function presetPose(name) {
   }
   if (tiny && name === 'hero') return { pos: [-0.6, 21 + (demo.active ? 2 : 0), 31], look: [-0.9, 0.2, 1.2] };
   if (name === 'map') return { pos: [bx * 0.6, 12.5, narrow ? 24 : 18.5], look: [bx * 0.6, 6.2, -1.5] };
-  return { pos: [0.3 + bx, 9.6 + lift, narrow ? 20 : 15.2], look: [bx * 0.3, 0.2 - lift * 0.4, 1.2] };
+  return { pos: [-0.6 + bx * 1.1, 9.4 + lift, narrow ? 19 : 15.4], look: [-0.5 + bx * 1.1, 0.2 - lift * 0.4, 0.4] };
 }
 function setCameraPreset(name, instant = false) {
   camPreset = name;
+  followX = 0;
+  userOrbiting = false;
   els.camPresets.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.cam === name));
   if (!webglReady) return;
   const { pos, look } = presetPose(name);
@@ -981,7 +1222,18 @@ function alignCharLabels() {
     const probeNdc = labelAlignTmp.probe.copy(labelW).add(right).project(camera);
     const pxPerUnit = probeNdc.x - labelNdc.x;
     if (Math.abs(pxPerUnit) < 1e-5) return;
-    const worldShift = (rootNdc.x - labelNdc.x) / pxPerUnit;
+    let worldShift = (rootNdc.x - labelNdc.x) / pxPerUnit;
+    if (isPortrait()) {
+      const pxPerNdc = window.innerWidth / 2;
+      const ppu = Math.abs(pxPerUnit) * pxPerNdc;
+      const halfPx = ppu * c.label.scale.x * 0.5;
+      const cx = (labelNdc.x + 1) * pxPerNdc + worldShift * pxPerUnit * pxPerNdc;
+      const margin = 8;
+      let fixPx = 0;
+      if (cx - halfPx < margin) fixPx = margin - (cx - halfPx);
+      else if (cx + halfPx > window.innerWidth - margin) fixPx = window.innerWidth - margin - (cx + halfPx);
+      worldShift += fixPx / (pxPerUnit * pxPerNdc);
+    }
     const desired = labelW.clone().addScaledVector(right, worldShift);
     c.root.worldToLocal(desired);
     c.label.position.x = desired.x;
@@ -1014,6 +1266,8 @@ function renderLoop(now) {
     waterMesh.geometry.attributes.position.needsUpdate = true;
     waterMesh.geometry.computeVertexNormals();
   }
+  if (waterColorTex && !reducedMotion) waterColorTex.offset.y -= dt * 0.02;
+  if (waterRipple && !reducedMotion) { waterRipple.offset.y -= dt * 0.035; waterRipple.offset.x = Math.sin(sceneClock * 0.4) * 0.02; }
   // 船的起伏
   boat.root.position.y = reducedMotion ? 0 : Math.sin(sceneClock * 1.8) * 0.04;
   boat.root.rotation.z = reducedMotion ? 0 : Math.sin(sceneClock * 1.3) * 0.025;
@@ -1024,6 +1278,26 @@ function renderLoop(now) {
     boat.sail.geometry.attributes.position.needsUpdate = true;
   }
   if (boat.flag && !reducedMotion) boat.flag.rotation.y = Math.sin(sceneClock * 4) * 0.3;
+  // 划桨：航行时循环划水，停靠时收桨
+  if (boat.oars) boat.oars.forEach((o) => {
+    const sd = o.userData.side;
+    if (boatAnim && !reducedMotion) {
+      const ph = sceneClock * 5.2;
+      o.rotation.z = Math.sin(ph) * 0.45;
+      o.rotation.x = sd * (0.42 + Math.cos(ph) * 0.18);
+    } else {
+      o.rotation.z += (-0.9 - o.rotation.z) * Math.min(1, dt * 3);
+      o.rotation.x = sd * 0.25;
+    }
+  });
+  if (boat.arms) boat.arms.forEach((a, i) => { a.rotation.z = boatAnim && !reducedMotion ? Math.sin(sceneClock * 5.2 + (i ? 0 : 0)) * 0.35 : 0; });
+  if (boat.ferryHead && !reducedMotion) boat.ferryHead.rotation.y = Math.sin(sceneClock * 0.7) * 0.25;
+  // 镜头轻跟随小船（仅全景，用户拖动后不抢镜头）
+  if (boatAnim && camPreset === 'hero' && view === 'play' && !camAnim.active && !reducedMotion && !userOrbiting && !isPortrait()) {
+    const want = boat.root.position.x * 0.35;
+    const dx = (want - followX) * Math.min(1, dt * 1.6);
+    followX += dx; camera.position.x += dx; controls.target.x += dx;
+  }
   boat.ring.material.opacity = 0.35 + Math.sin(sceneClock * 3) * 0.2;
   // 角色待机：呼吸、尾巴、提示光环
   chars.forEach((c, id) => {
@@ -1034,9 +1308,10 @@ function renderLoop(now) {
     const idx = level().items.indexOf(id);
     const onBoatSide = state.pos[idx] === state.boat;
     const hint = hintId === id;
-    const target = selected === id ? 0.9 : hint ? 0.6 + Math.sin(sceneClock * 6) * 0.35 : 0;
+    const eligible = onBoatSide && !busy && !won && view === 'play';
+    const target = selected === id ? 0.95 : hint ? 0.6 + Math.sin(sceneClock * 6) * 0.35 : eligible ? 0.42 + Math.sin(sceneClock * 2.4 + c.phase) * 0.12 : 0;
     c.ring.material.opacity += (target - c.ring.material.opacity) * Math.min(1, dt * 8);
-    c.ring.material.color.set(hint ? 0xffb020 : selected === id ? 0x4fb3dc : 0xffd45a);
+    c.ring.material.color.set(hint ? 0xffb020 : selected === id ? 0x2f9fe0 : 0x7ee08a);
     c.label.material.opacity = onBoatSide || selected === id ? 1 : 0.7;
     if (c.onBoat && !c.anim) { c.root.position.x = boat.root.position.x + 0.35; c.root.position.y = 0.42 + boat.root.position.y; }
   });
@@ -1053,7 +1328,9 @@ function renderLoop(now) {
   controls.update();
   alignCharLabels();
   renderer.render(scene, camera);
-  if (!reducedMotion || anims.length || camAnim.active || boatAnim) rafId = requestAnimationFrame(renderLoop);
+  // 软件渲染下空闲时停掉逐帧重绘，把主线程留给点击响应；有动画或交互时再唤醒
+  const idleSoftware = isSoftwareGL && !anims.length && !camAnim.active && !boatAnim && ![...chars.values()].some((c) => c.anim);
+  if (!idleSoftware && (!reducedMotion || anims.length || camAnim.active || boatAnim)) rafId = requestAnimationFrame(renderLoop);
 }
 
 /* ---------- picking ---------- */
@@ -1097,6 +1374,8 @@ function bindPointer() {
 /* ================= Game flow ================= */
 function startLevel(i) {
   actionToken += 1;
+  for (let i2 = anims.length - 1; i2 >= 0; i2 -= 1) if (anims[i2].trouble) anims.splice(i2, 1);
+  hideStopSign();
   clearTimers();
   levelIndex = Math.min(M.LEVELS.length - 1, Math.max(0, i));
   state = M.initialState(level());
@@ -1110,7 +1389,8 @@ function startLevel(i) {
 }
 
 function choosePassenger(id) {
-  if (busy || won || demo.active) return;
+  if (demo.active || won) return;
+  if (busy) { setStatus('busyTap'); render(); return; }
   const idx = level().items.indexOf(id);
   if (idx < 0) return;
   if (state.pos[idx] !== state.boat) { setStatus('otherBank', itemName(id), bankName(state.pos[idx])); render(); return; }
@@ -1123,7 +1403,8 @@ function choosePassenger(id) {
 }
 
 function animateBoat(toX, duration, done, reverse = false) {
-  if (!webglReady || reducedMotion || isSoftwareGL) { if (webglReady) boat.root.position.x = toX; placeCharacters(true); done(); return; }
+  if (!webglReady || reducedMotion) { if (webglReady) boat.root.position.x = toX; placeCharacters(true); done(); return; }
+  if (isSoftwareGL) duration = Math.min(duration, 0.7);
   const fromX = boat.root.position.x;
   let e = 0;
   const dir = Math.sign(toX - fromX) || 1;
@@ -1141,7 +1422,8 @@ function animateBoat(toX, duration, done, reverse = false) {
 }
 
 function sail() {
-  if (busy || won || demo.active) return;
+  if (demo.active || won) return;
+  if (busy) { setStatus('busyTap'); render(); return; }
   const token = ++actionToken;
   const before = M.cloneState(state);
   const passenger = selected;
@@ -1169,18 +1451,24 @@ function sail() {
       showReaction(t(kind === 'argue' ? 'reactionArgue' : 'reactionEat', itemName(a), itemName(b)));
       sfx.error();
       render();
+      playTrouble(a, b, kind);
       window.cool?.track?.('rewind-unsafe-bank', { chapter: levelIndex + 1, pair: a + '-' + b });
       later(() => {
         if (token !== actionToken) return;
         sfx.rewind();
+        for (let i2 = anims.length - 1; i2 >= 0; i2 -= 1) if (anims[i2].trouble) anims.splice(i2, 1);
+        chars.forEach((c) => { if (c.target) c.root.position.copy(c.target); c.anim = null; c.root.rotation.z = 0; });
+        hideStopSign();
         animateBoat(before.boat === 0 ? -DOCK_X : DOCK_X, 0.8, () => {
           if (token !== actionToken) return;
+          for (let i2 = anims.length - 1; i2 >= 0; i2 -= 1) if (anims[i2].trouble) anims.splice(i2, 1);
+          hideStopSign();
           state = before;
           reaction = null;
           showReaction('');
           busy = false;
           setStatus('rewind');
-          placeCharacters();
+          placeCharacters(true);
           render();
         }, true);
       }, 1100);
@@ -1209,6 +1497,52 @@ function sail() {
   });
 }
 
+/* 违规小剧场：肇事者扑向对方，对方吓得跳开，摆渡人喊停，然后时光倒流 */
+let stopSign = null;
+function playTrouble(a, b, kind) {
+  if (!webglReady) return;
+  const ca = chars.get(a), cb = chars.get(b);
+  if (!ca || !cb) return;
+  [ca, cb].forEach((c) => { if (c.anim && c.target) { c.root.position.copy(c.target); c.anim = null; } });
+  const pa = ca.root.position.clone(), pb = cb.root.position.clone();
+  const dir = pb.clone().sub(pa); dir.y = 0; dir.normalize();
+  const lungeTo = pb.clone().addScaledVector(dir, -0.75);
+  const fleeTo = pb.clone().addScaledVector(dir, 0.55);
+  const faceA = Math.atan2(dir.x, dir.z);
+  let e = 0;
+  const dur = reducedMotion ? 0.3 : 1.0;
+  anims.push({ trouble: true, update(dt) {
+    e += dt;
+    const u = Math.min(1, e / dur);
+    if (u < 0.45) {
+      const k = u / 0.45;
+      ca.root.position.lerpVectors(pa, lungeTo, k);
+      ca.root.position.y = pa.y + Math.abs(Math.sin(k * Math.PI * 2)) * 0.35;
+      ca.root.rotation.y = faceA;
+    } else {
+      const k = (u - 0.45) / 0.55;
+      ca.root.position.lerpVectors(lungeTo, pa, Math.min(1, k * 1.6));
+      cb.root.position.lerpVectors(pb, fleeTo, Math.sin(Math.min(1, k * 1.4) * Math.PI));
+      cb.root.position.y = pb.y + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.5;
+      cb.root.rotation.z = Math.sin(k * Math.PI * 3) * 0.15;
+    }
+    if (e >= dur + 0.9) { ca.root.position.copy(pa); cb.root.position.copy(pb); cb.root.rotation.z = 0; hideStopSign(); return false; }
+    return true;
+  } });
+  showStopSign(pb, kind);
+  wakeScene();
+}
+function showStopSign(at, kind) {
+  hideStopSign();
+  if (isPortrait()) return; // 竖屏用屏幕横幅代替，避免贴边被裁
+  stopSign = labelSprite(kind === 'argue' ? '✋ 别吵啦！' : '✋ 不许欺负人！', { bg: 'rgba(255,248,230,0.96)', color: '#b23a2a', border: 'rgba(214,120,40,0.9)' });
+  stopSign.scale.set(1.9, 0.7, 1);
+  stopSign.position.set(isPortrait() ? at.x + (at.x < 0 ? 1.1 : -1.1) : at.x, BANK_TOP + 2.5, at.z + (isPortrait() ? 0.9 : 0));
+  if (isPortrait()) stopSign.scale.set(1.5, 0.56, 1);
+  groups.fx.add(stopSign);
+}
+function hideStopSign() { if (stopSign) { groups.fx.remove(stopSign); stopSign.material.map.dispose(); stopSign.material.dispose(); stopSign = null; } }
+
 function undo() {
   if (busy || won || demo.active) return;
   if (!history.length) { setStatus('nothingToUndo'); render(); return; }
@@ -1236,7 +1570,7 @@ function showHint() {
   if (busy || won || demo.active) return;
   const h = M.hint(level(), state);
   if (!h) return;
-  if (h.passenger) { hintId = h.passenger; hintEmpty = false; selected = null; setStatus('hintPassenger', itemName(h.passenger)); }
+  if (h.passenger) { hintId = null; hintEmpty = false; selected = null; setStatus('hintPassenger', itemName(h.passenger)); }
   else { hintId = null; hintEmpty = true; setStatus('hintEmpty'); }
   placeCharacters();
   render();
@@ -1340,6 +1674,18 @@ function render() {
   els.boatSideText.textContent = bankName(state.boat);
   els.trips.textContent = String(trips);
   els.bestText.textContent = String(bestTrips());
+  if (els.aboardText) els.aboardText.textContent = selected ? itemName(selected) : t('aboardEmpty').split(' · ')[0];
+  if (els.boatLoad) {
+    const seat = selected ? '<span class="seat is-filled">' + EMOJI[selected] + ' ' + itemName(selected) + '</span>' : '<span class="seat">' + t('emptySeat') + '</span>';
+    els.boatLoad.innerHTML = '<span class="boat-load__text">' + (selected ? t('loadWith', itemName(selected)) : t('loadEmpty')) + '</span>' + seat + '<span class="boat-load__side">⛵ ' + bankName(state.boat) + '</span>';
+  }
+  const solved = completed.has(levelIndex);
+  if (els.mapSolution) {
+    els.mapSolution.disabled = !solved;
+    if (!solved) els.mapSolution.checked = false;
+    const lab = els.mapSolution.parentElement?.querySelector('span');
+    if (lab) lab.textContent = t(solved ? 'mapSolutionOpen' : 'mapSolution');
+  }
   els.status.textContent = t(statusMessage.key, ...statusMessage.args);
   els.status.classList.toggle('is-bad', statusKind === 'bad');
   els.status.classList.toggle('is-good', statusKind === 'good');
@@ -1366,6 +1712,7 @@ function render() {
   els.playBody.hidden = view !== 'play';
   els.mapBody.hidden = view !== 'map';
   if (webglReady) groups.map.visible = view === 'map';
+  if (webglReady) wakeScene();
 }
 
 function setView(v) {
@@ -1405,7 +1752,7 @@ function renderDemoCard() {
   els.demoPrevBtn.disabled = demo.step === 0;
   els.demoNextBtn.innerHTML = demo.step === d.demoSteps.length - 1 ? '<span>' + d.demoFinish + '</span> ✓' : '<span>' + d.demoNext + '</span> →';
 }
-const demoCam = ['hero', 'top', 'left', 'left', 'map'];
+const demoCam = ['hero', 'top', 'left', 'hero', 'map'];
 function setScene(posArr, boatSideNow, sel = null) {
   state = { pos: [...posArr], boat: boatSideNow };
   selected = sel;
@@ -1422,7 +1769,7 @@ function demoSetup(i) {
   if (webglReady) { rebuildCharacters(); rebuildMap(); }
   setScene([0, 0, 0], 0);
   setStatus('pickFirst');
-  if (i === 2) { setScene([0, 0, 0], 0, 'goat'); setStatus('selected', itemName('goat')); }
+  if (i === 2) { setScene([0, 0, 0], 0); setStatus('pickFirst'); }
   if (i === 3) {
     // 羊已送到庆典岸，空船回来后带狼过河 → 故事岸羊不在，剩白菜？演示：狼与…… 用「先带狼」错误示范
     setScene([1, 0, 0], 1);
@@ -1431,10 +1778,7 @@ function demoSetup(i) {
     showReaction(t('reactionEat', itemName('goat'), itemName('cabbage')));
   }
   if (i === 4) {
-    setScene([0, 0, 1], 0);
-    history = [{ before: { pos: [0, 0, 0], boat: 0 } }, { before: { pos: [0, 1, 0], boat: 1 } }, { before: { pos: [0, 0, 0], boat: 0 } }];
-    trips = 3;
-    tripLog = [{ passenger: 'goat', to: 1 }, { passenger: null, to: 0 }, { passenger: 'wolf', to: 1 }];
+    setScene([0, 0, 0], 0);
   }
   placeCharacters(true);
   render();
@@ -1461,6 +1805,7 @@ function startDemo() {
   if (demo.active) { stopDemo(); return; }
   demo.saved = snapshotAll();
   demo.active = true; demo.autoAdvance = true;
+  document.body.classList.add('demo-on');
   els.sidePanel.classList.remove('is-open');
   els.panelToggleBtn.setAttribute('aria-expanded', 'false');
   els.demoCard.hidden = false;
@@ -1471,6 +1816,7 @@ function startDemo() {
 function stopDemo() {
   clearDemoTimers(); clearTimers(); actionToken += 1;
   demo.active = false; demo.step = 0;
+  document.body.classList.remove('demo-on');
   els.demoCard.hidden = true;
   els.camHint.hidden = false;
   els.demoBtn.classList.remove('is-active');

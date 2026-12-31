@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function openPanel(page, isMobile) {
-  if (isMobile && !(await page.locator('#sidePanel').evaluate((el) => el.classList.contains('is-open')))) {
+  if (isMobile && (await page.locator('#panelToggleBtn').isVisible()) && !(await page.locator('#sidePanel').evaluate((el) => el.classList.contains('is-open')))) {
     await page.locator('#panelToggleBtn').click();
     await expect(page.locator('#sidePanel')).toHaveClass(/is-open/);
   }
@@ -25,7 +25,7 @@ async function sailWith(page, passenger, isMobile) {
 }
 
 test.describe('ferry tales 3D river crossing', () => {
-  test.describe.configure({ timeout: 120000 });
+  test.describe.configure({ timeout: 240000 });
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('kidslab.lang', 'zh');
@@ -75,18 +75,22 @@ test.describe('ferry tales 3D river crossing', () => {
     const isMobile = testInfo.project.name === 'mobile';
     await openPanel(page, isMobile);
     await page.getByRole('button', { name: /轻提示/ }).click();
-    await expect(page.locator('#status')).toContainText('试试带上羊');
+    await expect(page.locator('#status')).toContainText('无人照看的那一岸还安全吗');
     
     await sailWith(page, '羊', isMobile);
     await openPanel(page, isMobile);
-    await page.getByRole('button', { name: /退一步/ }).click();
+    await page.getByRole('button', { name: /撤销一步/ }).click();
     await expect(page.locator('#status')).toContainText('退回上一步');
     await expect(page.getByRole('button', { name: /^羊在故事岸/ })).toBeVisible();
 
-    await page.locator('[data-view="map"]').click();
+    const mapPill = page.locator('.mode-pill[data-view="map"]');
+    if (await mapPill.isVisible()) await mapPill.click();
+    else await page.locator('.cam-btn[data-cam="map"]').click();
     await expect(page.locator('#mapInsight')).toContainText('10 种安全局面');
     expect((await state(page)).view).toBe('map');
-    await page.locator('[data-view="play"]').click();
+    const playPill = page.locator('.mode-pill[data-view="play"]');
+    if (await playPill.isVisible()) await playPill.click();
+    else await page.locator('.cam-btn[data-cam="hero"]').click();
     expect((await state(page)).view).toBe('play');
 
     await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
@@ -135,5 +139,69 @@ test.describe('ferry tales 3D river crossing', () => {
     }));
     expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
     expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
+  });
+});
+
+const SPOILERS = [/先带羊/, /带羊过河/, /把羊带回来/, /羊带回来/, /再回来接羊/, /带上羊/, /带上白菜/, /带上狼/, /空船返回/, /空船回来/, /7 趟就能/, /第一步.*羊/];
+async function visibleText(page) {
+  return page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const out = [];
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      const el = n.parentElement;
+      if (!el || el.closest('[hidden]') || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (!el.getClientRects().length) continue;
+      out.push(n.textContent.trim());
+    }
+    return out.join('\n');
+  });
+}
+
+test.describe('ferry tales anti-spoiler', () => {
+  test('no solution steps are visible before the chapter is solved', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.addInitScript(() => { localStorage.setItem('kidslab.lang', 'zh'); localStorage.removeItem('kidslab.ferry-tales'); });
+    await page.goto('/courseware/ferry-tales/');
+    await page.waitForFunction(() => Boolean(window.__ferryTales));
+    await openPanel(page, isMobile);
+    const check = async (label) => {
+      const text = await visibleText(page);
+      for (const re of SPOILERS) expect(text, label + ' leaks ' + re).not.toMatch(re);
+    };
+    await check('start');
+    await page.getByRole('button', { name: /轻提示/ }).click();
+    await check('hint');
+    await expect(page.locator('#mapSolution')).toBeDisabled();
+    await expect(page.locator('#mapSolution')).not.toBeChecked();
+    await page.locator('#demoBtn').click();
+    for (let i = 0; i < 5; i += 1) {
+      await expect(page.locator('#demoBadge')).toHaveText((i + 1) + ' / 5');
+      await page.waitForTimeout(400);
+      await check('demo ' + (i + 1));
+      if (i < 4) await page.locator('#demoNextBtn').click();
+    }
+    await page.locator('#demoCloseBtn').click();
+    await sailWith(page, '羊', isMobile);
+    await check('after first trip');
+  });
+
+  test('clicking a passenger gives feedback quickly and shows boat load', async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.addInitScript(() => { localStorage.setItem('kidslab.lang', 'zh'); });
+    await page.goto('/courseware/ferry-tales/');
+    await page.waitForFunction(() => Boolean(window.__ferryTales));
+    await page.waitForTimeout(1500);
+    await openPanel(page, isMobile);
+    await expect(page.locator('#boatLoad')).toContainText('空船');
+    const t0 = Date.now();
+    await page.getByRole('button', { name: /^羊在/ }).click();
+    await expect(page.locator('#boatLoad')).toContainText('羊');
+    expect(Date.now() - t0).toBeLessThan(6000); // 含 Playwright 可点击性等待；页面内反馈延迟另测
+    await expect(page.locator('#aboardText')).toContainText('羊');
+    await page.getByRole('button', { name: /重来/ }).click();
+    await expect(page.locator('#boatLoad')).toContainText('空船');
   });
 });

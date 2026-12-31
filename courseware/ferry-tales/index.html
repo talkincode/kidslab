@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>⛵ 摆渡奇遇 · KidsLab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%B5%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=e224fc8a" />
+  <link rel="stylesheet" href="style.css?v=155537b2" />
   <script>
     (() => {
       try {
@@ -30,7 +30,8 @@
 <script>(function(){try{var s=JSON.parse(sessionStorage.getItem('kidslab.starmap')||'null');if(!s||!s.open)return;var zh=(document.documentElement.lang||'zh').indexOf('zh')===0;var a=document.createElement('a');a.href='../../index.html#starmap';a.className='kidslab-starmap-back';a.title=zh?'\u8fd4\u56de\u661f\u56fe':'Back to Star Map';a.setAttribute('aria-label',a.title);a.textContent='\u2726';a.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483000;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;border-radius:50%;color:#7ce7ff;background:rgba(16,18,48,.82);border:1px solid rgba(124,231,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(6px)';function add(){document.body.appendChild(a)}if(document.body)add();else document.addEventListener('DOMContentLoaded',add)}catch(e){}})()</script>
 </head>
 <body>
-  <canvas id="scene" aria-label="摆渡奇遇 3D 河流渡口"></canvas>
+  <div id="sceneBanner" class="scene-banner" hidden></div>
+    <canvas id="scene" aria-label="摆渡奇遇 3D 河流渡口"></canvas>
   <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，无法显示 3D 河流。可以用右侧摆渡台继续玩。<br />WebGL is not available.</div>
 
   <header class="bar">
@@ -55,6 +56,10 @@
     <div class="hud-chip">
       <span class="hud-chip__label" data-t="hudBoat">小船在</span>
       <strong class="hud-chip__val" id="boatSideText">故事岸</strong>
+    </div>
+    <div class="hud-chip">
+      <span class="hud-chip__label" data-t="hudAboard">船上</span>
+      <strong class="hud-chip__val" id="aboardText">空船</strong>
     </div>
     <div class="hud-chip">
       <span class="hud-chip__label" data-t="trips">航行</span>
@@ -96,18 +101,22 @@
     </div>
 
     <div id="playBody" class="panel-stack">
-      <div class="card">
-        <span class="field-label" data-t="pickLabel">船这边的乘客（点 3D 角色也可以）</span>
-        <div class="passenger-grid" id="passengerGrid"></div>
+      <div class="card action-card">
+        <div class="boat-load" id="boatLoad" aria-live="polite"></div>
         <div class="btn-row2 ferry-actions">
-          <button class="btn btn--primary" id="sailBtn" type="button">扬帆去对岸</button>
+          <button class="btn btn--primary btn--sail" id="sailBtn" type="button">扬帆去对岸</button>
         </div>
         <div class="btn-row3">
-          <button class="btn btn--ghost" id="undoBtn" type="button"><span aria-hidden="true">↶</span> <span data-t="undo">退一步</span></button>
-          <button class="btn btn--ghost" id="restartBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="restart">重开</span></button>
+          <button class="btn btn--ghost" id="undoBtn" type="button"><span aria-hidden="true">↶</span> <span data-t="undo">撤销一步</span></button>
+          <button class="btn btn--ghost" id="restartBtn" type="button"><span aria-hidden="true">↺</span> <span data-t="restart">重来</span></button>
           <button class="btn btn--hint" id="hintBtn" type="button"><span aria-hidden="true">💡</span> <span data-t="hint">轻提示</span></button>
         </div>
         <div class="status" id="status" role="status" aria-live="polite">先点一位乘客，再开船。</div>
+      </div>
+
+      <div class="card">
+        <span class="field-label" data-t="pickLabel">船这边的乘客（点 3D 角色也可以）</span>
+        <div class="passenger-grid" id="passengerGrid"></div>
       </div>
 
       <div class="card rules">
@@ -127,7 +136,7 @@
       <div class="card">
         <span class="field-label" data-t="mapLead">每一座浮岛是一种「安全局面」：谁在哪一岸、船在哪一岸。桥是一次合法航行。</span>
         <p class="insight-text" id="mapInsight" aria-live="polite"></p>
-        <label class="switch"><input id="mapSolution" type="checkbox" checked /> <span data-t="mapSolution">点亮一条最短航线</span></label>
+        <label class="switch"><input id="mapSolution" type="checkbox" disabled /> <span data-t="mapSolution">点亮一条最短航线</span></label>
         <div class="map-legend">
           <span><i class="dot dot--start"></i><span data-t="legendStart">起点</span></span>
           <span><i class="dot dot--goal"></i><span data-t="legendGoal">终点</span></span>
@@ -180,6 +189,6 @@
 
   <div class="cam-hint" id="camHint" data-t="camHint">拖拽旋转 3D 河流 · 滚轮缩放 · 点船这边的角色上船，再点小船或「扬帆」</div>
 
-  <script type="module" src="main.js?v=b12dc7c6"></script>
+  <script type="module" src="main.js?v=2c0a684c"></script>
 </body>
 </html>
