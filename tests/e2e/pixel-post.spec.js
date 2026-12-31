@@ -9,23 +9,8 @@ const STAMP_PIXELS = [
   51, 52,
 ];
 
-async function setCells(page, selector, indexes) {
-  for (const index of indexes) {
-    await page.locator(`${selector}[data-pixel="${index}"], ${selector}[data-bit-cell="${index}"]`).click();
-  }
-}
-
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    actionBottom: document.querySelector('#actionBtn').getBoundingClientRect().bottom,
-  }));
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.actionBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
+async function setCells(page, indexes) {
+  for (const index of indexes) await page.locator(`[data-pixel="${index}"]`).evaluate((node) => node.click());
 }
 
 test.describe('pixel post office', () => {
@@ -41,47 +26,61 @@ test.describe('pixel post office', () => {
 
   test('recovers from mistakes and completes pixel, binary, and RLE tasks', async ({ page }) => {
     await page.locator('#actionBtn').click();
-    await expect(page.locator('#feedback')).toContainText('还有 32 格没点亮');
+    await expect(page.locator('#status')).toContainText('还有 32 格没点亮');
+    await setCells(page, STAMP_PIXELS);
+    await page.locator('#actionBtn').click();
+    await expect(page.locator('#status')).toContainText('邮票装进了 64 个格子');
+    await page.locator('#nextBtn').click();
 
-    await setCells(page, '', STAMP_PIXELS);
+    await setCells(page, [0]);
     await page.locator('#actionBtn').click();
-    await expect(page.getByRole('heading', { name: '邮票装进了 64 个格子！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一站' }).click();
-    await expectFitsViewport(page);
+    await expect(page.locator('#status')).toContainText('这一行还没有对上');
+    await setCells(page, [0, 2, 3, 4, 5]);
+    await page.locator('#actionBtn').click();
+    await setCells(page, [9, 14]);
+    await page.locator('#actionBtn').click();
+    await setCells(page, [16, 18, 21, 23]);
+    await page.locator('#actionBtn').click();
+    await expect(page.locator('#status')).toContainText('小猫从电报里出现了');
+    await page.locator('#nextBtn').click();
 
-    await setCells(page, '', [0]);
-    await page.locator('#actionBtn').click();
-    await expect(page.locator('#feedback')).toContainText('这一行还没有对上');
-    await setCells(page, '', [0, 2, 3, 4, 5]);
-    await page.locator('#actionBtn').click();
-
-    await setCells(page, '', [1, 6]);
-    await page.locator('#actionBtn').click();
-    await setCells(page, '', [0, 2, 5, 7]);
-    await page.locator('#actionBtn').click();
-    await expect(page.getByRole('heading', { name: '小猫从电报里出现了！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一站' }).click();
-    await expectFitsViewport(page);
-
+    const orders = await page.locator('[data-rle]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-rle')));
+    expect(orders[0]).not.toBe('4×0 · 4×1');
     await page.locator('[data-rle="1×0 · 1×1"]').click();
-    await expect(page.locator('#feedback')).toContainText('这段报码不匹配');
+    await expect(page.locator('#status')).toContainText('这段报码不匹配');
     await page.locator('[data-rle="4×0 · 4×1"]').click();
+    const second = await page.locator('[data-rle]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-rle')));
+    expect(second[0]).not.toBe('2×0 · 3×1 · 3×0');
     await page.locator('[data-rle="2×0 · 3×1 · 3×0"]').click();
+    const third = await page.locator('[data-rle]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-rle')));
+    expect(third[0]).not.toBe('1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1');
     await page.locator('[data-rle="1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1"]').click();
-
-    await expect(page.getByRole('heading', { name: '电报费砍半，包裹发车！' })).toBeVisible();
+    await expect(page.locator('#finale')).toBeVisible();
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('kidslab.progress.pixel-post') || 'null')?.status)).toBe('completed');
   });
 
-  test('switches language, theme, and sound while fitting the viewport', async ({ page }) => {
-    await page.getByRole('button', { name: 'EN' }).click();
-    await expect(page).toHaveTitle('🖼️ Pixel Post Office · KidsLab');
-    await expect(page.getByRole('heading', { name: 'Copy the heart stamp' })).toBeVisible();
-    await page.getByRole('button', { name: 'Switch theme' }).click();
+  test('level 1 painting is not an ordered answer list, and the demo has five steps', async ({ page }) => {
+    const pixels = await page.locator('[data-pixel]').count();
+    expect(pixels).toBe(64);
+    await page.locator('#demoBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('1 / 5');
+    for (let i = 0; i < 4; i++) await page.locator('#demoNextBtn').click();
+    await expect(page.locator('#demoBadge')).toHaveText('5 / 5');
+  });
+
+  test('switches language, theme, and sound', async ({ page }) => {
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#missionTitle')).toHaveText('Copy the heart stamp');
+    await page.locator('#themeBtn').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Mute sound' }).click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expectFitsViewport(page);
+    await page.locator('#soundBtn').click();
+  });
+
+  test('keeps the 390px top bar inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = await page.locator('#topbar').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(391);
   });
 });

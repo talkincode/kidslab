@@ -1,594 +1,614 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { STAMP, STAMP_BITS, RECEIVE_ROWS, RLE_TASKS, stampIndexes, checkStamp, checkRow, rowBits, encodeRle, checkRle } from './model.mjs';
 
-  const I18N = {
-    zh: {
-      doc: '🖼️ 像素邮局 · KidsLab',
-      back: '返回平台',
-      title: '像素邮局',
-      eyebrow: '今日特快：寄出一张图',
-      meterLabel: '电报码',
-      workbench: '你的发报台',
-      shiftPassed: '分拣任务完成',
-      soundOn: '关闭音效',
-      soundOff: '开启音效',
-      theme: '切换主题',
-      reset: '重新开始',
-      hint: '提示',
-      levels: ['装箱', '收报', '压缩'],
-      shiftLabels: ['第一站 · 画面装箱', '第二站 · 数字收报', '第三站 · 省字挑战'],
-      missions: ['复制爱心邮票', '把 0 和 1 还原成图', '用短报码寄得更省'],
-      tips: [
-        '照着邮票点亮格子。每个小格就是一个像素。',
-        '数字 1 代表深色像素，0 代表空白像素。',
-        '把连续相同的像素写成“几个 × 哪一种”，这就是行程长度编码。',
-      ],
-      sceneLabels: ['原图邮票', '电报机收到', '待压缩的一行'],
-      workTitles: ['点亮同样的格子', '按数字还原这一行', '选出正确的短报码'],
-      actionLabels: ['交给邮差', '核对这一行', '等待选择'],
-      counters: ['格', '行', '题'],
-      starts: [
-        '可以点，也可以按住手指划过格子。',
-        '从左到右读八码：1 涂深色，0 留空白。',
-        '先数连续的 0，再数连续的 1；颜色一变就另起一段。',
-      ],
-      hints: [
-        '淡红格是定位纸，不是答案。对照左边邮票，亮错了再点一次即可擦掉。',
-        '每个数字正好对应下面一个格子。看到 1 就把同位置点亮。',
-        '例如 00001111 可以写成 4×0 · 4×1。交替越多，段数越多。',
-      ],
-      sampleAria: '爱心邮票原图',
-      paintGridAria: '可编辑的八乘八像素格',
-      pixelLabel: (row, column, on) => `第 ${row} 行第 ${column} 格，当前${on ? '深色' : '空白'}`,
-      rawBits: '8 个原始数字',
-      rowRound: (round, total) => `第 ${round} / ${total} 行`,
-      rleRound: (round, total) => `第 ${round} / ${total} 题`,
-      wrongStamp: (missing, extra) => `还有 ${missing} 格没点亮，${extra} 格点多了。对照原图继续改，不会清空。`,
-      stampSuccess: '完全一致！不管图案是什么，电脑看到的都是 64 个有位置的小格。',
-      stampTitle: '邮票装进了 64 个格子！',
-      stampModal: '这张图由 8×8=64 个像素组成。像素像小方砖，每个位置记录自己的颜色，合起来才变成完整图案。',
-      wrongRow: '这一行还没有对上。按数字逐格检查：1 是深色，0 是空白。',
-      rowSuccess: (bits) => `${bits} 已还原。数字没有画笔，也能把一行图传到远方。`,
-      rowsDone: '三行都收对了！只要双方约定好格子顺序，0 和 1 就能重新拼回图像。',
-      rowsTitle: '小猫从电报里出现了！',
-      rowsModal: '发件人按从左到右的顺序发送每个像素，收件人照同样顺序还原。图像因此可以变成数字，再从数字变回图像。',
-      wrongRle: '这段报码不匹配。每当数字从 0 变 1 或从 1 变 0，就要开始一个新段。',
-      rleSuccess: (raw, runs) => `${raw} 被写成 ${runs} 段。连续得越整齐，通常省得越多。`,
-      noSaving: '这一行不断交替，压缩后有 8 段，反而不比原来的 8 个数字短。',
-      completeTitle: '电报费砍半，包裹发车！',
-      completeModal: '行程长度编码（RLE）记录“连续几个相同值”。大片相同颜色很省字；像 01010101 这样不断变化的图，压缩可能没有优势。',
-      next: '下一站',
-      replay: '再开一班',
-      locked: '先完成前一站。',
-      postalComplete: '像素 → 数字 → 短报码，一张图已经穿过电报线。',
-    },
-    en: {
-      doc: '🖼️ Pixel Post Office · KidsLab',
-      back: 'Back to platform',
-      title: 'Pixel Post Office',
-      eyebrow: "Today's express: mail a picture",
-      meterLabel: 'Telegram',
-      workbench: 'Your telegraph desk',
-      shiftPassed: 'Sorting task complete',
-      soundOn: 'Mute sound',
-      soundOff: 'Turn sound on',
-      theme: 'Switch theme',
-      reset: 'Restart',
-      hint: 'Hint',
-      levels: ['Pack', 'Receive', 'Compress'],
-      shiftLabels: ['Stop 1 · Pack the picture', 'Stop 2 · Receive the digits', 'Stop 3 · Save symbols'],
-      missions: ['Copy the heart stamp', 'Turn 0s and 1s back into art', 'Send a shorter telegram'],
-      tips: [
-        'Light the same squares as the stamp. Each little square is one pixel.',
-        'A 1 means a dark pixel. A 0 means an empty pixel.',
-        'Write a run of matching pixels as “how many × which value.” This is run-length encoding.',
-      ],
-      sceneLabels: ['Original stamp', 'Telegraph received', 'Row to compress'],
-      workTitles: ['Light the matching squares', 'Rebuild this row from digits', 'Choose the correct short code'],
-      actionLabels: ['Give to postie', 'Check this row', 'Choose an answer'],
-      counters: ['cells', 'rows', 'tasks'],
-      starts: [
-        'Tap cells, or hold and sweep your finger across them.',
-        'Read the eight digits from left to right: fill 1 and leave 0 empty.',
-        'Count the run of 0s, then the run of 1s. Start a new run whenever the value changes.',
-      ],
-      hints: [
-        'The pale red cells are guide paper, not answers. Compare with the stamp and tap again to erase mistakes.',
-        'Each digit lines up with one cell below. Fill the cell wherever you see a 1.',
-        'For example, 00001111 becomes 4×0 · 4×1. More switching means more runs.',
-      ],
-      sampleAria: 'Original heart stamp',
-      paintGridAria: 'Editable eight by eight pixel grid',
-      pixelLabel: (row, column, on) => `Row ${row}, column ${column}, currently ${on ? 'dark' : 'empty'}`,
-      rawBits: '8 raw digits',
-      rowRound: (round, total) => `Row ${round} of ${total}`,
-      rleRound: (round, total) => `Task ${round} of ${total}`,
-      wrongStamp: (missing, extra) => `${missing} cells are still missing and ${extra} extra cells are lit. Keep editing; your work stays put.`,
-      stampSuccess: 'Perfect match! Whatever the picture shows, a computer sees 64 positioned little cells.',
-      stampTitle: 'The stamp fits into 64 cells!',
-      stampModal: 'This picture contains 8×8=64 pixels. Pixels are tiny tiles: each position stores a color, and together they form the whole image.',
-      wrongRow: 'This row does not match yet. Check one digit at a time: 1 is dark and 0 is empty.',
-      rowSuccess: (bits) => `${bits} rebuilt. Digits can carry a line of art without a paintbrush.`,
-      rowsDone: 'All three rows received! When both ends use the same cell order, 0s and 1s can rebuild a picture.',
-      rowsTitle: 'A cat appeared from the telegram!',
-      rowsModal: 'The sender transmits each pixel from left to right, and the receiver restores them in the same order. A picture becomes digits, then becomes a picture again.',
-      wrongRle: 'That code does not match. Start a new run every time the value switches from 0 to 1 or 1 to 0.',
-      rleSuccess: (raw, runs) => `${raw} became ${runs} runs. Long, tidy runs usually save more space.`,
-      noSaving: 'This row alternates constantly, so the code has 8 runs and is no shorter than the original 8 digits.',
-      completeTitle: 'Half the telegram cost—parcel away!',
-      completeModal: 'Run-length encoding (RLE) records “how many matching values in a row.” Large solid areas compress well; a row like 01010101 may not get any shorter.',
-      next: 'Next stop',
-      replay: 'Open another shift',
-      locked: 'Finish the previous stop first.',
-      postalComplete: 'Pixels → digits → short code. One picture crossed the telegraph wire.',
-    },
-  };
+const $ = (s) => document.querySelector(s);
+const STORAGE_KEY = 'kidslab.pixel-post';
+const SOUND_KEY = 'kidslab.sound.muted';
+let lang = 'zh';
+const zh = () => lang === 'zh';
 
-  const STAMP = [
-    '00000000',
-    '01100110',
-    '11111111',
-    '11111111',
-    '01111110',
-    '00111100',
-    '00011000',
-    '00000000',
-  ];
-  const STAMP_BITS = STAMP.join('');
-  const RECEIVE_ROWS = ['00111100', '01000010', '10100101'];
-  const RLE_TASKS = [
-    {
-      bits: '00001111',
-      correct: '4×0 · 4×1',
-      options: ['4×0 · 4×1', '1×0 · 1×1', '4×1 · 4×0'],
-    },
-    {
-      bits: '00111000',
-      correct: '2×0 · 3×1 · 3×0',
-      options: ['2×0 · 3×1 · 3×0', '2×0 · 3×1 · 2×0', '3×0 · 2×1 · 3×0'],
-    },
-    {
-      bits: '01010101',
-      correct: '1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1',
-      options: [
-        '4×0 · 4×1',
-        '1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1 · 1×0 · 1×1',
-        '8×(01)',
-      ],
-    },
-  ];
-  const SAVE_KEY = 'kidslab.pixel-post';
-  const MUTE_KEY = 'kidslab.sound.muted';
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    lang: $('#langBtn'),
-    theme: $('#themeBtn'),
-    sound: $('#soundBtn'),
-    tip: $('#tip'),
-    levels: $('#levelStrip'),
-    shift: $('#shiftLabel'),
-    mission: $('#missionTitle'),
-    sceneLabel: $('#sceneLabel'),
-    sceneContent: $('#sceneContent'),
-    workTitle: $('#workTitle'),
-    workspace: $('#workspace'),
-    counter: $('#counter'),
-    feedback: $('#feedback'),
-    hint: $('#hintBtn'),
-    reset: $('#resetBtn'),
-    action: $('#actionBtn'),
-    actionLabel: $('#actionLabel'),
-    meter: $('#meterValue'),
-    meterUnit: $('#meterUnit'),
-    modal: $('#modal'),
-    modalMagic: $('#modalMagic'),
-    modalTitle: $('#modalTitle'),
-    modalText: $('#modalText'),
-    next: $('#nextBtn'),
-  };
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
 
-  let t = (key) => key;
-  let lang = window.cool.preferences.lang;
-  let stage = 0;
-  let unlocked = 0;
-  let painted = new Set();
-  let receiveRound = 0;
-  let rowBits = new Set();
-  let rleRound = 0;
-  let wrongRle = '';
-  let feedbackType = '';
-  let hintTimer = 0;
-  let audioContext = null;
-  let muted = false;
-  let dragActive = false;
-  let dragValue = true;
-  let dragVisited = new Set();
-
+function detectSoftware() {
   try {
-    muted = localStorage.getItem(MUTE_KEY) === 'true';
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (saved && Number.isInteger(saved.stage) && Number.isInteger(saved.unlocked)) {
-      stage = Math.max(0, Math.min(2, saved.stage));
-      unlocked = Math.max(stage, Math.min(2, saved.unlocked));
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#scene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3d7b0);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 160);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 16, extra) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+
+scene.add(new THREE.HemisphereLight(0xfff6e4, 0x8a6238, 1.15));
+const key = new THREE.DirectionalLight(0xfff1d0, 1.2);
+key.position.set(-3, 8, 6);
+scene.add(key);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 20), mat(0xc9844a));
+floor.rotation.x = -Math.PI / 2;
+world.add(floor);
+box(world, 16, 3.2, 0.3, 0xf6e2c4, -0.4, 1.6, -3.4);
+box(world, 16, 0.18, 0.3, 0xb5523a, -0.4, 3.25, -3.3);
+box(world, 7.4, 1.05, 2.2, 0x8d5a32, -0.2, 0.55, 0.6);
+box(world, 7.6, 0.12, 2.4, 0xd7a15a, -0.2, 1.12, 0.6);
+
+function person(parent, x, z, coat, hat) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  cylinder(g, 0.28, 0.34, 0.7, coat, 0, 0.55, 0);
+  sphere(g, 0.26, 0xf0c7a0, 0, 1.12, 0);
+  cylinder(g, 0.3, 0.3, 0.12, hat, 0, 1.34, 0);
+  cylinder(g, 0.18, 0.18, 0.16, hat, 0, 1.46, 0);
+  const armL = cylinder(g, 0.07, 0.07, 0.55, coat, -0.38, 0.72, 0.05);
+  armL.rotation.z = 0.7;
+  const armR = cylinder(g, 0.07, 0.07, 0.55, coat, 0.38, 0.72, 0.05);
+  armR.rotation.z = -0.7;
+  sphere(g, 0.08, 0xf0c7a0, -0.55, 0.52, 0.12);
+  sphere(g, 0.08, 0xf0c7a0, 0.55, 0.52, 0.12);
+  box(g, 0.16, 0.42, 0.16, 0x3d4a66, -0.12, 0.22, 0);
+  box(g, 0.16, 0.42, 0.16, 0x3d4a66, 0.12, 0.22, 0);
+  parent.add(g);
+  return g;
+}
+const clerk = person(world, -3.55, 2.45, 0x2f6f8f, 0x1f3d55);
+box(clerk, 0.34, 0.26, 0.22, 0xc4493a, 0.62, 0.42, 0.18);
+const visitor = person(world, 3.7, 2.45, 0xd9783a, 0x6b3a22);
+
+box(world, 0.7, 0.45, 0.55, 0xc46a3a, -2.4, 1.4, 0.9);
+box(world, 0.55, 0.38, 0.45, 0xe0b15a, 2.2, 1.36, 1.0);
+cylinder(world, 0.22, 0.26, 0.5, 0x3f6f9a, 3.6, 0.28, 0.4);
+box(world, 0.9, 1.3, 0.35, 0xb5523a, -4.6, 0.7, -1.6);
+box(world, 0.7, 0.18, 0.08, 0xf4efe6, -4.6, 0.85, -1.4);
+
+const CELL = 0.36;
+const board = new THREE.Group();
+board.position.set(-0.15, 1.22, -0.15);
+world.add(board);
+box(board, 8 * CELL + 0.28, 8 * CELL + 0.28, 0.12, 0x6b4226, 0, 4 * CELL, -0.08);
+const cells = [];
+const digitTextures = {};
+function digitTexture(text, dark) {
+  const keyName = text + (dark ? 'd' : 'l');
+  if (digitTextures[keyName]) return digitTextures[keyName];
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = dark ? '#243044' : '#f7f1e4';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = dark ? '#f7f1e4' : '#5c4636';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 32, 36);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  digitTextures[keyName] = tex;
+  return tex;
+}
+for (let i = 0; i < 64; i++) {
+  const col = i % 8;
+  const row = Math.floor(i / 8);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(CELL - 0.04, CELL - 0.04, 0.08), mat(0xf7f1e4));
+  mesh.position.set((col - 3.5) * CELL, (7.5 - row) * CELL, 0.04);
+  mesh.userData.index = i;
+  board.add(mesh);
+  cells.push(mesh);
+}
+const sample = new THREE.Group();
+sample.position.set(-3.55, 2.15, -1.7);
+world.add(sample);
+box(sample, 1.7, 1.7, 0.08, 0xfff8ee, 0, 0.85, 0);
+const sampleCells = [];
+for (let i = 0; i < 64; i++) {
+  const col = i % 8;
+  const row = Math.floor(i / 8);
+  const mesh = box(sample, 0.16, 0.16, 0.04, STAMP_BITS[i] === '1' ? 0xc4493a : 0xf3e6d4, (col - 3.5) * 0.18, 1.48 - row * 0.18, 0.06);
+  sampleCells.push(mesh);
+}
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const boardLabel = addLabel();
+const sampleLabel = addLabel();
+const clerkLabel = addLabel();
+const codeLabel = addLabel();
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
+  };
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y - h / 2 - 6, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (Math.abs(best.x - o.x) < (best.w + o.w) / 2 + 4 && Math.abs(best.y - o.y) < (best.h + o.h) / 2 + 4) best.y = o.y - h - 6;
     }
-  } catch {
-    // Storage is optional; the activity remains playable in this tab.
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
   }
-
-  function persist() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ stage, unlocked }));
-    } catch {
-      // Storage is optional.
-    }
+}
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(0.08, 0.28, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-4.8, 0.1, 2.2); push(4.4, 0.2, 2.4); push(-4.6, 3.6, -2.2); push(3.2, 4.4, -1.2);
+  push(-1.8, 4.3, 0.2); push(1.6, 4.3, 0.2); push(-3.6, 3.9, -1.4);
+  const target = new THREE.Vector3(-0.3, portrait ? 1.8 : 1.9, 0);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
   }
-
-  function ensureAudio() {
-    if (muted) return null;
-    try {
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) return null;
-      audioContext ||= new AudioCtor();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      return audioContext;
-    } catch {
-      return null;
-    }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
   }
-
-  function tone(kind) {
-    const context = ensureAudio();
-    if (!context) return;
-    const patterns = {
-      pixel: [[300, 0, .045, .035]],
-      stamp: [[330, 0, .07, .045], [460, .07, .1, .05]],
-      wrong: [[180, 0, .12, .045], [130, .1, .16, .04]],
-      correct: [[420, 0, .08, .045], [560, .08, .13, .055]],
-      complete: [[392, 0, .1, .045], [523, .1, .12, .055], [659, .21, .18, .065]],
-    };
-    const now = context.currentTime;
-    for (const [frequency, offset, duration, volume] of patterns[kind] || patterns.pixel) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = kind === 'wrong' ? 'square' : 'sine';
-      oscillator.frequency.setValueAtTime(frequency, now + offset);
-      gain.gain.setValueAtTime(.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(volume, now + offset + .012);
-      gain.gain.exponentialRampToValueAtTime(.0001, now + offset + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(now + offset);
-      oscillator.stop(now + offset + duration + .025);
-    }
+  let low = 2, high = 80;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
+  setDist(high * (portrait ? 1.02 : 1.0));
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  function setFeedback(message, type = '') {
-    el.feedback.textContent = message;
-    feedbackType = type;
-    el.feedback.classList.toggle('is-error', type === 'error');
-    el.feedback.classList.toggle('is-success', type === 'success');
+function freshState() {
+  return { level: 0, unlocked: 0, completed: [], painted: [], receiveRound: 0, row: [], doneRows: [], rleRound: 0, solved: false, feedback: '' };
+}
+let state = freshState();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (saved) {
+    state.level = Math.min(2, Math.max(0, saved.level || 0));
+    state.unlocked = Math.min(2, Math.max(0, saved.unlocked || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < 3) : [];
+    state.solved = state.completed.includes(state.level);
   }
-
-  function scheduleHint() {
-    clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => {
-      if (el.modal.hidden) setFeedback(t('hints')[stage]);
-    }, 30000);
+} catch {}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+  if (state.completed.length === 3) {
+    try { localStorage.setItem('kidslab.progress.pixel-post', JSON.stringify({ status: 'completed' })); } catch {}
+    window.cool?.complete?.();
   }
+}
+function setFeedback(text) { state.feedback = text; $('#status').textContent = text; }
 
-  function renderLevels() {
-    el.levels.innerHTML = t('levels').map((name, index) =>
-      `<button class="level-button ${index === stage ? 'is-active' : ''} ${index < unlocked ? 'is-done' : ''}" type="button" data-level="${index}" ${index > unlocked ? 'disabled' : ''}>${index + 1}. ${name}</button>`).join('');
-    el.levels.querySelectorAll('[data-level]').forEach((button) => {
-      button.addEventListener('click', () => setStage(Number(button.dataset.level)));
-    });
+let demo = { active: false, step: 0, snapshot: null };
+function button(text, attrs, cls = 'secondary') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  Object.entries(attrs || {}).forEach(([k, v]) => b.setAttribute(k, v));
+  return b;
+}
+
+function paintedSet() { return new Set(state.painted); }
+function currentGridBits() {
+  if (state.level === 0) return Array.from({ length: 64 }, (_, i) => (state.painted.includes(i) ? '1' : '0')).join('');
+  if (state.level === 1) {
+    const rows = state.doneRows.slice();
+    const current = rowBits(state.row);
+    while (rows.length < 3) rows.push(rows.length === state.receiveRound ? current : '00000000');
+    return rows.join('') + '0'.repeat(40);
   }
+  const task = RLE_TASKS[Math.min(state.rleRound, RLE_TASKS.length - 1)];
+  return task.bits + task.bits + task.bits + task.bits + task.bits + task.bits + task.bits + task.bits;
+}
 
-  function pixelGrid(bits, options = {}) {
-    const { editable = false, guide = false, sample = false } = options;
-    const selected = editable ? painted : new Set([...bits].map((bit, index) => bit === '1' ? index : -1).filter((index) => index >= 0));
-    const cells = Array.from({ length: 64 }, (_, index) => {
-      const on = selected.has(index);
-      const guided = guide && STAMP_BITS[index] === '1' && !on;
-      if (!editable) return `<i class="pixel ${on ? 'is-on' : ''}" aria-hidden="true"></i>`;
-      const row = Math.floor(index / 8) + 1;
-      const column = (index % 8) + 1;
-      return `<button class="pixel ${on ? 'is-on' : ''} ${guided ? 'is-guide' : ''}" type="button" data-pixel="${index}" aria-label="${t('pixelLabel', row, column, on)}" aria-pressed="${on}"></button>`;
-    }).join('');
-    return `<div class="pixel-grid ${sample ? 'pixel-grid--sample' : ''}" ${editable ? `id="paintGrid" aria-label="${t('paintGridAria')}"` : `role="img" aria-label="${t('sampleAria')}"`}>${cells}</div>`;
-  }
-
-  function renderStageZero() {
-    el.sceneContent.innerHTML = pixelGrid(STAMP_BITS, { sample: true });
-    el.workspace.innerHTML = pixelGrid(STAMP_BITS, { editable: true, guide: true });
-    bindPaintGrid();
-  }
-
-  function renderStageOne() {
-    const bits = RECEIVE_ROWS[receiveRound];
-    el.sceneContent.innerHTML = `<div class="code-ticket">
-      <span>${t('rowRound', receiveRound + 1, RECEIVE_ROWS.length)}</span>
-      <code>${bits}</code>
-      <small>${t('rawBits')}</small>
-    </div>`;
-    el.workspace.innerHTML = `<div class="row-editor">
-      <div class="bit-row">${Array.from({ length: 8 }, (_, index) => {
-        const on = rowBits.has(index);
-        return `<button class="bit-cell ${on ? 'is-on' : ''}" type="button" data-bit-cell="${index}" aria-pressed="${on}">${on ? '1' : '0'}</button>`;
-      }).join('')}</div>
-      <div class="row-progress">${RECEIVE_ROWS.map((_, index) =>
-        `<i class="${index < receiveRound ? 'is-done' : ''} ${index === receiveRound ? 'is-current' : ''}" aria-hidden="true"></i>`).join('')}</div>
-    </div>`;
-    el.workspace.querySelectorAll('[data-bit-cell]').forEach((button) => {
-      button.addEventListener('click', () => toggleRowBit(Number(button.dataset.bitCell)));
-    });
-  }
-
-  function renderStageTwo() {
-    const task = RLE_TASKS[rleRound];
-    el.sceneContent.innerHTML = `<div class="rle-strip">
-      <div class="rle-strip__pixels">${[...task.bits].map((bit) => `<i class="${bit === '1' ? 'is-on' : ''}" aria-hidden="true"></i>`).join('')}</div>
-      <code>${task.bits}</code>
-    </div>`;
-    el.workspace.innerHTML = `<div class="rle-options">${task.options.map((option) =>
-      `<button class="rle-option ${wrongRle === option ? 'is-wrong' : ''}" type="button" data-rle="${option}">${option}</button>`).join('')}</div>`;
-    el.workspace.querySelectorAll('[data-rle]').forEach((button) => {
-      button.addEventListener('click', () => chooseRle(button.dataset.rle));
-    });
-  }
-
-  function render() {
-    el.tip.textContent = t('tips')[stage];
-    el.shift.textContent = t('shiftLabels')[stage];
-    el.mission.textContent = t('missions')[stage];
-    el.sceneLabel.textContent = t('sceneLabels')[stage];
-    el.workTitle.textContent = t('workTitles')[stage];
-    el.actionLabel.textContent = t('actionLabels')[stage];
-    el.sound.textContent = muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-label', muted ? t('soundOff') : t('soundOn'));
-    el.sound.setAttribute('aria-pressed', String(muted));
-    el.theme.setAttribute('aria-label', t('theme'));
-    el.reset.setAttribute('aria-label', t('reset'));
-    el.hint.setAttribute('aria-label', t('hint'));
-    el.action.disabled = stage === 2;
-    if (stage === 0) {
-      el.counter.textContent = `${painted.size} / ${[...STAMP_BITS].filter((bit) => bit === '1').length}`;
-      el.meter.textContent = '64';
-      el.meterUnit.textContent = t('counters')[0];
-      renderStageZero();
-    } else if (stage === 1) {
-      el.counter.textContent = `${receiveRound + 1} / ${RECEIVE_ROWS.length}`;
-      el.meter.textContent = '8';
-      el.meterUnit.textContent = t('counters')[1];
-      renderStageOne();
-    } else {
-      el.counter.textContent = `${rleRound + 1} / ${RLE_TASKS.length}`;
-      el.meter.textContent = String(countRuns(RLE_TASKS[rleRound].bits));
-      el.meterUnit.textContent = t('counters')[2];
-      renderStageTwo();
-    }
-    renderLevels();
-  }
-
-  function updatePaintCell(index, on) {
-    if (on) painted.add(index);
-    else painted.delete(index);
-    const button = el.workspace.querySelector(`[data-pixel="${index}"]`);
-    if (!button) return;
-    button.classList.toggle('is-on', on);
-    button.classList.toggle('is-guide', !on && STAMP_BITS[index] === '1');
-    button.setAttribute('aria-pressed', String(on));
-    const row = Math.floor(index / 8) + 1;
-    const column = (index % 8) + 1;
-    button.setAttribute('aria-label', t('pixelLabel', row, column, on));
-    el.counter.textContent = `${painted.size} / ${[...STAMP_BITS].filter((bit) => bit === '1').length}`;
-  }
-
-  function bindPaintGrid() {
-    const grid = $('#paintGrid');
-    if (!grid) return;
-    grid.addEventListener('pointerdown', (event) => {
-      const cell = event.target.closest('[data-pixel]');
-      if (!cell) return;
-      event.preventDefault();
-      const index = Number(cell.dataset.pixel);
-      dragActive = true;
-      dragValue = !painted.has(index);
-      dragVisited = new Set([index]);
-      grid.setPointerCapture(event.pointerId);
-      updatePaintCell(index, dragValue);
-      tone('pixel');
-      scheduleHint();
-    });
-    grid.addEventListener('pointermove', (event) => {
-      if (!dragActive) return;
-      const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-pixel]');
-      if (!cell || !grid.contains(cell)) return;
-      const index = Number(cell.dataset.pixel);
-      if (dragVisited.has(index)) return;
-      dragVisited.add(index);
-      updatePaintCell(index, dragValue);
-    });
-    const stopDrag = () => {
-      if (!dragActive) return;
-      dragActive = false;
-      window.cool.track('paint_stamp_pixels');
-    };
-    grid.addEventListener('pointerup', stopDrag);
-    grid.addEventListener('pointercancel', stopDrag);
-  }
-
-  function checkStamp() {
-    const target = new Set([...STAMP_BITS].map((bit, index) => bit === '1' ? index : -1).filter((index) => index >= 0));
-    const missing = [...target].filter((index) => !painted.has(index)).length;
-    const extra = [...painted].filter((index) => !target.has(index)).length;
-    const grid = $('#paintGrid');
-    if (missing || extra) {
-      setFeedback(t('wrongStamp', missing, extra), 'error');
-      grid.classList.remove('is-error');
-      requestAnimationFrame(() => grid.classList.add('is-error'));
-      tone('wrong');
-      window.cool.track('retry_pixel_stamp');
-      scheduleHint();
-      return;
-    }
-    grid.classList.add('is-success');
-    setFeedback(t('stampSuccess'), 'success');
-    tone('stamp');
-    window.cool.track('send_pixel_stamp');
-    showCompletion(t('stampTitle'), t('stampModal'), '8 × 8 = 64');
-  }
-
-  function toggleRowBit(index) {
-    if (rowBits.has(index)) rowBits.delete(index);
-    else rowBits.add(index);
-    tone('pixel');
-    setFeedback(t('starts')[1]);
-    window.cool.track('restore_pixel_row');
-    render();
-    scheduleHint();
-  }
-
-  function checkRow() {
-    const expected = RECEIVE_ROWS[receiveRound];
-    const actual = Array.from({ length: 8 }, (_, index) => rowBits.has(index) ? '1' : '0').join('');
-    if (actual !== expected) {
-      setFeedback(t('wrongRow'), 'error');
-      tone('wrong');
-      window.cool.track('retry_pixel_row');
-      scheduleHint();
-      return;
-    }
-    tone('correct');
-    window.cool.track('decode_pixel_row');
-    receiveRound += 1;
-    if (receiveRound === RECEIVE_ROWS.length) {
-      setFeedback(t('rowsDone'), 'success');
-      showCompletion(t('rowsTitle'), t('rowsModal'), '00111100 → 🐱');
-      return;
-    }
-    rowBits.clear();
-    setFeedback(t('rowSuccess', expected), 'success');
-    render();
-    scheduleHint();
-  }
-
-  function countRuns(bits) {
-    return [...bits].reduce((runs, bit, index) => runs + (index === 0 || bit !== bits[index - 1] ? 1 : 0), 0);
-  }
-
-  function chooseRle(answer) {
-    const task = RLE_TASKS[rleRound];
-    if (answer !== task.correct) {
-      wrongRle = answer;
-      setFeedback(t('wrongRle'), 'error');
-      tone('wrong');
-      window.cool.track('retry_rle_code');
-      render();
-      scheduleHint();
-      return;
-    }
-    wrongRle = '';
-    const runs = countRuns(task.bits);
-    tone(rleRound === RLE_TASKS.length - 1 ? 'complete' : 'correct');
-    window.cool.track('compress_pixel_row');
-    rleRound += 1;
-    if (rleRound === RLE_TASKS.length) {
-      setFeedback(t('postalComplete'), 'success');
-      window.cool.complete?.();
-      showCompletion(t('completeTitle'), t('completeModal'), '8 → 2 ✨');
-      return;
-    }
-    setFeedback(runs === 8 ? t('noSaving') : t('rleSuccess', task.bits, runs), 'success');
-    render();
-    scheduleHint();
-  }
-
-  function showCompletion(title, text, magic) {
-    if (stage < 2) {
-      unlocked = Math.max(unlocked, stage + 1);
-      persist();
-    }
-    el.modalMagic.textContent = magic;
-    el.modalTitle.textContent = title;
-    el.modalText.textContent = text;
-    el.next.textContent = stage === 2 ? t('replay') : t('next');
-    el.modal.hidden = false;
-    renderLevels();
-  }
-
-  function runAction() {
-    if (stage === 0) checkStamp();
-    else if (stage === 1) checkRow();
-  }
-
-  function resetStage() {
-    clearTimeout(hintTimer);
-    painted.clear();
-    receiveRound = 0;
-    rowBits.clear();
-    rleRound = 0;
-    wrongRle = '';
-    el.modal.hidden = true;
-    setFeedback(t('starts')[stage]);
-    window.cool.stage(`stop-${stage + 1}`);
-    render();
-    scheduleHint();
-  }
-
-  function setStage(nextStage) {
-    if (nextStage > unlocked) {
-      setFeedback(t('locked'), 'error');
-      tone('wrong');
-      return;
-    }
-    stage = nextStage;
-    persist();
-    resetStage();
-  }
-
-  function nextStage() {
-    el.modal.hidden = true;
-    setStage(stage === 2 ? 0 : stage + 1);
-  }
-
-  function showHint() {
-    setFeedback(t('hints')[stage]);
-    tone('pixel');
-    window.cool.track('open_pixel_hint');
-    scheduleHint();
-  }
-
-  function toggleSound() {
-    muted = !muted;
-    try {
-      localStorage.setItem(MUTE_KEY, String(muted));
-    } catch {
-      // Sound preference persistence is optional.
-    }
-    if (muted && audioContext?.state === 'running') audioContext.suspend().catch(() => {});
-    render();
-    if (!muted) tone('pixel');
-  }
-
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.sound.addEventListener('click', toggleSound);
-  el.hint.addEventListener('click', showHint);
-  el.reset.addEventListener('click', resetStage);
-  el.action.addEventListener('click', runAction);
-  el.next.addEventListener('click', nextStage);
-
-  window.cool.bindI18n(I18N, {
-    onChange(context) {
-      t = context.t;
-      lang = context.lang;
-      document.title = t('doc');
-      el.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      el.theme.textContent = context.theme === 'light' ? '🌙' : '☀️';
-      setFeedback(t('starts')[stage], feedbackType);
-      render();
-    },
+function paintBoard() {
+  const bits = currentGridBits();
+  cells.forEach((mesh, i) => {
+    const on = bits[i] === '1';
+    const guide = state.level === 0 && STAMP_BITS[i] === '1' && !on;
+    mesh.material.map = digitTexture(on ? '1' : '0', on);
+    mesh.material.color.set(guide ? 0xf3c2b8 : 0xffffff);
+    mesh.material.needsUpdate = true;
   });
+  sample.visible = state.level === 0;
+}
 
-  resetStage();
-})();
+const MISSIONS = {
+  zh: [
+    { kicker: '第 1 关', title: '复制心形邮票', prompt: '每个格子是一个像素。涂上的格子记 1，空白记 0。对照左边的样张，把心形复制到大格子上。' },
+    { kicker: '第 2 关', title: '把 0 和 1 还原成图', prompt: '电报按行送来 0 和 1。1 涂成深色，0 保持空白。三行拼起来就是一只小猫。' },
+    { kicker: '第 3 关', title: '用行程长度压缩电报', prompt: '连续相同的数字可以写成“次数×数字”。例如 00001111 是 4×0 · 4×1。选出和这一行相符的编码。' },
+  ],
+  en: [
+    { kicker: 'Level 1', title: 'Copy the heart stamp', prompt: 'Each cell is a pixel. A painted cell is 1 and a blank cell is 0. Copy the heart from the sample.' },
+    { kicker: 'Level 2', title: 'Turn 0s and 1s back into a picture', prompt: 'The telegram arrives row by row. Paint 1 dark and leave 0 blank. Three rows make a cat.' },
+    { kicker: 'Level 3', title: 'Compress the telegram with run lengths', prompt: 'A run of the same digit can be written as count × value. For example, 00001111 is 4×0 · 4×1.' },
+  ],
+};
+const DEMO = {
+  zh: [
+    { title: '这是一间像素邮局', what: '邮局只能寄数字。墙上的大格子是一张 8×8 的像素纸。', how: '先看邮递员、样张和大格子。下一步了解每个格子怎样变成数字。' },
+    { title: '每个格子是一个像素', what: '像素是网格里有固定位置的小格。涂上记 1，空白记 0。', how: '点一个格子就会切换 0 和 1。格子上直接写出这个数字。' },
+    { title: '按同样的顺序读出图像', what: '从左到右、从上到下，把 0 和 1 排成一串，就能把图变成电报。', how: '第一关对照心形样张涂格子。涂错了可以再点一次擦掉。' },
+    { title: '数字也能还原成图', what: '收到 0 和 1 以后，按同一顺序涂回去，图像就会重新出现。', how: '第二关按每一行的电报涂色。三行合起来是小猫。' },
+    { title: '重复的数字可以写短', what: '行程长度编码把连续重复写成“次数×数字”。变化太频繁时，它不一定更短。', how: '第三关选出和这一行相符的编码。看完就可以开始玩。' },
+  ],
+  en: [
+    { title: 'This is a pixel post office', what: 'The office can only send digits. The big board is an 8×8 pixel sheet.', how: 'Look at the clerk, the sample, and the board. Next, see how a cell becomes a digit.' },
+    { title: 'Each cell is a pixel', what: 'A pixel is a grid cell with a fixed place. Painted is 1, blank is 0.', how: 'Tap a cell to switch 0 and 1. The digit is written on the cell.' },
+    { title: 'Read the picture in one order', what: 'Left to right, top to bottom, the 0s and 1s become a telegram.', how: 'Level 1 copies the heart. Tap again to erase a mistake.' },
+    { title: 'Digits can become a picture again', what: 'Paint the received 0s and 1s in the same order and the picture returns.', how: 'Level 2 paints each telegram row. Three rows make a cat.' },
+    { title: 'Repeated digits can be shortened', what: 'Run-length encoding writes a repeat as count × value. If values change often, it may not get shorter.', how: 'Level 3 chooses the matching code. Then you can start.' },
+  ],
+};
+
+function renderPanel() {
+  const actions = $('#actions');
+  const choices = $('#choiceList');
+  const orders = $('#orderList');
+  actions.innerHTML = '';
+  choices.innerHTML = '';
+  orders.innerHTML = '';
+  const actionName = state.level === 0 ? (zh() ? '交给邮递员' : 'Give to postie') : state.level === 1 ? (zh() ? '检查这一行' : 'Check this row') : (zh() ? '选择编码' : 'Choose a code');
+  const act = button(actionName, { id: 'actionBtn' }, 'action');
+  act.hidden = state.level === 2;
+  act.addEventListener('click', runAction);
+  const reset = button(zh() ? '重新开始' : 'Restart', { id: 'resetBtn' });
+  reset.addEventListener('click', () => resetLevel());
+  const next = button(zh() ? '下一站' : 'Next stop', { id: 'nextBtn' }, 'action');
+  next.hidden = !(state.solved && state.level < 2);
+  next.addEventListener('click', goNext);
+  actions.append(act, reset, next);
+
+  if (state.level < 2) {
+    for (let i = 0; i < 64; i++) {
+      if (state.level === 1) {
+        const row = Math.floor(i / 8);
+        if (row !== state.receiveRound && !state.solved) continue;
+        if (state.solved && row > 2) continue;
+      }
+      const b = button('', { 'data-pixel': String(i), 'aria-label': (zh() ? '格子 ' : 'Cell ') + (i + 1) }, 'pixel-hit');
+      b.addEventListener('click', () => toggleCell(i));
+      choices.append(b);
+    }
+    choices.classList.add('pixel-bank');
+  } else {
+    choices.classList.remove('pixel-bank');
+    const task = RLE_TASKS[Math.min(state.rleRound, RLE_TASKS.length - 1)];
+    task.options.forEach((option) => {
+      const b = button(option, { 'data-rle': option });
+      b.addEventListener('click', () => chooseRle(option));
+      choices.append(b);
+    });
+  }
+}
+
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const b = button(String(i + 1), { 'data-level': String(i) }, 'mission-btn');
+    if (i === state.level) b.classList.add('is-current');
+    if (state.completed.includes(i)) b.classList.add('is-done');
+    b.disabled = i > state.unlocked;
+    b.addEventListener('click', () => {
+      if (demo.active || i > state.unlocked) return;
+      state.level = i;
+      resetLevel(true);
+    });
+    nav.append(b);
+  }
+}
+
+function readout() {
+  if (state.level === 0) {
+    const bits = currentGridBits();
+    return [String(state.painted.length), bits.slice(0, 8), zh() ? '心形邮票' : 'Heart'];
+  }
+  if (state.level === 1) {
+    const row = RECEIVE_ROWS[Math.min(state.receiveRound, RECEIVE_ROWS.length - 1)];
+    return [String(state.receiveRound + (state.solved ? 0 : 1)) + '/3', rowBits(state.row), row];
+  }
+  const task = RLE_TASKS[Math.min(state.rleRound, RLE_TASKS.length - 1)];
+  return [String(state.rleRound + 1) + '/3', task.bits, zh() ? '选编码' : 'Pick code'];
+}
+
+function render() {
+  const m = MISSIONS[lang][state.level];
+  $('#missionKicker').textContent = m.kicker;
+  $('#missionTitle').textContent = m.title;
+  $('#missionPrompt').textContent = m.prompt;
+  $('#status').textContent = state.feedback || (zh() ? '点格子，把心形邮票复制下来。' : 'Tap cells to copy the heart stamp.');
+  const [a, b, c] = readout();
+  $('#readA').textContent = a;
+  $('#readB').textContent = b;
+  $('#readC').textContent = c;
+  $('#readALabel').textContent = state.level === 0 ? (zh() ? '已涂' : 'Painted') : (zh() ? '进度' : 'Progress');
+  $('#readBLabel').textContent = zh() ? '当前编码' : 'Code';
+  $('#readCLabel').textContent = zh() ? '目标' : 'Target';
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#finale').hidden = !(state.completed.includes(2) && state.level === 2 && state.solved && !demo.active);
+  $('#finalTitle').textContent = zh() ? '电报费砍半，包裹发车！' : 'The telegram is shorter, and the parcel is off!';
+  $('#finalText').textContent = zh() ? '像素按格子记录颜色。0 和 1 按固定顺序就能变成图。重复的一段可以写成次数×数字。' : 'Pixels store color on a grid. 0s and 1s in a fixed order become a picture. A repeated run can be written as count × value.';
+  renderPanel();
+  renderNav();
+  paintBoard();
+  boardLabel.visible = true;
+  boardLabel.node.textContent = zh() ? '像素格' : 'Pixels';
+  boardLabel.getPos = () => new THREE.Vector3(-0.15, 1.22 + 8 * CELL + 0.25, 0);
+  sampleLabel.visible = state.level === 0;
+  sampleLabel.node.textContent = zh() ? '心形样张' : 'Heart sample';
+  sampleLabel.getPos = () => new THREE.Vector3(-3.55, 4.05, -1.7);
+  clerkLabel.visible = true;
+  clerkLabel.node.textContent = zh() ? '邮递员' : 'Postie';
+  clerkLabel.getPos = () => clerk.position.clone().add(new THREE.Vector3(0, 1.75, 0));
+  codeLabel.visible = true;
+  if (state.level === 2) codeLabel.node.textContent = RLE_TASKS[Math.min(state.rleRound, 2)].bits;
+  else if (state.level === 1) codeLabel.node.textContent = RECEIVE_ROWS[Math.min(state.receiveRound, 2)];
+  else codeLabel.node.textContent = zh() ? '1 深色 · 0 空白' : '1 dark · 0 blank';
+  codeLabel.getPos = () => new THREE.Vector3(innerWidth <= 960 ? 1.7 : 2.15, 4.55, 0.05);
+  placeLabels();
+}
+
+function toggleCell(index) {
+  if (demo.active || state.solved) return;
+  if (state.level === 2) return;
+  if (state.level === 0) {
+    const set = new Set(state.painted);
+    if (set.has(index)) set.delete(index); else set.add(index);
+    state.painted = [...set];
+    const bit = set.has(index) ? '1' : '0';
+    setFeedback(zh() ? '这一格现在是 ' + bit + '。下一步继续对照样张，或交给邮递员。' : 'This cell is now ' + bit + '. Next, keep copying or give it to the postie.');
+  } else {
+    const col = index % 8;
+    const row = Math.floor(index / 8);
+    if (row !== state.receiveRound) return;
+    const set = new Set(state.row);
+    if (set.has(col)) set.delete(col); else set.add(col);
+    state.row = [...set];
+    setFeedback(zh() ? '这一行现在是 ' + rowBits(state.row) + '。下一步对照电报，或检查这一行。' : 'This row is now ' + rowBits(state.row) + '. Next, compare the telegram or check the row.');
+  }
+  sound.tone(420, 0.05);
+  render();
+}
+
+function runAction() {
+  if (demo.active || state.solved) return;
+  if (state.level === 0) {
+    const result = checkStamp(state.painted);
+    if (!result.ok) {
+      setFeedback(zh() ? '还有 ' + result.missing + ' 格没点亮，多涂了 ' + result.extra + ' 格。对照样张再改。' : result.missing + ' cells are still blank and ' + result.extra + ' extra cells are painted. Compare the sample and fix them.');
+      sound.tone(180, 0.12);
+      render();
+      return;
+    }
+    finishLevel(zh() ? '邮票装进了 64 个格子！每个格子都写成了 0 或 1。下一步进入下一站。' : 'The stamp fits in 64 cells. Each cell is 0 or 1. Next stop.');
+    return;
+  }
+  if (state.level === 1) {
+    const result = checkRow(state.row, state.receiveRound);
+    if (!result.ok) {
+      setFeedback(zh() ? '这一行还没有对上。电报是 ' + result.expected + '，你涂的是 ' + result.actual + '。1 涂深色，0 留空白。' : 'This row does not match yet. The telegram is ' + result.expected + ' and you painted ' + result.actual + '.');
+      sound.tone(180, 0.12);
+      render();
+      return;
+    }
+    state.doneRows.push(result.expected);
+    state.row = [];
+    state.receiveRound += 1;
+    if (state.receiveRound >= RECEIVE_ROWS.length) {
+      finishLevel(zh() ? '小猫从电报里出现了！00111100 这一行就是图的一部分。下一步进入下一站。' : 'The cat appeared from the telegram. Next stop.');
+    } else {
+      setFeedback(zh() ? '这一行对上了。下一步按下一行电报涂色。' : 'This row matches. Next, paint the next telegram row.');
+      render();
+    }
+  }
+}
+
+function chooseRle(answer) {
+  if (demo.active || state.level !== 2 || state.solved) return;
+  const result = checkRle(answer, state.rleRound);
+  if (!result.ok) {
+    setFeedback(zh() ? '这段报码不匹配。按从左到右数连续的 0 和 1，再选一次。' : 'That code does not match. Count runs from left to right and choose again.');
+    sound.tone(180, 0.12);
+    render();
+    return;
+  }
+  state.rleRound += 1;
+  if (state.rleRound >= RLE_TASKS.length) {
+    finishLevel(zh() ? '电报费砍半，包裹发车！重复的数字写成了次数×数字。' : 'The telegram is shorter and the parcel is off.');
+  } else {
+    setFeedback(zh() ? '编码对上了。下一步看下一行电报。' : 'That code matches. Next, read the next row.');
+    render();
+  }
+}
+
+function finishLevel(message) {
+  state.solved = true;
+  if (!state.completed.includes(state.level)) state.completed.push(state.level);
+  state.unlocked = Math.max(state.unlocked, Math.min(2, state.level + 1));
+  setFeedback(message);
+  saveState();
+  sound.tone(640, 0.12);
+  render();
+}
+function resetLevel(keep) {
+  state.painted = [];
+  state.receiveRound = 0;
+  state.row = [];
+  state.doneRows = [];
+  state.rleRound = 0;
+  state.solved = state.completed.includes(state.level);
+  if (keep !== true) setFeedback(zh() ? '这一站重新开始。下一步按任务说明操作。' : 'Stop reset. Next, follow the task.');
+  else setFeedback(zh() ? '进入这一站。下一步按任务说明操作。' : 'Stop ready. Next, follow the task.');
+  render();
+}
+function goNext() {
+  if (!state.solved || state.level >= 2) return;
+  state.level += 1;
+  state.unlocked = Math.max(state.unlocked, state.level);
+  resetLevel(true);
+  saveState();
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+canvas.addEventListener('pointerup', (event) => {
+  if (!renderer || demo.active) return;
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(cells, false)[0];
+  if (hit) toggleCell(hit.object.userData.index);
+});
+
+function startDemo() {
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i >= 4 ? (zh() ? '开始玩' : 'Start') : (zh() ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, n) => seg.classList.toggle('is-on', n <= i));
+  state.level = i >= 4 ? 2 : i >= 3 ? 1 : 0;
+  state.painted = i >= 2 ? stampIndexes().slice(0, 8) : [];
+  state.receiveRound = 0;
+  state.row = i >= 3 ? [2, 3, 4, 5] : [];
+  state.doneRows = [];
+  state.rleRound = 0;
+  state.solved = false;
+  render();
+}
+
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, sound.muted ? '1' : '0'); } catch {}
+  render();
+});
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({
+  zh: { doc: '像素邮局 · KidsLab', back: '返回平台', title: '像素邮局', guidedDemo: '完整演示' },
+  en: { doc: 'Pixel Post Office · KidsLab', back: 'Back to platform', title: 'Pixel Post Office', guidedDemo: 'Full demo' },
+}, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
+    render();
+  },
+});
+state.feedback = zh() ? '点格子，把心形邮票复制下来。' : 'Tap cells to copy the heart stamp.';
+resize();
+render();
+function frame() {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
