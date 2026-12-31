@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from './vendor/postprocessing/BokehPass.js';
+import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { GPIO_PINS, computeTelemetry } from './model.mjs';
 
 const PIN_COLORS = {
@@ -14,7 +19,7 @@ const PIN_COLORS = {
 };
 
 const CAMERAS = {
-  overview: { pos: [2.2, 8.8, 11.6], target: [1.5, 0.35, -0.2] },
+  overview: { pos: [1.0, 6.6, 7.8], target: [0.1, 0.2, 0.0] },
   xray:     { pos: [1.75, 4.5, 2.1], target: [0.8, 0.6, -1.25] },
   gpio:     { pos: [2.3, 8.4, 10.0], target: [2.1, 0.3, 0.0] },
   wifi:     { pos: [0.9, 6.6, 3.4], target: [-0.9, 0.6, -2.0] },
@@ -22,7 +27,7 @@ const CAMERAS = {
 
 // Portrait phones: pull back and centre so the whole bench fits the narrow width
 const PORTRAIT_CAMERAS = {
-  overview: { pos: [0.0, 19.5, 24.5], target: [0.0, 0.2, -0.3] },
+  overview: { pos: [0.0, 12.5, 15.5], target: [0.0, 0.2, -0.1] },
   xray:     { pos: [0.4, 8.4, 4.4], target: [0.0, 0.55, -1.2] },
   gpio:     { pos: [0.2, 10.4, 12.6], target: [0.0, 0.3, 0.1] },
   wifi:     { pos: [-1.0, 14.5, 8.6], target: [-1.0, 0.5, -1.6] },
@@ -46,142 +51,263 @@ function makeMatTexture(isDark) {
   c.width = 1024;
   c.height = 1024;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = isDark ? '#0f1c2e' : '#1b3b4b';
+  ctx.fillStyle = isDark ? '#1a1d1c' : '#24302c';
   ctx.fillRect(0, 0, 1024, 1024);
-
-  // Subtle radial vignette
-  const grad = ctx.createRadialGradient(512, 512, 120, 512, 512, 680);
-  grad.addColorStop(0, isDark ? 'rgba(56,189,248,0.08)' : 'rgba(56,189,248,0.12)');
+  // rubber grain
+  for (let i = 0; i < 18000; i++) {
+    const x = (i * 73.31) % 1024;
+    const y = (i * 41.77) % 1024;
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+  const grad = ctx.createRadialGradient(512, 420, 80, 512, 512, 760);
+  grad.addColorStop(0, 'rgba(255,255,255,0.06)');
   grad.addColorStop(1, 'rgba(0,0,0,0.28)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 1024);
-
-  // Fine grid
-  ctx.strokeStyle = isDark ? 'rgba(148,197,255,0.08)' : 'rgba(203,238,255,0.11)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 1024; i += 32) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
-  }
-  // Major grid
-  ctx.strokeStyle = isDark ? 'rgba(148,197,255,0.18)' : 'rgba(203,238,255,0.22)';
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i <= 1024; i += 128) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
-  }
-
-  // Border frame & ruler markings
-  ctx.strokeStyle = isDark ? 'rgba(56,189,248,0.35)' : 'rgba(125,211,252,0.45)';
+  ctx.strokeStyle = 'rgba(230,240,255,0.28)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(26, 26, 972, 972);
-
-  ctx.fillStyle = isDark ? 'rgba(148,197,255,0.45)' : 'rgba(224,242,254,0.58)';
-  ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText('ESP32-DEVKIT WORKBENCH · 3.3V LOGIC · 2.4 GHz IoT', 46, 56);
-  ctx.fillText('ESD SAFE MAT · 10mm GRID', 715, 982);
-
+  ctx.strokeRect(28, 28, 968, 968);
+  ctx.fillStyle = 'rgba(226,236,248,0.55)';
+  ctx.font = '600 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText('ESD SAFE', 56, 70);
+  ctx.fillText('ANTI-STATIC MAT', 700, 980);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
-function makePcbTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 2048;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 1024, 2048);
-  g.addColorStop(0, '#10243a');
-  g.addColorStop(0.5, '#0d1d30');
-  g.addColorStop(1, '#0b1929');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1024, 2048);
+function makePcbMaps() {
+  const W = 1024;
+  const H = 2012; // 28mm x 55mm
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const color = mk();
+  const height = mk();
+  const rough = mk();
+  const ctx = color.getContext('2d');
+  const hx = height.getContext('2d');
+  const rx = rough.getContext('2d');
 
-  for (let i = 0; i < 1400; i++) {
-    const x = (i * 97.13) % 1024;
-    const y = (i * 53.71) % 2048;
-    ctx.fillStyle = i % 3 ? 'rgba(120,170,220,0.025)' : 'rgba(0,0,0,0.05)';
-    ctx.fillRect(x, y, 3, 3);
+  // FR4 / solder mask base: near-black with a slight blue cast
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#141a22');
+  g.addColorStop(0.5, '#10151c');
+  g.addColorStop(1, '#0d1117');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  hx.fillStyle = '#808080'; hx.fillRect(0, 0, W, H);
+  rx.fillStyle = '#6e6e6e'; rx.fillRect(0, 0, W, H);
+
+  // fiberglass weave faintly visible through the mask
+  for (let i = 0; i < W; i += 7) {
+    ctx.fillStyle = 'rgba(255,255,255,0.018)';
+    ctx.fillRect(i, 0, 3, H);
+    ctx.fillRect(0, i, W, 3);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = (i * 97.13) % W;
+    const y = (i * 53.71) % H;
+    ctx.fillStyle = i % 3 ? 'rgba(160,190,220,0.025)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(x, y, 2, 2);
   }
 
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const trace = (pts, color = '#1f4668', w = 6) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.stroke();
+  const traces = [];
+  const trace = (pts, w = 7) => traces.push({ pts, w });
+  // pin fan-out toward the module, 45 degree bends
+  for (let i = 0; i < 15; i++) {
+    const y = 300 + i * 104;
+    const inward = 300 + ((i * 37) % 90);
+    trace([[128, y], [inward, y], [inward + 46, y - 46], [330, y - 46]], 6);
+    trace([[896, y], [1024 - inward, y], [1024 - inward - 46, y - 46], [694, y - 46]], 6);
+  }
+  // USB / regulator area
+  trace([[470, 1900], [470, 1700], [430, 1660], [430, 1420]], 8);
+  trace([[556, 1900], [556, 1700], [596, 1660], [596, 1420]], 8);
+  trace([[300, 1840], [300, 1660], [350, 1610], [350, 1500]], 6);
+  trace([[724, 1840], [724, 1660], [674, 1610], [674, 1500]], 6);
+  trace([[200, 1760], [260, 1760], [300, 1720], [300, 1560]], 5);
+  trace([[824, 1760], [764, 1760], [724, 1720], [724, 1560]], 5);
+  trace([[380, 1960], [380, 1880], [420, 1840]], 6);
+  trace([[644, 1960], [644, 1880], [604, 1840]], 6);
+  // ground pour hints
+  for (let i = 0; i < 6; i++) trace([[360 + i * 60, 250], [360 + i * 60, 200]], 5);
+
+  const strokeTraces = (c, style, grow) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = style;
+    traces.forEach(({ pts, w }) => {
+      c.lineWidth = w + grow;
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.stroke();
+    });
+  };
+  // copper under translucent mask
+  strokeTraces(ctx, 'rgba(122, 92, 48, 0.55)', 0);
+  strokeTraces(ctx, 'rgba(168, 124, 62, 0.28)', -2);
+  strokeTraces(hx, '#a8a8a8', 2);
+  strokeTraces(rx, '#5a5a5a', 0);
+
+  const vias = [];
+  for (let i = 0; i < 34; i++) vias.push([360 + ((i * 83) % 300), 1360 + ((i * 47) % 520)]);
+  for (let i = 0; i < 10; i++) vias.push([180 + i * 70, 236]);
+  vias.forEach(([x, y]) => {
+    ctx.fillStyle = 'rgba(150, 112, 52, 0.75)';
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#05070a';
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    hx.fillStyle = '#5c5c5c'; hx.beginPath(); hx.arc(x, y, 4, 0, Math.PI * 2); hx.fill();
+    rx.fillStyle = '#404040'; rx.beginPath(); rx.arc(x, y, 8, 0, Math.PI * 2); rx.fill();
+  });
+
+  // ENIG header pads: gold ring with plated hole
+  const goldPad = (x, y, r = 19) => {
+    const pg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r);
+    pg.addColorStop(0, '#f6dc8a');
+    pg.addColorStop(0.55, '#d4af4a');
+    pg.addColorStop(1, '#9a7726');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#07090c';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.46, 0, Math.PI * 2); ctx.fill();
+    hx.fillStyle = '#b0b0b0'; hx.beginPath(); hx.arc(x, y, r, 0, Math.PI * 2); hx.fill();
+    hx.fillStyle = '#404040'; hx.beginPath(); hx.arc(x, y, r * 0.46, 0, Math.PI * 2); hx.fill();
+    rx.fillStyle = '#2e2e2e'; rx.beginPath(); rx.arc(x, y, r, 0, Math.PI * 2); rx.fill();
   };
   for (let i = 0; i < 15; i++) {
-    const y = 280 + i * 100;
-    trace([[116, y], [280, y], [370, y - 32], [470, y - 32]], '#1d4263', 6);
-    trace([[908, y], [744, y], [654, y - 32], [560, y - 32]], '#1d4263', 6);
-    for (const x of [116, 908]) {
-      ctx.fillStyle = '#c9a227';
-      ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0b1929';
-      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
-    }
+    const y = 300 + i * 104;
+    goldPad(128, y);
+    goldPad(896, y);
   }
-  trace([[470, 1760], [470, 1560], [430, 1520], [430, 1300]], '#23507a', 7);
-  trace([[556, 1760], [556, 1560], [596, 1520], [596, 1300]], '#23507a', 7);
-  trace([[300, 1700], [300, 1500], [340, 1460]], '#23507a', 6);
-  trace([[724, 1700], [724, 1500], [684, 1460]], '#23507a', 6);
-  ctx.fillStyle = '#b08d1e';
-  for (let i = 0; i < 26; i++) {
-    const x = 400 + ((i * 61) % 230);
-    const y = 1330 + ((i * 37) % 420);
-    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
-  }
-  const passive = (x, y, horiz, body) => {
-    ctx.save();
-    ctx.translate(x, y);
-    if (!horiz) ctx.rotate(Math.PI / 2);
-    ctx.fillStyle = '#c8cdd6'; ctx.fillRect(-22, -9, 12, 18); ctx.fillRect(10, -9, 12, 18);
-    ctx.fillStyle = body; ctx.fillRect(-11, -10, 22, 20);
-    ctx.restore();
-  };
-  [[250, 1660, true, '#3b2f2f'], [300, 1600, false, '#7c5a2a'], [770, 1650, true, '#3b2f2f'],
-   [724, 1590, false, '#7c5a2a'], [512, 1700, true, '#2b3a55'], [200, 1300, false, '#3b2f2f'],
-   [830, 1300, false, '#3b2f2f']].forEach((p) => passive(...p));
 
-  ctx.fillStyle = '#e6f0ff';
-  ctx.font = 'bold 34px ui-monospace, monospace';
+  // silkscreen
+  ctx.fillStyle = 'rgba(236, 238, 232, 0.92)';
+  ctx.strokeStyle = 'rgba(236, 238, 232, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.font = '600 30px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  GPIO_PINS.filter((p) => p.side === 'left').forEach((p, i) => ctx.fillText(p.label, 152, 290 + i * 100));
+  GPIO_PINS.filter((p) => p.side === 'left').forEach((p, i) => ctx.fillText(p.label, 164, 300 + i * 104));
   ctx.textAlign = 'right';
-  GPIO_PINS.filter((p) => p.side === 'right').forEach((p, i) => ctx.fillText(p.label, 872, 290 + i * 100));
+  GPIO_PINS.filter((p) => p.side === 'right').forEach((p, i) => ctx.fillText(p.label, 860, 300 + i * 104));
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath(); ctx.moveTo(116, 246); ctx.lineTo(104, 226); ctx.lineTo(128, 226); ctx.closePath(); ctx.fill();
+  // pin 1 marker
+  ctx.fillStyle = 'rgba(236,238,232,0.9)';
+  ctx.beginPath(); ctx.moveTo(128, 262); ctx.lineTo(114, 238); ctx.lineTo(142, 238); ctx.closePath(); ctx.fill();
+
+  // module outline
+  ctx.strokeStyle = 'rgba(236,238,232,0.7)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(318, 150, 388, 1000);
+  ctx.fillStyle = 'rgba(236,238,232,0.8)';
+  ctx.font = '600 26px ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('U1', 326, 1180);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#a9cdf5';
-  ctx.font = 'bold 46px ui-monospace, monospace';
-  ctx.fillText('ESP32-DevKitC', 512, 1400);
+  ctx.fillStyle = 'rgba(240,242,236,0.95)';
+  ctx.font = 'bold 44px ui-monospace, monospace';
+  ctx.fillText('ESP32-DevKitC', 512, 1330);
   ctx.font = '26px ui-monospace, monospace';
-  ctx.fillStyle = '#7fa6cf';
-  ctx.fillText('ESP-WROOM-32 · 3V3 LOGIC', 512, 1442);
-  ctx.fillStyle = '#dbeafe';
-  ctx.font = 'bold 30px ui-monospace, monospace';
-  ctx.fillText('EN', 284, 1852);
-  ctx.fillText('BOOT', 740, 1852);
-  ctx.font = '26px ui-monospace, monospace';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText('USB-C  5V → 3.3V', 512, 1950);
-  ctx.fillStyle = '#fca5a5';
-  ctx.fillText('PWR', 320, 1930);
-  ctx.fillStyle = '#93c5fd';
-  ctx.fillText('IO2', 704, 1930);
+  ctx.fillStyle = 'rgba(226,230,224,0.8)';
+  ctx.fillText('ESP-WROOM-32', 512, 1372);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  // component outlines
+  const outline = (x, y, w, h, label, lx, ly) => {
+    ctx.strokeStyle = 'rgba(236,238,232,0.75)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+    if (label) {
+      ctx.fillStyle = 'rgba(236,238,232,0.85)';
+      ctx.font = '600 24px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, lx, ly);
+    }
+  };
+  outline(330, 1500, 170, 170, 'U2', 300, 1585);
+  outline(560, 1510, 180, 120, 'U3', 790, 1570);
+  outline(392, 1760, 240, 230, '', 0, 0);
+  ctx.fillStyle = 'rgba(236,238,232,0.9)';
+  ctx.font = 'bold 30px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('EN', 250, 1900);
+  ctx.fillText('BOOT', 774, 1900);
+  ctx.font = '24px ui-monospace, monospace';
+  ctx.fillText('USB', 512, 1990);
+  ctx.fillStyle = 'rgba(236,238,232,0.8)';
+  ctx.fillText('D4', 330, 1930);
+  ctx.fillText('D5', 700, 1930);
+
+  // small SMD passives painted as real parts: 0603 resistors and caps
+  const resistor = (x, y, horiz, code) => {
+    ctx.save(); ctx.translate(x, y); if (!horiz) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = '#c9ced6'; ctx.fillRect(-30, -11, 14, 22); ctx.fillRect(16, -11, 14, 22);
+    ctx.fillStyle = '#d8b25a'; ctx.fillRect(-22, -10, 6, 20); ctx.fillRect(16, -10, 6, 20);
+    ctx.fillStyle = '#141414'; ctx.fillRect(-17, -12, 34, 24);
+    ctx.fillStyle = '#e8e8e8'; ctx.font = 'bold 13px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(code, 0, 1);
+    ctx.restore();
+    hx.save(); hx.translate(x, y); if (!horiz) hx.rotate(Math.PI / 2); hx.fillStyle = '#d0d0d0'; hx.fillRect(-30, -12, 60, 24); hx.restore();
+  };
+  const capacitor = (x, y, horiz) => {
+    ctx.save(); ctx.translate(x, y); if (!horiz) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = '#c9ced6'; ctx.fillRect(-28, -11, 12, 22); ctx.fillRect(16, -11, 12, 22);
+    const cg = ctx.createLinearGradient(0, -11, 0, 11);
+    cg.addColorStop(0, '#c9a066'); cg.addColorStop(0.5, '#b98a4e'); cg.addColorStop(1, '#8d6536');
+    ctx.fillStyle = cg; ctx.fillRect(-17, -12, 34, 24);
+    ctx.restore();
+    hx.save(); hx.translate(x, y); if (!horiz) hx.rotate(Math.PI / 2); hx.fillStyle = '#cccccc'; hx.fillRect(-28, -12, 56, 24); hx.restore();
+  };
+  resistor(236, 1660, false, '103');
+  resistor(800, 1660, false, '472');
+  resistor(250, 1460, true, '104');
+  resistor(790, 1450, true, '103');
+  capacitor(300, 1560, false);
+  capacitor(740, 1560, false);
+  capacitor(512, 1450, true);
+  resistor(430, 1230, true, '000');
+  capacitor(600, 1230, true);
+
+  // mounting holes: plated ring
+  [[70, 70], [954, 70], [70, 1942], [954, 1942]].forEach(([x, y]) => {
+    goldPad(x, y, 30);
+    ctx.fillStyle = '#05070a';
+    ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.fill();
+  });
+
+  const toTex = (c, srgb) => {
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+
+  // normal map from height
+  const nc = mk();
+  const nctx = nc.getContext('2d');
+  const src = hx.getImageData(0, 0, W, H).data;
+  const out = nctx.createImageData(W, H);
+  const hAt = (x, y) => src[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4] / 255;
+  const skipNormal = document.documentElement.dataset.swgl === '1';
+  for (let y = 0; y < H && !skipNormal; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (hAt(x + 1, y) - hAt(x - 1, y)) * 2.2;
+      const dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 2.2;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * W + x) * 4;
+      out.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      out.data[i + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      out.data[i + 2] = (1 / len) * 0.5 * 255 + 127;
+      out.data[i + 3] = 255;
+    }
+  }
+  nctx.putImageData(out, 0, 0);
+
+  return { map: toTex(color, true), normalMap: toTex(nc, false), roughnessMap: toTex(rough, false) };
 }
 
 function makeShieldTexture() {
@@ -189,50 +315,49 @@ function makeShieldTexture() {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 512, 512);
-  g.addColorStop(0, '#cfd8e3');
-  g.addColorStop(0.5, '#e2e8f0');
-  g.addColorStop(1, '#b8c4d4');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#d5d8dc');
+  g.addColorStop(0.45, '#c3c7cc');
+  g.addColorStop(1, '#b7bcc2');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle brushed lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  // brushed grain
+  for (let y = 0; y < 512; y++) {
+    const a = ((y * 17) % 9) / 90;
+    ctx.fillStyle = y % 2 ? `rgba(255,255,255,${0.05 + a})` : `rgba(40,44,50,${0.03 + a})`;
+    ctx.fillRect(0, y, 512, 1);
+  }
+  // stamped rim
+  ctx.strokeStyle = 'rgba(90,96,104,0.55)';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, 484, 484);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
   ctx.lineWidth = 2;
-  for (let y = 8; y < 512; y += 10) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
-  }
+  ctx.strokeRect(22, 22, 468, 468);
 
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(24, 24, 464, 464);
-
-  ctx.fillStyle = '#334155';
+  // laser etching: dark, slightly warm marks
+  ctx.fillStyle = '#3a3d42';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 42px system-ui, sans-serif';
-  ctx.fillText('ESP-WROOM-32', 256, 178);
-  ctx.font = 'bold 28px ui-monospace, monospace';
-  ctx.fillStyle = '#475569';
-  ctx.fillText('Wi-Fi + BLE · 2.4 GHz', 256, 244);
+  ctx.font = 'bold 46px system-ui, sans-serif';
+  ctx.fillText('ESPRESSIF', 256, 120);
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  ctx.fillText('ESP-WROOM-32', 256, 180);
   ctx.font = '24px ui-monospace, monospace';
-  ctx.fillText('Dual-Core 240 MHz', 256, 304);
-  ctx.fillText('4 MB Flash · 520 KB SRAM', 256, 356);
-
-  // Wi-Fi wave emblem
-  ctx.strokeStyle = '#0284c7';
-  ctx.lineWidth = 6;
-  for (let r = 20; r <= 52; r += 16) {
-    ctx.beginPath();
-    ctx.arc(256, 442, r, Math.PI * 1.2, Math.PI * 1.8);
-    ctx.stroke();
+  ctx.fillStyle = '#4a4e54';
+  ctx.fillText('FCC ID: 2AC7Z-ESPWROOM32', 256, 250);
+  ctx.fillText('Wi-Fi + BT/BLE  2.4GHz', 256, 292);
+  // QR-like laser mark
+  for (let y = 0; y < 9; y++) {
+    for (let x = 0; x < 9; x++) {
+      if ((x * 3 + y * 5 + x * y) % 3 === 0) {
+        ctx.fillStyle = '#3f4348';
+        ctx.fillRect(206 + x * 11, 330 + y * 11, 9, 9);
+      }
+    }
   }
-  ctx.fillStyle = '#0284c7';
-  ctx.beginPath();
-  ctx.arc(256, 446, 6, 0, Math.PI * 2);
-  ctx.fill();
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -283,10 +408,15 @@ function makeShadowPlane(w, h, opacity = 0.28) {
 }
 
 export function createEsp32Scene(canvas, { onSelectPart } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const glProbe = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  const probeDbg = glProbe && glProbe.getExtension('WEBGL_debug_renderer_info');
+  const probeName = glProbe ? String((probeDbg && glProbe.getParameter(probeDbg.UNMASKED_RENDERER_WEBGL)) || glProbe.getParameter(glProbe.RENDERER) || '') : '';
+  const probeSoftware = /swiftshader|llvmpipe|software|mesa/i.test(probeName);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !probeSoftware, powerPreference: 'high-performance' });
   const gl = renderer.getContext();
-  const glRenderer = String(gl.getParameter(gl.RENDERER) || '');
-  const isSoftware = /swiftshader|llvmpipe|software|mesa/i.test(glRenderer);
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const glRenderer = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+  const isSoftware = probeSoftware || /swiftshader|llvmpipe|software|mesa/i.test(glRenderer);
   if (isSoftware) document.documentElement.dataset.swgl = '1';
 
   renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
@@ -324,6 +454,10 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
   scene.add(hemi);
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+  if (isSoftware) {
+    hemi.intensity = 1.6;
+    keyLight.intensity = 1.8;
+  }
   keyLight.position.set(6, 11, 7);
   scene.add(keyLight);
   const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.65);
@@ -374,11 +508,13 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   boardGroup.add(boardShadow);
 
   // Main PCB
-  const pcbTex = makePcbTexture();
-  const pcbSideMat = new THREE.MeshStandardMaterial({ color: 0x0f2033, roughness: 0.6, metalness: 0.15 });
-  const pcbTopMat = new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.52, metalness: 0.18 });
+  const pcbMaps = makePcbMaps();
+  const pcbSideMat = new THREE.MeshStandardMaterial({ color: 0xc2a36b, roughness: 0.72, metalness: 0.02 });
+  const pcbTopMat = isSoftware
+    ? new THREE.MeshStandardMaterial({ map: pcbMaps.map, roughness: 0.48, metalness: 0.08 })
+    : new THREE.MeshPhysicalMaterial({ map: pcbMaps.map, normalMap: pcbMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: pcbMaps.roughnessMap, roughness: 0.42, metalness: 0.08, clearcoat: 0.35, clearcoatRoughness: 0.28 });
   const pcb = new THREE.Mesh(
-    new THREE.BoxGeometry(2.9, 0.14, 5.7),
+    new THREE.BoxGeometry(2.9, 0.16, 5.7),
     [pcbSideMat, pcbSideMat, pcbTopMat, pcbSideMat, pcbSideMat, pcbSideMat],
   );
   boardGroup.add(pcb);
@@ -416,7 +552,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       emissive: PIN_COLORS[pin.groups[0]] || 0x38bdf8,
       emissiveIntensity: 0.15,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.0,
       roughness: 0.3,
     });
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.09, 10), glowMat);
@@ -581,10 +717,10 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   wroomGroup.add(shieldPivot);
   const shieldTex = makeShieldTexture();
   const shieldSideMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1, roughness: 0.28, metalness: 0.82, transparent: true, opacity: 1,
+    color: 0xc5c9ce, roughness: 0.34, metalness: 0.95, transparent: true, opacity: 1,
   });
   const shieldTopMat = new THREE.MeshStandardMaterial({
-    map: shieldTex, roughness: 0.32, metalness: 0.72, transparent: true, opacity: 1,
+    map: shieldTex, roughness: 0.28, metalness: 1, transparent: true, opacity: 1,
   });
   const shieldCan = new THREE.Mesh(
     new THREE.BoxGeometry(1.72, 0.34, 1.78),
@@ -612,7 +748,19 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   const usbGroup = new THREE.Group();
   boardGroup.add(usbGroup);
 
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.24, metalness: 0.88 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xc8ced4, roughness: 0.28, metalness: 0.95 });
+  const usbMouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.12, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.6 }),
+  );
+  usbMouth.position.set(0, 0.19, 2.98);
+  usbGroup.add(usbMouth);
+  const usbTongue = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.035, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.5 }),
+  );
+  usbTongue.position.set(0, 0.19, 2.99);
+  usbGroup.add(usbTongue);
   const usbPort = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.28, 0.62, 3, 0.08), metalMat);
   usbPort.position.set(0, 0.19, 2.66);
   usbGroup.add(usbPort);
@@ -676,7 +824,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   const sensorPcb = new THREE.Mesh(
     new RoundedBoxGeometry(1.75, 0.12, 1.55, 2, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x0f3b5c, roughness: 0.5, metalness: 0.2 }),
+    new THREE.MeshStandardMaterial({ color: 0x0d5a32, roughness: 0.46, metalness: 0.08 }),
   );
   sensorGroup.add(sensorPcb);
 
@@ -819,7 +967,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   hub.rotation.x = Math.PI / 2;
   fanRotor.add(hub);
 
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.25 });
+  const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.48, metalness: 0.12 });
   for (let i = 0; i < 5; i++) {
     const pivot = new THREE.Group();
     pivot.rotation.z = (i * Math.PI * 2) / 5;
@@ -897,13 +1045,13 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   cloudOrbGroup.position.set(0, 1.55, 0);
   cloudGroup.add(cloudOrbGroup);
   const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0x7dd3fc,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.55,
-    roughness: 0.25,
+    color: 0xd7e6f2,
+    emissive: 0x8fb4cc,
+    emissiveIntensity: 0.18,
+    roughness: 0.55,
     metalness: 0.1,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.55,
   });
   [
     [0, 0.08, 0, 0.42],
@@ -917,11 +1065,129 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
   });
   const cloudRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.72, 0.028, 10, 36),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }),
+    new THREE.MeshBasicMaterial({ color: 0x8aa0ad, transparent: true, opacity: 0.18 }),
   );
   cloudRing.rotation.x = Math.PI * 0.42;
   cloudOrbGroup.add(cloudRing);
   tagPart(cloudGroup, 'cloud');
+
+
+  // ==================== REALISTIC BENCH PROPS ====================
+  const woodTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 1024;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#8a5a32';
+    ctx.fillRect(0, 0, 1024, 1024);
+    for (let y = 0; y < 1024; y++) {
+      const n = Math.sin(y * 0.07) * 8 + Math.sin(y * 0.021) * 14;
+      ctx.strokeStyle = `rgba(60,32,14,${0.08 + ((y * 13) % 7) / 40})`;
+      ctx.lineWidth = 1 + ((y * 7) % 3);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= 1024; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.01 + y * 0.02) * 3 + n * 0.15);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  })();
+  const table = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 0.5, 20),
+    new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.62, metalness: 0.02 }),
+  );
+  table.position.set(0, -0.46, -0.2);
+  scene.add(table);
+
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd5dbe1, metalness: 0.92, roughness: 0.22 });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.7, roughness: 0.38 });
+
+  // soldering iron stand, back-left
+  const ironStand = new THREE.Group();
+  ironStand.position.set(-3.6, 0.02, 3.3);
+  scene.add(ironStand);
+  const standBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.1), darkSteel);
+  standBase.position.y = 0.06;
+  ironStand.add(standBase);
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 24), steel);
+  coil.rotation.x = Math.PI / 2.4;
+  coil.position.set(0.15, 0.42, 0);
+  ironStand.add(coil);
+  const coil2 = coil.clone(); coil2.position.y = 0.62; ironStand.add(coil2);
+  const ironHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.11, 1.15, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1d4f91, roughness: 0.45, metalness: 0.08 }),
+  );
+  ironHandle.rotation.z = Math.PI / 2.3;
+  ironHandle.position.set(-0.15, 0.55, 0.05);
+  ironStand.add(ironHandle);
+  const ironTip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.42, 12), steel);
+  ironTip.rotation.z = -Math.PI / 2.3;
+  ironTip.position.set(0.55, 0.78, 0.02);
+  ironStand.add(ironTip);
+  const sponge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.12, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0xc9b26a, roughness: 0.95 }),
+  );
+  sponge.position.set(-0.4, 0.14, 0.28);
+  ironStand.add(sponge);
+
+  // tweezers
+  const tweezers = new THREE.Group();
+  tweezers.position.set(3.3, 0.05, 3.35);
+  tweezers.rotation.y = -0.5;
+  scene.add(tweezers);
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 1.7), steel);
+    arm.position.set(s * 0.06, 0.02, 0);
+    arm.rotation.y = s * 0.045;
+    tweezers.add(arm);
+  });
+  const tweezerJoin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.22), steel);
+  tweezerJoin.position.set(0, 0.02, -0.82);
+  tweezers.add(tweezerJoin);
+
+  // multimeter probes
+  const probe = (color, x, z, rot) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0.08, z);
+    g.rotation.y = rot;
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.08, 1.15, 14),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.05 }),
+    );
+    body.rotation.z = Math.PI / 2;
+    g.add(body);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.38, 8), steel);
+    tip.rotation.z = Math.PI / 2;
+    tip.position.x = 0.74;
+    g.add(tip);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 12), darkSteel);
+    collar.rotation.z = Math.PI / 2;
+    collar.position.x = 0.52;
+    g.add(collar);
+    scene.add(g);
+  };
+  probe(0xb42318, -2.6, 3.7, 1.2);
+  probe(0x1a1a1a, -2.2, 3.95, 1.35);
+
+  // loose screws
+  const screwMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd3, metalness: 0.88, roughness: 0.28 });
+  [[3.6, 2.7], [3.85, 2.95], [3.35, 3.0], [3.95, 2.6]].forEach(([x, z], i) => {
+    const screw = new THREE.Group();
+    screw.position.set(x, 0.05, z);
+    screw.rotation.y = i * 0.7;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.28, 10), screwMat);
+    shaft.rotation.z = Math.PI / 2;
+    screw.add(shaft);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 12), screwMat);
+    head.rotation.z = Math.PI / 2;
+    head.position.x = -0.15;
+    screw.add(head);
+    scene.add(screw);
+  });
 
   // ==================== CURVED 3D JUMPER WIRES & DATA PULSES ====================
   const wirePulses = [];
@@ -1068,10 +1334,10 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
 
   function applyTheme(theme) {
     const isDark = theme === 'dark';
-    scene.background = new THREE.Color(isDark ? 0x08101c : 0xdcebf7);
-    scene.fog = new THREE.Fog(isDark ? 0x08101c : 0xdcebf7, 17, 34);
-    floorMat.color.setHex(isDark ? 0x060c16 : 0xc7dff0);
-    hemi.intensity = isDark ? 0.85 : 1.15;
+    scene.background = new THREE.Color(isDark ? 0x1a1410 : 0x6b5340);
+    scene.fog = new THREE.Fog(isDark ? 0x1a1410 : 0x6b5340, 17, 34);
+    floorMat.color.setHex(isDark ? 0x2a2118 : 0x6a4e34);
+    hemi.intensity = isDark ? 0.7 : 0.85;
     keyLight.intensity = isDark ? 1.45 : 1.55;
     const nextTex = makeMatTexture(isDark);
     matMaterial.map = nextTex;
@@ -1098,7 +1364,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       glowMat.color.setHex(colorHex);
       glowMat.emissive.setHex(colorHex);
       glowMat.emissiveIntensity = telemetry.sleeping ? 0.05 : (active ? 1.8 : 0.14);
-      glowMat.opacity = telemetry.sleeping ? 0.1 : (active ? 0.92 : 0.22);
+      glowMat.opacity = telemetry.sleeping ? 0.0 : (active ? 0.85 : 0.0);
     });
 
     // Update OLED screen texture only when values change
@@ -1126,6 +1392,76 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     }
   }
 
+
+  const labelLayer = document.createElement('div');
+  labelLayer.id = 'partLabels';
+  labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  svg.style.cssText = 'position:absolute;inset:0;';
+  labelLayer.appendChild(svg);
+  canvas.parentElement.appendChild(labelLayer);
+  const labelDefs = [
+    ['cpu', 'ESP-WROOM-32', () => shieldPivot, 1.7, -0.2],
+    ['antenna', 'PCB 天线', () => antennaGroup, -1.5, -0.6],
+    ['usb', 'USB-C', () => usbGroup, 1.3, 0.8],
+    ['gpio', 'GPIO', () => gpioGroup, -2.1, 0.6],
+    ['sensor', '传感器', () => sensorGroup, -0.9, 0.2],
+    ['led', 'LED', () => ledGroup, 0.9, 0.2],
+  ];
+  const labelNodes = labelDefs.map(([id, text, get, ox, oz]) => {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.dataset.part = id;
+    el.style.cssText = 'position:absolute;transform:translate(-50%,-120%);font:600 12px ui-sans-serif,system-ui;color:#f4f1ea;background:rgba(18,20,24,0.72);border:1px solid rgba(255,255,255,0.28);padding:2px 7px;border-radius:4px;white-space:nowrap;letter-spacing:0.02em;';
+    labelLayer.appendChild(el);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('stroke', 'rgba(244,241,234,0.85)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+    return { id, el, line, get, ox, oz };
+  });
+  function placePartLabels() {
+    const rect = canvas.getBoundingClientRect();
+    labelNodes.forEach((node) => {
+      const obj = node.get();
+      const v = new THREE.Vector3();
+      obj.getWorldPosition(v);
+      const anchor = v.clone();
+      v.x += node.ox; v.z += node.oz; v.y += 0.55;
+      v.project(camera);
+      const x = rect.left + (v.x * 0.5 + 0.5) * rect.width;
+      const y = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
+      const behind = v.z > 1;
+      node.el.style.display = behind ? 'none' : 'block';
+      node.line.style.display = behind ? 'none' : 'block';
+      const ly = y - 28;
+      node.el.style.left = x + 'px';
+      node.el.style.top = ly + 'px';
+      anchor.project(camera);
+      const ax = rect.left + (anchor.x * 0.5 + 0.5) * rect.width;
+      const ay = rect.top + (-anchor.y * 0.5 + 0.5) * rect.height;
+      node.line.setAttribute('x1', String(x));
+      node.line.setAttribute('y1', String(ly + 8));
+      node.line.setAttribute('x2', String(ax));
+      node.line.setAttribute('y2', String(ay));
+    });
+  }
+
+  let composer = null;
+  let bokehPass = null;
+  if (!isSoftware) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.35, 0.92);
+    composer.addPass(bloom);
+    const bokeh = new BokehPass(scene, camera, { focus: 8.5, aperture: 0.00018, maxblur: 0.006 });
+    // bokeh disabled for inspection
+    composer.addPass(new OutputPass());
+    bokehPass = bokeh;
+  }
+
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
@@ -1134,6 +1470,7 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    if (composer) composer.setSize(w, h);
     if (wasPortrait !== portrait() && !camAnim && renders < 3) {
       const p = viewPreset(currentView);
       camera.position.set(...p.pos);
@@ -1290,7 +1627,14 @@ export function createEsp32Scene(canvas, { onSelectPart } = {}) {
       }
     }
 
-    renderer.render(scene, camera);
+    placePartLabels();
+    if (composer && !isSoftware) {
+      const bokeh = bokehPass;
+      if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+      composer.render();
+    } else {
+      renderer.render(scene, camera);
+    }
     renders += 1;
   }
   rafId = requestAnimationFrame(tick);
