@@ -222,6 +222,7 @@ function applyCamera() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   chefMesh.position.set(portrait ? 0.1 : 0.2, 0, portrait ? 0.7 : 0.55);
+  chefMesh.scale.setScalar(portrait ? 1.7 : 1);
   const dir = new THREE.Vector3(0, 0.42, 1).normalize();
   const pts = [];
   const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
@@ -245,7 +246,7 @@ function applyCamera() {
     const b = bounds();
     if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
-  setDist(high * (portrait ? 0.86 : 1.02));
+  setDist(high * (portrait ? 0.80 : 1.02));
   const b = bounds();
   camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
   camera.updateMatrixWorld(true);
@@ -434,7 +435,7 @@ function render() {
   renderPanel();
   renderNav();
   chefLabel.node.textContent = zh() ? '厨师' : 'Chef';
-  chefLabel.getPos = () => chefMesh.position.clone().add(new THREE.Vector3(0, 2.7, 0.2));
+  chefLabel.getPos = () => chefMesh.position.clone().add(new THREE.Vector3(0, 2.7 * chefMesh.scale.y, 0.2));
   inputLabel.node.textContent = zh() ? '输入' : 'Input';
   inputLabel.getPos = () => new THREE.Vector3(-2.5, 1.7, 0.3);
   machineLabel.node.textContent = zh() ? '函数' : 'Function';
