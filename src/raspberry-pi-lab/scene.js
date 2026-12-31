@@ -88,27 +88,51 @@ function makeBreadboardTexture() {
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#efe6d2';
+  ctx.fillStyle = '#f3efe6';
+  ctx.fillRect(0, 0, 512, 256);
+  // subtle plastic shading
+  const shade = ctx.createLinearGradient(0, 0, 0, 256);
+  shade.addColorStop(0, 'rgba(255,255,255,0.35)');
+  shade.addColorStop(1, 'rgba(120,110,90,0.12)');
+  ctx.fillStyle = shade;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Power rails (red + / blue -)
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(20, 22, 472, 4);
-  ctx.fillRect(20, 230, 472, 4);
-  ctx.fillStyle = '#2563eb';
-  ctx.fillRect(20, 38, 472, 4);
-  ctx.fillRect(20, 214, 472, 4);
+  // Power rails printed red + / blue -
+  ctx.strokeStyle = '#c62828';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(18, 18); ctx.lineTo(494, 18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(18, 238); ctx.lineTo(494, 238); ctx.stroke();
+  ctx.strokeStyle = '#1d4ed8';
+  ctx.beginPath(); ctx.moveTo(18, 42); ctx.lineTo(494, 42); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(18, 214); ctx.lineTo(494, 214); ctx.stroke();
+  ctx.fillStyle = '#c62828';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('+', 6, 24);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillText('-', 8, 48);
 
-  // Center trench
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillRect(20, 120, 472, 16);
+  // Center groove
+  ctx.fillStyle = '#cfc6b4';
+  ctx.fillRect(16, 116, 480, 24);
+  ctx.fillStyle = '#9a907e';
+  ctx.fillRect(16, 124, 480, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(16, 116, 480, 2);
 
-  // Tie-point pinholes
-  ctx.fillStyle = '#334155';
-  for (let x = 28; x <= 484; x += 16) {
-    for (const y of [62, 78, 94, 110, 146, 162, 178, 194]) {
-      ctx.fillRect(x, y, 5, 5);
-    }
+  function hole(x, y) {
+    ctx.fillStyle = '#d9d2c4';
+    ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2a2722';
+    ctx.fillRect(x - 2.1, y - 2.1, 4.2, 4.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x - 2.1, y - 2.1, 4.2, 1);
+  }
+  for (let x = 28; x <= 484; x += 15) {
+    hole(x, 28);
+    hole(x, 34);
+    for (const y of [62, 78, 94, 108, 148, 162, 178, 192]) hole(x, y);
+    hole(x, 222);
+    hole(x, 230);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -739,7 +763,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
   const gpioPinMeshes = [];
   const pinGeo = new THREE.BoxGeometry(0.055, 0.34, 0.055);
   const collarGeo = new THREE.BoxGeometry(0.115, 0.07, 0.115);
-  const goldMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.9, roughness: 0.22 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: isSoftware ? '#f6d36a' : '#e0b84a', metalness: isSoftware ? 0.35 : 0.92, roughness: 0.28, emissive: isSoftware ? '#c8962e' : '#6a4a10', emissiveIntensity: isSoftware ? 0.55 : 0.12 });
 
   GPIO_PINS.forEach((p, idx) => {
     const col = Math.floor(idx / 2);
@@ -939,21 +963,21 @@ export function createScene(canvas, { onSelectPart } = {}) {
   scene.add(monitorGroup);
 
   const monBase = new THREE.Mesh(
-    new RoundedBoxGeometry(1.5, 0.1, 1.0, 2, 0.03),
+    new RoundedBoxGeometry(1.7, 0.06, 0.9, 2, 0.02),
     new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.55 }),
   );
   monBase.position.y = 0.05;
   monitorGroup.add(monBase);
 
   const monNeck = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.65, 0.18),
+    new THREE.BoxGeometry(0.12, 0.72, 0.08),
     new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.6 }),
   );
   monNeck.position.set(0, 0.4, -0.15);
   monitorGroup.add(monNeck);
 
   const monBezel = new THREE.Mesh(
-    new RoundedBoxGeometry(3.55, 2.26, 0.16, 3, 0.05),
+    new RoundedBoxGeometry(3.42, 2.12, 0.08, 2, 0.02),
     new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.45 }),
   );
   monBezel.position.set(0, 1.68, 0);
@@ -961,10 +985,10 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   const hdmiScreen = createHdmiScreen();
   const monDisplay = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.32, 2.04),
+    new THREE.PlaneGeometry(3.28, 1.98),
     new THREE.MeshBasicMaterial({ map: hdmiScreen.texture }),
   );
-  monDisplay.position.set(0, 1.68, 0.088);
+  monDisplay.position.set(0, 1.68, 0.046);
   monitorGroup.add(monDisplay);
   registerPickable(monitorGroup, 'hdmi');
 
@@ -994,15 +1018,15 @@ export function createScene(canvas, { onSelectPart } = {}) {
   camGroup.add(camStand);
 
   const camPcb = new THREE.Mesh(
-    new RoundedBoxGeometry(0.95, 0.86, 0.1, 2, 0.02),
-    new THREE.MeshStandardMaterial({ color: '#0f3d28', roughness: 0.45, metalness: 0.18 }),
+    new RoundedBoxGeometry(0.78, 0.72, 0.06, 2, 0.015),
+    new THREE.MeshStandardMaterial({ color: '#146b3a', roughness: 0.45, metalness: 0.18 }),
   );
   camPcb.position.set(0, 0.54, 0);
   camPcb.rotation.x = -0.18;
   camGroup.add(camPcb);
 
   const camBarrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.28, 0.26, 24),
+    new THREE.BoxGeometry(0.32, 0.32, 0.22),
     new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3, metalness: 0.55 }),
   );
   camBarrel.rotation.x = Math.PI / 2 - 0.18;
@@ -1143,11 +1167,11 @@ export function createScene(canvas, { onSelectPart } = {}) {
   // === DATA PACKET FLOW PATHS ===
   const busSpecs = {
     'cpu-ram': {
-      color: '#a855f7',
+      color: '#f3e2a0',
       curve: new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.35, 0.42, -0.35),
-        new THREE.Vector3(-0.35, 0.56, -0.68),
-        new THREE.Vector3(-0.35, 0.42, -1.02),
+        new THREE.Vector3(-0.35, 0.30, -0.35),
+        new THREE.Vector3(-0.35, 0.31, -0.68),
+        new THREE.Vector3(-0.35, 0.30, -1.02),
       ]),
     },
     'sd-soc': {
@@ -1197,7 +1221,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
   };
 
   const packetOrbs = [];
-  const orbGeo = new THREE.SphereGeometry(0.045, 10, 10);
+  const orbGeo = new THREE.SphereGeometry(0.028, 8, 8);
   Object.entries(busSpecs).forEach(([busId, spec]) => {
     for (let i = 0; i < 3; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: spec.color });
@@ -1209,8 +1233,8 @@ export function createScene(canvas, { onSelectPart } = {}) {
   });
 
   const selRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.65, 0.78, 36),
-    new THREE.MeshBasicMaterial({ color: '#d7c27a', transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.72, 0.76, 48),
+    new THREE.MeshBasicMaterial({ color: '#f0d78a', transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
   );
   selRing.rotation.x = -Math.PI / 2;
   selRing.position.set(-0.35, 0.34, 0.05);
@@ -1433,7 +1457,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
       m.emissiveIntensity = currentMetrics.gpioActive && i === activeLight ? 1.9 : 0.1;
     });
 
-    selRing.material.opacity = 0.22 + Math.sin(elapsed * 3.2) * 0.06;
+    selRing.material.opacity = 0.7 + Math.sin(elapsed * 3.2) * 0.12;
 
     const activeSet = new Set(currentMetrics.activeBuses || []);
     packetOrbs.forEach((p) => {
