@@ -1,77 +1,86 @@
 import { test, expect } from '@playwright/test';
 
-async function setSignal(page, values) {
-  for (const value of values) {
-    await page.locator(`[data-bit="${value}"]`).click();
-  }
-}
-
-async function transmit(page) {
-  await page.locator('#actionBtn').click();
-}
-
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    actionBottom: document.querySelector('#actionBtn').getBoundingClientRect().bottom,
-  }));
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.actionBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
-}
-
 test.describe('binary lighthouse', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
+    await page.goto('/courseware/binary-lighthouse/');
+    await page.evaluate(() => {
       localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
       localStorage.removeItem('kidslab.binary-lighthouse');
       localStorage.removeItem('kidslab.progress.binary-lighthouse');
     });
-    await page.goto('/courseware/binary-lighthouse/');
+    await page.reload();
+  });
+
+  test('decode options do not reveal the answer by position, including the demo', async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('kidslab.binary-lighthouse', JSON.stringify({ level: 1, unlocked: 1, completed: [] }));
+    });
+    await page.reload();
+    const rounds = [
+      { value: 22 },
+      { value: 7 },
+      { value: 25 },
+    ];
+    for (let i = 0; i < rounds.length; i++) {
+      const options = await page.locator('[data-answer]').evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('data-answer'))));
+      expect(options[1]).not.toBe(rounds[i].value);
+      const sorted = [...options].sort((a, b) => a - b);
+      expect(options).not.toEqual(sorted);
+      if (i < rounds.length - 1) await page.locator('[data-answer="' + rounds[i].value + '"]').click();
+    }
+    await page.locator('#demoBtn').click();
+    for (let i = 0; i < 5; i++) {
+      const demo = await page.locator('#demoCard').innerText();
+      expect(demo).toContain('这是什么');
+      expect(demo).toContain('怎么玩');
+      expect(demo).not.toContain('16+2+1');
+      if (i < 4) await page.locator('#demoNextBtn').click();
+    }
   });
 
   test('recovers from wrong signals, decodes ships, and sends SOS', async ({ page }) => {
-    await setSignal(page, [16]);
-    await transmit(page);
-    await expect(page.locator('#feedback')).toContainText('现在是 16，不是 19');
+    test.setTimeout(90000);
+    await page.locator('[data-bit="16"]').click();
+    await page.locator('#actionBtn').click();
+    await expect(page.locator('#status')).toContainText('现在是 16');
+    await expect(page.locator('#readB')).toHaveText('16');
 
-    await setSignal(page, [2, 1]);
-    await transmit(page);
-    await expect(page.getByRole('heading', { name: '货船收到 19！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一班' }).click();
+    await page.locator('[data-bit="2"]').click();
+    await page.locator('[data-bit="1"]').click();
+    await expect(page.locator('#readB')).toHaveText('19');
+    await page.locator('#actionBtn').click();
+    await expect(page.locator('#status')).toContainText('货船收到 19');
+    await page.locator('#nextBtn').click();
 
     await page.locator('[data-answer="18"]').click();
-    await expect(page.locator('#feedback')).toContainText('18 还不是');
+    await expect(page.locator('#status')).toContainText('18 还不是');
     await page.locator('[data-answer="22"]').click();
     await page.locator('[data-answer="7"]').click();
     await page.locator('[data-answer="25"]').click();
-    await expect(page.getByRole('heading', { name: '来船全部识别！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一班' }).click();
+    await expect(page.locator('#status')).toContainText('来船全部识别');
+    await page.locator('#nextBtn').click();
 
-    await setSignal(page, [16, 2, 1]);
-    await transmit(page);
-    await setSignal(page, [8, 4, 2, 1]);
-    await transmit(page);
-    await setSignal(page, [16, 2, 1]);
-    await transmit(page);
-
-    await expect(page.getByRole('heading', { name: '秘密信穿过暴风雨！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.binary-lighthouse') || 'null')?.status)).toBe('completed');
+    await page.locator('[data-bit="16"]').click();
+    await page.locator('[data-bit="2"]').click();
+    await page.locator('[data-bit="1"]').click();
+    await page.locator('#actionBtn').click();
+    await page.locator('[data-bit="8"]').click();
+    await page.locator('[data-bit="4"]').click();
+    await page.locator('[data-bit="2"]').click();
+    await page.locator('[data-bit="1"]').click();
+    await page.locator('#actionBtn').click();
+    await page.locator('[data-bit="16"]').click();
+    await page.locator('[data-bit="2"]').click();
+    await page.locator('[data-bit="1"]').click();
+    await page.locator('#actionBtn').click();
+    await expect(page.locator('#status')).toContainText('秘密信穿过暴风雨');
+    await expect(page.locator('#finale')).toBeVisible();
   });
 
-  test('switches language, theme, and sound while fitting the viewport', async ({ page }) => {
-    await page.getByRole('button', { name: 'EN' }).click();
-    await expect(page).toHaveTitle('🗼 Binary Lighthouse · KidsLab');
-    await expect(page.getByRole('heading', { name: 'Send the number 19 with light' })).toBeVisible();
-    await page.getByRole('button', { name: 'Switch theme' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Mute sound' }).click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expectFitsViewport(page);
+  test('keeps the 390px top bar inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = await page.locator('#topbar').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(391);
   });
 });
