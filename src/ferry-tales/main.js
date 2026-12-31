@@ -545,11 +545,12 @@ function buildBanks() {
     slope.position.set(side * (RIVER_HALF - 0.25), 0.12, 0); slope.rotation.z = side * 0.35; bank.add(slope);
     // 码头
     const dock = new THREE.Group();
-    for (let i = 0; i < 5; i += 1) {
+    // 码头缩短，伸进河里的一端停在停靠的小船旁边，过河时船身轮廓不被码头挡住
+    for (let i = 0; i < 3; i += 1) {
       const plank = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.08, 1.9, 1, 0.02), std(i % 2 ? 0xa9743f : 0x9a6836, { roughness: 0.8 }));
       plank.position.set(-side * i * 0.46, 0, 0); plank.receiveShadow = true; dock.add(plank);
     }
-    [[-side * 1.9, 0.85], [-side * 1.9, -0.85], [0, 0.85], [0, -0.85]].forEach(([x, z]) => {
+    [[-side * 1.0, 0.85], [-side * 1.0, -0.85], [0, 0.85], [0, -0.85]].forEach(([x, z]) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 1.3, 8), std(p.woodDark, { roughness: 0.85 }));
       post.position.set(x, -0.25, z); dock.add(post);
     });
