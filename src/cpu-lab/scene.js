@@ -82,15 +82,24 @@ function roundedPath(points, radius = 0.24) {
 export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const bootCanvas = canvas;
+    const probe = bootCanvas.getContext('webgl2') || bootCanvas.getContext('webgl');
+    const probeDbg = probe && probe.getExtension('WEBGL_debug_renderer_info');
+    const probeName = probe ? String((probeDbg && probe.getParameter(probeDbg.UNMASKED_RENDERER_WEBGL)) || probe.getParameter(probe.RENDERER) || '') : '';
+    const bootSoftware = /swiftshader|llvmpipe|software|mesa/i.test(probeName);
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !bootSoftware, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
   if (!renderer.getContext()) return null;
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpuName = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+  const isSoftware = /swiftshader|llvmpipe|software|mesa/i.test(gpuName);
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(isSoftware ? 0.55 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isSoftware;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // the board is static: bake the shadow map once and refresh it only on theme/resize changes
   renderer.shadowMap.autoUpdate = false;
@@ -103,7 +112,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 160);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.fog = new THREE.Fog(0xffffff, 30, 70);
+  scene.fog = new THREE.Fog(0x6b5340, 80, 160);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const col = (name, fallback = '#888888') => new THREE.Color(cssVar(name) || fallback);
@@ -186,7 +195,30 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   pcb.castShadow = true;
   pcb.receiveShadow = true;
   scene.add(pcb);
-  const silk = canvasTexture(2048, Math.round((2048 * bd) / bw));
+  const propSteel = new THREE.MeshStandardMaterial({ color: 0xc5ccd3, metalness: 0.9, roughness: 0.25 });
+  const tweezers = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 1.6), propSteel);
+  tweezers.position.set(BOARD.x0 - 1.3, 0.05, BOARD.z1 - 0.4);
+  tweezers.rotation.y = 0.5;
+  scene.add(tweezers);
+  const probe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.2, 10), new THREE.MeshStandardMaterial({ color: 0xb42318, roughness: 0.45 }));
+  probe.rotation.z = Math.PI / 2;
+  probe.position.set(BOARD.x1 + 1.1, 0.08, BOARD.z1 - 0.2);
+  scene.add(probe);
+  const gpu = new THREE.Group();
+  const gpuPcb = new THREE.Mesh(new RoundedBoxGeometry(2.4, 0.08, 1.15, 2, 0.02), new THREE.MeshStandardMaterial({ color: 0x145c32, roughness: 0.45 }));
+  gpu.add(gpuPcb);
+  const gpuCool = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.28, 0.95, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.4, metalness: 0.45 }));
+  gpuCool.position.y = 0.18;
+  gpu.add(gpuCool);
+  const gpuFan = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.5 }));
+  gpuFan.position.set(-0.25, 0.34, 0);
+  gpu.add(gpuFan);
+  gpu.position.set(BOARD.x1 + 1.6, 0.06, BOARD.z0 + 0.8);
+  gpu.rotation.y = -0.4;
+  scene.add(gpu);
+
+  const silkRes = isSoftware ? 768 : 2048;
+  const silk = canvasTexture(silkRes, Math.round((silkRes * bd) / bw));
   const silkMat = new THREE.MeshStandardMaterial({ map: silk.texture, roughness: 0.5, metalness: 0.08 });
   const silkPlane = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.1, bd - 0.1), silkMat);
   silkPlane.rotation.x = -Math.PI / 2;
@@ -417,6 +449,25 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   cuBody.castShadow = true;
   cuBody.receiveShadow = true;
   cuGroup.add(pickable(cuBody, 'cu'));
+  const socketFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.7, 0.12, 2.7),
+    new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.55, metalness: 0.25 }),
+  );
+  socketFrame.position.y = 0.04;
+  cuGroup.add(socketFrame);
+  const socketWell = new THREE.Mesh(
+    new THREE.BoxGeometry(2.15, 0.06, 2.15),
+    new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.6 }),
+  );
+  socketWell.position.y = 0.1;
+  cuGroup.add(socketWell);
+  const lever = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 1.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0xc5c9d1, metalness: 0.9, roughness: 0.25 }),
+  );
+  lever.rotation.x = Math.PI / 2;
+  lever.position.set(1.42, 0.16, 0.1);
+  cuGroup.add(lever);
   const spreaderTex = canvasTexture(512, 512);
   const spreaderMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: spreaderTex.texture, metalness: 0.85, roughness: 0.3 });
   const spreader = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.08, 1.75, 3, 0.03), spreaderMat);
@@ -424,6 +475,13 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   spreader.castShadow = true;
   cuGroup.add(pickable(spreader, 'cu'));
   addPins(CU_C.x, CU_C.z, 2.3, 2.3, 9);
+  const finMat = new THREE.MeshStandardMaterial({ color: 0xb7bec8, metalness: 0.82, roughness: 0.32 });
+  for (let i = 0; i < 7; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 1.7), finMat);
+    fin.position.set(-1.55 + i * 0.12, 0.28, 1.55);
+    cuGroup.add(fin);
+  }
+
   function drawSpreader() {
     const { ctx, texture } = spreaderTex;
     const g = ctx.createLinearGradient(0, 0, 512, 512);
@@ -1177,7 +1235,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     g.addColorStop(0, cssVar('--scene-a'));
     g.addColorStop(0.55, cssVar('--scene-b'));
     g.addColorStop(1, cssVar('--scene-c'));
-    ctx.fillStyle = g;
+    ctx.fillStyle = isDark() ? '#1a1410' : '#6b5340';
     ctx.fillRect(0, 0, 16, 512);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;

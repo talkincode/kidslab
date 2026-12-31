@@ -353,10 +353,10 @@ input[type="range"]::-moz-range-thumb {
   --scene-a: #fffaf1;
   --scene-b: #f5ecdb;
   --scene-c: #e6d7bd;
-  --pedestal: #d9ccb6;
-  --pedestal-top: #f4ede1;
-  --pcb: #b4d8bd;
-  --pcb-edge: #5d9a72;
+  --pedestal: #24302c;
+  --pedestal-top: #2c3a34;
+  --pcb: #145c32;
+  --pcb-edge: #c6a56a;
   --pcb-grid: rgba(30, 90, 56, 0.10);
   --silk: rgba(36, 86, 60, 0.62);
   --copper: #c49a4a;
