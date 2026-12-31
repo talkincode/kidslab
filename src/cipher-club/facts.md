@@ -14,3 +14,7 @@
 - [S1] Encyclopaedia Britannica, “Caesar cipher”, fixed alphabet shifts and wraparound substitution, https://www.britannica.com/topic/Caesar-cipher
 - [S2] Encyclopaedia Britannica, “Cryptology: Cryptanalysis”, frequency analysis of monoalphabetic substitutions, https://www.britannica.com/topic/cryptology/Cryptanalysis
 - [S3] NIST Dictionary of Algorithms and Data Structures, “frequency analysis”, statistical variation and language-frequency use in cryptanalysis, https://xlinux.nist.gov/dads/HTML/frequencyAnalysis.html
+
+## 呈现
+
+- 2026-12-31 翻新为全屏 Three.js 3D 场景，保留上述知识断言与原有三关玩法，并加入五步「这是什么 / 怎么玩」引导演示。

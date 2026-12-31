@@ -16,3 +16,7 @@
 
 - [S1] CS Unplugged, “Image Representation”, describing images as grids of pixels represented by numbers: https://www.csunplugged.org/en/topics/image-representation/
 - [S2] Shah, et al., “Selective Run-Length Encoding,” definition of RLE and its possible size inflation when consecutive repeated elements are absent: https://arxiv.org/abs/2312.17024
+
+## 呈现
+
+- 2026-12-31 翻新为全屏 Three.js 3D 场景，保留上述知识断言与原有三关玩法，并加入五步「这是什么 / 怎么玩」引导演示。

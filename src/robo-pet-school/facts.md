@@ -15,3 +15,7 @@
 - [S2] Google for Developers, Machine Learning Glossary, “classification model” and “label”, https://developers.google.com/machine-learning/glossary
 - [S3] NIST, AI Risk Management Framework 1.0, Appendix A, “Test, Evaluation, Verification, and Validation (TEVV)”, https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf
 - [S4] NIST Special Publication 1270, “Towards a Standard for Identifying and Managing Bias in Artificial Intelligence”, Sections 3–4, https://doi.org/10.6028/NIST.SP.1270
+
+## 呈现
+
+- 2026-12-31 翻新为全屏 Three.js 3D 场景，保留上述知识断言与原有三关玩法，并加入五步「这是什么 / 怎么玩」引导演示。

@@ -1,722 +1,550 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { BASIC, CORRECTIONS, PARK, LABEL_ORDER, checkLabel, narrowGuess, retrainedGuess, parkDecision } from './model.mjs';
 
-  const I18N = {
-    zh: {
-      doc: '机器宠物学校 · KidsLab',
-      back: '返回平台',
-      title: '机器宠物学校',
-      soundOff: '关闭声音',
-      soundOn: '打开声音',
-      themeLabel: '切换主题',
-      missionsLabel: '训练课程',
-      missionLabel: (n, title) => `第 ${n} 课：${title}`,
-      lockedMission: '先完成上一课',
-      examples: '样本',
-      brain: '豆豆的脑内雷达',
-      chooseLabel: '这个物品应该贴哪个标签？',
-      isBall: '是球',
-      notBall: '不是球',
-      biasPrompt: '测试新物品，看看窄样本会发生什么。',
-      runBiasTest: '让豆豆认绿网球',
-      retrainPrompt: '新例子都贴好了，现在重新训练。',
-      retrain: '重新训练豆豆',
-      letDecide: '让豆豆判断',
-      nextObject: '下一个公园物品',
-      hint: '轻提示',
-      nextLesson: '去下一课',
-      finalKicker: '公园测验 6 / 6 全部通过',
-      finalTitle: '豆豆毕业啦！',
-      finalText: '你没有把答案写成死规则，而是用多样例和反例教它，再拿从没见过的物品检验它是否真的学会。',
-      playAgain: '重新开学',
-      emptySamples: '还没有样本，先贴一张标签',
-      confidenceWaiting: '等待样本',
-      confidenceLow: (n) => `犹豫 ${n}%`,
-      confidenceHigh: (n) => `确定 ${n}%`,
-      predictionBall: '我猜：是球',
-      predictionNot: '我猜：不是球',
-      featureRound: '圆',
-      featureBouncy: '会弹',
-      featureRed: '红色',
-      featureSoft: '柔软',
-      featureCorners: '有角',
-      featureFlat: '扁平',
-      phase1Kicker: '第一课 · 喂例子',
-      phase1Title: '机器狗不会猜，要用例子教',
-      phase1Text: '看清物品，再告诉豆豆“是球”还是“不是球”。',
-      phase1Trainer: '给当前物品贴标签',
-      phase1Lesson: '标签就是例子的正确答案。豆豆会从这些答案里寻找线索。',
-      phase1Ready: '先给豆豆看第一个例子：红色橡胶球。',
-      phase1Correct: (name) => `收下了！“${name}”成为一条训练样本。`,
-      phase1Wrong: (name) => `再观察一下“${name}”。标签错了不会加入样本，可以原地重试。`,
-      phase1Done: '四个基础样本收齐了。现在别急着说它学会了——要拿新物品测试。',
-      phase1Hint: '球通常是圆的、能滚或会弹；番茄、方块和鞋都不是玩具球。',
-      phase2Kicker: '第二课 · 抓偏见',
-      phase2Title: '只见过红球，豆豆漏掉了绿球',
-      phase2Text: '训练样本太窄，新情况就容易被误判。',
-      phase2Trainer: '先测试，再补多样例和反例',
-      phase2Lesson: '只教一种颜色，豆豆可能把颜色当成关键。要补不同颜色的球，也补“很圆但不是球”的反例。',
-      phase2Ready: '基础样本里唯一的球是红色。让豆豆第一次见见绿网球。',
-      phase2Miss: '误判！豆豆只有 42% 把握，还把绿网球当成“不是球”。样本太窄了。',
-      phase2Add: '给这条纠正样本贴标签，让豆豆看见更多变化。',
-      phase2Correct: (name) => `纠正样本已加入：“${name}”。`,
-      phase2Wrong: (name) => `这个标签会把豆豆教糊涂。“${name}”到底是不是玩具球？`,
-      phase2ReadyRetrain: '多样例和反例都齐了。重新训练，看看判断有没有改变。',
-      phase2Retrained: '成功！绿网球现在有 96% 把握。豆豆学到“颜色不是决定条件”。',
-      phase2HintBefore: '点击测试，让错误先现身；训练成绩好不代表遇到新物品也会对。',
-      phase2HintLabel: '绿网球是球；西瓜和毛线团虽然圆，却不是玩具球。',
-      phase3Kicker: '第三课 · 公园测验',
-      phase3Title: '用没见过的新物品检验是否学会',
-      phase3Text: '训练样本和测试物品要分开，才能检查泛化。',
-      phase3Trainer: '让豆豆独立完成 6 次判断',
-      phase3Lesson: '公园里的物品没参加训练。对新物品仍能判断正确，才说明学到的规律能泛化。',
-      phase3Ready: '第一位公园访客来了。让豆豆自己判断，不再告诉它答案。',
-      phase3Prompt: (current, total) => `公园测验 ${current} / ${total}：让豆豆独立判断。`,
-      phase3CorrectBall: (name, confidence) => `判断正确！豆豆以 ${confidence}% 把握叼回“${name}”。`,
-      phase3CorrectNot: (name, confidence) => `判断正确！豆豆以 ${confidence}% 把握没有去叼“${name}”。`,
-      phase3Hint: '这些都是训练时没见过的新物品。先判断、再看置信度，不需要再贴标签。',
-      restored: '已恢复上次训练进度。',
-      itemRedBall: '红色橡胶球',
-      itemTomato: '番茄',
-      itemCube: '积木方块',
-      itemShoe: '运动鞋',
-      itemGreenBall: '绿网球',
-      itemWatermelon: '西瓜',
-      itemYarn: '毛线团',
-      itemBasketball: '金色篮球',
-      itemCherryTomato: '小番茄',
-      itemBlueBall: '蓝色弹力球',
-      itemFrisbee: '飞盘',
-      itemSoftball: '白色垒球',
-      itemOrange: '橙子',
-    },
-    en: {
-      doc: 'Robo-Pet School · KidsLab',
-      back: 'Back to platform',
-      title: 'Robo-Pet School',
-      soundOff: 'Turn sound off',
-      soundOn: 'Turn sound on',
-      themeLabel: 'Switch theme',
-      missionsLabel: 'Training lessons',
-      missionLabel: (n, title) => `Lesson ${n}: ${title}`,
-      lockedMission: 'Finish the previous lesson first',
-      examples: 'Examples',
-      brain: "Doudou's brain radar",
-      chooseLabel: 'Which label belongs on this object?',
-      isBall: 'Ball',
-      notBall: 'Not a ball',
-      biasPrompt: 'Test a new object and see what narrow data can do.',
-      runBiasTest: 'Ask Doudou about the green ball',
-      retrainPrompt: 'The new examples are labeled. Train again.',
-      retrain: 'Retrain Doudou',
-      letDecide: 'Let Doudou decide',
-      nextObject: 'Next park object',
-      hint: 'Small hint',
-      nextLesson: 'Next lesson',
-      finalKicker: 'PARK TEST 6 / 6 PASSED',
-      finalTitle: 'Doudou Graduated!',
-      finalText: 'You did not write a rigid answer rule. You taught with varied examples and counterexamples, then checked the learning on objects the model had never seen.',
-      playAgain: 'Start school again',
-      emptySamples: 'No examples yet—label the first one',
-      confidenceWaiting: 'Waiting',
-      confidenceLow: (n) => `Unsure ${n}%`,
-      confidenceHigh: (n) => `Sure ${n}%`,
-      predictionBall: 'My guess: ball',
-      predictionNot: 'My guess: not a ball',
-      featureRound: 'round',
-      featureBouncy: 'bouncy',
-      featureRed: 'red',
-      featureSoft: 'soft',
-      featureCorners: 'corners',
-      featureFlat: 'flat',
-      phase1Kicker: 'LESSON ONE · FEED EXAMPLES',
-      phase1Title: 'A Robo-Dog Needs Examples, Not Guesses',
-      phase1Text: 'Inspect each object and label it “ball” or “not a ball.”',
-      phase1Trainer: 'Label the current object',
-      phase1Lesson: 'A label is the correct answer attached to an example. Doudou looks for clues across those answers.',
-      phase1Ready: 'Show Doudou the first example: a red rubber ball.',
-      phase1Correct: (name) => `Got it! “${name}” is now a training example.`,
-      phase1Wrong: (name) => `Look again at “${name}.” A wrong label is not saved, so you can retry right here.`,
-      phase1Done: 'Four basic examples collected. Do not call it learned yet—test it on something new.',
-      phase1Hint: 'Balls are usually round and roll or bounce. A tomato, block, and shoe are not toy balls.',
-      phase2Kicker: 'LESSON TWO · CATCH BIAS',
-      phase2Title: 'Seeing Only Red Balls Made Doudou Miss Green',
-      phase2Text: 'Narrow training examples can cause mistakes on new situations.',
-      phase2Trainer: 'Test first, then add variety and counterexamples',
-      phase2Lesson: 'With only one ball color, Doudou may treat color as the key. Add other balls and round things that are not balls.',
-      phase2Ready: 'The only ball in the basic examples is red. Let Doudou meet a green tennis ball.',
-      phase2Miss: 'Mistake! Doudou was only 42% sure and called the green ball “not a ball.” The data was too narrow.',
-      phase2Add: 'Label this correction example so Doudou sees more variety.',
-      phase2Correct: (name) => `Correction example added: “${name}.”`,
-      phase2Wrong: (name) => `That label would confuse Doudou. Is “${name}” really a toy ball?`,
-      phase2ReadyRetrain: 'The varied examples and counterexamples are ready. Retrain and check the prediction.',
-      phase2Retrained: 'Success! The green ball now scores 96%. Doudou learned that color is not the deciding clue.',
-      phase2HintBefore: 'Run the test and reveal the mistake first. Good training scores do not prove new examples will work.',
-      phase2HintLabel: 'The green tennis ball is a ball. A watermelon and yarn ball are round, but they are not toy balls.',
-      phase3Kicker: 'LESSON THREE · PARK TEST',
-      phase3Title: 'Use Unseen Objects to Check Real Learning',
-      phase3Text: 'Keep training examples apart from test objects to check generalization.',
-      phase3Trainer: 'Let Doudou make 6 independent decisions',
-      phase3Lesson: 'Park objects were not used for training. Correct answers on these new objects show that the learned pattern can generalize.',
-      phase3Ready: 'The first park visitor is here. Let Doudou decide without giving it the answer.',
-      phase3Prompt: (current, total) => `Park test ${current} / ${total}: let Doudou decide alone.`,
-      phase3CorrectBall: (name, confidence) => `Correct! Doudou fetched “${name}” with ${confidence}% confidence.`,
-      phase3CorrectNot: (name, confidence) => `Correct! Doudou left “${name}” alone with ${confidence}% confidence.`,
-      phase3Hint: 'These objects were never in training. Decide first, then inspect confidence—no more labels are needed.',
-      restored: 'Your previous training progress was restored.',
-      itemRedBall: 'red rubber ball',
-      itemTomato: 'tomato',
-      itemCube: 'building block',
-      itemShoe: 'running shoe',
-      itemGreenBall: 'green tennis ball',
-      itemWatermelon: 'watermelon',
-      itemYarn: 'yarn ball',
-      itemBasketball: 'gold basketball',
-      itemCherryTomato: 'cherry tomato',
-      itemBlueBall: 'blue bouncy ball',
-      itemFrisbee: 'flying disc',
-      itemSoftball: 'white softball',
-      itemOrange: 'orange',
-    },
-  };
+const $ = (s) => document.querySelector(s);
+const STORAGE_KEY = 'kidslab.robo-pet-school';
+const SOUND_KEY = 'kidslab.sound.muted';
+let lang = 'zh';
+const zh = () => lang === 'zh';
 
-  const SAVE_KEY = 'kidslab.robo-pet-school';
-  const SOUND_KEY = 'kidslab.sound.muted';
-  const FEATURES = {
-    round: 'featureRound',
-    bouncy: 'featureBouncy',
-    red: 'featureRed',
-    soft: 'featureSoft',
-    corners: 'featureCorners',
-    flat: 'featureFlat',
-  };
-  const BASIC = [
-    { id: 'red-ball', name: 'itemRedBall', emoji: '🔴', features: ['round', 'bouncy', 'red'], ball: true },
-    { id: 'tomato', name: 'itemTomato', emoji: '🍅', features: ['round', 'red', 'soft'], ball: false },
-    { id: 'cube', name: 'itemCube', emoji: '🧊', features: ['corners'], ball: false },
-    { id: 'shoe', name: 'itemShoe', emoji: '👟', features: ['soft'], ball: false },
-  ];
-  const CORRECTIONS = [
-    { id: 'green-ball', name: 'itemGreenBall', emoji: '🎾', features: ['round', 'bouncy', 'soft'], ball: true },
-    { id: 'watermelon', name: 'itemWatermelon', emoji: '🍉', features: ['round'], ball: false },
-    { id: 'yarn', name: 'itemYarn', emoji: '🧶', features: ['round', 'soft'], ball: false },
-  ];
-  const PARK = [
-    { id: 'basketball', name: 'itemBasketball', emoji: '🏀', features: ['round', 'bouncy'], ball: true, confidence: 92 },
-    { id: 'cherry-tomato', name: 'itemCherryTomato', emoji: '🍅', features: ['round', 'red', 'soft'], ball: false, confidence: 89 },
-    { id: 'blue-ball', name: 'itemBlueBall', emoji: '🔵', features: ['round', 'bouncy'], ball: true, confidence: 95 },
-    { id: 'frisbee', name: 'itemFrisbee', emoji: '🥏', features: ['round', 'flat'], ball: false, confidence: 84 },
-    { id: 'softball', name: 'itemSoftball', emoji: '⚾', features: ['round', 'bouncy'], ball: true, confidence: 93 },
-    { id: 'orange', name: 'itemOrange', emoji: '🍊', features: ['round', 'soft'], ball: false, confidence: 87 },
-  ];
-  const LESSONS = [
-    { kicker: 'phase1Kicker', title: 'phase1Title', text: 'phase1Text', trainer: 'phase1Trainer', lesson: 'phase1Lesson', icon: '🏷️' },
-    { kicker: 'phase2Kicker', title: 'phase2Title', text: 'phase2Text', trainer: 'phase2Trainer', lesson: 'phase2Lesson', icon: '⚖️' },
-    { kicker: 'phase3Kicker', title: 'phase3Title', text: 'phase3Text', trainer: 'phase3Trainer', lesson: 'phase3Lesson', icon: '🌳' },
-  ];
-
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    course: $('.course'),
-    missionNumber: $('#missionNumber'),
-    missionKicker: $('#missionKicker'),
-    missionTitle: $('#missionTitle'),
-    missionText: $('#missionText'),
-    missionNav: $('#missionNav'),
-    status: $('#status'),
-    exampleCount: $('#exampleCount'),
-    dog: $('#dogWrap'),
-    thought: $('#thoughtBubble'),
-    objectPedestal: $('#objectPedestal'),
-    objectEmoji: $('#objectEmoji'),
-    objectName: $('#objectName'),
-    featureTags: $('#featureTags'),
-    confidence: $('#confidenceText'),
-    brainCanvas: $('#brainCanvas'),
-    brainNote: $('#brainNote'),
-    sampleStrip: $('#sampleStrip'),
-    trainerTitle: $('#trainerTitle'),
-    trainerStamp: $('#trainerStamp'),
-    lessonIcon: $('#lessonIcon'),
-    lessonText: $('#lessonText'),
-    labelControls: $('#labelControls'),
-    biasControls: $('#biasControls'),
-    retrainControls: $('#retrainControls'),
-    parkControls: $('#parkControls'),
-    parkPrompt: $('#parkPrompt'),
-    ball: $('#ballBtn'),
-    notBall: $('#notBallBtn'),
-    biasTest: $('#biasTestBtn'),
-    retrain: $('#retrainBtn'),
-    decide: $('#decideBtn'),
-    nextObject: $('#nextObjectBtn'),
-    hint: $('#hintBtn'),
-    nextLesson: $('#nextLessonBtn'),
-    sound: $('#soundBtn'),
-    theme: $('#themeBtn'),
-    lang: $('#langBtn'),
-    modal: $('#completeModal'),
-    playAgain: $('#playAgainBtn'),
-  };
-
-  let t = (key) => key;
-  let language = 'zh';
-  let phase = 0;
-  let unlocked = 0;
-  let basicIndex = 0;
-  let correctionIndex = -1;
-  let parkIndex = 0;
-  let biasTested = false;
-  let retrained = false;
-  let parkDecided = false;
-  let completed = false;
-  let statusMessage = { key: 'phase1Ready', tone: '' };
-
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
+function detectSoftware() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    unlocked = Math.min(2, Math.max(0, Number(saved.unlocked) || 0));
-    phase = Math.min(unlocked, Math.max(0, Number(saved.phase) || 0));
-    basicIndex = Math.min(BASIC.length, Math.max(0, Number(saved.basicIndex) || 0));
-    correctionIndex = Math.min(CORRECTIONS.length, Math.max(-1, Number(saved.correctionIndex)));
-    if (!Number.isFinite(correctionIndex)) correctionIndex = -1;
-    biasTested = Boolean(saved.biasTested);
-    retrained = Boolean(saved.retrained);
-    parkIndex = Math.min(PARK.length - 1, Math.max(0, Number(saved.parkIndex) || 0));
-    parkDecided = Boolean(saved.parkDecided);
-    completed = Boolean(saved.completed);
-    if (phase > 0 || basicIndex > 0) statusMessage = { key: 'restored', tone: 'good' };
-  } catch {
-    // Invalid local state falls back to a new school day.
-  }
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#scene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd0ef);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 160);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.52, metalness: 0.08, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 16, extra) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+scene.add(new THREE.HemisphereLight(0xfff6e4, 0x6a8f4a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff1d0, 1.15);
+sun.position.set(-3, 8, 5);
+scene.add(sun);
 
-  class SoundEngine {
-    constructor() {
-      try { this.muted = ['true', '1'].includes(localStorage.getItem(SOUND_KEY)); }
-      catch { this.muted = false; }
-      this.context = null;
-      this.sources = new Set();
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(28, 20), mat(0x7fb35a));
+ground.rotation.x = -Math.PI / 2;
+world.add(ground);
+box(world, 8.5, 0.18, 3.2, 0xd7b07a, -0.2, 0.12, 0.4);
+cylinder(world, 0.18, 0.22, 1.6, 0x6b4a32, -4.6, 0.8, -2.2);
+sphere(world, 0.9, 0x3f8f4a, -4.6, 1.9, -2.2);
+cylinder(world, 0.16, 0.2, 1.4, 0x6b4a32, 4.2, 0.7, -2.4);
+sphere(world, 0.8, 0x4c9a52, 4.2, 1.7, -2.4);
+
+const dog = new THREE.Group();
+dog.position.set(-2.3, 0, 1.3);
+world.add(dog);
+box(dog, 1.15, 0.55, 0.55, 0xd9e2ea, 0, 0.72, 0);
+box(dog, 0.5, 0.42, 0.48, 0xc5d0da, 0.72, 0.95, 0);
+sphere(dog, 0.08, 0x1d2a36, 0.92, 1.02, 0.16);
+sphere(dog, 0.08, 0x1d2a36, 0.92, 1.02, -0.16);
+box(dog, 0.12, 0.28, 0.08, 0x8aa0b5, 0.62, 1.22, 0.18);
+box(dog, 0.12, 0.28, 0.08, 0x8aa0b5, 0.62, 1.22, -0.18);
+for (const [x, z] of [[-0.35, 0.18], [0.32, 0.18], [-0.35, -0.18], [0.32, -0.18]]) cylinder(dog, 0.08, 0.09, 0.42, 0x8aa0b5, x, 0.24, z, 10);
+box(dog, 0.28, 0.1, 0.1, 0xf0b429, -0.62, 0.82, 0);
+const tail = cylinder(dog, 0.04, 0.05, 0.42, 0x8aa0b5, -0.7, 0.95, 0, 8);
+tail.rotation.z = 0.8;
+
+function person(parent, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  cylinder(g, 0.26, 0.32, 0.7, 0x3d6f9a, 0, 0.55, 0, 14);
+  sphere(g, 0.24, 0xf0c7a0, 0, 1.1, 0);
+  cylinder(g, 0.28, 0.28, 0.1, 0xe0b15a, 0, 1.32, 0, 14);
+  const armL = cylinder(g, 0.07, 0.07, 0.52, 0x3d6f9a, -0.36, 0.72, 0.04, 10);
+  armL.rotation.z = 0.7;
+  const armR = cylinder(g, 0.07, 0.07, 0.52, 0x3d6f9a, 0.36, 0.72, 0.04, 10);
+  armR.rotation.z = -0.55;
+  sphere(g, 0.08, 0xf0c7a0, -0.52, 0.52, 0.1);
+  sphere(g, 0.08, 0xf0c7a0, 0.5, 0.55, 0.16);
+  box(g, 0.28, 0.22, 0.08, 0xf7f1e4, 0.55, 0.62, 0.2);
+  box(g, 0.15, 0.4, 0.15, 0x2c3a52, -0.11, 0.22, 0);
+  box(g, 0.15, 0.4, 0.15, 0x2c3a52, 0.11, 0.22, 0);
+  parent.add(g);
+  return g;
+}
+const trainer = person(world, 3.15, 1.7);
+
+const item = new THREE.Group();
+item.position.set(0.3, 0, 1.15);
+world.add(item);
+cylinder(item, 0.55, 0.62, 0.16, 0xc49258, 0, 0.16, 0, 18);
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const dogLabel = addLabel();
+const itemLabel = addLabel();
+const trainerLabel = addLabel();
+const feedbackLabel = addLabel();
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
+  };
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y - h / 2 - 6, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (Math.abs(best.x - o.x) < (best.w + o.w) / 2 + 4 && Math.abs(best.y - o.y) < (best.h + o.h) / 2 + 4) best.y = o.y - h - 6;
     }
-
-    ensure() {
-      if (this.muted) return null;
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return null;
-      try {
-        this.context ||= new AudioContextClass();
-        if (this.context.state === 'suspended') this.context.resume().catch(() => {});
-        return this.context;
-      } catch {
-        return null;
-      }
-    }
-
-    tone(frequency, duration, volume, type = 'sine', delay = 0) {
-      const context = this.ensure();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      this.sources.add(oscillator);
-      oscillator.addEventListener('ended', () => this.sources.delete(oscillator), { once: true });
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    }
-
-    tap() { this.tone(250, .08, .022, 'square'); }
-    error() { this.tone(170, .16, .035, 'sawtooth'); this.tone(125, .2, .022, 'square', .08); }
-    correct() { [392, 523, 659].forEach((frequency, index) => this.tone(frequency, .18, .026, 'triangle', index * .055)); }
-    retrain() { [240, 310, 390, 520].forEach((frequency, index) => this.tone(frequency, .15, .02, 'square', index * .06)); }
-    graduate() { [392, 523, 659, 784].forEach((frequency, index) => this.tone(frequency, .28, .028, 'triangle', index * .1)); }
-    setMuted(muted) {
-      this.muted = muted;
-      try { localStorage.setItem(SOUND_KEY, String(muted)); } catch {}
-      if (muted) {
-        this.sources.forEach((source) => {
-          try { source.stop(); } catch {}
-        });
-        this.sources.clear();
-      }
-    }
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
   }
-
-  const sound = new SoundEngine();
-
-  function currentObject() {
-    if (phase === 0) return BASIC[Math.min(basicIndex, BASIC.length - 1)];
-    if (phase === 1) {
-      if (!biasTested || correctionIndex < 0 || correctionIndex >= CORRECTIONS.length) return CORRECTIONS[0];
-      return CORRECTIONS[correctionIndex];
-    }
-    return PARK[parkIndex];
+}
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(0.05, 0.32, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-4.2, 0.1, 2.4); push(4.2, 0.1, 2.5); push(-3.4, 2.6, 1.2); push(3.4, 2.4, 1.4); push(-4.6, 2.8, -2.2);
+  const target = new THREE.Vector3(0, portrait ? 1.1 : 1.2, 0.4);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
   }
-
-  function learnedSamples() {
-    const samples = BASIC.slice(0, basicIndex);
-    if (phase > 1 || retrained) return samples.concat(CORRECTIONS);
-    if (phase === 1 && correctionIndex > 0) return samples.concat(CORRECTIONS.slice(0, correctionIndex));
-    return samples;
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
   }
-
-  function save() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        phase, unlocked, basicIndex, correctionIndex, biasTested, retrained, parkIndex, parkDecided, completed,
-      }));
-    } catch {}
+  let low = 2, high = 80;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
+  setDist(high);
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  function translated(key, args = []) {
-    return t(key, ...args);
+function freshState() {
+  return { level: 0, unlocked: 0, completed: [], basicIndex: 0, phase2: 'test', correctionIndex: 0, parkIndex: 0, parkDecided: false, guess: null, solved: false, feedback: '' };
+}
+let state = freshState();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (saved) {
+    state.level = Math.min(2, Math.max(0, saved.level || 0));
+    state.unlocked = Math.min(2, Math.max(0, saved.unlocked || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < 3) : [];
+    state.solved = state.completed.includes(state.level);
   }
-
-  function setStatus(key, tone = '', args = []) {
-    statusMessage = { key, tone, args };
-    el.status.textContent = translated(key, args);
-    el.status.className = `status${tone ? ` ${tone}` : ''}`;
+} catch {}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+  if (state.completed.length === 3) {
+    try { localStorage.setItem('kidslab.progress.robo-pet-school', JSON.stringify({ status: 'completed' })); } catch {}
+    window.cool?.complete?.();
   }
-
-  function animateObject() {
-    el.objectPedestal.classList.remove('pop');
-    requestAnimationFrame(() => el.objectPedestal.classList.add('pop'));
+}
+function setFeedback(text) { state.feedback = text; $('#status').textContent = text; }
+let demo = { active: false, step: 0, snapshot: null };
+function button(text, attrs, cls = 'secondary') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  Object.entries(attrs || {}).forEach(([k, v]) => b.setAttribute(k, v));
+  return b;
+}
+function nameOf(obj) { return zh() ? obj.zh : obj.en; }
+function currentObject() {
+  if (state.level === 0) return BASIC[Math.min(state.basicIndex, BASIC.length - 1)];
+  if (state.level === 1) {
+    if (state.phase2 === 'label') return CORRECTIONS[Math.min(state.correctionIndex, CORRECTIONS.length - 1)];
+    return CORRECTIONS[0];
   }
+  return PARK[Math.min(state.parkIndex, PARK.length - 1)];
+}
 
-  function renderObject() {
-    const object = currentObject();
-    el.objectEmoji.textContent = object.emoji;
-    el.objectName.textContent = t(object.name);
-    el.featureTags.replaceChildren(...object.features.map((feature) => {
-      const tag = document.createElement('span');
-      tag.textContent = t(FEATURES[feature]);
-      return tag;
-    }));
-  }
+const COLORS = {
+  'red-ball': 0xd64545, tomato: 0xe25b45, cube: 0x6aa0d8, shoe: 0x6b4a32,
+  'green-ball': 0x3f9a4a, watermelon: 0x2f7d45, yarn: 0xd98bb0,
+  basketball: 0xd9783a, 'cherry-tomato': 0xd64545, 'blue-ball': 0x3d6fbf, frisbee: 0xf0d36a, softball: 0xf4efe6, orange: 0xe0893a,
+};
+function paintItem() {
+  while (item.children.length > 1) item.remove(item.children[item.children.length - 1]);
+  const obj = currentObject();
+  const color = COLORS[obj.id] || 0xcccccc;
+  if (obj.id === 'cube') box(item, 0.55, 0.55, 0.55, color, 0, 0.55, 0);
+  else if (obj.id === 'shoe') { box(item, 0.7, 0.28, 0.36, color, 0, 0.42, 0); box(item, 0.28, 0.32, 0.32, color, -0.18, 0.62, 0); }
+  else if (obj.id === 'frisbee') cylinder(item, 0.48, 0.48, 0.08, color, 0, 0.36, 0, 20);
+  else sphere(item, obj.id === 'watermelon' ? 0.42 : 0.32, color, 0, 0.58, 0);
+}
 
-  function renderSamples() {
-    const samples = learnedSamples();
-    el.exampleCount.textContent = String(samples.length);
-    el.sampleStrip.setAttribute('aria-label', language === 'zh' ? '已学习的样本' : 'Learned examples');
-    if (!samples.length) {
-      const empty = document.createElement('span');
-      empty.className = 'sample-empty';
-      empty.textContent = t('emptySamples');
-      el.sampleStrip.replaceChildren(empty);
-      return;
-    }
-    el.sampleStrip.replaceChildren(...samples.map((sample) => {
-      const chip = document.createElement('span');
-      chip.className = `sample${sample.ball ? '' : ' no'}`;
-      chip.title = `${t(sample.name)} · ${t(sample.ball ? 'isBall' : 'notBall')}`;
-      chip.innerHTML = `<span aria-hidden="true">${sample.emoji}</span><b aria-hidden="true">${sample.ball ? '✓' : '×'}</b>`;
-      chip.setAttribute('aria-label', chip.title);
-      return chip;
-    }));
-  }
+const MISSIONS = {
+  zh: [
+    { kicker: '第 1 课', title: '机器狗不会猜，要用例子教', prompt: '给每个例子贴上“是球”或“不是球”。标签就是告诉豆豆的正确答案。' },
+    { kicker: '第 2 课', title: '只见过红球，豆豆会漏掉绿球', prompt: '先让豆豆判断绿球。若它只见过红球，可能会判错。再补充多样的球和反例，然后重新训练。' },
+    { kicker: '第 3 课', title: '公园里的新物体', prompt: '这些物体没有出现在训练里。让豆豆自己判断，再看它的信心。训练样本上的成绩不能单独证明它学会了。' },
+  ],
+  en: [
+    { kicker: 'Lesson 1', title: 'A robo-dog needs examples, not guesses', prompt: 'Label each example ball or not a ball. A label is the correct answer you show Doudou.' },
+    { kicker: 'Lesson 2', title: 'Seeing only red balls made Doudou miss green', prompt: 'Ask Doudou about a green ball. Then add varied balls and counterexamples, and train again.' },
+    { kicker: 'Lesson 3', title: 'New objects at the park', prompt: 'These objects were not in training. Let Doudou decide, then read its confidence.' },
+  ],
+};
+const DEMO = {
+  zh: [
+    { title: '这是机器宠物学校', what: '训练员要教机器狗豆豆分辨球和不是球。', how: '先看豆豆、训练员和台上的物体。下一步了解什么是标签。' },
+    { title: '标签是例子的正确答案', what: '监督学习用带标签的例子，学习看到什么就给出哪一类。', how: '第一课给红球、番茄、积木和鞋子贴标签。贴错了可以原地重试。' },
+    { title: '豆豆会给出判断和信心', what: '训练之后，豆豆会对物体说是球或不是球，并显示它有多确定。信心只是教学示意。', how: '看豆豆头顶的反馈。下一步看样本太少会怎样。' },
+    { title: '样本太窄会误判', what: '如果只见过红球，豆豆可能把绿球当成不是球。补充不同的球和反例，再训练，判断会改变。', how: '第二课先测试绿球，再补充例子并重新训练。' },
+    { title: '要用没见过的物体检查', what: '只看训练样本上的成绩，不能证明豆豆学会了能推广的规律。公园测试用的是新物体。', how: '第三课让豆豆自己判断六个新物体。看完就可以开始玩。' },
+  ],
+  en: [
+    { title: 'This is robo-pet school', what: 'The trainer teaches robo-dog Doudou to tell balls from things that are not balls.', how: 'Look at Doudou, the trainer, and the object. Next, learn what a label is.' },
+    { title: 'A label is the correct answer', what: 'Supervised learning uses labeled examples to connect what it sees with a class.', how: 'Lesson 1 labels a red ball, a tomato, a cube, and a shoe.' },
+    { title: 'Doudou shows a decision and confidence', what: 'After training, Doudou says ball or not a ball and shows how sure it is. Confidence is only a teaching picture.', how: 'Read the feedback above Doudou. Next, see what narrow examples do.' },
+    { title: 'Narrow examples can cause mistakes', what: 'If Doudou only saw red balls, it may call a green ball not a ball. Varied balls and counterexamples can change that.', how: 'Lesson 2 tests the green ball, then adds examples and retrains.' },
+    { title: 'Check with objects it has not seen', what: 'A score on training examples alone does not prove generalization. The park test uses new objects.', how: 'Lesson 3 lets Doudou judge six new objects. Then you can start.' },
+  ],
+};
 
-  function drawBrain(confidence = 0, predictsBall = null) {
-    const canvas = el.brainCanvas;
-    const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(rect.width * ratio));
-    canvas.height = Math.max(1, Math.round(rect.height * ratio));
-    const ctx = canvas.getContext('2d');
-    ctx.scale(ratio, ratio);
-    const width = rect.width;
-    const height = rect.height;
-    const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    ctx.clearRect(0, 0, width, height);
-    ctx.strokeStyle = css('--canvas-grid');
-    ctx.lineWidth = 1;
-    for (let x = 5; x < width; x += 18) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    const nodes = [{ x: 14, y: 12 }, { x: 14, y: height / 2 }, { x: 14, y: height - 12 }];
-    const target = { x: width - 17, y: height / 2 };
-    nodes.forEach((node, index) => {
-      ctx.beginPath();
-      ctx.moveTo(node.x + 5, node.y);
-      ctx.quadraticCurveTo(width * .55, node.y + (index - 1) * 7, target.x - 5, target.y);
-      ctx.strokeStyle = confidence ? (predictsBall ? css('--good') : css('--bad')) : css('--ink-soft');
-      ctx.globalAlpha = confidence ? .35 + confidence / 180 : .25;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = index === 1 ? css('--sun') : css('--sky');
-      ctx.globalAlpha = 1;
-      ctx.fill();
-      ctx.strokeStyle = css('--line');
-      ctx.stroke();
+function renderPanel() {
+  const actions = $('#actions');
+  const choices = $('#choiceList');
+  actions.innerHTML = '';
+  choices.innerHTML = '';
+  $('#orderList').innerHTML = '';
+  const labeling = (state.level === 0 && state.basicIndex < BASIC.length && !state.solved) || (state.level === 1 && state.phase2 === 'label');
+  if (labeling) {
+    LABEL_ORDER.forEach((ball) => {
+      const b = button(ball ? (zh() ? '是球' : 'Ball') : (zh() ? '不是球' : 'Not a ball'), { 'data-label': ball ? 'ball' : 'not-ball' }, ball ? 'secondary' : 'action');
+      b.addEventListener('click', () => labelCurrent(ball));
+      choices.append(b);
     });
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, 9, 0, Math.PI * 2);
-    ctx.fillStyle = confidence ? (predictsBall ? css('--mint') : css('--pink')) : css('--card-2');
-    ctx.fill();
-    ctx.strokeStyle = css('--line');
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-
-  function setBrain(confidence = 0, predictsBall = null) {
-    if (!confidence) {
-      el.confidence.textContent = t('confidenceWaiting');
-      el.thought.textContent = '?';
-      el.brainNote.textContent = t(LESSONS[phase].lesson);
+  } else if (state.level === 1 && state.phase2 === 'test') {
+    const b = button(zh() ? '让豆豆判断绿球' : 'Ask about the green ball', { id: 'biasBtn' }, 'action');
+    b.addEventListener('click', runBiasTest);
+    actions.append(b);
+  } else if (state.level === 1 && state.phase2 === 'retrain') {
+    const b = button(zh() ? '重新训练' : 'Train again', { id: 'retrainBtn' }, 'action');
+    b.addEventListener('click', retrainModel);
+    actions.append(b);
+  } else if (state.level === 1 && state.phase2 === 'retest') {
+    const b = button(zh() ? '再看绿球' : 'Check the green ball', { id: 'retestBtn' }, 'action');
+    b.addEventListener('click', retestGreen);
+    actions.append(b);
+  } else if (state.level === 2 && !state.solved) {
+    if (!state.parkDecided) {
+      const b = button(zh() ? '让豆豆判断' : 'Let Doudou decide', { id: 'decideBtn' }, 'action');
+      b.addEventListener('click', decidePark);
+      actions.append(b);
     } else {
-      el.confidence.textContent = t(confidence >= 80 ? 'confidenceHigh' : 'confidenceLow', confidence);
-      el.thought.textContent = predictsBall ? '✓' : '×';
-      el.brainNote.textContent = t(predictsBall ? 'predictionBall' : 'predictionNot');
-    }
-    drawBrain(confidence, predictsBall);
-  }
-
-  function renderNav() {
-    el.missionNav.replaceChildren(...LESSONS.map((lesson, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `mission-btn${index === phase ? ' current' : ''}${index < unlocked || completed ? ' done' : ''}`;
-      button.textContent = ['Ⅰ', 'Ⅱ', 'Ⅲ'][index];
-      button.disabled = index > unlocked;
-      button.title = button.disabled ? t('lockedMission') : t('missionLabel', index + 1, t(lesson.title));
-      button.setAttribute('aria-label', button.title);
-      button.addEventListener('click', () => {
-        if (index <= unlocked) {
-          phase = index;
-          parkDecided = false;
-          statusMessage = { key: index === 0 ? (basicIndex >= BASIC.length ? 'phase1Done' : 'phase1Ready') : index === 1 ? (retrained ? 'phase2Retrained' : 'phase2Ready') : 'phase3Ready', tone: retrained && index === 1 ? 'good' : '' };
-          render();
-          save();
-          window.cool?.stage?.(`robo-pet-${index + 1}`);
-        }
-      });
-      return button;
-    }));
-  }
-
-  function renderControls() {
-    const phaseOneDone = basicIndex >= BASIC.length;
-    el.labelControls.hidden = phase === 2
-      || (phase === 0 && phaseOneDone)
-      || (phase === 1 && (!biasTested || correctionIndex < 0 || correctionIndex >= CORRECTIONS.length));
-    el.biasControls.hidden = phase !== 1 || biasTested;
-    el.retrainControls.hidden = phase !== 1 || correctionIndex < CORRECTIONS.length || retrained;
-    el.parkControls.hidden = phase !== 2;
-    el.nextLesson.hidden = !((phase === 0 && phaseOneDone) || (phase === 1 && retrained));
-    el.nextLesson.querySelector('[data-t="nextLesson"]').textContent = t('nextLesson');
-    if (phase === 2) {
-      el.parkPrompt.textContent = t('phase3Prompt', parkIndex + 1, PARK.length);
-      el.decide.hidden = parkDecided;
-      el.nextObject.hidden = !parkDecided;
-      if (parkIndex === PARK.length - 1 && parkDecided) {
-        el.nextObject.querySelector('[data-t="nextObject"]').textContent = language === 'zh' ? '领取毕业徽章' : 'Collect graduation badge';
-      } else {
-        el.nextObject.querySelector('[data-t="nextObject"]').textContent = t('nextObject');
-      }
+      const b = button(zh() ? '下一个物体' : 'Next object', { id: 'nextObjectBtn' }, 'action');
+      b.addEventListener('click', advancePark);
+      actions.append(b);
     }
   }
-
-  function render() {
-    const lesson = LESSONS[phase];
-    el.missionNumber.textContent = String(phase + 1).padStart(2, '0');
-    el.missionKicker.textContent = t(lesson.kicker);
-    el.missionTitle.textContent = t(lesson.title);
-    el.missionText.textContent = t(lesson.text);
-    el.trainerTitle.textContent = t(lesson.trainer);
-    el.trainerStamp.textContent = String(phase + 1).padStart(2, '0');
-    el.lessonIcon.textContent = lesson.icon;
-    el.lessonText.textContent = t(lesson.lesson);
-    el.missionNav.setAttribute('aria-label', t('missionsLabel'));
-    el.sound.textContent = sound.muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-label', t(sound.muted ? 'soundOn' : 'soundOff'));
-    el.sound.setAttribute('aria-pressed', String(sound.muted));
-    el.theme.setAttribute('aria-label', t('themeLabel'));
-    renderNav();
-    renderObject();
-    renderSamples();
-    renderControls();
-    setStatus(statusMessage.key, statusMessage.tone, statusMessage.args || []);
-    if (phase === 1 && retrained) setBrain(96, true);
-    else if (phase === 2 && parkDecided) setBrain(PARK[parkIndex].confidence, PARK[parkIndex].ball);
-    else if (phase === 1 && biasTested && correctionIndex < 0) setBrain(42, false);
-    else setBrain();
-    if (completed) showCompletion(false);
+  const reset = button(zh() ? '重新开始' : 'Restart', { id: 'resetBtn' });
+  reset.addEventListener('click', () => resetLevel());
+  const next = button(zh() ? '下一课' : 'Next lesson', { id: 'nextLessonBtn' }, 'action');
+  next.hidden = !(state.solved && state.level < 2);
+  next.addEventListener('click', goNext);
+  actions.append(reset, next);
+}
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const b = button(String(i + 1), { 'data-level': String(i) }, 'mission-btn');
+    if (i === state.level) b.classList.add('is-current');
+    if (state.completed.includes(i)) b.classList.add('is-done');
+    b.disabled = i > state.unlocked;
+    b.addEventListener('click', () => {
+      if (demo.active || i > state.unlocked) return;
+      state.level = i;
+      resetLevel(true);
+    });
+    nav.append(b);
   }
+}
+function render() {
+  const m = MISSIONS[lang][state.level];
+  $('#missionKicker').textContent = m.kicker;
+  $('#missionTitle').textContent = m.title;
+  $('#missionPrompt').textContent = m.prompt;
+  $('#status').textContent = state.feedback || (zh() ? '给眼前的物体贴上“是球”或“不是球”。' : 'Label the object as a ball or not a ball.');
+  const learned = state.level === 0 ? state.basicIndex : state.level === 1 ? BASIC.length + (state.phase2 === 'label' ? state.correctionIndex : state.phase2 === 'test' ? 0 : CORRECTIONS.length) : BASIC.length + CORRECTIONS.length;
+  $('#readA').textContent = String(learned);
+  $('#readALabel').textContent = zh() ? '样本' : 'Examples';
+  $('#readBLabel').textContent = zh() ? '判断' : 'Decision';
+  $('#readCLabel').textContent = zh() ? '信心' : 'Confidence';
+  if (state.guess) {
+    $('#readB').textContent = state.guess.ball ? (zh() ? '是球' : 'Ball') : (zh() ? '不是球' : 'Not a ball');
+    $('#readC').textContent = state.guess.confidence + '%';
+  } else {
+    $('#readB').textContent = '—';
+    $('#readC').textContent = '—';
+  }
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#finale').hidden = !(state.completed.includes(2) && state.level === 2 && state.solved && !demo.active);
+  $('#finalTitle').textContent = zh() ? '豆豆毕业啦！' : 'Doudou graduated!';
+  $('#finalText').textContent = zh() ? '带标签的例子能教分类。样本太窄会造成误判。要用没参加训练的新物体，检查它能不能推广。' : 'Labeled examples teach a class. Narrow data can cause mistakes. New objects check whether the lesson generalizes.';
+  renderPanel();
+  renderNav();
+  paintItem();
+  const obj = currentObject();
+  dogLabel.visible = true;
+  dogLabel.node.textContent = zh() ? '豆豆' : 'Doudou';
+  dogLabel.getPos = () => dog.position.clone().add(new THREE.Vector3(0.1, 1.7, 0));
+  itemLabel.visible = true;
+  itemLabel.node.textContent = nameOf(obj);
+  itemLabel.getPos = () => item.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+  trainerLabel.visible = true;
+  trainerLabel.node.textContent = zh() ? '训练员' : 'Trainer';
+  trainerLabel.getPos = () => trainer.position.clone().add(new THREE.Vector3(0, 1.7, 0));
+  feedbackLabel.visible = !!state.guess;
+  if (state.guess) feedbackLabel.node.textContent = (state.guess.ball ? (zh() ? '是球 ' : 'Ball ') : (zh() ? '不是球 ' : 'Not ball ')) + state.guess.confidence + '%';
+  feedbackLabel.getPos = () => dog.position.clone().add(new THREE.Vector3(0.8, 2.15, 0.2));
+  placeLabels();
+}
 
-  function labelCurrent(label) {
-    const list = phase === 0 ? BASIC : CORRECTIONS;
-    const index = phase === 0 ? basicIndex : correctionIndex;
-    const object = list[index];
-    if (!object || label !== object.ball) {
-      setStatus(phase === 0 ? 'phase1Wrong' : 'phase2Wrong', 'bad', [t(object?.name || currentObject().name)]);
-      sound.error();
-      el.dog.classList.add('leaving');
-      setTimeout(() => el.dog.classList.remove('leaving'), 380);
-      return;
-    }
-
-    sound.correct();
-    window.cool?.track?.('label-training-example', { object: object.id, label: label ? 'ball' : 'not-ball', lesson: phase + 1 });
-    if (phase === 0) {
-      basicIndex += 1;
-      if (basicIndex >= BASIC.length) {
-        unlocked = Math.max(unlocked, 1);
-        setStatus('phase1Done', 'good');
-      } else {
-        setStatus('phase1Correct', 'good', [t(object.name)]);
-      }
-    } else {
-      correctionIndex += 1;
-      if (correctionIndex >= CORRECTIONS.length) setStatus('phase2ReadyRetrain', 'good');
-      else setStatus('phase2Correct', 'good', [t(object.name)]);
-    }
-    animateObject();
-    save();
+function labelCurrent(label) {
+  if (demo.active || state.solved) return;
+  const list = state.level === 0 ? BASIC : CORRECTIONS;
+  const index = state.level === 0 ? state.basicIndex : state.correctionIndex;
+  const object = list[index];
+  if (!object) return;
+  const result = checkLabel(object, label);
+  if (!result.ok) {
+    setFeedback(zh() ? '再看看“' + nameOf(object) + '”。错误标签不会保存，可以在这里重试。' : 'Look again at “' + nameOf(object) + '”. A wrong label is not saved.');
+    sound.tone(180, 0.12);
     render();
+    return;
   }
-
-  function runBiasTest() {
-    biasTested = true;
-    correctionIndex = -1;
-    setStatus('phase2Miss', 'bad');
-    setBrain(42, false);
-    sound.error();
-    el.dog.classList.add('thinking', 'leaving');
-    setTimeout(() => el.dog.classList.remove('thinking', 'leaving'), 650);
-    window.cool?.track?.('test-biased-model', { object: 'green-ball', confidence: 42, prediction: 'not-ball' });
-    setTimeout(() => {
-      correctionIndex = 0;
-      statusMessage = { key: 'phase2Add', tone: '' };
-      save();
-      render();
-      animateObject();
-    }, 720);
-    save();
-    renderControls();
+  sound.tone(520, 0.07);
+  if (state.level === 0) {
+    state.basicIndex += 1;
+    state.guess = { ball: object.ball, confidence: 88 };
+    if (state.basicIndex >= BASIC.length) finishLevel(zh() ? '四个例子都贴好了。豆豆记住了这些标签。下一步进入下一课。' : 'Four examples are labeled. Next lesson.');
+    else setFeedback(zh() ? nameOf(object) + ' 的标签记下了。豆豆得到了反馈。下一步给下一个物体贴标签。' : nameOf(object) + ' is labeled. Next, label the next object.');
+    if (state.basicIndex < BASIC.length) render();
+    return;
   }
-
-  function retrainModel() {
-    retrained = true;
-    unlocked = Math.max(unlocked, 2);
-    setStatus('phase2Retrained', 'good');
-    setBrain(96, true);
-    sound.retrain();
-    el.dog.classList.add('thinking');
-    setTimeout(() => el.dog.classList.remove('thinking'), 650);
-    window.cool?.track?.('retrain-with-varied-examples', { examples: learnedSamples().length });
-    save();
+  state.correctionIndex += 1;
+  state.guess = { ball: object.ball, confidence: 90 };
+  if (state.correctionIndex >= CORRECTIONS.length) {
+    state.phase2 = 'retrain';
+    setFeedback(zh() ? '新例子都贴好了。下一步重新训练，再看绿球。' : 'The new examples are labeled. Next, train again.');
+  } else {
+    setFeedback(zh() ? nameOf(object) + ' 的标签记下了。下一步继续补贴标签。' : nameOf(object) + ' is labeled. Next, label the next example.');
+  }
+  render();
+}
+function runBiasTest() {
+  if (demo.active || state.level !== 1 || state.phase2 !== 'test') return;
+  state.guess = narrowGuess();
+  state.phase2 = 'label';
+  state.correctionIndex = 0;
+  setFeedback(zh() ? '豆豆说绿球不是球，信心 42%。它只见过红球，样本太窄。下一步给绿球、西瓜和毛线球贴上正确标签。' : 'Doudou says the green ball is not a ball, at 42%. The examples were too narrow. Next, label the new examples.');
+  render();
+}
+function retrainModel() {
+  if (demo.active || state.phase2 !== 'retrain') return;
+  state.phase2 = 'retest';
+  setFeedback(zh() ? '豆豆用更多样的例子重新训练了。下一步再看绿球。' : 'Doudou trained again with more varied examples. Next, check the green ball.');
+  render();
+}
+function retestGreen() {
+  if (demo.active || state.phase2 !== 'retest') return;
+  state.guess = retrainedGuess();
+  finishLevel(zh() ? '重新训练后，豆豆说绿球是球，信心 96%。下一步进入公园测试。' : 'After retraining, Doudou says the green ball is a ball, at 96%.');
+}
+function decidePark() {
+  if (demo.active || state.level !== 2 || state.parkDecided || state.solved) return;
+  const decision = parkDecision(state.parkIndex);
+  state.guess = decision;
+  state.parkDecided = true;
+  const obj = PARK[state.parkIndex];
+  setFeedback(zh() ? '豆豆判断' + nameOf(obj) + (decision.ball ? '是球' : '不是球') + '，信心 ' + decision.confidence + '%。这是没见过的物体。下一步看下一个。' : 'Doudou decides ' + nameOf(obj) + '. Next object.');
+  render();
+}
+function advancePark() {
+  if (demo.active || !state.parkDecided) return;
+  if (state.parkIndex >= PARK.length - 1) {
+    finishLevel(zh() ? '豆豆毕业啦！六个没见过的物体都判断完了。' : 'Doudou graduated. Six unseen objects were checked.');
+    return;
+  }
+  state.parkIndex += 1;
+  state.parkDecided = false;
+  state.guess = null;
+  setFeedback(zh() ? '下一个新物体来了。下一步让豆豆判断。' : 'A new object is here. Next, let Doudou decide.');
+  render();
+}
+function finishLevel(message) {
+  state.solved = true;
+  if (!state.completed.includes(state.level)) state.completed.push(state.level);
+  state.unlocked = Math.max(state.unlocked, Math.min(2, state.level + 1));
+  setFeedback(message);
+  saveState();
+  sound.tone(640, 0.12);
+  render();
+}
+function resetLevel(keep) {
+  state.basicIndex = 0;
+  state.phase2 = 'test';
+  state.correctionIndex = 0;
+  state.parkIndex = 0;
+  state.parkDecided = false;
+  state.guess = null;
+  state.solved = state.completed.includes(state.level);
+  setFeedback(keep === true ? (zh() ? '进入这一课。下一步按任务说明操作。' : 'Lesson ready.') : (zh() ? '这一课重新开始。下一步按任务说明操作。' : 'Lesson reset.'));
+  render();
+}
+function goNext() {
+  if (!state.solved || state.level >= 2) return;
+  state.level += 1;
+  state.unlocked = Math.max(state.unlocked, state.level);
+  resetLevel(true);
+  saveState();
+}
+function startDemo() {
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i >= 4 ? (zh() ? '开始玩' : 'Start') : (zh() ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, n) => seg.classList.toggle('is-on', n <= i));
+  state.level = i >= 4 ? 2 : i >= 3 ? 1 : 0;
+  state.basicIndex = 0;
+  state.phase2 = i >= 3 ? 'label' : 'test';
+  state.guess = i >= 2 ? { ball: true, confidence: 88 } : null;
+  state.solved = false;
+  render();
+}
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, sound.muted ? '1' : '0'); } catch {}
+  render();
+});
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({
+  zh: { doc: '机器宠物学校 · KidsLab', back: '返回平台', title: '机器宠物学校', guidedDemo: '完整演示' },
+  en: { doc: 'Robo-Pet School · KidsLab', back: 'Back to platform', title: 'Robo-Pet School', guidedDemo: 'Full demo' },
+}, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
     render();
-  }
-
-  function decideParkObject() {
-    const object = PARK[parkIndex];
-    parkDecided = true;
-    setBrain(object.confidence, object.ball);
-    setStatus(object.ball ? 'phase3CorrectBall' : 'phase3CorrectNot', 'good', [t(object.name), object.confidence]);
-    sound.correct();
-    el.dog.classList.add(object.ball ? 'fetching' : 'leaving');
-    setTimeout(() => el.dog.classList.remove('fetching', 'leaving'), 760);
-    window.cool?.track?.('test-unseen-object', { object: object.id, prediction: object.ball ? 'ball' : 'not-ball', confidence: object.confidence });
-    save();
-    renderControls();
-  }
-
-  function advancePark() {
-    if (parkIndex >= PARK.length - 1) {
-      completed = true;
-      save();
-      showCompletion(true);
-      return;
-    }
-    parkIndex += 1;
-    parkDecided = false;
-    statusMessage = { key: 'phase3Ready', tone: '' };
-    save();
-    render();
-    animateObject();
-  }
-
-  function goNextLesson() {
-    phase = Math.min(2, phase + 1);
-    statusMessage = { key: phase === 1 ? 'phase2Ready' : 'phase3Ready', tone: '' };
-    window.cool?.stage?.(`robo-pet-${phase + 1}`);
-    save();
-    render();
-    animateObject();
-  }
-
-  function showCompletion(withSound) {
-    el.modal.hidden = false;
-    el.course.inert = true;
-    el.playAgain.focus();
-    if (withSound) {
-      sound.graduate();
-      window.cool?.complete?.();
-      window.cool?.track?.('graduate-robo-pet', { parkTests: PARK.length });
-    }
-  }
-
-  function reset() {
-    phase = 0;
-    unlocked = 0;
-    basicIndex = 0;
-    correctionIndex = -1;
-    parkIndex = 0;
-    biasTested = false;
-    retrained = false;
-    parkDecided = false;
-    completed = false;
-    statusMessage = { key: 'phase1Ready', tone: '' };
-    el.modal.hidden = true;
-    el.course.inert = false;
-    save();
-    render();
-    animateObject();
-  }
-
-  function showHint() {
-    let key = 'phase1Hint';
-    if (phase === 1) key = biasTested ? 'phase2HintLabel' : 'phase2HintBefore';
-    if (phase === 2) key = 'phase3Hint';
-    setStatus(key);
-    sound.tap();
-    window.cool?.track?.('request-robo-pet-hint', { lesson: phase + 1 });
-  }
-
-  el.ball.addEventListener('click', () => labelCurrent(true));
-  el.notBall.addEventListener('click', () => labelCurrent(false));
-  el.biasTest.addEventListener('click', runBiasTest);
-  el.retrain.addEventListener('click', retrainModel);
-  el.decide.addEventListener('click', decideParkObject);
-  el.nextObject.addEventListener('click', advancePark);
-  el.nextLesson.addEventListener('click', goNextLesson);
-  el.hint.addEventListener('click', showHint);
-  el.playAgain.addEventListener('click', reset);
-  el.sound.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    render();
-  });
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  addEventListener('resize', () => drawBrain());
-  addEventListener('themechange', () => requestAnimationFrame(() => drawBrain()));
-
-  window.cool.bindI18n(I18N, {
-    onChange({ t: translate, lang, theme }) {
-      t = translate;
-      language = lang;
-      document.title = t('doc');
-      el.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      el.theme.textContent = theme === 'light' ? '🌙' : '☀️';
-      render();
-    },
-  });
-  window.cool?.stage?.(`robo-pet-${phase + 1}`);
-})();
+  },
+});
+state.feedback = zh() ? '给眼前的物体贴上“是球”或“不是球”。' : 'Label the object as a ball or not a ball.';
+resize();
+render();
+function frame() {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
