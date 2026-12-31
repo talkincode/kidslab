@@ -168,6 +168,41 @@ sphere(world, 0.28, 0x3f8f45, -1.6, 0.48, 4.3);
 cylinder(world, 0.2, 0.26, 0.28, 0x8d5a34, 1.7, 0.14, 4.4);
 sphere(world, 0.26, 0x4c9a4a, 1.7, 0.44, 4.4);
 box(world, 0.7, 0.28, 0.4, 0xc9a36a, 0.1, 0.14, 4.5);
+// park gate sign and distant fence, animal houses
+for (const x of [-1.15, 1.15]) cylinder(world, 0.1, 0.12, 2.3, 0x8d5a34, x, 1.15, -5.3);
+box(world, 2.7, 0.42, 0.12, 0xc9843a, 0, 2.35, -5.3);
+box(world, 2.3, 0.28, 0.04, 0xfff4dc, 0, 2.35, -5.22);
+for (let i = -7; i <= 7; i++) cylinder(world, 0.04, 0.05, 0.7, 0xb08958, i * 0.7, 0.35, -4.9, 6);
+box(world, 10.2, 0.05, 0.05, 0xc9a36a, 0, 0.55, -4.9);
+function animalHouse(x, roof) {
+  box(world, 1.3, 0.9, 0.9, 0xe7d3a8, x, 0.45, -5.5);
+  const r = cone(world, 0.95, 0.55, roof, x, 1.15, -5.5);
+  r.rotation.y = Math.PI / 4;
+  box(world, 0.32, 0.42, 0.04, 0x6b4226, x, 0.28, -5.04);
+}
+animalHouse(-3.6, 0xc45c3a);
+animalHouse(3.6, 0x3f7d4e);
+// foreground hay and buckets
+cylinder(world, 0.28, 0.28, 0.42, 0xe0c36a, -2.8, 0.22, 4.6);
+cylinder(world, 0.16, 0.13, 0.26, 0xb0b7c0, 2.7, 0.14, 4.55);
+sphere(world, 0.1, 0xf2c14e, -0.8, 0.12, 4.7);
+sphere(world, 0.1, 0xe36b8a, 1.1, 0.12, 4.65);
+
+const pathMats = {};
+function pathStrip(name, x, z, w, d, rot = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.035, d), mat(0xe8d7b0, { roughness: 0.85 }));
+  m.position.set(x, 0.06, z);
+  m.rotation.y = rot;
+  world.add(m);
+  pathMats[name] = m;
+  return m;
+}
+pathStrip('in', -1.7, 1.35, 2.4, 0.38, 0.15);
+const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 6), mat(0xf0c14a));
+fork.position.set(-0.35, 0.07, 0.35);
+world.add(fork);
+const branchPaths = {};
+
 
 function eyes(g, y, z, spread = 0.1) {
   sphere(g, 0.045, 0x1d1a22, -spread, y, z);
@@ -293,24 +328,87 @@ function animal(kind) {
 const herd = new THREE.Group();
 world.add(herd);
 let walker = null;
+const queue = [];
+let queueLevel = -1;
+const DECISION = new THREE.Vector3(-0.35, 0, 0.35);
+function queueSpot(i) {
+  const portrait = innerWidth <= 960;
+  if (portrait) return new THREE.Vector3(-1.85 + i * 0.72, 0, 2.35);
+  return new THREE.Vector3(-3.3 + i * 0.95, 0, 2.15);
+}
+function happyMark() {
+  const m = new THREE.Group();
+  const heart = sphere(m, 0.09, 0xe4576a, 0, 0, 0);
+  heart.scale.set(1, 0.9, 0.6);
+  sphere(m, 0.06, 0xe4576a, -0.06, 0.05, 0);
+  sphere(m, 0.06, 0xe4576a, 0.06, 0.05, 0);
+  m.position.set(0.15, 1.72, 0.25);
+  m.scale.setScalar(1.7);
+  return m;
+}
+function rebuildQueue() {
+  for (const item of queue) herd.remove(item.mesh);
+  queue.length = 0;
+  level().animals.forEach((kind, i) => {
+    const mesh = animal(kind);
+    mesh.scale.setScalar(innerWidth <= 960 ? 0.58 : 0.78);
+    const spot = queueSpot(i);
+    mesh.position.copy(spot);
+    mesh.userData.kind = kind;
+    herd.add(mesh);
+    queue.push({ kind, mesh, state: 'wait', spot });
+  });
+  queueLevel = state.level;
+  walker = queue[0]?.mesh || null;
+}
 function showWalker(kind) {
-  if (walker) herd.remove(walker);
-  walker = animal(kind);
-  walker.position.set(-1.6, 0, 1.3);
-  herd.add(walker);
+  rebuildQueue();
+}
+function zoneSpot(food, index) {
+  const gate = gates[food];
+  const side = food === 'grass' || food === 'bamboo' ? -1 : 1;
+  return new THREE.Vector3(gate.position.x + side * (1.15 + index * 0.55), 0, gate.position.z + 0.85);
 }
 
 function keeper() {
   const g = new THREE.Group();
-  cylinder(g, 0.26, 0.3, 0.7, 0x3f7d4e, 0, 0.8, 0);
-  sphere(g, 0.28, 0xf1c7a4, 0, 1.45, 0);
-  sphere(g, 0.3, 0xc9a36a, 0, 1.62, -0.02);
-  sphere(g, 0.045, 0x1d1a22, -0.09, 1.48, 0.24);
-  sphere(g, 0.045, 0x1d1a22, 0.09, 1.48, 0.24);
-  box(g, 0.1, 0.025, 0.02, 0xa24b45, 0, 1.38, 0.26);
-  box(g, 0.28, 0.36, 0.04, 0xf4efe4, 0.32, 0.95, 0.16);
-  const arm = cylinder(g, 0.07, 0.07, 0.46, 0x3f7d4e, 0.38, 0.95, 0);
-  g.userData.arm = arm;
+  // legs and boots
+  for (const x of [-0.13, 0.13]) {
+    cylinder(g, 0.08, 0.09, 0.46, 0x3d5c3a, x, 0.28, 0);
+    box(g, 0.16, 0.1, 0.26, 0x5a3a22, x, 0.05, 0.04);
+  }
+  // torso shirt
+  cylinder(g, 0.24, 0.28, 0.62, 0xf0d7a2, 0, 0.82, 0);
+  // overalls
+  cylinder(g, 0.26, 0.3, 0.42, 0x3f6f9a, 0, 0.62, 0);
+  box(g, 0.34, 0.28, 0.08, 0x3f6f9a, 0, 0.92, 0.2);
+  box(g, 0.06, 0.34, 0.04, 0x345e84, -0.12, 1.02, 0.2);
+  box(g, 0.06, 0.34, 0.04, 0x345e84, 0.12, 1.02, 0.2);
+  sphere(g, 0.035, 0xe0b13a, -0.12, 0.9, 0.25);
+  sphere(g, 0.035, 0xe0b13a, 0.12, 0.9, 0.25);
+  // arms
+  const armL = cylinder(g, 0.065, 0.07, 0.46, 0xf0d7a2, -0.32, 0.86, 0.02);
+  armL.rotation.z = 0.25;
+  const armR = new THREE.Group();
+  armR.position.set(0.3, 1.02, 0.02);
+  const armMesh = cylinder(armR, 0.065, 0.07, 0.46, 0xf0d7a2, 0, -0.2, 0);
+  const bucket = new THREE.Group();
+  cylinder(bucket, 0.13, 0.1, 0.22, 0xc9a36a, 0, -0.48, 0.06);
+  cylinder(bucket, 0.14, 0.14, 0.03, 0x8d5a34, 0, -0.36, 0.06);
+  sphere(bucket, 0.07, 0x6fbf4a, 0, -0.34, 0.06);
+  armR.add(bucket);
+  g.add(armR);
+  sphere(g, 0.07, 0xf1c7a4, -0.34, 0.62, 0.04);
+  // head, face, hat
+  sphere(g, 0.26, 0xf1c7a4, 0, 1.42, 0);
+  sphere(g, 0.04, 0x1d1a22, -0.08, 1.46, 0.22);
+  sphere(g, 0.04, 0x1d1a22, 0.08, 1.46, 0.22);
+  box(g, 0.1, 0.025, 0.02, 0xa24b45, 0, 1.34, 0.24);
+  cylinder(g, 0.3, 0.3, 0.05, 0xc9a36a, 0, 1.62, 0);
+  cylinder(g, 0.18, 0.2, 0.2, 0xb8894e, 0, 1.74, 0);
+  box(g, 0.22, 0.05, 0.16, 0x8d5a34, 0, 1.64, 0.22);
+  g.userData.arm = armR;
+  g.userData.bucket = bucket;
   world.add(g);
   return g;
 }
@@ -349,6 +447,19 @@ function dressGate(g, food) {
   world.add(g);
   gates[food] = g;
 });
+Object.entries(gates).forEach(([food, gate]) => {
+  const from = new THREE.Vector3(-0.35, 0.07, 0.35);
+  const to = new THREE.Vector3(gate.position.x, 0.07, gate.position.z + 0.7);
+  const mid = from.clone().add(to).multiplyScalar(0.5);
+  const len = from.distanceTo(to);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, len), mat(0xe8d7b0, { roughness: 0.85 }));
+  strip.position.copy(mid);
+  strip.lookAt(to.x, 0.07, to.z);
+  world.add(strip);
+  branchPaths[food] = strip;
+  gate.userData.zone = new THREE.Vector3(gate.position.x, 0, gate.position.z - 0.9);
+});
+
 
 const labels = [];
 function addLabel() {
@@ -361,6 +472,7 @@ function addLabel() {
 }
 const animalLabel = addLabel();
 const keeperLabel = addLabel();
+const signLabel = addLabel();
 const gateLabels = Object.fromEntries(Object.keys(gates).map((k) => [k, addLabel()]));
 
 function screenPoint(v) {
@@ -409,8 +521,8 @@ function applyCamera() {
   const dir = new THREE.Vector3(0, 0.42, 1).normalize();
   const pts = [];
   const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
-  push(-2.6, 0, 1.4); push(2.6, 2.2, 1.2); push(-2.8, 1.6, -1.6); push(2.6, 1.6, -1.6);
-  push(-2.2, 0.2, 3.6); push(2.2, 0.2, 3.6);
+  push(-3.6, 0, 2.3); push(3.2, 2.3, 1.4); push(-3.4, 1.6, -1.6); push(2.8, 1.6, -1.6); push(-1.4, 2.7, -5.3); push(1.4, 2.7, -5.3);
+  push(-3.2, 0.2, 4.7); push(3.0, 0.2, 4.7);
   if (!portrait) { push(-5, 2.6, -4.6); push(5, 2.6, -4.6); }
   const target = new THREE.Vector3(0, 1.0, 0.2);
   function setDist(d) {
@@ -534,13 +646,30 @@ function render() {
   renderRules();
   renderNav();
   const kind = currentAnimal || level().animals[0];
-  if (!walker || walker.userData.kind !== kind) {
-    showWalker(kind);
-    walker.userData.kind = kind;
-  }
+  if (queueLevel !== state.level || queue.length !== level().animals.length) rebuildQueue();
+  const focus = queue.find((item) => item.kind === kind && item.state !== 'fed') || queue[0];
+  walker = focus ? focus.mesh : walker;
   animalLabel.node.textContent = NAMES[lang][kind];
-  animalLabel.getPos = () => walker.position.clone().add(new THREE.Vector3(-1.05, 0.05, 0.85));
+  animalLabel.getPos = () => {
+    if (!walker) return new THREE.Vector3();
+    const top = { rabbit: 1.55, cow: 1.22, lion: 1.35, tiger: 1.28, zebra: 1.35, panda: 1.3, duck: 1.15, penguin: 1.25 }[walker.userData.kind] || 1.25;
+    return walker.position.clone().add(new THREE.Vector3(0, top * (walker.scale.y || 1), 0.42));
+  };
+  const chosen = activeBranch !== null && !String(activeBranch).startsWith('check')
+    ? (activeBranch === -1 ? state.elseFood : state.rules[activeBranch]?.food)
+    : null;
+  Object.entries(branchPaths).forEach(([food, strip]) => {
+    const on = chosen === food;
+    strip.material.color.set(on ? 0xff9f1c : 0xe8d7b0);
+    strip.material.emissive = strip.material.emissive || new THREE.Color(0x000000);
+    strip.material.emissive.set(on ? 0x8a5a00 : 0x000000);
+    strip.visible = gates[food].visible;
+  });
+  if (pathMats.in) pathMats.in.material.color.set(chosen ? 0xffd27a : 0xe8d7b0);
+  fork.material.color.set(activeBranch !== null ? 0xffb703 : 0xf0c14a);
   keeperLabel.node.textContent = zh ? '饲养员' : 'Keeper';
+  signLabel.node.textContent = zh ? '如果动物园' : 'If Zoo';
+  signLabel.getPos = () => new THREE.Vector3(0, 2.45, -5.15);
   keeperLabel.getPos = () => keeperMesh.position.clone().add(new THREE.Vector3(0.45, 2.15, 0));
   Object.entries(gateLabels).forEach(([food, label]) => {
     label.node.textContent = FOOD[lang][food];
@@ -554,6 +683,17 @@ function render() {
 }
 
 function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function moveMesh(mesh, to, ms) {
+  const from = mesh.position.clone();
+  const steps = Math.max(8, Math.round(ms / 55));
+  for (let s = 1; s <= steps; s++) {
+    const t = s / steps;
+    mesh.position.lerpVectors(from, to, t);
+    mesh.position.y = Math.sin(t * Math.PI) * 0.08;
+    await wait(ms / steps);
+  }
+  mesh.position.copy(to);
+}
 
 async function runZoo() {
   if (running || demo.active) return;
@@ -563,9 +703,15 @@ async function runZoo() {
   let failed = false;
   for (let n = 0; n < animals.length; n++) {
     currentAnimal = animals[n];
-    showWalker(currentAnimal);
-    walker.userData.kind = currentAnimal;
-    walker.position.set(-1.6, 0, 1.4);
+    if (n === 0) {
+      rebuildQueue();
+      fed = 0;
+    }
+    const item = queue[n];
+    walker = item.mesh;
+    item.state = 'judging';
+    render();
+    await moveMesh(item.mesh, DECISION, 520);
     const result = decide(currentAnimal, state.rules, state.elseFood);
     for (const check of result.checks) {
       activeBranch = 'check' + check.index;
@@ -581,16 +727,18 @@ async function runZoo() {
     render();
     sound.tone(result.ok ? 640 : 180, 0.12);
     if (gate && walker) {
-      const from = walker.position.clone();
-      const to = new THREE.Vector3(gate.position.x, 0, gate.position.z + 1.15);
-      const steps = 16;
-      for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        walker.position.lerpVectors(from, to, t);
-        walker.position.y = Math.sin(t * Math.PI) * 0.08;
-        await wait(70);
-      }
-      walker.position.y = 0;
+      const keeperHome = keeperMesh.position.clone();
+      const feedSpot = new THREE.Vector3(gate.position.x + (gate.position.x < 0 ? 1.15 : -1.15), 0, gate.position.z + 1.55);
+      keeperMesh.userData.arm.rotation.x = -1.55;
+      keeperMesh.userData.arm.rotation.z = gate.position.x < keeperHome.x ? 0.35 : -0.35;
+      await Promise.all([
+        moveMesh(walker, new THREE.Vector3(gate.position.x, 0, gate.position.z + 1.7), 900),
+        moveMesh(keeperMesh, feedSpot, 700),
+      ]);
+      await wait(350);
+      keeperMesh.userData.arm.rotation.x = 0;
+      keeperMesh.userData.arm.rotation.z = 0;
+      await moveMesh(keeperMesh, keeperHome, 420);
     } else {
       await wait(1100);
     }
@@ -603,6 +751,12 @@ async function runZoo() {
       break;
     }
     fed += 1;
+    item.state = 'fed';
+    const mark = happyMark();
+    item.mesh.add(mark);
+    const zoneIndex = queue.filter((q) => q.state === 'fed' && q !== item && q.food === result.food).length;
+    item.food = result.food;
+    await moveMesh(item.mesh, zoneSpot(result.food, zoneIndex), 480);
   }
   running = false;
   if (!failed) {
@@ -655,7 +809,7 @@ $('#resetBtn').addEventListener('click', () => {
   state.rules = cloneRules(level());
   state.elseFood = level().elseFood;
   state.solved = false;
-  fed = 0; activeBranch = null; currentAnimal = null;
+  fed = 0; activeBranch = null; currentAnimal = null; queueLevel = -1;
   setFeedback(lang === 'zh' ? '规则回到本关开始的样子。下一步再改规则。' : 'Rules reset.');
   render();
 });
@@ -695,7 +849,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || !renderer) return;
   keeperMesh.position.y = Math.sin(now / 700) * 0.015;
-  if (walker) walker.position.y = Math.sin(now / 500) * 0.02;
+  
   renderer.render(scene, camera);
   placeLabels();
 }
