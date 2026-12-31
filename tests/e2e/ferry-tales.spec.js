@@ -201,6 +201,36 @@ test.describe('ferry tales anti-spoiler', () => {
     await expect(page.locator('#boatLoad')).toContainText('羊');
     expect(Date.now() - t0).toBeLessThan(6000); // 含 Playwright 可点击性等待；页面内反馈延迟另测
     await expect(page.locator('#aboardText')).toContainText('羊');
+    await expect(page.locator('#aboardText')).toHaveText('羊');
+    // 航行中羊在船上，状态栏和面板都要显示羊，而不是空船。
+    // 软件渲染下航行动画很短，所以在点击前装好观察器，记录航行期间每一次状态栏和面板的文字。
+    await page.evaluate(() => {
+      window.__sailSamples = [];
+      const snap = () => {
+        if (!window.__ferryTales.getState().busy) return;
+        window.__sailSamples.push({
+          aboard: document.querySelector('#aboardText').textContent.trim(),
+          load: document.querySelector('#boatLoad').textContent,
+          seat: document.querySelector('#boatLoad .seat')?.textContent.trim() || '',
+        });
+      };
+      const ob = new MutationObserver(snap);
+      ob.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+      document.querySelector('#sailBtn').addEventListener('click', () => queueMicrotask(snap), { once: true });
+      window.__sailObs = ob;
+    });
+    await page.locator('#sailBtn').click();
+    await idle(page);
+    const samples = await page.evaluate(() => { window.__sailObs.disconnect(); return window.__sailSamples; });
+    expect(samples.length, 'captured sailing frames').toBeGreaterThan(0);
+    for (const s of samples) {
+      expect(s.aboard).toBe('羊');
+      expect(s.load).toContain('船上：羊');
+      expect(s.seat).toContain('羊');
+    }
+    await idle(page);
+    await expect(page.locator('#aboardText')).toHaveText('空船');
+    await expect(page.locator('#boatLoad')).toContainText('空船');
     await page.getByRole('button', { name: /重来/ }).click();
     await expect(page.locator('#boatLoad')).toContainText('空船');
   });

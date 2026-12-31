@@ -177,6 +177,8 @@ let unlocked = Math.min(M.LEVELS.length - 1, Math.max(0, Number(save.unlocked) |
 let completed = new Set(Array.isArray(save.completed) ? save.completed.filter((n) => Number.isInteger(n)) : []);
 let state = M.initialState(M.LEVELS[0]);
 let selected = null;
+let voyagePassenger = null; // 航行中随船的乘客（selected 在开船时清空，船上显示仍要正确）
+function aboardId() { return selected || (busy ? voyagePassenger : null); }
 let trips = 0;
 let history = [];   // { before, passenger }
 let tripLog = [];   // { passenger, to }
@@ -1390,7 +1392,7 @@ function startLevel(i) {
   clearTimers();
   levelIndex = Math.min(M.LEVELS.length - 1, Math.max(0, i));
   state = M.initialState(level());
-  selected = null; trips = 0; history = []; tripLog = []; busy = false; won = false; reaction = null; hintId = null; hintEmpty = false;
+  selected = null; voyagePassenger = null; trips = 0; history = []; tripLog = []; busy = false; won = false; reaction = null; hintId = null; hintEmpty = false;
   mapSelected = null;
   els.modal.hidden = true;
   setStatus('pickFirst');
@@ -1440,6 +1442,7 @@ function sail() {
   const passenger = selected;
   const destination = 1 - state.boat;
   busy = true;
+  voyagePassenger = passenger;
   reaction = null;
   hintId = null; hintEmpty = false;
   setStatus('sailing', bankName(destination));
@@ -1453,6 +1456,7 @@ function sail() {
   animateBoat(destination === 0 ? -DOCK_X : DOCK_X, 1.3, () => {
     if (token !== actionToken) return;
     state = result.state;
+    voyagePassenger = null;
     if (passenger) { const c = chars.get(passenger); if (c) c.onBoat = false; }
     placeCharacters();
     if (!result.ok) {
@@ -1685,10 +1689,11 @@ function render() {
   els.boatSideText.textContent = bankName(state.boat);
   els.trips.textContent = String(trips);
   els.bestText.textContent = String(bestTrips());
-  if (els.aboardText) els.aboardText.textContent = selected ? itemName(selected) : t('aboardEmpty').split(' · ')[0];
+  const aboard = aboardId();
+  if (els.aboardText) els.aboardText.textContent = aboard ? itemName(aboard) : t('aboardEmpty').split(' · ')[0];
   if (els.boatLoad) {
-    const seat = selected ? '<span class="seat is-filled">' + EMOJI[selected] + ' ' + itemName(selected) + '</span>' : '<span class="seat">' + t('emptySeat') + '</span>';
-    els.boatLoad.innerHTML = '<span class="boat-load__text">' + (selected ? t('loadWith', itemName(selected)) : t('loadEmpty')) + '</span>' + seat + '<span class="boat-load__side">⛵ ' + bankName(state.boat) + '</span>';
+    const seat = aboard ? '<span class="seat is-filled">' + EMOJI[aboard] + ' ' + itemName(aboard) + '</span>' : '<span class="seat">' + t('emptySeat') + '</span>';
+    els.boatLoad.innerHTML = '<span class="boat-load__text">' + (aboard ? t('loadWith', itemName(aboard)) : t('loadEmpty')) + '</span>' + seat + '<span class="boat-load__side">⛵ ' + bankName(state.boat) + '</span>';
   }
   const solved = completed.has(levelIndex);
   if (els.mapSolution) {
