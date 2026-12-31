@@ -26,5 +26,3 @@
 - [S2] Null, L. & Lobur, J. The Essentials of Computer Organization and Architecture（第 5 版）. Jones & Bartlett, 2018. Ch. 4 “MARIE: An Introduction to a Simple Computer”：§4.1–4.2（CPU、寄存器、ALU、控制单元、总线、时钟）、§4.8（取指-译码-执行循环、PC/IR/AC 寄存器、Skipcond 条件跳转与 Jump）
 - [S3] Patterson, D. A. & Hennessy, J. L. Computer Organization and Design: The Hardware/Software Interface（RISC-V 版第 2 版）. Morgan Kaufmann, 2020. Ch. 1 §1.4（计算机五大经典部件：输入、输出、存储器、数据通路、控制）与 Ch. 2 §2.7（条件分支与循环）、§2.5（指令的二进制表示）
 - [S4] Brookshear, J. G. & Brylow, D. Computer Science: An Overview（第 13 版）. Pearson, 2019. Ch. 2 “Data Manipulation”：§2.1（CPU 结构、寄存器、存储程序概念）、§2.2（机器语言与指令编码）、§2.3（程序执行：程序计数器、指令寄存器、机器周期）
-
-- 外观：CPU 顶盖为镭雕风格「KIDSLAB VN-8 / 4 CORE」与二维码小方块，同时保留教学标签「控制单元」；主板总线丝印为小号细字。
