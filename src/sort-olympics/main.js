@@ -1,230 +1,540 @@
-/* ============================================================
-   排序运动会 · KidsLab 双语/主题模板
-   —— 「语言 & 主题」段落是平台约定，整段复制、按需加 key，勿改机制
-   ============================================================ */
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { LEVELS, applyDecision, isSorted, nextPair } from './model.mjs';
 
-  /* ================= 语言 & 主题 · Language & Theme ================= */
-  const I18N = {
-    zh: {
-      doc: '排序运动会 · KidsLab', back: '返回平台', title: '排序运动会',
-      eyebrow: 'G5-6 · 算法比较实验场', heroTitle: '企鹅排队，只准两两比高矮',
-      tip0: '先徒手交换，再让三位算法教练同场赛跑。', modeManual: '徒手排', modeCoach: '教练演示', modeRace: '算法赛跑', modeMega: '100 只极限赛',
-      compares: '比较', swaps: '交换', stars: '星星', coach: '教练', bubble: '冒泡', selection: '选择', insertion: '插入', startShape: '队伍', random: '乱序', reverse: '倒序', nearly: '几乎有序', predict: '预测冠军', speed: '速度',
-      newRound: '换一队企鹅', doSwap: '交换', noSwap: '不换', singleStep: '单步', autoRun: '自动演示', pause: '暂停', again: '再玩一次', startRace: '开跑', judgeWhistle: '裁判吹哨！',
-      manualReady: '点两只相邻企鹅比较高矮，再决定要不要交换。目标：从矮到高排队！', adjacentOnly: '只能比较相邻的两只企鹅哦。', compared: (a, b) => `裁判举牌：${a}cm 和 ${b}cm，比较 +1。高个在左边就交换。`, sorted: (c, s, star) => `哨声响起！全队从矮到高。比较 ${c} 次，交换 ${s} 次，获得 ${star}。`,
-      bubbleLine: '冒泡教练：只看邻居，高个子像泡泡一样一轮轮浮到队尾。', selectionLine: '选择教练：每轮全场扫描，挑出最矮的站到前面。', insertionLine: '插入教练：左边保持整齐，新企鹅插进合适位置。',
-      raceReady: '先押冠军，再开跑！三位教练拿到同一批企鹅，比较次数实时对决。', raceExplain: (w, p, ok) => `${w} 拿冠军！${ok ? '你押中了，奖杯给你！🏆' : `你押的是 ${p}。`} 算法有性格，场景定输赢。`, nearlyMagic: '魔法时刻：几乎有序时，插入排序少量挪动就完成，遥遥领先！', megaExplain: '100 只企鹅极限赛：都变成柱状图后，n² 的比较增长一下子能看见。',
-      podium: '颁奖台', champ: '冠军', reset: '已换一队企鹅，裁判准备好了。', finished: '演示结束：观察比较次数，谁更省力？',
-    },
-    en: {
-      doc: 'Sorting Olympics · KidsLab', back: 'Back to platform', title: 'Sorting Olympics',
-      eyebrow: 'G5-6 · Algorithm comparison arena', heroTitle: 'Penguins line up by comparing two at a time',
-      tip0: 'Sort by hand, then race three algorithm coaches.', modeManual: 'Manual sort', modeCoach: 'Coach demo', modeRace: 'Algorithm race', modeMega: '100 penguin sprint',
-      compares: 'Compares', swaps: 'Swaps', stars: 'Stars', coach: 'Coach', bubble: 'Bubble', selection: 'Selection', insertion: 'Insertion', startShape: 'Line-up', random: 'Random', reverse: 'Reverse', nearly: 'Nearly sorted', predict: 'Predict winner', speed: 'Speed',
-      newRound: 'New team', doSwap: 'Swap', noSwap: 'No swap', singleStep: 'Step', autoRun: 'Auto demo', pause: 'Pause', again: 'Play again', startRace: 'Race', judgeWhistle: 'Judge whistle!',
-      manualReady: 'Tap two neighboring penguins to compare, then swap or keep. Goal: short to tall!', adjacentOnly: 'Only neighboring penguins can be compared.', compared: (a, b) => `Judge card: ${a}cm vs ${b}cm, compare +1. Swap if the taller one is on the left.`, sorted: (c, s, star) => `Whistle! Short to tall. ${c} compares, ${s} swaps, ${star}.`,
-      bubbleLine: 'Bubble coach: only checks neighbors; tall penguins bubble to the end each pass.', selectionLine: 'Selection coach: scans the whole field and chooses the shortest for the front.', insertionLine: 'Insertion coach: keeps the left side tidy and inserts each newcomer.',
-      raceReady: 'Pick a winner, then race! Same penguins, live comparison counters.', raceExplain: (w, p, ok) => `${w} wins! ${ok ? 'Your trophy prediction was right! 🏆' : `You picked ${p}.`} Algorithms have personalities; situations decide.`, nearlyMagic: 'Magic moment: when nearly sorted, insertion barely moves anything and zooms ahead!', megaExplain: '100 penguin sprint: with bars instead of penguins, quadratic growth becomes visible.',
-      podium: 'Podium', champ: 'Champion', reset: 'A fresh penguin team is ready.', finished: 'Demo done: compare the counters — who worked less?',
-    },
+const STORAGE_KEY = 'kidslab.sort-olympics';
+const SOUND_KEY = 'kidslab.sound.muted';
+const $ = (s) => document.querySelector(s);
+let lang = 'zh';
+
+const DEMO = {
+  zh: [
+    { title: '第 1 步：走进排序运动会', what: '跑道上站着一队企鹅运动员。他们身高不同，胸前有号码。教练拿着哨子站在旁边。', how: '看运动员的高矮和号码，再看右侧的比较次数和交换次数。' },
+    { title: '第 2 步：只比较相邻的一对', what: '每次只比较相邻的两名运动员。被比较的一对会亮起来。', how: '看亮起来的一对，比较谁更高、号码谁更大。' },
+    { title: '第 3 步：交换或不交换', what: '如果左边更高，就交换，让矮的站到左边。否则不交换。比较和交换都会被计数。', how: '由你点「交换」或「不交换」。决定之前，界面不会告诉你该选哪一个。' },
+    { title: '第 4 步：一轮一轮往右比', what: '比完一对，就看下一对相邻运动员。一轮结束后，如果还没排好，就再从左边开始。', how: '对照高亮的一对、交换动作和两个计数。' },
+    { title: '第 5 步：排成从矮到高', what: '全部从矮到高站好，这一关就完成。', how: '点「开始玩」，自己决定每一对要不要交换。' },
+  ],
+  en: [
+    { title: 'Step 1: Enter the sorting meet', what: 'Penguin athletes stand on the track. They have different heights and numbers.', how: 'Look at heights, numbers, and the compare and swap counters.' },
+    { title: 'Step 2: Compare neighbors', what: 'Only two neighboring athletes are compared. That pair lights up.', how: 'Look at the lit pair and compare height and number.' },
+    { title: 'Step 3: Swap or keep', what: 'If the left one is taller, swap so the shorter one stands left. Otherwise keep them. Both actions are counted.', how: 'You choose Swap or Keep. The choice is not shown before you decide.' },
+    { title: 'Step 4: Move to the next pair', what: 'After one pair, the next neighboring pair is compared. If the line is not sorted, start again from the left.', how: 'Match the highlighted pair, the swap, and the counters.' },
+    { title: 'Step 5: Short to tall', what: 'When everyone stands short to tall, the level is done.', how: 'Tap Start playing and decide each pair yourself.' },
+  ],
+};
+
+function freshState() {
+  return { level: 0, unlocked: 0, completed: [], heights: LEVELS[0].heights.slice(), pair: 0, compares: 0, swaps: 0, solved: false, feedback: '' };
+}
+function loadState() {
+  const state = freshState();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.unlocked = Math.min(LEVELS.length - 1, Math.max(0, Number(saved.unlocked) || 0));
+    state.level = Math.min(state.unlocked, Math.max(0, Number(saved.level) || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < LEVELS.length) : [];
+    state.heights = LEVELS[state.level].heights.slice();
+    state.solved = state.completed.includes(state.level);
+  } catch {}
+  return state;
+}
+let state = loadState();
+let demo = { active: false, step: 0, snapshot: null };
+let busy = false;
+let swapFlash = false;
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+}
+function done(i) { return state.completed.includes(i); }
+
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
+
+function detectSoftware() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#sortScene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd0ef);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+const world = new THREE.Group();
+scene.add(world);
+
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 14) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cone(parent, r, h, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(color));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+
+scene.add(new THREE.HemisphereLight(0xfff6e4, 0x6d8f55, 1.05));
+const key = new THREE.DirectionalLight(0xfff1d0, 1.25);
+key.position.set(-2, 9, 4);
+scene.add(key);
+const lamp = new THREE.PointLight(0xffe2a8, 0.7, 18);
+lamp.position.set(0, 5.2, 1.5);
+scene.add(lamp);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 26), mat(0x6faf55, { roughness: 0.9 }));
+ground.rotation.x = -Math.PI / 2;
+world.add(ground);
+box(world, 28, 7.2, 0.3, 0x7eb6e4, 0, 3.4, -7.2);
+for (const x of [-4.6, 4.6]) { cylinder(world, 0.05, 0.05, 3.2, 0xf4efe4, x, 1.6, -6.4, 8); box(world, 0.7, 0.4, 0.03, x < 0 ? 0xe4572e : 0x3d6ea8, x + 0.38, 2.9, -6.4); }
+// stands
+for (let row = 0; row < 3; row++) {
+  box(world, 12, 0.28, 0.7, row % 2 ? 0xd96b4c : 0xe7c36a, 0, 0.45 + row * 0.38, -5.6 - row * 0.55);
+  for (let i = -5; i <= 5; i++) sphere(world, 0.12, [0xf2d2a2, 0x3d6ea8, 0xc4493a, 0xf4efe4][(i + row + 8) % 4], i * 0.95, 0.72 + row * 0.38, -5.45 - row * 0.55);
+}
+box(world, 9.2, 0.06, 2.6, 0xd27a45, 0, 0.03, 0.2);
+for (const z of [-0.9, 1.3]) box(world, 9.2, 0.02, 0.06, 0xf6efe2, 0, 0.07, z);
+// foreground hurdles and flags
+for (const x of [-2.4, 0, 2.4]) {
+  cylinder(world, 0.04, 0.04, 0.42, 0xf4efe4, x - 0.28, 0.22, 3.6, 8);
+  cylinder(world, 0.04, 0.04, 0.42, 0xf4efe4, x + 0.28, 0.22, 3.6, 8);
+  box(world, 0.62, 0.06, 0.06, 0xe4572e, x, 0.4, 3.6);
+}
+cylinder(world, 0.03, 0.03, 1.1, 0xf4efe4, -3.6, 0.55, 3.3, 8);
+box(world, 0.42, 0.26, 0.02, 0x3d6ea8, -3.35, 0.95, 3.3);
+cylinder(world, 0.03, 0.03, 1.1, 0xf4efe4, 3.6, 0.55, 3.3, 8);
+// nearer foreground so portrait ground is not empty
+box(world, 1.1, 0.28, 0.55, 0xe7c36a, -1.5, 0.14, 5.1);
+box(world, 0.9, 0.2, 0.5, 0xd96b4c, -0.3, 0.1, 5.2);
+box(world, 0.7, 0.14, 0.45, 0xc9a36a, 0.7, 0.07, 5.15);
+cylinder(world, 0.16, 0.2, 0.22, 0x8d5a34, 2.2, 0.11, 5.0);
+sphere(world, 0.22, 0x3f8f45, 2.2, 0.38, 5.0);
+cylinder(world, 0.16, 0.2, 0.22, 0x8d5a34, -2.8, 0.11, 5.0);
+sphere(world, 0.22, 0x4c9a4a, -2.8, 0.38, 5.0);
+cylinder(world, 0.035, 0.035, 1.3, 0xf4efe4, -3.3, 0.65, 6.0, 8);
+box(world, 0.5, 0.3, 0.02, 0xe4572e, -3.02, 1.15, 6.0);
+cylinder(world, 0.035, 0.035, 1.3, 0xf4efe4, 3.3, 0.65, 6.0, 8);
+box(world, 0.5, 0.3, 0.02, 0x3d6ea8, 3.02, 1.15, 6.0);
+box(world, 1.3, 0.36, 0.6, 0xe7c36a, 0, 0.18, 6.0);
+box(world, 1.6, 0.22, 0.7, 0xc9843a, -1.2, 0.11, 7.6);
+box(world, 1.2, 0.16, 0.6, 0xe7c36a, 0.6, 0.08, 7.8);
+cylinder(world, 0.18, 0.22, 0.26, 0x8d5a34, 2.4, 0.13, 7.5);
+sphere(world, 0.28, 0x3f8f45, 2.4, 0.46, 7.5);
+cylinder(world, 0.18, 0.22, 0.26, 0x8d5a34, -2.6, 0.13, 7.5);
+sphere(world, 0.28, 0x4c9a4a, -2.6, 0.46, 7.5);
+box(world, 2.2, 0.18, 0.8, 0xd7b27a, 0, 0.09, 9.2);
+cylinder(world, 0.04, 0.04, 1.1, 0xf4efe4, -2.2, 0.55, 9.0, 8);
+box(world, 0.46, 0.28, 0.02, 0xe4572e, -1.95, 0.95, 9.0);
+cylinder(world, 0.04, 0.04, 1.1, 0xf4efe4, 2.2, 0.55, 9.0, 8);
+box(world, 0.46, 0.28, 0.02, 0x3d6ea8, 1.95, 0.95, 9.0);
+
+
+
+box(world, 0.42, 0.26, 0.02, 0xe0b13a, 3.35, 0.95, 3.3);
+
+function penguin(number) {
+  const g = new THREE.Group();
+  const scale = 0.72 + number * 0.08;
+  const body = sphere(g, 0.28, 0x1c2838, 0, 0.42, 0);
+  body.scale.set(0.9, 1.2, 0.78);
+  sphere(g, 0.18, 0xf7f4ee, 0, 0.4, 0.14);
+  sphere(g, 0.2, 0x1c2838, 0, 0.82, 0.02);
+  sphere(g, 0.14, 0xf7f4ee, 0, 0.8, 0.12);
+  sphere(g, 0.035, 0x1d1a22, -0.06, 0.84, 0.24);
+  sphere(g, 0.035, 0x1d1a22, 0.06, 0.84, 0.24);
+  const beak = cone(g, 0.045, 0.14, 0xe08a32, 0, 0.76, 0.28);
+  beak.rotation.x = Math.PI / 2;
+  const flip = sphere(g, 0.12, 0x1c2838, -0.24, 0.46, 0.02); flip.scale.set(0.35, 1, 0.45);
+  const flip2 = sphere(g, 0.12, 0x1c2838, 0.24, 0.42, 0.08); flip2.scale.set(0.35, 1, 0.45);
+  box(g, 0.1, 0.035, 0.16, 0xe08a32, -0.07, 0.02, 0.08);
+  box(g, 0.1, 0.035, 0.16, 0xe08a32, 0.07, 0.02, 0.08);
+  box(g, 0.22, 0.16, 0.03, 0xf4efe4, 0, 0.4, 0.26);
+  const baton = cylinder(g, 0.025, 0.025, 0.34, 0xf0c14a, 0.3, 0.55, 0.12, 8);
+  baton.rotation.z = 0.5;
+  g.scale.setScalar(scale);
+  g.userData.number = number;
+  return g;
+}
+
+function coach() {
+  const g = new THREE.Group();
+  cylinder(g, 0.24, 0.28, 0.72, 0x2f5d9f, 0, 0.78, 0);
+  sphere(g, 0.26, 0xf1c7a4, 0, 1.42, 0);
+  sphere(g, 0.28, 0x243044, 0, 1.58, -0.02);
+  box(g, 0.36, 0.06, 0.28, 0x243044, 0, 1.52, 0.16);
+  sphere(g, 0.04, 0x1d1a22, -0.08, 1.44, 0.22);
+  sphere(g, 0.04, 0x1d1a22, 0.08, 1.44, 0.22);
+  box(g, 0.1, 0.025, 0.02, 0xa24b45, 0, 1.34, 0.24);
+  cylinder(g, 0.06, 0.06, 0.42, 0x2f5d9f, 0.32, 0.95, 0.08);
+  const whistle = sphere(g, 0.06, 0xd9dde3, 0.42, 1.12, 0.16);
+  whistle.scale.set(1.3, 0.7, 0.8);
+  world.add(g);
+  return g;
+}
+const coachMesh = coach();
+
+const athletes = [];
+const rings = [];
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const coachLabel = addLabel();
+const athleteLabels = [];
+
+function slotX(i) { return -2.7 + i * 1.08; }
+
+function rebuildAthletes() {
+  for (const a of athletes) world.remove(a.mesh);
+  for (const r of rings) world.remove(r);
+  athletes.length = 0;
+  rings.length = 0;
+  state.heights.forEach((n, i) => {
+    const mesh = penguin(n);
+    mesh.position.set(slotX(i), 0, 0.25);
+    world.add(mesh);
+    athletes.push({ mesh, number: n });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 24), mat(0xf0b429, { emissive: 0x8a5a00 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(slotX(i), 0.04, 0.25);
+    ring.visible = false;
+    world.add(ring);
+    rings.push(ring);
+    if (!athleteLabels[i]) athleteLabels[i] = addLabel();
+  });
+}
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function overlaps(a, b) {
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 4;
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
   };
-
-  const LS = { lang: 'kidslab.lang', theme: 'kidslab.theme' };
-  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 忽略 */ } } };
-  let lang = store.get(LS.lang) || (navigator.language?.startsWith('zh') ? 'zh' : 'en');
-  if (!I18N[lang]) lang = 'zh';
-  let theme = store.get(LS.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  if (theme !== 'light' && theme !== 'dark') theme = 'light';
-  const t = (key) => I18N[lang][key] ?? I18N.zh[key] ?? key;
-  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const langBtn = document.getElementById('langBtn');
-  const themeBtn = document.getElementById('themeBtn');
-  function applyLang() {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('doc');
-    document.querySelectorAll('[data-t]').forEach((n) => {
-      const v = I18N[lang][n.dataset.t];
-      if (typeof v === 'string') n.textContent = v;
-    });
-    if (langBtn) langBtn.textContent = lang === 'zh' ? 'EN' : '中';
-    render();
-  }
-  function applyTheme() {
-    document.documentElement.dataset.theme = theme;
-    if (themeBtn) themeBtn.textContent = theme === 'light' ? '🌙' : '☀️';
-    dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
-    render();
-  }
-  langBtn?.addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set(LS.lang, lang); applyLang(); });
-  themeBtn?.addEventListener('click', () => { theme = theme === 'light' ? 'dark' : 'light'; store.set(LS.theme, theme); applyTheme(); });
-
-  /* ======================= 游戏区 · Game ======================= */
-  const $ = (s) => document.querySelector(s);
-  const canvas = $('#stage');
-  const ctx = canvas.getContext('2d');
-  const ui = {
-    compare: $('#compareCount'), swap: $('#swapCount'), stars: $('#starCount'), narrator: $('#narrator'),
-    swapBtn: $('#swapBtn'), noSwapBtn: $('#noSwapBtn'), stepBtn: $('#stepBtn'), autoBtn: $('#autoBtn'), newBtn: $('#newBtn'),
-    algo: $('#algoSelect'), shape: $('#shapeSelect'), speed: $('#speedRange'), predict: $('#predictSelect'), modal: $('#winModal'), modalTitle: $('#modalTitle'), modalDesc: $('#modalDesc'), modalEmoji: $('#modalEmoji'), modalBtn: $('#modalBtn'),
-  };
-  const algos = ['bubble', 'selection', 'insertion'];
-  let W = 1000, H = 520, dpr = 1, colors = {};
-  let mode = 'manual', penguins = [], selected = [], pendingPair = null, compareCount = 0, swapCount = 0, autoTimer = 0, auto = false, last = 0;
-  let coach = null, race = null, mega = null, seed = 42, fx = [];
-
-  function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-  const label = (k) => t(k);
-  function setNarrator(msg) { ui.narrator.textContent = msg; }
-  function resetCounters() { compareCount = 0; swapCount = 0; updateHud(); }
-  function updateHud() { ui.compare.textContent = compareCount; ui.swap.textContent = swapCount; ui.stars.textContent = mode === 'manual' ? starText() : '—'; }
-  function starText() { const inv = inversions(penguins.map((p) => p.h)); const score = compareCount <= Math.max(9, inv + 8) ? 3 : compareCount <= inv + 18 ? 2 : 1; return '★'.repeat(score) + '☆'.repeat(3 - score); }
-  function inversions(a) { let n = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) n++; return n; }
-  function isSorted(a = penguins.map((p) => p.h)) { return a.every((v, i) => !i || a[i - 1] <= v); }
-  function makeHeights(n, shape = 'random') {
-    let a = Array.from({ length: n }, (_, i) => 92 + i * Math.round(62 / Math.max(1, n - 1)));
-    if (shape === 'reverse') return a.reverse();
-    if (shape === 'nearly') { for (let k = 0; k < Math.max(2, n / 12); k++) { const i = 1 + Math.floor(rnd() * (n - 2)); [a[i], a[i + 1]] = [a[i + 1], a[i]]; } return a; }
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  }
-  function makePenguins(n = 9, shape = 'random') {
-    return makeHeights(n, shape).map((h, i) => ({ h, id: i + '-' + h, scarfIndex: i, x: 0, tx: 0, y: 0, glow: false, done: false }));
-  }
-  function layoutPenguins(arr = penguins, y = H * 0.66, x0 = W * 0.08, x1 = W * 0.92) { arr.forEach((p, i) => { p.tx = x0 + (x1 - x0) * (arr.length === 1 ? .5 : i / (arr.length - 1)); if (!p.x) p.x = p.tx; p.y = y; }); }
-  function newRound() {
-    stopAuto(); seed = Date.now() & 0xffff; selected = []; pendingPair = null; resetCounters();
-    if (mode === 'manual') { penguins = makePenguins(9, 'random'); layoutPenguins(); setNarrator(t('manualReady')); }
-    if (mode === 'coach') setupCoach();
-    if (mode === 'race') setupRace();
-    if (mode === 'mega') setupMega();
-    updateControls(); render();
-  }
-  function updateControls() {
-    ui.swapBtn.disabled = mode !== 'manual' || !pendingPair;
-    ui.noSwapBtn.disabled = mode !== 'manual' || !pendingPair;
-    ui.stepBtn.disabled = mode === 'manual' || mode === 'race' || mode === 'mega';
-    ui.autoBtn.disabled = false;
-    ui.autoBtn.textContent = auto ? t('pause') : (mode === 'race' || mode === 'mega' ? t('startRace') : t('autoRun'));
-    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
-  }
-  function pickAt(x, y) {
-    let hit = -1;
-    penguins.forEach((p, i) => { if (Math.abs(x - p.x) < 38 && y > p.y - p.h - 45 && y < p.y + 30) hit = i; });
-    return hit;
-  }
-  function comparePair(i, j) {
-    if (Math.abs(i - j) !== 1) { setNarrator(t('adjacentOnly')); return; }
-    selected = [i, j].sort((a, b) => a - b); pendingPair = selected.slice(); compareCount++; penguins.forEach((p, k) => p.glow = selected.includes(k));
-    setNarrator(t('compared')(penguins[selected[0]].h, penguins[selected[1]].h)); updateHud(); updateControls(); render();
-  }
-  function manualDecision(doSwap) {
-    if (!pendingPair) return;
-    const [i, j] = pendingPair;
-    if (doSwap) { [penguins[i], penguins[j]] = [penguins[j], penguins[i]]; swapCount++; layoutPenguins(); popFx((penguins[i].tx + penguins[j].tx) / 2, H * .28, '↔'); }
-    selected = []; pendingPair = null; penguins.forEach((p) => p.glow = false); updateHud(); updateControls();
-    if (isSorted()) winManual(); else setNarrator(t('manualReady'));
-  }
-  function winManual() {
-    const s = starText(); setNarrator(t('sorted')(compareCount, swapCount, s)); ui.modalEmoji.textContent = '🏅🐧'; ui.modalTitle.textContent = t('judgeWhistle'); ui.modalDesc.textContent = t('sorted')(compareCount, swapCount, s); ui.modal.hidden = false; burst();
-  }
-
-  function buildSteps(kind, arr) {
-    const a = arr.slice(), steps = [];
-    const push = (type, i, j, note, swap = false, doneFrom = -1) => steps.push({ type, i, j, note, swap, arr: a.slice(), doneFrom });
-    if (kind === 'bubble') {
-      for (let end = a.length - 1; end > 0; end--) { for (let i = 0; i < end; i++) { push('compare', i, i + 1, 'bubbleLine', false, end + 1); if (a[i] > a[i + 1]) { [a[i], a[i + 1]] = [a[i + 1], a[i]]; push('swap', i, i + 1, 'bubbleLine', true, end + 1); } } push('mark', end, end, 'bubbleLine', false, end); }
-    } else if (kind === 'selection') {
-      for (let start = 0; start < a.length - 1; start++) { let min = start; for (let j = start + 1; j < a.length; j++) { push('compare', min, j, 'selectionLine', false, start); if (a[j] < a[min]) min = j; } if (min !== start) { [a[start], a[min]] = [a[min], a[start]]; push('swap', start, min, 'selectionLine', true, start + 1); } push('mark', start, start, 'selectionLine', false, start + 1); }
-    } else {
-      for (let i = 1; i < a.length; i++) { let j = i; push('hold', i, i, 'insertionLine', false, i); while (j > 0) { push('compare', j - 1, j, 'insertionLine', false, i); if (a[j - 1] <= a[j]) break; [a[j - 1], a[j]] = [a[j], a[j - 1]]; push('swap', j - 1, j, 'insertionLine', true, i); j--; } }
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y + h / 2 + 8, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (overlaps(best, o)) best.y = o.y + h + 6;
     }
-    return steps;
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
   }
-  function setupCoach() { resetCounters(); const kind = ui.algo.value; penguins = makePenguins(10, ui.shape.value); layoutPenguins(); coach = { kind, steps: buildSteps(kind, penguins.map((p) => p.h)), idx: 0, doneFrom: -1 }; setNarrator(t(kind + 'Line')); }
-  function coachStep() {
-    if (!coach || coach.idx >= coach.steps.length) { stopAuto(); setNarrator(t('finished')); return; }
-    const st = coach.steps[coach.idx++]; selected = [st.i, st.j]; penguins.forEach((p, k) => { p.glow = selected.includes(k); p.done = st.doneFrom >= 0 && (coach.kind === 'bubble' ? k >= st.doneFrom : k < st.doneFrom); });
-    if (st.type === 'compare') compareCount++;
-    if (st.swap) { [penguins[st.i], penguins[st.j]] = [penguins[st.j], penguins[st.i]]; swapCount++; popFx((penguins[st.i].tx + penguins[st.j].tx) / 2, H * .3, '↔'); }
-    layoutPenguins(); setNarrator(t(st.note)); updateHud(); render();
+}
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  coachMesh.position.set(portrait ? 2.5 : 3.5, 0, portrait ? 1.5 : 1.3);
+  const dir = new THREE.Vector3(0, 0.38, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-3.3, 0, 0.3); push(3.6, 2.3, 1.3); push(-3.4, 2.2, -0.2); push(3.2, 2.4, 0.2);
+  push(portrait ? -3.0 : -3.6, 0.1, portrait ? 9.6 : 6.2); push(portrait ? 3.1 : 3.6, 1.2, portrait ? 9.6 : 6.2);
+  if (!portrait) { push(-5.2, 3.6, -6.2); push(5.2, 3.6, -6.2); } else { push(-3.1, 3.2, -6.2); push(3.3, 3.2, -6.2); }
+  const target = new THREE.Vector3(0, 0.9, 0.1);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
   }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
+  }
+  let low = 2, high = 80;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
+  }
+  setDist(high * 1.02);
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  function setupRace() {
-    resetCounters(); const base = makeHeights(24, ui.shape.value); race = { lanes: algos.map((kind, lane) => ({ kind, arr: base.slice(), steps: buildSteps(kind, base), idx: 0, compares: 0, swaps: 0, done: false, lane })), over: false, tick: 0 };
-    setNarrator(t('raceReady')); updateHud();
-  }
-  function raceStep(mult = 1) {
-    if (!race || race.over) return;
-    for (let m = 0; m < mult; m++) race.lanes.forEach((lane) => {
-      if (lane.done) return;
-      const st = lane.steps[lane.idx++];
-      if (!st) { lane.done = true; return; }
-      if (st.type === 'compare') lane.compares++;
-      if (st.swap) lane.swaps++;
-      lane.arr = st.arr.slice();
-      if (lane.idx >= lane.steps.length) lane.done = true;
+function setFeedback(text) { state.feedback = text; }
+function pairText() {
+  const a = state.heights[state.pair];
+  const b = state.heights[state.pair + 1];
+  return lang === 'zh' ? '正在比较 ' + a + ' 号和 ' + b + ' 号' : 'Comparing ' + a + ' and ' + b;
+}
+
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  LEVELS.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = String(i + 1);
+    b.className = (i === state.level ? 'is-current' : '') + (done(i) ? ' is-done' : '');
+    b.disabled = i > state.unlocked || busy;
+    b.addEventListener('click', () => {
+      if (busy || demo.active || i > state.unlocked) return;
+      loadLevel(i);
+      setFeedback(lang === 'zh' ? '换了一队。下一步比较亮起来的相邻两人。' : 'New line. Next, compare the lit neighbors.');
+      render();
     });
-    if (race.lanes.every((l) => l.done)) finishRace();
-  }
-  function finishRace() {
-    race.over = true; stopAuto(); const winner = race.lanes.slice().sort((a, b) => a.compares - b.compares || a.swaps - b.swaps)[0];
-    const p = ui.predict.value, msg = t('raceExplain')(t(winner.kind), t(p), winner.kind === p);
-    setNarrator(ui.shape.value === 'nearly' && winner.kind === 'insertion' ? `${t('nearlyMagic')} ${msg}` : msg);
-    ui.modalEmoji.textContent = winner.kind === p ? '🏆✨' : '🥈🐧'; ui.modalTitle.textContent = `${t('champ')}：${t(winner.kind)}`; ui.modalDesc.textContent = msg; ui.modal.hidden = false; burst();
-  }
-  function setupMega() {
-    const base = makeHeights(100, ui.shape.value); mega = { lanes: algos.map((kind) => ({ kind, arr: base.slice(), steps: buildSteps(kind, base), idx: 0, compares: 0, done: false })), over: false };
-    resetCounters(); setNarrator(t('megaExplain'));
-  }
-  function megaStep(mult = 18) {
-    if (!mega || mega.over) return;
-    for (let k = 0; k < mult; k++) mega.lanes.forEach((l) => { const st = l.steps[l.idx++]; if (!st) { l.done = true; return; } if (st.type === 'compare') l.compares++; l.arr = st.arr.slice(); });
-    if (mega.lanes.every((l) => l.done)) { mega.over = true; stopAuto(); const w = mega.lanes.slice().sort((a, b) => a.compares - b.compares)[0]; setNarrator(`${t('champ')}：${t(w.kind)} · ${t('compares')} ${w.compares}`); burst(); }
-  }
+    nav.append(b);
+  });
+}
+function loadLevel(i) {
+  state.level = i;
+  state.heights = LEVELS[i].heights.slice();
+  state.pair = 0;
+  state.compares = 0;
+  state.swaps = 0;
+  state.solved = done(i);
+  swapFlash = false;
+  rebuildAthletes();
+  saveState();
+}
 
-  function popFx(x, y, text) { fx.push({ x, y, text, life: 1 }); }
-  function burst() { for (let i = 0; i < 38; i++) fx.push({ x: W / 2, y: H * .18, vx: (Math.random() - .5) * 7, vy: -Math.random() * 6, text: ['🎉','⭐','🏅','✨'][i % 4], life: 1.3 }); }
-  function step(dt) {
-    penguins.forEach((p) => { p.x += (p.tx - p.x) * Math.min(1, dt * 10); });
-    fx.forEach((f) => { f.life -= dt; f.x += f.vx || 0; f.y += f.vy || -28 * dt; if (f.vy) f.vy += 7 * dt; }); fx = fx.filter((f) => f.life > 0);
-    if (auto) { autoTimer += dt; const delay = Math.max(.04, .62 - Number(ui.speed.value) * .085); if (autoTimer > delay) { autoTimer = 0; if (mode === 'coach') coachStep(); else if (mode === 'race') raceStep(Number(ui.speed.value)); else if (mode === 'mega') megaStep(Number(ui.speed.value) * 12); } }
-  }
-  function resize() { dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1)); const r = canvas.getBoundingClientRect(); W = Math.max(640, Math.floor(r.width)); H = Math.max(360, Math.floor(r.height)); canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); colors = Object.fromEntries(['--ink','--ink-soft','--line-strong','--card','--paper-2','--accent','--gold','--mint','--sky','--ice','--track','--track-2'].map((k) => [k, cssVar(k)])); layoutPenguins(); render(); }
-  function drawPenguin(p, i) {
-    const scale = .62 + (p.h - 90) / 180, bodyH = p.h * .92, bodyW = 42 * scale;
-    ctx.save(); ctx.translate(p.x, p.y); if (p.glow) { ctx.fillStyle = colors['--gold']; ctx.beginPath(); ctx.ellipse(0, -bodyH / 2, bodyW * 1.05, bodyH * .62, 0, 0, Math.PI * 2); ctx.fill(); }
-    if (p.done) { ctx.fillStyle = colors['--gold']; ctx.fillRect(-bodyW, 18, bodyW * 2, 9); }
-    ctx.lineWidth = 3; ctx.strokeStyle = colors['--line-strong']; ctx.fillStyle = colors['--ink']; ctx.beginPath(); ctx.ellipse(0, -bodyH / 2, bodyW, bodyH / 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = colors['--card']; ctx.beginPath(); ctx.ellipse(0, -bodyH / 2 + 10, bodyW * .58, bodyH * .35, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = [colors['--accent'], colors['--mint'], colors['--gold'], colors['--sky'], colors['--paper-2']][p.scarfIndex % 5]; ctx.fillRect(-bodyW * .75, -bodyH / 2 - 6, bodyW * 1.5, 12); ctx.strokeRect(-bodyW * .75, -bodyH / 2 - 6, bodyW * 1.5, 12);
-    ctx.fillStyle = colors['--gold']; ctx.beginPath(); ctx.moveTo(0, -bodyH + 18); ctx.lineTo(13, -bodyH + 25); ctx.lineTo(0, -bodyH + 31); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = colors['--line-strong']; ctx.beginPath(); ctx.arc(-9, -bodyH + 15, 3, 0, 7); ctx.arc(9, -bodyH + 15, 3, 0, 7); ctx.fill();
-    ctx.fillStyle = colors['--card']; ctx.strokeStyle = colors['--line-strong']; ctx.lineWidth = 2; roundRect(p.glow ? 16 : -26, -bodyH - 34, 52, 24, 8, true, true); ctx.fillStyle = colors['--ink']; ctx.font = '900 13px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${p.h}`, p.glow ? 42 : 0, -bodyH - 17);
-    ctx.fillStyle = colors['--ink-soft']; ctx.fillText(String(i + 1), 0, 28); ctx.restore();
-  }
-  function roundRect(x, y, w, h, r, fill, stroke) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); if (fill) ctx.fill(); if (stroke) ctx.stroke(); }
-  function drawManualCoach() { ctx.fillStyle = colors['--track']; roundRect(W * .04, H * .76, W * .92, 28, 14, true, true); penguins.forEach(drawPenguin); }
-  function drawRaceLike(obj) {
-    const lanes = obj.lanes; ctx.font = '900 18px ui-rounded, sans-serif'; lanes.forEach((l, li) => { const y = H * (.22 + li * .25); ctx.fillStyle = li === 0 ? colors['--track'] : li === 1 ? colors['--track-2'] : colors['--paper-2']; roundRect(W * .04, y - 58, W * .92, 110, 20, true, true); ctx.fillStyle = colors['--ink']; ctx.textAlign = 'left'; ctx.fillText(`${['🫧','🔎','✍️'][li]} ${t(l.kind)}`, W * .06, y - 25); ctx.fillStyle = colors['--accent']; ctx.fillText(`${t('compares')}: ${l.compares}`, W * .06, y + 4); const arr = l.arr; const max = Math.max(...arr), min = Math.min(...arr); const bw = (W * .68) / arr.length; arr.forEach((v, i) => { const h = 18 + (v - min) / (max - min || 1) * 58; ctx.fillStyle = l.done ? colors['--gold'] : (i % 2 ? colors['--mint'] : colors['--sky']); ctx.fillRect(W * .27 + i * bw, y + 36 - h, Math.max(2, bw - 1), h); }); }); }
-  function drawMega() { drawRaceLike(mega); }
-  function drawBackground() { ctx.clearRect(0, 0, W, H); ctx.fillStyle = colors['--ice']; roundRect(8, 8, W - 16, H - 16, 24, true, true); ctx.globalAlpha = .35; ctx.strokeStyle = colors['--card']; for (let x = 40; x < W; x += 38) { ctx.beginPath(); ctx.moveTo(x, 22); ctx.lineTo(x - 90, H - 22); ctx.stroke(); } ctx.globalAlpha = 1; }
-  function render() {
-    if (!ctx || !colors['--ice']) return; updateHud(); drawBackground();
-    if (mode === 'race' && race) drawRaceLike(race); else if (mode === 'mega' && mega) drawMega(); else drawManualCoach();
-    fx.forEach((f) => { ctx.globalAlpha = Math.max(0, f.life); ctx.font = '900 28px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = colors['--accent']; ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1; });
-  }
-  function loop(ts) { const dt = Math.min(.05, (ts - last) / 1000 || .016); last = ts; step(dt); render(); requestAnimationFrame(loop); }
-  function stopAuto() { auto = false; updateControls(); }
-  canvas.addEventListener('pointerdown', (e) => { if (mode !== 'manual' || pendingPair) return; const r = canvas.getBoundingClientRect(); const i = pickAt((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); if (i < 0) return; selected.push(i); if (selected.length > 2) selected = [i]; penguins.forEach((p, k) => p.glow = selected.includes(k)); if (selected.length === 2) comparePair(selected[0], selected[1]); });
-  ui.swapBtn.addEventListener('click', () => manualDecision(true)); ui.noSwapBtn.addEventListener('click', () => manualDecision(false)); ui.stepBtn.addEventListener('click', coachStep);
-  ui.autoBtn.addEventListener('click', () => { if (mode === 'race' && (!race || race.over)) setupRace(); if (mode === 'mega' && (!mega || mega.over)) setupMega(); auto = !auto; updateControls(); });
-  ui.newBtn.addEventListener('click', () => { newRound(); setNarrator(t('reset')); }); ui.modalBtn.addEventListener('click', () => { ui.modal.hidden = true; newRound(); });
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; ui.modal.hidden = true; newRound(); }));
-  ui.algo.addEventListener('change', () => { if (mode === 'coach') setupCoach(); }); ui.shape.addEventListener('change', newRound);
-  addEventListener('resize', resize); addEventListener('themechange', resize);
+function render() {
+  const zh = lang === 'zh';
+  $('#status').textContent = state.feedback;
+  $('#missionKicker').textContent = (zh ? '第 ' : 'Level ') + (state.level + 1) + (zh ? ' 关' : '');
+  $('#missionTitle').textContent = zh ? '按身高排队' : 'Line up by height';
+  $('#missionPrompt').textContent = zh ? '相邻两人比较。左边更高，就交换，让矮的站到左边。' : 'Compare neighbors. If the left one is taller, swap.';
+  $('#pairHint').textContent = state.solved ? (zh ? '这一队已经从矮到高。' : 'This line is short to tall.') : pairText();
+  $('#compareNow').textContent = String(state.compares);
+  $('#swapNow').textContent = String(state.swaps);
+  $('#sortedNow').textContent = isSorted(state.heights) ? (zh ? '是' : 'Yes') : (zh ? '否' : 'No');
+  $('#nextBtn').hidden = !(state.solved && state.level < LEVELS.length - 1);
+  $('#finale').hidden = !(done(LEVELS.length - 1) && state.solved && state.level === LEVELS.length - 1 && !demo.active);
+  $('#swapBtn').disabled = busy || state.solved || demo.active;
+  $('#keepBtn').disabled = busy || state.solved || demo.active;
+  $('#stepBtn').disabled = busy || state.solved || demo.active;
+  renderNav();
+  athletes.forEach((a, i) => {
+    const lit = !state.solved && (i === state.pair || i === state.pair + 1);
+    rings[i].visible = lit;
+    rings[i].material.color.set(swapFlash && lit ? 0xe4572e : 0xf0b429);
+    a.mesh.position.x = slotX(i);
+    const label = athleteLabels[i];
+    label.node.textContent = String(a.number);
+    label.visible = true;
+    label.getPos = () => new THREE.Vector3(slotX(i), 0.02, 0.85);
+  });
+  coachLabel.node.textContent = zh ? '教练' : 'Coach';
+  coachLabel.getPos = () => coachMesh.position.clone().add(new THREE.Vector3(0.85, 1.15, 0.3));
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  placeLabels();
+}
 
-  /* ============================ 启动 ============================ */
-  applyTheme(); applyLang(); resize(); newRound(); requestAnimationFrame(loop);
-})();
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function animateSwap(i) {
+  const left = athletes[i].mesh;
+  const right = athletes[i + 1].mesh;
+  const x0 = slotX(i);
+  const x1 = slotX(i + 1);
+  const steps = 18;
+  for (let s = 1; s <= steps; s++) {
+    const t = s / steps;
+    left.position.x = x0 + (x1 - x0) * t;
+    right.position.x = x1 + (x0 - x1) * t;
+    left.position.z = 0.25 + Math.sin(t * Math.PI) * 0.55;
+    right.position.z = 0.25 - Math.sin(t * Math.PI) * 0.35;
+    await wait(55);
+  }
+  left.position.z = 0.25;
+  right.position.z = 0.25;
+}
+
+async function decide(doSwap) {
+  if (busy || state.solved || demo.active) return;
+  busy = true;
+  const i = state.pair;
+  const result = applyDecision(state.heights, i, doSwap);
+  state.compares += 1;
+  if (!result.ok) {
+    setFeedback(lang === 'zh'
+      ? '这次决定和这两人的身高不一致。下一步再看亮起来的一对，谁更高。'
+      : 'That decision does not match these two heights. Next, look again at the lit pair.');
+    sound.tone(180, 0.12);
+    busy = false;
+    render();
+    return;
+  }
+  if (result.swapped) {
+    state.swaps += 1;
+    swapFlash = true;
+    setFeedback(lang === 'zh' ? '交换这一对。比较 ' + state.compares + ' 次，交换 ' + state.swaps + ' 次。' : 'Swapping this pair.');
+    render();
+    sound.tone(520, 0.1);
+    await animateSwap(i);
+    state.heights = result.heights;
+    rebuildAthletes();
+    swapFlash = false;
+  } else {
+    setFeedback(lang === 'zh' ? '这一对不交换。比较 ' + state.compares + ' 次，交换 ' + state.swaps + ' 次。' : 'Keeping this pair.');
+    sound.tone(420, 0.08);
+    render();
+    await wait(700);
+  }
+  if (isSorted(state.heights)) {
+    state.solved = true;
+    if (!state.completed.includes(state.level)) state.completed.push(state.level);
+    state.unlocked = Math.max(state.unlocked, Math.min(LEVELS.length - 1, state.level + 1));
+    setFeedback(lang === 'zh'
+      ? '全队从矮到高排好了。比较 ' + state.compares + ' 次，交换 ' + state.swaps + ' 次。下一步进入下一关。'
+      : 'Sorted short to tall. Next level.');
+    saveState();
+    busy = false;
+    render();
+    return;
+  }
+  const adv = nextPair(state.pair, state.heights.length);
+  state.pair = adv.i;
+  setFeedback((lang === 'zh' ? '下一步比较 ' : 'Next, compare ') + state.heights[state.pair] + (lang === 'zh' ? ' 号和 ' : ' and ') + state.heights[state.pair + 1] + (lang === 'zh' ? ' 号。' : '.') + (adv.wrapped ? (lang === 'zh' ? ' 这一轮结束，从左边再比。' : ' Pass finished.') : ''));
+  busy = false;
+  render();
+}
+
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i === 4 ? (lang === 'zh' ? '开始玩 ✓' : 'Start playing ✓') : (lang === 'zh' ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+}
+function startDemo() {
+  if (busy) return;
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+  render();
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  rebuildAthletes();
+  render();
+}
+
+$('#swapBtn').addEventListener('click', () => decide(true));
+$('#keepBtn').addEventListener('click', () => decide(false));
+$('#stepBtn').addEventListener('click', () => {
+  if (busy || state.solved || demo.active) return;
+  setFeedback(lang === 'zh' ? '教练指向亮起来的一对。下一步由你决定交换或不交换。' : 'The coach points at the lit pair. Next, you choose swap or keep.');
+  render();
+});
+$('#resetBtn').addEventListener('click', () => {
+  if (busy) return;
+  loadLevel(state.level);
+  state.solved = false;
+  setFeedback(lang === 'zh' ? '队伍回到开始的顺序。下一步比较亮起来的相邻两人。' : 'Line reset. Next, compare the lit neighbors.');
+  render();
+});
+$('#nextBtn').addEventListener('click', () => {
+  if (!state.solved || state.level >= LEVELS.length - 1) return;
+  loadLevel(state.level + 1);
+  setFeedback(lang === 'zh' ? '下一关。下一步比较亮起来的相邻两人。' : 'Next level.');
+  render();
+});
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); rebuildAthletes(); saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => { sound.muted = !sound.muted; render(); });
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({ zh: { doc: '排序运动会 · KidsLab', back: '返回平台', title: '排序运动会', guidedDemo: '完整演示' }, en: { doc: 'Sorting Olympics · KidsLab', back: 'Back to platform', title: 'Sorting Olympics', guidedDemo: 'Full demo' } }, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
+    render();
+  },
+});
+state.feedback = lang === 'zh' ? '运动会开始了。下一步比较亮起来的相邻两人，再决定交换或不交换。' : 'The meet has started. Next, compare the lit neighbors.';
+rebuildAthletes();
+resize();
+render();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  coachMesh.position.y = Math.sin(now / 700) * 0.015;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);

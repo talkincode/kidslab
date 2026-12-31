@@ -3,79 +3,74 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🐧 排序运动会 · KidsLab</title>
+  <title>排序运动会 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
-  <script>
-    /* 防闪烁：进 body 前先定好主题与语言（与主站同一套 localStorage 键） */
-    (() => {
-      try {
-        const t = localStorage.getItem('kidslab.theme')
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-        document.documentElement.dataset.theme = t;
-        const l = localStorage.getItem('kidslab.lang')
-          || (navigator.language && navigator.language.startsWith('zh') ? 'zh' : 'en');
-        document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
-      } catch { /* 隐私模式下静默降级 */ }
-    })();
-  </script>
+  <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🐧 <span data-t="title">排序运动会</span></h1>
+  <canvas id="sortScene" class="stage" aria-label="排序运动会的三维跑道"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🐧</span> <span data-t="title">排序运动会</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="wrap">
-    <section class="hero card">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">G5-6 · 算法比较实验场</p>
-        <h2 data-t="heroTitle">企鹅排队，只准两两比高矮</h2>
-        <p class="tip" id="tip" data-t="tip0">先徒手交换，再让三位算法教练同场赛跑。</p>
+  <section class="hud-strip"><div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">运动会开始了。下一步点两名相邻运动员，比较他们的身高。</p></div></section>
+  <main class="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card">
+        <div class="console__actions">
+          <button class="action" id="swapBtn" type="button">交换</button>
+          <button class="secondary" id="keepBtn" type="button">不交换</button>
+          <button class="secondary" id="stepBtn" type="button">教练走一步</button>
+          <button class="secondary" id="resetBtn" type="button">重来</button>
+          <button class="action" id="nextBtn" type="button" hidden>下一关 →</button>
+        </div>
+        <p id="pairHint">还没有选中要比较的一对。</p>
       </div>
-      <div class="mascot" aria-hidden="true">🐧🏅</div>
-    </section>
-
-    <section class="panel card">
-      <div class="tabs" role="tablist">
-        <button class="tab on" data-mode="manual" type="button" data-t="modeManual">徒手排</button>
-        <button class="tab" data-mode="coach" type="button" data-t="modeCoach">教练演示</button>
-        <button class="tab" data-mode="race" type="button" data-t="modeRace">算法赛跑</button>
-        <button class="tab" data-mode="mega" type="button" data-t="modeMega">100 只极限赛</button>
+      <div class="card">
+        <p class="eyebrow" id="missionKicker">第 1 关</p>
+        <h2 id="missionTitle">按身高排队</h2>
+        <p id="missionPrompt">相邻两人比较。左边更高，就交换，让矮的站到左边。</p>
+        <nav class="mission-nav" id="missionNav" aria-label="运动会项目"></nav>
       </div>
-      <div class="hud">
-        <div class="stat"><span data-t="compares">比较</span><b id="compareCount">0</b></div>
-        <div class="stat"><span data-t="swaps">交换</span><b id="swapCount">0</b></div>
-        <div class="stat"><span data-t="stars">星星</span><b id="starCount">☆☆☆</b></div>
-        <label class="selectLine"><span data-t="coach">教练</span><select id="algoSelect"><option value="bubble" data-t="bubble">冒泡</option><option value="selection" data-t="selection">选择</option><option value="insertion" data-t="insertion">插入</option></select></label>
-        <label class="selectLine"><span data-t="startShape">队伍</span><select id="shapeSelect"><option value="random" data-t="random">乱序</option><option value="reverse" data-t="reverse">倒序</option><option value="nearly" data-t="nearly">几乎有序</option></select></label>
-        <label class="selectLine"><span data-t="predict">预测冠军</span><select id="predictSelect"><option value="bubble" data-t="bubble">冒泡</option><option value="selection" data-t="selection">选择</option><option value="insertion" data-t="insertion">插入</option></select></label>
-        <label class="speed"><span data-t="speed">速度</span><input id="speedRange" type="range" min="1" max="6" value="3" /></label>
+      <div class="card readout-card">
+        <div><span>比较</span><strong id="compareNow">0</strong></div>
+        <div><span>交换</span><strong id="swapNow">0</strong></div>
+        <div><span>是否排好</span><strong id="sortedNow">否</strong></div>
       </div>
-      <canvas id="stage" width="1100" height="560" aria-label="Sorting game canvas"></canvas>
-      <div class="controls">
-        <button class="btn" id="newBtn" type="button" data-t="newRound">换一队企鹅</button>
-        <button class="btn" id="swapBtn" type="button" data-t="doSwap">交换</button>
-        <button class="btn btn--ghost" id="noSwapBtn" type="button" data-t="noSwap">不换</button>
-        <button class="btn" id="stepBtn" type="button" data-t="singleStep">单步</button>
-        <button class="btn" id="autoBtn" type="button" data-t="autoRun">自动演示</button>
-      </div>
-      <p class="narrator" id="narrator" aria-live="polite"></p>
-    </section>
-
-    <div class="modal" id="winModal" hidden>
-      <div class="modal__card">
-        <p class="modal__emoji" id="modalEmoji">🏆</p>
-        <h2 id="modalTitle"></h2>
-        <p id="modalDesc"></p>
-        <button class="btn" id="modalBtn" type="button" data-t="again">再玩一次</button>
-      </div>
-    </div>
+    </aside>
   </main>
-
-  <script src="main.js"></script>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← 上一步</button>
+      <button class="btn" id="demoNextBtn" type="button">下一步 →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true">
+      <h2>队伍排好了！</h2>
+      <p>相邻比较之后，矮的站在左边，高的站在右边。</p>
+      <button class="action" id="playAgainBtn" type="button">再比一次</button>
+    </section>
+  </div>
+  <script type="module" src="main.js"></script>
 </body>
 </html>
