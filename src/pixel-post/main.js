@@ -74,30 +74,48 @@ box(world, 16, 0.18, 0.3, 0xb5523a, -0.4, 3.25, -3.3);
 box(world, 7.4, 1.05, 2.2, 0x8d5a32, -0.2, 0.55, 0.6);
 box(world, 7.6, 0.12, 2.4, 0xd7a15a, -0.2, 1.12, 0.6);
 
-function person(parent, x, z, coat, hat) {
+function person(parent, x, z, coat, hat, pants) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cylinder(g, 0.28, 0.34, 0.7, coat, 0, 0.55, 0);
-  sphere(g, 0.26, 0xf0c7a0, 0, 1.12, 0);
-  cylinder(g, 0.3, 0.3, 0.12, hat, 0, 1.34, 0);
-  cylinder(g, 0.18, 0.18, 0.16, hat, 0, 1.46, 0);
-  const armL = cylinder(g, 0.07, 0.07, 0.55, coat, -0.38, 0.72, 0.05);
-  armL.rotation.z = 0.7;
-  const armR = cylinder(g, 0.07, 0.07, 0.55, coat, 0.38, 0.72, 0.05);
-  armR.rotation.z = -0.7;
-  sphere(g, 0.08, 0xf0c7a0, -0.55, 0.52, 0.12);
-  sphere(g, 0.08, 0xf0c7a0, 0.55, 0.52, 0.12);
-  box(g, 0.16, 0.42, 0.16, 0x3d4a66, -0.12, 0.22, 0);
-  box(g, 0.16, 0.42, 0.16, 0x3d4a66, 0.12, 0.22, 0);
+  for (const lx of [-0.12, 0.12]) {
+    cylinder(g, 0.075, 0.08, 0.42, pants || 0x2f3d55, lx, 0.28, 0, 10);
+    box(g, 0.16, 0.1, 0.26, 0x3a2a22, lx, 0.05, 0.05);
+  }
+  cylinder(g, 0.24, 0.28, 0.58, coat, 0, 0.78, 0);
+  box(g, 0.42, 0.16, 0.28, coat, 0, 0.52, 0);
+  sphere(g, 0.24, 0xf0c7a0, 0, 1.28, 0);
+  sphere(g, 0.035, 0x1d1a22, -0.08, 1.32, 0.2);
+  sphere(g, 0.035, 0x1d1a22, 0.08, 1.32, 0.2);
+  cylinder(g, 0.28, 0.28, 0.08, hat, 0, 1.5, 0);
+  cylinder(g, 0.17, 0.18, 0.16, hat, 0, 1.6, 0);
+  const armL = cylinder(g, 0.06, 0.065, 0.46, coat, -0.32, 0.82, 0.02, 10);
+  armL.rotation.z = 0.35;
+  const armR = cylinder(g, 0.06, 0.065, 0.46, coat, 0.32, 0.82, 0.02, 10);
+  armR.rotation.z = -0.35;
+  sphere(g, 0.07, 0xf0c7a0, -0.4, 0.6, 0.04);
+  sphere(g, 0.07, 0xf0c7a0, 0.4, 0.6, 0.04);
   parent.add(g);
   return g;
 }
-const clerk = person(world, -3.55, 2.45, 0x2f6f8f, 0x1f3d55);
+const clerk = person(world, -3.55, 2.45, 0x2f6f8f, 0x1f3d55, 0x24344c);
+box(clerk, 0.46, 0.5, 0.06, 0x245a78, 0, 0.78, 0.16);
+box(clerk, 0.16, 0.12, 0.04, 0xf0d36a, 0, 0.98, 0.2);
+box(clerk, 0.28, 0.36, 0.16, 0xc4493a, -0.48, 0.62, 0.08);
 box(clerk, 0.34, 0.26, 0.22, 0xc4493a, 0.62, 0.42, 0.18);
-const visitor = person(world, 3.7, 2.45, 0xd9783a, 0x6b3a22);
+const visitor = person(world, 3.7, 2.45, 0xd9783a, 0x6b3a22, 0x5a4636);
+box(visitor, 0.32, 0.26, 0.2, 0xf4efe6, 0.48, 0.55, 0.12);
+box(visitor, 0.34, 0.04, 0.22, 0xc4493a, 0.48, 0.7, 0.12);
 
-box(world, 0.7, 0.45, 0.55, 0xc46a3a, -2.4, 1.4, 0.9);
-box(world, 0.55, 0.38, 0.45, 0xe0b15a, 2.2, 1.36, 1.0);
+// parcel scale
+cylinder(world, 0.28, 0.32, 0.08, 0x8d99a6, -2.35, 1.22, 0.95, 16);
+cylinder(world, 0.06, 0.06, 0.28, 0x6d7782, -2.35, 1.38, 0.95, 10);
+box(world, 0.62, 0.06, 0.42, 0xd9dee6, -2.35, 1.54, 0.95);
+box(world, 0.36, 0.22, 0.28, 0xc9a36a, -2.35, 1.68, 0.95);
+// stamp album
+box(world, 0.62, 0.08, 0.46, 0x7a3e6a, 2.15, 1.22, 1.0);
+box(world, 0.56, 0.04, 0.4, 0xfff8ee, 2.15, 1.28, 1.0);
+box(world, 0.16, 0.02, 0.18, 0xc4493a, 2.02, 1.31, 1.0);
+box(world, 0.16, 0.02, 0.18, 0x2f6f8f, 2.28, 1.31, 1.0);
 cylinder(world, 0.22, 0.26, 0.5, 0x3f6f9a, 3.6, 0.28, 0.4);
 box(world, 0.9, 1.3, 0.35, 0xb5523a, -4.6, 0.7, -1.6);
 box(world, 0.7, 0.18, 0.08, 0xf4efe6, -4.6, 0.85, -1.4);
@@ -285,9 +303,9 @@ function paintBoard() {
   const bits = currentGridBits();
   cells.forEach((mesh, i) => {
     const on = bits[i] === '1';
-    const guide = state.level === 0 && STAMP_BITS[i] === '1' && !on;
     mesh.material.map = digitTexture(on ? '1' : '0', on);
-    mesh.material.color.set(guide ? 0xf3c2b8 : 0xffffff);
+    mesh.material.color.set(0xffffff);
+    mesh.userData.on = on;
     mesh.material.needsUpdate = true;
   });
   sample.visible = state.level === 0;
@@ -413,6 +431,7 @@ function render() {
   renderPanel();
   renderNav();
   paintBoard();
+  canvas.dataset.cellColors = cells.map((mesh) => (mesh.userData.on ? '1' : '0') + ':' + mesh.material.color.getHexString()).join(',');
   boardLabel.visible = true;
   boardLabel.node.textContent = zh() ? '像素格' : 'Pixels';
   boardLabel.getPos = () => new THREE.Vector3(-0.15, 1.22 + 8 * CELL + 0.25, 0);

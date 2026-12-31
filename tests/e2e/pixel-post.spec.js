@@ -83,4 +83,26 @@ test.describe('pixel post office', () => {
     expect(box.x).toBeGreaterThanOrEqual(-1);
     expect(box.x + box.width).toBeLessThanOrEqual(391);
   });
+
+  test('unpainted cells share one base color at the start of level 1 and level 2', async ({ page }) => {
+    const colors = async () => page.evaluate(() => document.querySelector('#scene').dataset.cellColors || '');
+    const start = (await colors()).split(',');
+    expect(start).toHaveLength(64);
+    expect(new Set(start).size).toBe(1);
+    expect(start[0].startsWith('0:')).toBeTruthy();
+    await page.locator('[data-pixel="9"]').evaluate((node) => node.click());
+    const painted = (await colors()).split(',');
+    expect(painted[9].startsWith('1:')).toBeTruthy();
+    expect(new Set(painted.filter((_, i) => i !== 9)).size).toBe(1);
+
+    const stamp = [9, 10, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 42, 43, 44, 45, 51, 52];
+    await page.locator('[data-pixel="9"]').evaluate((node) => node.click());
+    for (const index of stamp) await page.locator(`[data-pixel="${index}"]`).evaluate((node) => node.click());
+    await page.locator('#actionBtn').click();
+    await page.locator('#nextBtn').click();
+    const level2 = (await colors()).split(',');
+    expect(level2).toHaveLength(64);
+    expect(new Set(level2).size).toBe(1);
+    expect(level2[0].startsWith('0:')).toBeTruthy();
+  });
 });
