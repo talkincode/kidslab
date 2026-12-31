@@ -71,37 +71,107 @@ box(world, 8.5, 0.18, 3.2, 0xd7b07a, -0.2, 0.12, 0.4);
 cylinder(world, 0.18, 0.22, 1.6, 0x6b4a32, -4.6, 0.8, -2.2);
 sphere(world, 0.9, 0x3f8f4a, -4.6, 1.9, -2.2);
 cylinder(world, 0.16, 0.2, 1.4, 0x6b4a32, 4.2, 0.7, -2.4);
+// training yard
+for (const x of [-1.3, -0.5]) {
+  cylinder(world, 0.05, 0.05, 0.7, 0xf4efe6, x, 0.4, 2.5, 8);
+  cylinder(world, 0.05, 0.05, 0.7, 0xf4efe6, x, 0.4, 2.15, 8);
+}
+box(world, 0.95, 0.06, 0.06, 0xe07a3a, -0.9, 0.62, 2.5);
+box(world, 0.95, 0.06, 0.06, 0xe07a3a, -0.9, 0.42, 2.15);
+cylinder(world, 0.38, 0.32, 0.42, 0xc9a36a, 1.7, 0.28, 2.35, 12);
+sphere(world, 0.16, 0xd64545, 1.55, 0.55, 2.35);
+sphere(world, 0.15, 0x3f9a4a, 1.82, 0.54, 2.28);
+box(world, 1.3, 0.85, 0.08, 0x24382c, 0.2, 1.7, -2.3);
+const boardCanvas = document.createElement('canvas');
+boardCanvas.width = 256; boardCanvas.height = 160;
+const bctx = boardCanvas.getContext('2d');
+bctx.fillStyle = '#1d3328'; bctx.fillRect(0,0,256,160);
+bctx.strokeStyle = '#f4efe6'; bctx.lineWidth = 4;
+bctx.beginPath(); bctx.arc(70, 78, 32, 0, Math.PI*2); bctx.stroke();
+bctx.fillStyle = '#f4efe6'; bctx.font = '28px sans-serif'; bctx.fillText('球?', 130, 70);
+bctx.fillText('例子', 128, 112);
+const boardTex = new THREE.CanvasTexture(boardCanvas);
+boardTex.colorSpace = THREE.SRGBColorSpace;
+const boardFace = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.76), new THREE.MeshBasicMaterial({ map: boardTex }));
+boardFace.position.set(0.2, 1.7, -2.24);
+world.add(boardFace);
+box(world, 1.42, 0.96, 0.05, 0x6b4226, 0.2, 1.7, -2.36);
+box(world, 1.5, 1.1, 1.1, 0xc46a3a, 4.6, 0.55, -1.6);
+box(world, 1.7, 0.12, 1.3, 0x8a3d2a, 4.6, 1.2, -1.6);
+box(world, 0.42, 0.5, 0.08, 0x3a2418, 4.6, 0.4, -1.02);
+
 sphere(world, 0.8, 0x4c9a52, 4.2, 1.7, -2.4);
 
 const dog = new THREE.Group();
 dog.position.set(-2.3, 0, 1.3);
 world.add(dog);
-box(dog, 1.15, 0.55, 0.55, 0xd9e2ea, 0, 0.72, 0);
-box(dog, 0.5, 0.42, 0.48, 0xc5d0da, 0.72, 0.95, 0);
-sphere(dog, 0.08, 0x1d2a36, 0.92, 1.02, 0.16);
-sphere(dog, 0.08, 0x1d2a36, 0.92, 1.02, -0.16);
-box(dog, 0.12, 0.28, 0.08, 0x8aa0b5, 0.62, 1.22, 0.18);
-box(dog, 0.12, 0.28, 0.08, 0x8aa0b5, 0.62, 1.22, -0.18);
-for (const [x, z] of [[-0.35, 0.18], [0.32, 0.18], [-0.35, -0.18], [0.32, -0.18]]) cylinder(dog, 0.08, 0.09, 0.42, 0x8aa0b5, x, 0.24, z, 10);
-box(dog, 0.28, 0.1, 0.1, 0xf0b429, -0.62, 0.82, 0);
-const tail = cylinder(dog, 0.04, 0.05, 0.42, 0x8aa0b5, -0.7, 0.95, 0, 8);
-tail.rotation.z = 0.8;
+const body = sphere(dog, 0.48, 0xd5dee8, 0, 0.72, 0);
+body.scale.set(1.35, 0.85, 0.9);
+const head = new THREE.Group();
+head.position.set(0.72, 1.05, 0);
+dog.add(head);
+const skull = sphere(head, 0.38, 0xe7eef5, 0, 0, 0);
+skull.scale.set(1.05, 0.95, 0.95);
+box(head, 0.28, 0.2, 0.32, 0xc5d0dc, 0.32, -0.08, 0);
+sphere(head, 0.07, 0x2b3340, 0.46, -0.04, 0);
+const eyeScreen = box(head, 0.06, 0.2, 0.42, 0x123044, 0.28, 0.08, 0, { emissive: 0x39d0ff, emissiveIntensity: 0.8 });
+sphere(head, 0.045, 0x9af0ff, 0.32, 0.1, 0.12, { emissive: 0x7ee7ff, emissiveIntensity: 1 });
+sphere(head, 0.045, 0x9af0ff, 0.32, 0.1, -0.12, { emissive: 0x7ee7ff, emissiveIntensity: 1 });
+const earL = new THREE.Group();
+earL.position.set(-0.02, 0.28, 0.28);
+const earLMesh = box(earL, 0.12, 0.38, 0.16, 0x8aa0b5, 0, 0.16, 0);
+head.add(earL);
+const earR = new THREE.Group();
+earR.position.set(-0.02, 0.28, -0.28);
+box(earR, 0.12, 0.38, 0.16, 0x8aa0b5, 0, 0.16, 0);
+head.add(earR);
+const legs = [];
+for (const [x, z] of [[-0.32, 0.22], [0.28, 0.22], [-0.32, -0.22], [0.28, -0.22]]) {
+  const leg = new THREE.Group();
+  leg.position.set(x, 0.42, z);
+  cylinder(leg, 0.07, 0.08, 0.22, 0x9aabbc, 0, -0.08, 0, 10);
+  sphere(leg, 0.07, 0xd5dee8, 0, -0.2, 0);
+  cylinder(leg, 0.06, 0.07, 0.2, 0x8aa0b5, 0, -0.32, 0, 10);
+  box(leg, 0.16, 0.06, 0.12, 0x5d6d7c, 0.02, -0.42, 0);
+  dog.add(leg);
+  legs.push(leg);
+}
+const chest = box(dog, 0.34, 0.28, 0.08, 0x1c2c3a, 0.18, 0.68, 0.4);
+const bars = [];
+for (let i = 0; i < 5; i++) {
+  const bar = box(dog, 0.045, 0.06 + i * 0.035, 0.04, 0x314556, 0.06 + i * 0.06, 0.62 + i * 0.01, 0.46);
+  bars.push(bar);
+}
+const tail = new THREE.Group();
+tail.position.set(-0.62, 0.86, 0);
+dog.add(tail);
+const tailMesh = cylinder(tail, 0.045, 0.06, 0.46, 0x8aa0b5, -0.12, 0.16, 0, 8);
+tailMesh.rotation.z = 0.9;
+sphere(tail, 0.07, 0xf0b429, -0.28, 0.34, 0);
+dog.userData = { head, earL, earR, tail, bars };
 
 function person(parent, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cylinder(g, 0.26, 0.32, 0.7, 0x3d6f9a, 0, 0.55, 0, 14);
-  sphere(g, 0.24, 0xf0c7a0, 0, 1.1, 0);
-  cylinder(g, 0.28, 0.28, 0.1, 0xe0b15a, 0, 1.32, 0, 14);
-  const armL = cylinder(g, 0.07, 0.07, 0.52, 0x3d6f9a, -0.36, 0.72, 0.04, 10);
-  armL.rotation.z = 0.7;
-  const armR = cylinder(g, 0.07, 0.07, 0.52, 0x3d6f9a, 0.36, 0.72, 0.04, 10);
-  armR.rotation.z = -0.55;
-  sphere(g, 0.08, 0xf0c7a0, -0.52, 0.52, 0.1);
-  sphere(g, 0.08, 0xf0c7a0, 0.5, 0.55, 0.16);
-  box(g, 0.28, 0.22, 0.08, 0xf7f1e4, 0.55, 0.62, 0.2);
-  box(g, 0.15, 0.4, 0.15, 0x2c3a52, -0.11, 0.22, 0);
-  box(g, 0.15, 0.4, 0.15, 0x2c3a52, 0.11, 0.22, 0);
+  for (const lx of [-0.12, 0.12]) {
+    cylinder(g, 0.075, 0.08, 0.42, 0x3d4c3a, lx, 0.28, 0, 10);
+    box(g, 0.16, 0.1, 0.26, 0x4a3424, lx, 0.05, 0.05);
+  }
+  cylinder(g, 0.24, 0.28, 0.56, 0xf0d7a2, 0, 0.78, 0, 14);
+  cylinder(g, 0.26, 0.3, 0.4, 0x3d6f9a, 0, 0.62, 0, 14);
+  box(g, 0.32, 0.26, 0.06, 0x345e84, 0, 0.9, 0.2);
+  sphere(g, 0.24, 0xf0c7a0, 0, 1.28, 0);
+  sphere(g, 0.035, 0x1d1a22, -0.08, 1.32, 0.2);
+  sphere(g, 0.035, 0x1d1a22, 0.08, 1.32, 0.2);
+  cylinder(g, 0.3, 0.3, 0.05, 0xe0b15a, 0, 1.5, 0, 14);
+  cylinder(g, 0.18, 0.2, 0.16, 0xd2a04e, 0, 1.6, 0, 12);
+  const armL = cylinder(g, 0.06, 0.065, 0.46, 0xf0d7a2, -0.32, 0.82, 0.02, 10);
+  armL.rotation.z = 0.3;
+  const armR = cylinder(g, 0.06, 0.065, 0.46, 0xf0d7a2, 0.32, 0.82, 0.02, 10);
+  armR.rotation.z = -0.3;
+  sphere(g, 0.07, 0xf0c7a0, -0.38, 0.6, 0.04);
+  sphere(g, 0.07, 0xf0c7a0, 0.38, 0.6, 0.04);
+  box(g, 0.28, 0.34, 0.05, 0xf7f1e4, 0.5, 0.62, 0.16);
   parent.add(g);
   return g;
 }
@@ -221,6 +291,8 @@ function saveState() {
 }
 function setFeedback(text) { state.feedback = text; $('#status').textContent = text; }
 let demo = { active: false, step: 0, snapshot: null };
+let dogMood = "idle";
+let moodUntil = 0;
 function button(text, attrs, cls = 'secondary') {
   const b = document.createElement('button');
   b.type = 'button';
@@ -392,10 +464,12 @@ function labelCurrent(label) {
   const result = checkLabel(object, label);
   if (!result.ok) {
     setFeedback(zh() ? '再看看“' + nameOf(object) + '”。错误标签不会保存，可以在这里重试。' : 'Look again at “' + nameOf(object) + '”. A wrong label is not saved.');
+    dogMood = 'tilt'; moodUntil = performance.now() + 1400;
     sound.tone(180, 0.12);
     render();
     return;
   }
+  dogMood = 'wag'; moodUntil = performance.now() + 1600;
   sound.tone(520, 0.07);
   if (state.level === 0) {
     state.basicIndex += 1;
@@ -416,6 +490,7 @@ function labelCurrent(label) {
   render();
 }
 function runBiasTest() {
+  dogMood = 'tilt'; moodUntil = performance.now() + 1800;
   if (demo.active || state.level !== 1 || state.phase2 !== 'test') return;
   state.guess = narrowGuess();
   state.phase2 = 'label';
@@ -430,11 +505,13 @@ function retrainModel() {
   render();
 }
 function retestGreen() {
+  dogMood = 'wag'; moodUntil = performance.now() + 1800;
   if (demo.active || state.phase2 !== 'retest') return;
   state.guess = retrainedGuess();
   finishLevel(zh() ? '重新训练后，豆豆说绿球是球，信心 96%。下一步进入公园测试。' : 'After retraining, Doudou says the green ball is a ball, at 96%.');
 }
 function decidePark() {
+  dogMood = 'wag'; moodUntil = performance.now() + 1400;
   if (demo.active || state.level !== 2 || state.parkDecided || state.solved) return;
   const decision = parkDecision(state.parkIndex);
   state.guess = decision;
@@ -543,6 +620,22 @@ render();
 function frame() {
   requestAnimationFrame(frame);
   if (document.hidden || !renderer) return;
+  const now = performance.now();
+  const active = now < moodUntil ? dogMood : 'idle';
+  const parts = dog.userData;
+  if (parts && parts.tail) {
+    parts.tail.rotation.y = active === 'wag' ? Math.sin(now / 80) * 0.7 : Math.sin(now / 600) * 0.08;
+    parts.head.rotation.z = active === 'tilt' ? 0.45 : 0;
+    parts.earL.rotation.z = Math.sin(now / 400) * 0.12;
+    parts.earR.rotation.z = -Math.sin(now / 400) * 0.12;
+    const conf = state.guess ? state.guess.confidence : 0;
+    parts.bars.forEach((bar, i) => {
+      const lit = conf >= (i + 1) * 18;
+      bar.material.color.set(lit ? 0x3dffa8 : 0x314556);
+      bar.material.emissive = bar.material.emissive || new THREE.Color(0x000000);
+      bar.material.emissive.set(lit ? 0x1ad68a : 0x000000);
+    });
+  }
   renderer.render(scene, camera);
   placeLabels();
 }
