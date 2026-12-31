@@ -211,14 +211,19 @@ function placeLabels() {
     label.node.style.visibility = 'visible';
     placed.push(best);
   }
-  if (innerWidth <= 960 && bitLabels.length) {
+  if (bitLabels.length) {
     const tops = bitLabels.map((label) => parseFloat(label.node.style.top) || 0);
-    const row = Math.min(...tops);
+    let row = Math.min(...tops);
+    if (innerWidth > 960) {
+      const roof = screenPoint(new THREE.Vector3(-0.4, 5.7, -1.05));
+      row = Math.min(row, roof.y - 18);
+    }
     const xs = bitLabels.map((label) => parseFloat(label.node.style.left) || 0);
     const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const gap = innerWidth <= 960 ? 46 : 62;
     bitLabels.forEach((label, i) => {
       label.node.style.top = row + 'px';
-      label.node.style.left = (mid + (i - 2) * 46) + 'px';
+      label.node.style.left = (mid + (i - 2) * gap) + 'px';
     });
   }
 }
@@ -436,7 +441,7 @@ function render() {
     const on = bits.includes(BITS[i]);
     label.visible = true;
     label.node.textContent = BITS[i] + ' · ' + (on ? '1' : '0');
-    label.getPos = () => lampMeshes[i].position.clone().add(new THREE.Vector3(0, innerWidth <= 960 ? 1.85 : 0.7, 0.15));
+    label.getPos = () => lampMeshes[i].position.clone().add(new THREE.Vector3(0, innerWidth <= 960 ? 1.85 : 2.1, 0.15));
   });
   sumLabel.visible = true;
   sumLabel.node.textContent = (zh() ? '合计 ' : 'Sum ') + currentValue();
