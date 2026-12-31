@@ -141,12 +141,12 @@ mark('ghostBumped', 3.3, 1.1, -0.4);
 // actions
 function bat() {
   const g = new THREE.Group();
-  sphere(g, 0.16, 0x4a3a62, 0, 0, 0);
-  const wl = box(g, 0.42, 0.05, 0.18, 0x6d5a8a, -0.28, 0.02, 0);
-  const wr = box(g, 0.42, 0.05, 0.18, 0x6d5a8a, 0.28, 0.02, 0);
+  sphere(g, 0.16, 0x8d74c4, 0, 0, 0);
+  const wl = box(g, 0.42, 0.05, 0.18, 0xc4b0ea, -0.28, 0.02, 0);
+  const wr = box(g, 0.42, 0.05, 0.18, 0xc4b0ea, 0.28, 0.02, 0);
   wl.rotation.z = 0.4; wr.rotation.z = -0.4;
-  sphere(g, 0.03, 0xfff6d8, -0.05, 0.04, 0.14);
-  sphere(g, 0.03, 0xfff6d8, 0.05, 0.04, 0.14);
+  sphere(g, 0.045, 0xfffbe8, -0.05, 0.05, 0.15);
+  sphere(g, 0.045, 0xfffbe8, 0.05, 0.05, 0.15);
   return g;
 }
 const bats = bat();
@@ -307,7 +307,8 @@ function availableArea() {
 function placeLabels() {
   const area = availableArea();
   const placed = [];
-  for (const label of labels) {
+  const ordered = [...labels].sort((a, b) => (a.node.dataset.pin === 'visitor' ? -1 : 0) - (b.node.dataset.pin === 'visitor' ? -1 : 0));
+  for (const label of ordered) {
     if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
     const w = label.node.offsetWidth || 40;
     const h = label.node.offsetHeight || 22;
@@ -542,6 +543,7 @@ function renderNav() {
 const labelMap = {};
 ['door', 'tile', 'portrait', 'window', 'closet', 'clock', 'bats', 'skeleton', 'confetti', 'cobweb', 'owl', 'ghost', 'pumpkin', 'bell', 'visitor'].forEach((id) => {
   labelMap[id] = addLabel();
+  if (id === 'visitor') labelMap[id].node.dataset.pin = 'visitor';
 });
 
 function syncVisibility() {
@@ -578,8 +580,8 @@ function render() {
     const isVisitor = id === 'visitor';
     label.visible = isVisitor || lv.triggers.includes(id) || lv.actions.includes(id);
     label.node.textContent = NAMES[lang][id];
-    const anchor = isVisitor ? visitor.position.clone().add(new THREE.Vector3(0, 1.7 * visitor.scale.y, 0)) : (anchors[id] || new THREE.Vector3());
-    label.getPos = () => anchor.clone().add(new THREE.Vector3(id === 'visitor' ? -0.15 : 0, id === 'visitor' ? 0.25 : 0.15, 0));
+    const anchor = isVisitor ? visitor.position.clone().add(new THREE.Vector3(0.35, 1.35 * visitor.scale.y, 0.35)) : (anchors[id] || new THREE.Vector3());
+    label.getPos = () => anchor.clone().add(new THREE.Vector3(0, id === 'visitor' ? 0.05 : 0.15, 0));
   });
   placeLabels();
 }
