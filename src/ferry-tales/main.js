@@ -966,7 +966,7 @@ function slotPosition(side, slot, count) {
   // 沿河岸前后排开，靠近码头，避免跑到右侧面板底下
   const rows = count <= 2 ? [[0, 1.6], [0, -1.3]] : count === 3 ? [[0, 2.3], [0.15, -1.5], [1.9, 0.5]] : [[0, 2.6], [0, -1.9], [1.9, 1.0], [2.0, -0.8]];
   // 竖屏侧视时屏幕左右就是河岸前后，把角色沿河岸拉开，标签才不会叠在一起
-  const portraitRows = count <= 2 ? [[0, 2.4], [0, -2.2]] : count === 3 ? [[0, 3.3], [0, -3.1], [1.8, 0]] : [[0, 3.6], [0, -3.4], [1.8, 1.5], [1.8, -1.5]];
+  const portraitRows = count <= 2 ? [[0, 2.4], [0, -2.2]] : count === 3 ? [[0, 3.3], [0, -3.1], [1.8, -1.5]] : [[0, 3.6], [0, -3.4], [1.8, 1.5], [1.8, -1.5]];
   const [dx, z] = (isPortrait() ? portraitRows : rows)[Math.min(slot, rows.length - 1)];
   const x = isPortrait()
     ? (side === 0 ? -(RIVER_HALF + 0.85) - dx : (RIVER_HALF + 0.85) + dx)
@@ -1138,7 +1138,7 @@ function showReaction(text) {
 
 /* ---------- camera ---------- */
 const PORTRAIT_CAMERAS = (dl) => ({
-  hero: { pos: [15.5 + dl, 13.5 + dl, 0.6], look: [0, -0.4, 0.6] },
+  hero: window.innerHeight < 760 ? { pos: [19.5 + dl, 16.5 + dl, 0.6], look: [0, -1.6, 0.6] } : { pos: [15.5 + dl, 13.5 + dl, 0.6], look: [0, -0.4, 0.6] },
   left: { pos: [-3.2, 6.2, 9.5], look: [-5.2, 0.6, -0.2] },
   right: { pos: [3.2, 6.2, 9.5], look: [5.2, 0.6, -0.2] },
   top: { pos: [-0.4, 30 + dl, 6], look: [-0.4, 0, -1.5] },
@@ -1331,11 +1331,14 @@ function renderLoop(now) {
   bankSigns.forEach(({ side, sign }) => {
     if (!sign) return;
     if (isPortrait()) {
-      // 竖屏全景中庆典岸路牌会被底部面板或屏幕边缘挡住
-      sign.visible = !(side > 0 && camPreset === 'hero');
-      sign.position.set(side * (RIVER_HALF + 3.6), BANK_TOP, side < 0 ? -3.6 : -3.4);
+      // 竖屏：庆典岸路牌移到近岸左侧空地，矮屏再拉远镜头，避免被底部面板挡住
+      sign.visible = true;
+      sign.position.set(side * (RIVER_HALF + (side > 0 ? 1.2 : 3.6)), BANK_TOP, side < 0 ? -3.6 : 2.6);
+      // 竖屏从 +x 侧看河，庆典岸路牌转过来正对镜头
+      sign.rotation.y = side > 0 ? Math.PI / 2 : side * 0.45;
     } else {
       sign.visible = true;
+      sign.rotation.y = side * 0.45;
       sign.position.set(side * (RIVER_HALF + (side > 0 ? 1.8 : 3.6)), BANK_TOP, side < 0 ? -5.2 : -4.8);
     }
   });
