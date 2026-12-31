@@ -375,3 +375,8 @@ body.course-complete a.kidslab-starmap-back { display: none !important; }
   .side-panel .card:nth-child(2) { display: none; }
   .demo-card { bottom: calc(34vh + 12px); }
 }
+
+@media (max-width: 960px) {
+  .side-panel .readout-card { padding-right: 52px; }
+  #assembledNow { white-space: nowrap; }
+}

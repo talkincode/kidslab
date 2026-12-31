@@ -246,7 +246,7 @@ function applyCamera() {
     const b = bounds();
     if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
-  setDist(high * (portrait ? 0.78 : 1.02));
+  setDist(high * (portrait ? 0.70 : 1.02));
   const b = bounds();
   camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
   camera.updateMatrixWorld(true);
@@ -326,14 +326,15 @@ function placeKnights() {
     if (!k.userData.busy) {
       const delivered = state.delivered.includes(i + 1);
       if (delivered) {
-        k.position.set(2.55 + i * 0.62, 0, 1.85);
+        if (innerWidth <= 960) k.position.set(-1.7 + i * 1.12, 0, 3.15);
+        else k.position.set(2.55 + i * 0.62, 0, 1.85);
       } else if (state.phase === 'lost' && i === 2) {
         k.position.set(-2.6, 0, 1.7);
       } else {
         k.position.copy(homeSpot(i));
       }
     }
-    k.scale.setScalar(innerWidth <= 960 ? 1.15 : 1);
+    k.scale.setScalar(innerWidth <= 960 ? 1.55 : 1);
   });
   wholeLetter.visible = state.level === 0 && !state.split;
 }
@@ -460,7 +461,7 @@ function render() {
   const list = state.level === 0 ? ROUTES.split : state.level === 1 ? ROUTES.shortest : ROUTES.rescue;
   roadLabels.forEach((label, i) => {
     const route = list[i];
-    label.visible = Boolean(route) && roads[i].mesh.visible;
+    label.visible = Boolean(route) && roads[i].mesh.visible && !(innerWidth <= 960 && state.assembled);
     if (!route) return;
     let text = ROUTE_NAMES[lang][route.id];
     if (state.level === 1) text += ' ' + route.segments.join('+') + (route.delay ? '+' + route.delay : '');
@@ -473,7 +474,7 @@ function render() {
     const arrived = state.delivered.includes(id);
     label.visible = arrived && Boolean(state.assembled);
     label.node.textContent = LETTER[i];
-    label.getPos = () => new THREE.Vector3(2.55 + i * 0.62, 2.15, 1.9);
+    label.getPos = () => innerWidth <= 960 ? new THREE.Vector3(-1.7 + i * 1.12, 2.35, 3.2) : new THREE.Vector3(2.55 + i * 0.62, 2.15, 1.9);
   });
   placeLabels();
 }
