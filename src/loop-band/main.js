@@ -228,6 +228,31 @@ box(world, 1.4, 5.2, 0.3, 0x8e2448, -6.2, 3.2, -5.6);
 box(world, 1.4, 5.2, 0.3, 0x8e2448, 6.2, 3.2, -5.6);
 box(world, 12, 0.7, 0.35, 0xa83258, 0, 5.6, -5.6);
 for (let i = 0; i < 8; i++) sphere(world, 0.08, 0xffe08a, -3.5 + i, 5.15, -5.3, { emissive: 0xffc857, emissiveIntensity: 0.6 });
+function beam(x, color) {
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.85, 4.2, 18, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  cone.position.set(x, 3.3, -0.2);
+  world.add(cone);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.22, 12), mat(0x2a2430));
+  lamp.position.set(x, 5.35, -0.2);
+  world.add(lamp);
+}
+beam(-2.2, 0xffe2a8);
+beam(0, 0xffd0e8);
+beam(2.2, 0xc8e7ff);
+// music stand and audience silhouettes
+function musicStand(x, z) {
+  cylinder(world, 0.03, 0.04, 0.9, 0x2a2430, x, 0.45, z);
+  const desk = box(world, 0.55, 0.38, 0.04, 0x3a3148, x, 0.95, z);
+  desk.rotation.x = -0.4;
+  box(world, 0.42, 0.28, 0.01, 0xf7f1e4, x, 0.96, z + 0.03);
+}
+musicStand(-1.3, 3.15);
+musicStand(1.4, 3.2);
+for (let i = 0; i < 7; i++) {
+  const x = -3.2 + i * 1.05;
+  sphere(world, 0.22, 0x1a1224, x, 0.55, 4.15);
+  cylinder(world, 0.2, 0.28, 0.42, 0x16101f, x, 0.22, 4.15);
+}
 // speakers and foreground
 box(world, 0.8, 1.3, 0.6, 0x2a2430, -4.2, 0.9, 1.6);
 box(world, 0.8, 1.3, 0.6, 0x2a2430, 4.2, 0.9, 1.6);
@@ -236,41 +261,170 @@ box(world, 1.1, 0.35, 0.7, 0x5a3428, -2.2, 0.18, 3.3);
 box(world, 1.1, 0.35, 0.7, 0x5a3428, 2.1, 0.18, 3.4);
 sphere(world, 0.18, 0xf0c14a, 0, 0.2, 3.6);
 
-function musician(color, ear) {
+function eyes(g, y, z, spread = 0.12) {
+  sphere(g, 0.055, 0x1d1a22, -spread, y, z);
+  sphere(g, 0.055, 0x1d1a22, spread, y, z);
+  sphere(g, 0.018, 0xffffff, -spread + 0.02, y + 0.02, z + 0.04);
+  sphere(g, 0.018, 0xffffff, spread + 0.02, y + 0.02, z + 0.04);
+}
+function limb(parent, color, x, y) {
+  const arm = new THREE.Group();
+  arm.position.set(x, y, 0);
+  cylinder(arm, 0.065, 0.075, 0.42, color, 0, -0.2, 0);
+  sphere(arm, 0.08, color, 0, -0.44, 0);
+  parent.add(arm);
+  return arm;
+}
+function legs(g, color) {
+  cylinder(g, 0.08, 0.09, 0.34, color, -0.12, 0.2, 0);
+  cylinder(g, 0.08, 0.09, 0.34, color, 0.12, 0.2, 0);
+}
+function bear() {
   const g = new THREE.Group();
-  cylinder(g, 0.28, 0.34, 0.62, color, 0, 0.78, 0);
-  sphere(g, 0.34, color, 0, 1.48, 0);
-  sphere(g, 0.12, color, -0.24, 1.74, 0);
-  sphere(g, 0.12, color, 0.24, 1.74, 0);
-  sphere(g, 0.06, 0x1d1a22, -0.12, 1.52, 0.28);
-  sphere(g, 0.06, 0x1d1a22, 0.12, 1.52, 0.28);
-  sphere(g, 0.02, 0xffffff, -0.1, 1.54, 0.33);
-  sphere(g, 0.02, 0xffffff, 0.14, 1.54, 0.33);
-  sphere(g, 0.08, 0xf2c2b0, 0, 1.4, 0.3);
-  box(g, 0.12, 0.03, 0.03, 0x6a3030, 0, 1.32, 0.3);
-  box(g, 0.46, 0.28, 0.12, 0x2c2438, 0, 0.95, 0.22);
-  box(g, 0.16, 0.1, 0.06, 0xf0c14a, 0, 1.12, 0.3);
-  const armL = new THREE.Group();
-  const armR = new THREE.Group();
-  armL.position.set(-0.36, 1.02, 0);
-  armR.position.set(0.36, 1.02, 0);
-  cylinder(armL, 0.07, 0.07, 0.46, color, 0, -0.2, 0);
-  cylinder(armR, 0.07, 0.07, 0.46, color, 0, -0.2, 0);
-  g.add(armL, armR);
-  cylinder(g, 0.08, 0.09, 0.36, color, -0.12, 0.22, 0);
-  cylinder(g, 0.08, 0.09, 0.36, color, 0.12, 0.22, 0);
-  if (ear === 'drum') cylinder(g, 0.28, 0.28, 0.22, 0xc4493a, 0, 0.55, 0.42);
-  if (ear === 'bass') box(g, 0.16, 0.7, 0.12, 0x6b4226, 0.28, 0.9, 0.28);
-  g.userData = { armL, armR };
+  const c = 0x8d5a3a;
+  cylinder(g, 0.3, 0.36, 0.62, c, 0, 0.76, 0);
+  sphere(g, 0.34, c, 0, 1.46, 0);
+  sphere(g, 0.13, c, -0.26, 1.74, 0);
+  sphere(g, 0.13, c, 0.26, 1.74, 0);
+  sphere(g, 0.07, 0xc48a62, -0.26, 1.74, 0.06);
+  sphere(g, 0.07, 0xc48a62, 0.26, 1.74, 0.06);
+  sphere(g, 0.1, 0xd7b08a, 0, 1.36, 0.28);
+  sphere(g, 0.045, 0x2a1c16, 0, 1.4, 0.36);
+  eyes(g, 1.5, 0.28);
+  box(g, 0.42, 0.22, 0.1, 0x2c2438, 0, 0.98, 0.24);
+  const armL = limb(g, c, -0.38, 1.0);
+  const armR = limb(g, c, 0.38, 1.0);
+  legs(g, c);
+  cylinder(g, 0.3, 0.3, 0.24, 0xc4493a, 0, 0.52, 0.48);
+  cylinder(g, 0.31, 0.31, 0.04, 0xf3e2c4, 0, 0.65, 0.48);
+  const stickL = cylinder(armL, 0.018, 0.018, 0.42, 0xe6c48a, 0, -0.55, 0.12);
+  const stickR = cylinder(armR, 0.018, 0.018, 0.42, 0xe6c48a, 0, -0.55, 0.12);
+  stickL.rotation.x = 0.8; stickR.rotation.x = 0.8;
+  sphere(armL, 0.035, 0xf4e2b8, 0, -0.74, 0.26);
+  sphere(armR, 0.035, 0xf4e2b8, 0, -0.74, 0.26);
+  g.userData = { armL, armR, kind: 'bear' };
+  return g;
+}
+function cat() {
+  const g = new THREE.Group();
+  const c = 0xe0a15a;
+  cylinder(g, 0.26, 0.32, 0.58, c, 0, 0.74, 0);
+  sphere(g, 0.32, c, 0, 1.42, 0);
+  const earL = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 3), mat(c));
+  const earR = earL.clone();
+  earL.position.set(-0.18, 1.74, 0); earR.position.set(0.18, 1.74, 0);
+  earL.rotation.z = 0.25; earR.rotation.z = -0.25;
+  g.add(earL, earR);
+  eyes(g, 1.46, 0.26, 0.11);
+  sphere(g, 0.045, 0xe58b8b, 0, 1.36, 0.3);
+  for (const side of [-1, 1]) {
+    for (const k of [-1, 0, 1]) {
+      const w = box(g, 0.22, 0.012, 0.012, 0xf7efe4, side * 0.22, 1.34 + k * 0.04, 0.26);
+      w.rotation.z = side * k * 0.25;
+    }
+  }
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 16, Math.PI * 1.2), mat(c));
+  tail.position.set(0.42, 0.62, -0.05);
+  tail.rotation.z = -0.6;
+  tail.rotation.y = 1.2;
+  g.add(tail);
+  box(g, 0.36, 0.2, 0.08, 0x3d6ea8, 0, 0.96, 0.22);
+  const armL = limb(g, c, -0.34, 1.0);
+  const armR = limb(g, c, 0.34, 1.0);
+  legs(g, c);
+  g.userData = { armL, armR, kind: 'cat' };
+  return g;
+}
+function bird() {
+  const g = new THREE.Group();
+  const c = 0x5b9bd6;
+  sphere(g, 0.36, c, 0, 0.78, 0);
+  sphere(g, 0.28, c, 0, 1.28, 0.02);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 8), mat(0xf0b43c));
+  beak.position.set(0, 1.2, 0.48);
+  beak.rotation.x = Math.PI / 2;
+  g.add(beak);
+  eyes(g, 1.34, 0.22, 0.1);
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 6), mat(0xe25b4a));
+  crest.position.set(0, 1.68, 0);
+  crest.scale.set(1.3, 1.4, 1.3);
+  g.add(crest);
+  const wingL = new THREE.Group();
+  const wingR = new THREE.Group();
+  wingL.position.set(-0.42, 0.95, 0.12);
+  wingR.position.set(0.42, 0.95, 0.12);
+  const wl = sphere(wingL, 0.16, 0x3e78b0, -0.08, -0.08, 0);
+  wl.scale.set(1.8, 0.7, 0.55);
+  const wr = sphere(wingR, 0.16, 0x3e78b0, 0.08, -0.08, 0);
+  wr.scale.set(1.8, 0.7, 0.55);
+  g.add(wingL, wingR);
+  cylinder(g, 0.035, 0.04, 0.22, 0xe0a040, -0.1, 0.16, 0.06);
+  cylinder(g, 0.035, 0.04, 0.22, 0xe0a040, 0.1, 0.16, 0.06);
+  function shaker(wing, side) {
+    cylinder(wing, 0.03, 0.03, 0.28, 0xc9a36a, side * 0.16, -0.22, 0.28);
+    sphere(wing, 0.15, 0xe08a32, side * 0.16, -0.42, 0.3);
+    sphere(wing, 0.1, 0xf0c14a, side * 0.16, -0.56, 0.3);
+  }
+  shaker(wingL, -1);
+  shaker(wingR, 1);
+  g.userData = { armL: wingL, armR: wingR, kind: 'bird' };
+  return g;
+}
+function frog() {
+  const g = new THREE.Group();
+  const c = 0x4caf62;
+  sphere(g, 0.4, c, 0, 0.62, 0);
+  sphere(g, 0.32, c, 0, 1.12, 0.02);
+  sphere(g, 0.13, 0x6dcc7c, -0.16, 1.4, 0.04);
+  sphere(g, 0.13, 0x6dcc7c, 0.16, 1.4, 0.04);
+  sphere(g, 0.07, 0x1d1a22, -0.16, 1.44, 0.14);
+  sphere(g, 0.07, 0x1d1a22, 0.16, 1.44, 0.14);
+  sphere(g, 0.025, 0xffffff, -0.14, 1.47, 0.19);
+  sphere(g, 0.025, 0xffffff, 0.18, 1.47, 0.19);
+  const mouth = box(g, 0.58, 0.07, 0.08, 0x245c34, 0, 0.96, 0.3);
+  mouth.rotation.x = 0.1;
+  const armL = limb(g, c, -0.36, 0.78);
+  const armR = limb(g, c, 0.36, 0.78);
+  cylinder(g, 0.1, 0.12, 0.22, c, -0.2, 0.16, 0.12);
+  cylinder(g, 0.1, 0.12, 0.22, c, 0.2, 0.16, 0.12);
+  const bass = new THREE.Group();
+  bass.position.set(0.22, 0.7, 0.38);
+  bass.rotation.z = -0.35;
+  sphere(bass, 0.3, 0xa35a2c, 0, 0, 0).scale.set(1.05, 1.3, 0.42);
+  sphere(bass, 0.16, 0x8a4b28, 0, 0.28, 0).scale.set(1, 1.1, 0.45);
+  cylinder(bass, 0.035, 0.04, 0.7, 0x5a341c, 0, 0.7, 0);
+  box(bass, 0.12, 0.16, 0.08, 0x3a2416, 0, 1.08, 0);
+  g.add(bass);
+  g.userData = { armL, armR, kind: 'frog', bass };
+  return g;
+}
+function rabbit() {
+  const g = new THREE.Group();
+  const c = 0xf2e6d8;
+  sphere(g, 0.28, c, 0, 0.55, 0);
+  sphere(g, 0.24, c, 0, 0.98, 0);
+  const earL = cylinder(g, 0.06, 0.07, 0.42, c, -0.1, 1.32, 0);
+  const earR = cylinder(g, 0.06, 0.07, 0.42, c, 0.1, 1.32, 0);
+  earL.rotation.z = 0.15; earR.rotation.z = -0.15;
+  eyes(g, 1.02, 0.2, 0.08);
+  sphere(g, 0.035, 0xe58b8b, 0, 0.94, 0.22);
+  const armL = limb(g, c, -0.26, 0.7);
+  const armR = limb(g, c, 0.26, 0.7);
+  cylinder(armL, 0.03, 0.03, 0.16, 0xd4af37, 0, -0.42, 0.08);
+  cylinder(armR, 0.03, 0.03, 0.16, 0xd4af37, 0, -0.42, 0.08);
+  sphere(armL, 0.07, 0xf0c14a, 0, -0.52, 0.08, { metalness: 0.4, roughness: 0.3 });
+  sphere(armR, 0.07, 0xf0c14a, 0, -0.52, 0.08, { metalness: 0.4, roughness: 0.3 });
+  g.userData = { armL, armR, kind: 'rabbit' };
   return g;
 }
 const players = {
-  boom: musician(0x8d5a3a, 'drum'),
-  clap: musician(0xd08a4a, 'clap'),
-  shake: musician(0x6aa0d8, 'shake'),
-  bass: musician(0x5ea36a, 'bass'),
+  boom: bear(),
+  clap: cat(),
+  shake: bird(),
+  bass: frog(),
+  bell: rabbit(),
 };
-world.add(players.boom, players.clap, players.shake, players.bass);
+world.add(players.boom, players.clap, players.shake, players.bass, players.bell);
 let activeSound = null;
 
 const labels = [];
@@ -283,7 +437,7 @@ function addLabel() {
   return label;
 }
 const playerLabels = {
-  boom: addLabel(), clap: addLabel(), shake: addLabel(), bass: addLabel(),
+  boom: addLabel(), clap: addLabel(), shake: addLabel(), bass: addLabel(), bell: addLabel(),
 };
 const beatLabel = addLabel();
 
@@ -338,17 +492,19 @@ function placeLabels() {
 function placePlayers() {
   const portrait = innerWidth <= 960;
   if (portrait) {
-    players.boom.position.set(-1.7, 0.4, 1.7);
-    players.clap.position.set(-0.55, 0.4, 1.85);
-    players.shake.position.set(0.55, 0.4, 1.85);
-    players.bass.position.set(1.7, 0.4, 1.7);
-    Object.values(players).forEach((p) => p.scale.setScalar(0.95));
+    players.boom.position.set(-1.85, 0.4, 1.55);
+    players.clap.position.set(-0.95, 0.4, 1.7);
+    players.bell.position.set(0, 0.4, 1.35);
+    players.shake.position.set(0.95, 0.4, 1.7);
+    players.bass.position.set(1.85, 0.4, 1.55);
+    Object.values(players).forEach((p) => p.scale.setScalar(0.78));
   } else {
-    players.boom.position.set(-2.4, 0.4, 0.2);
-    players.clap.position.set(-0.8, 0.4, 0.4);
-    players.shake.position.set(0.8, 0.4, 0.4);
-    players.bass.position.set(2.4, 0.4, 0.2);
-    Object.values(players).forEach((p) => p.scale.setScalar(1));
+    players.boom.position.set(-3.0, 0.4, 0.15);
+    players.clap.position.set(-1.5, 0.4, 0.35);
+    players.bell.position.set(0, 0.4, 0.15);
+    players.shake.position.set(1.5, 0.4, 0.35);
+    players.bass.position.set(3.0, 0.4, 0.15);
+    Object.values(players).forEach((p) => p.scale.setScalar(0.92));
   }
 }
 function subjectPoints() {
@@ -566,7 +722,7 @@ function render() {
   renderNav();
   for (const [kind, label] of Object.entries(playerLabels)) {
     label.node.textContent = t('animals')[kind];
-    label.getPos = () => players[kind].position.clone().add(new THREE.Vector3(0, 2.15, 0));
+    label.getPos = () => players[kind].position.clone().add(new THREE.Vector3(0, kind === 'bell' ? 2.7 : 2.5, 0));
   }
   beatLabel.node.textContent = playing && currentBeat >= 0 ? ((zh ? '第 ' : '') + (currentBeat + 1) + (zh ? ' 拍' : '')) : (zh ? '舞台' : 'Stage');
   beatLabel.getPos = () => new THREE.Vector3(0, 0.7, 3.5);
@@ -593,7 +749,7 @@ async function playEvents(events, asTarget) {
     if (!asTarget) setFeedback('beat', [i + 1, events.length, t('notes')[ev.sound], loopText]);
     sound.note(ev.sound);
     render();
-    await wait(340);
+    await wait(620);
   }
   if (token !== playToken) return false;
   playing = false;
@@ -722,10 +878,27 @@ function frame(now) {
   if (document.hidden || !renderer) return;
   Object.entries(players).forEach(([kind, p], i) => {
     p.position.y = 0.4 + Math.sin(now / 640 + i) * 0.02;
-    const hit = activeSound === kind || (kind === 'clap' && activeSound === 'bell');
-    const swing = hit ? Math.sin(now / 90) * 0.8 : Math.sin(now / 520 + i) * 0.1;
-    p.userData.armR.rotation.z = -0.2 + swing;
-    p.userData.armL.rotation.z = 0.2 - swing * 0.6;
+    const hit = activeSound === kind;
+    const swing = hit ? Math.sin(now / 90) : Math.sin(now / 520 + i) * 0.08;
+    if (p.userData.kind === 'cat') {
+      p.userData.armL.rotation.z = hit ? 0.9 + swing * 0.35 : 0.25;
+      p.userData.armR.rotation.z = hit ? -0.9 - swing * 0.35 : -0.25;
+      p.userData.armL.rotation.x = hit ? -0.8 : -0.15;
+      p.userData.armR.rotation.x = hit ? -0.8 : -0.15;
+    } else if (p.userData.kind === 'bird') {
+      p.userData.armL.rotation.z = hit ? 0.7 + swing * 0.55 : 0.35;
+      p.userData.armR.rotation.z = hit ? -0.7 - swing * 0.55 : -0.35;
+    } else if (p.userData.kind === 'frog') {
+      p.userData.armR.rotation.x = hit ? -0.6 + swing * 0.35 : -0.2;
+      p.userData.armL.rotation.z = 0.35;
+      if (p.userData.bass) p.userData.bass.rotation.z = -0.35 + (hit ? swing * 0.08 : 0);
+    } else if (p.userData.kind === 'rabbit') {
+      p.userData.armL.rotation.z = hit ? 0.6 + swing * 0.5 : 0.2;
+      p.userData.armR.rotation.z = hit ? -0.6 - swing * 0.5 : -0.2;
+    } else {
+      p.userData.armL.rotation.x = hit ? -0.9 + swing * 0.45 : -0.15;
+      p.userData.armR.rotation.x = hit ? -0.9 - swing * 0.45 : -0.15;
+    }
   });
   renderer.render(scene, camera);
   placeLabels();
