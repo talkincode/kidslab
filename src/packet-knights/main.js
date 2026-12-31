@@ -74,8 +74,21 @@ const lamp = new THREE.PointLight(0xffe2a8, 1.1, 18);
 lamp.position.set(0, 5.2, 1.2);
 scene.add(lamp);
 const sun = sphere(world, 0.42, 0xffe08a, -4.6, 5.4, -4.2, { emissive: 0xffc857, emissiveIntensity: 0.7 });
-cylinder(world, 0.05, 0.05, 1.1, 0x8d6a3a, 0.2, 4.6, -1.2);
-sphere(world, 0.28, 0xfff1c2, 0.2, 4.0, -1.2, { emissive: 0xffd27a, emissiveIntensity: 0.85 });
+function bird(x, y, z, s = 1) {
+  const g = new THREE.Group();
+  const wingL = box(g, 0.42 * s, 0.04 * s, 0.08 * s, 0x3d4a62, -0.18 * s, 0.04 * s, 0);
+  const wingR = box(g, 0.42 * s, 0.04 * s, 0.08 * s, 0x3d4a62, 0.18 * s, 0.04 * s, 0);
+  wingL.rotation.z = 0.45;
+  wingR.rotation.z = -0.45;
+  sphere(g, 0.07 * s, 0x2c3544, 0, 0, 0);
+  g.position.set(x, y, z);
+  world.add(g);
+}
+bird(-0.4, 4.5, -2.2, 1.1);
+bird(0.5, 4.9, -2.6, 0.85);
+bird(1.3, 4.35, -2.1, 0.7);
+const moon = sphere(world, 0.38, 0xf4f1de, 3.6, 5.1, -4.4, { emissive: 0xe7e2c8, emissiveIntensity: 0.45 });
+sphere(world, 0.3, 0x8ec8ea, 3.78, 5.22, -4.2);
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(36, 28), mat(0x79b15a, { roughness: 0.92 }));
 ground.rotation.x = -Math.PI / 2;
@@ -111,11 +124,11 @@ box(world, 0.7, 0.32, 0.5, 0xc9a36a, 0.2, 0.16, 4.4);
 sphere(world, 0.16, 0xe36b8a, -1.3, 0.16, 4.15);
 sphere(world, 0.14, 0xf2c14e, 1.4, 0.14, 4.2);
 
-const roadColors = [0xd7b27a, 0xc9b48a, 0xe0c48a];
+const roadColors = [0xc4533a, 0x2f6f9f, 0xd4a017];
 const roads = [];
 function makeRoad(points, color) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const geo = new THREE.TubeGeometry(curve, 40, 0.16, 8, false);
+  const geo = new THREE.TubeGeometry(curve, 48, 0.22, 8, false);
   const mesh = new THREE.Mesh(geo, mat(color, { roughness: 0.8 }));
   world.add(mesh);
   roads.push({ mesh, curve, color });
@@ -124,6 +137,19 @@ function makeRoad(points, color) {
 makeRoad([[-3.4, 0.08, 0.2], [-1.6, 0.08, -1.7], [1.5, 0.08, -1.8], [3.5, 0.08, 0.1]], roadColors[0]);
 makeRoad([[-3.4, 0.08, 0.4], [-1.2, 0.08, 1.5], [1.6, 0.08, 1.6], [3.5, 0.08, 0.3]], roadColors[1]);
 makeRoad([[-3.3, 0.08, 0.3], [-0.4, 0.08, -0.2], [1.2, 0.08, -0.15], [3.5, 0.08, 0.15]], roadColors[2]);
+function signpost(x, z, color) {
+  const g = new THREE.Group();
+  cylinder(g, 0.05, 0.06, 0.9, 0x6b4a32, 0, 0.45, 0);
+  box(g, 0.72, 0.32, 0.08, color, 0.28, 0.82, 0);
+  g.position.set(x, 0, z);
+  world.add(g);
+  return g;
+}
+const roadSigns = [
+  signpost(-1.7, -2.15, roadColors[0]),
+  signpost(-1.3, 1.95, roadColors[1]),
+  signpost(0.9, -0.85, roadColors[2]),
+];
 const bridge = box(world, 1.1, 0.12, 0.7, 0xb9c2cc, 0.3, 0.16, -0.15);
 const river = box(world, 0.7, 0.04, 3.4, 0x4f9dcc, 0.3, 0.03, 0.1);
 
@@ -347,6 +373,7 @@ function paintRoads() {
     road.mesh.material.emissive.set(on ? 0x8a4b00 : 0x000000);
     road.mesh.visible = state.level === 1 ? true : (state.level === 2 ? true : i < 2);
   });
+  roadSigns.forEach((sign, i) => { sign.visible = roads[i].mesh.visible; });
   bridge.visible = true;
   bridge.material.color.set(state.phase === 'broken' || state.phase === 'lost' ? 0x6d6258 : 0xb9c2cc);
   if (state.phase === 'broken' || state.phase === 'lost') bridge.rotation.z = 0.45;
