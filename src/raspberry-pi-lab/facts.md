@@ -5,6 +5,8 @@
 - 覆盖：Broadcom 四核 64 位 ARM Cortex SoC（CPU + VideoCore GPU + 内存控制器）、LPDDR4X 8 GB 高速板载内存、RP1 I/O 控制器与千兆以太网/USB 3.0 接口、MicroSD 系统盘与四阶段 Linux 启动流程、Linux 抢占式多任务调度、40-pin 3.3 V GPIO 排针与 I²C/SPI/UART 协议、双 Micro-HDMI 与 MIPI CSI-2 摄像头接口，以及单板机（SBC）与微控制器（MCU，如 ESP32）的选型对比。
 - 教学简化：3D 模型中掀开金属散热盖（IHS）后显示的四核负载柱与 GPU/内存发光块用于直观表达实时调度与总线流动，并非微米级真实晶圆显微排布；功耗、温度与四核负载数值按 Raspberry Pi 官方文档典型量级建模。
 
+- 视觉呈现：树莓派主板按约 85×56 mm 的长宽比例建模，四角保留安装孔；绿色阻焊下可见铜走线与过孔，丝印标出部分 GPIO 名称，板侧露出 FR4 基材色。这些是教学用的程序化外观，不是某块实物板的逐点扫描。
+
 ## 知识断言
 - [F1] Raspberry Pi 4B / 5 的标准主板尺寸约为 85 mm × 56 mm，在一块 PCB 上集成四核 64 位 ARM 处理器、GB 级高速内存、图形核心、无线通信与桌面级 I/O 接口，是一台可运行完整操作系统的单板计算机（SBC）。[S1]
 - [F2] Raspberry Pi 5 搭载 Broadcom BCM2712 片上系统（四核 64 位 Arm Cortex-A76，主频 2.4 GHz，集成 VideoCore VII GPU）；Raspberry Pi 4B 搭载 BCM2711（四核 Cortex-A72，集成 VideoCore VI GPU）。[S2] [S3]

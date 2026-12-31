@@ -384,3 +384,8 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 - **课件内容**（教学设计、文案、图形等创作素材）：[CC BY 4.0](LICENSE-CONTENT.md) — 自由使用与传播，惟须署名
 
 > Code is [MIT](LICENSE) licensed. Courseware content (lesson designs, copy, artwork) is licensed under [CC BY 4.0](LICENSE-CONTENT.md) — free to use and share with attribution.
+
+
+## 写实电路板外观
+
+`esp32-lab` 与 `raspberry-pi-lab` 的电路板使用程序生成的阻焊、走线、过孔、丝印和沉金焊盘贴图，并配合 ACES 色调映射与环境反射。`sensor-lab` 与 `cpu-lab` 留待后续同一标准处理。

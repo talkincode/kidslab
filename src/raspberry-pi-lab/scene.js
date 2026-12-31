@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { GPIO_PINS, BOOT_STAGES } from './model.mjs';
 
 const CAM_PRESETS = {
-  overview: { pos: [-0.35, 8.0, 11.2], target: [1.35, 0.42, 0.15] },
+  overview: { pos: [-0.2, 6.2, 7.6], target: [0.2, 0.3, 0.1] },
   soc:      { pos: [-0.85, 3.6, 2.3], target: [-0.35, 0.55, -0.35] },
   gpio:     { pos: [1.15, 3.95, -0.15], target: [0.15, 0.55, -2.35] },
   ports:    { pos: [4.5, 4.2, 5.6], target: [1.35, 0.55, 0.65] },
 };
 
 const PORTRAIT_CAMERAS = {
-  overview: { pos: [-0.1, 13.8, 16.5], target: [-0.15, 0.35, 0.1] },
+  overview: { pos: [-0.1, 10.2, 12.2], target: [-0.1, 0.3, 0.1] },
   soc:      { pos: [-0.6, 5.6, 4.2], target: [-0.35, 0.52, -0.3] },
   gpio:     { pos: [0.8, 6.4, 2.4], target: [0.1, 0.5, -2.2] },
   ports:    { pos: [4.8, 6.8, 8.2], target: [1.2, 0.5, 0.55] },
@@ -84,7 +88,7 @@ function makeBreadboardTexture() {
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#efe6d2';
   ctx.fillRect(0, 0, 512, 256);
 
   // Power rails (red + / blue -)
@@ -116,37 +120,20 @@ function makeMatTexture(isDark) {
   c.width = 1024;
   c.height = 1024;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = isDark ? '#0d1828' : '#183848';
+  ctx.fillStyle = isDark ? '#1c2420' : '#2c3a34';
   ctx.fillRect(0, 0, 1024, 1024);
-
-  const grad = ctx.createRadialGradient(512, 512, 90, 512, 512, 680);
-  grad.addColorStop(0, isDark ? 'rgba(56,189,248,0.10)' : 'rgba(52,211,153,0.12)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.34)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 1024);
-
-  ctx.strokeStyle = isDark ? 'rgba(148,197,255,0.08)' : 'rgba(203,238,255,0.12)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 1024; i += 32) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+  for (let i = 0; i < 16000; i++) {
+    const x = (i * 73.31) % 1024;
+    const y = (i * 41.77) % 1024;
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.045)';
+    ctx.fillRect(x, y, 2, 2);
   }
-  ctx.strokeStyle = isDark ? 'rgba(148,197,255,0.18)' : 'rgba(203,238,255,0.22)';
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i <= 1024; i += 128) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
-  }
-
-  ctx.strokeStyle = isDark ? 'rgba(52,211,153,0.35)' : 'rgba(110,231,183,0.42)';
+  ctx.strokeStyle = 'rgba(230,240,255,0.25)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(36, 36, 952, 952);
-
-  ctx.fillStyle = isDark ? 'rgba(186,230,253,0.45)' : 'rgba(224,242,254,0.55)';
-  ctx.font = 'bold 18px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText('KIDSLAB SBC WORKBENCH · RASPBERRY PI 5 ARCHITECTURE', 56, 72);
-  ctx.fillText('85mm × 56mm · 4× ARM CORTEX · 40-PIN 3.3V GPIO', 56, 976);
-
+  ctx.strokeRect(28, 28, 968, 968);
+  ctx.fillStyle = 'rgba(226,236,248,0.5)';
+  ctx.font = '600 22px ui-monospace, monospace';
+  ctx.fillText('ESD SAFE', 56, 70);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -154,62 +141,144 @@ function makeMatTexture(isDark) {
 }
 
 function makePcbTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 680;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0f6d3b';
-  ctx.fillRect(0, 0, 1024, 680);
-
-  ctx.strokeStyle = 'rgba(34, 197, 94, 0.22)';
-  ctx.lineWidth = 3;
-  for (let i = 0; i < 18; i++) {
-    ctx.beginPath();
-    ctx.moveTo(140 + i * 26, 200);
-    ctx.lineTo(260 + i * 28, 340);
-    ctx.lineTo(520 + i * 20, 340);
-    ctx.stroke();
+  const W = 1536;
+  const H = 1012; // 85mm x 56mm
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const color = mk();
+  const height = mk();
+  const rough = mk();
+  const ctx = color.getContext('2d');
+  const hx = height.getContext('2d');
+  const rx = rough.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#0e6b38');
+  g.addColorStop(0.5, '#0b5e31');
+  g.addColorStop(1, '#094f2a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  hx.fillStyle = '#808080'; hx.fillRect(0, 0, W, H);
+  rx.fillStyle = '#787878'; rx.fillRect(0, 0, W, H);
+  for (let i = 0; i < W; i += 8) {
+    ctx.fillStyle = 'rgba(255,255,255,0.025)';
+    ctx.fillRect(i, 0, 3, H);
+    ctx.fillRect(0, i, W, 3);
   }
-  ctx.strokeStyle = 'rgba(16, 185, 129, 0.18)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) {
-    ctx.beginPath();
-    ctx.moveTo(420, 110 + i * 18);
-    ctx.lineTo(680, 110 + i * 18);
-    ctx.stroke();
+  const traces = [];
+  const trace = (pts, w = 5) => traces.push({ pts, w });
+  for (let i = 0; i < 20; i++) {
+    const x = 430 + i * 34;
+    trace([[x, 150], [x, 250 + (i % 4) * 12], [x + 28, 278 + (i % 4) * 12], [x + 28, 430]], 4);
+  }
+  for (let i = 0; i < 14; i++) {
+    const y = 470 + i * 22;
+    trace([[520, y], [700, y], [740, y + 28], [980, y + 28]], 4);
+  }
+  for (let i = 0; i < 8; i++) trace([[180, 620 + i * 18], [360, 620 + i * 18], [400, 660 + i * 18], [560, 660 + i * 18]], 4);
+  trace([[1080, 300], [1200, 300], [1240, 340], [1400, 340]], 6);
+  trace([[1080, 520], [1180, 520], [1220, 560], [1410, 560]], 6);
+  const stroke = (c, style, grow) => {
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = style;
+    traces.forEach(({ pts, w }) => {
+      c.lineWidth = w + grow;
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.stroke();
+    });
+  };
+  stroke(ctx, 'rgba(168, 196, 92, 0.38)', 0);
+  stroke(ctx, 'rgba(196, 214, 120, 0.18)', -2);
+  stroke(hx, '#a4a4a4', 1);
+  stroke(rx, '#666666', 0);
+
+  for (let i = 0; i < 48; i++) {
+    const x = 240 + ((i * 97) % 1100);
+    const y = 200 + ((i * 53) % 640);
+    ctx.fillStyle = 'rgba(196, 168, 78, 0.7)';
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#062414';
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+    hx.fillStyle = '#585858'; hx.beginPath(); hx.arc(x, y, 3, 0, Math.PI * 2); hx.fill();
   }
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+  // GPIO pads along the top edge of the texture (header side)
+  for (let i = 0; i < 20; i++) {
+    for (const y of [78, 122]) {
+      const x = 430 + i * 36;
+      const pg = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, 13);
+      pg.addColorStop(0, '#f3d98a');
+      pg.addColorStop(1, '#a8842c');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#07140c';
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+      rx.fillStyle = '#303030'; rx.beginPath(); rx.arc(x, y, 12, 0, Math.PI * 2); rx.fill();
+    }
+  }
+
+  ctx.fillStyle = 'rgba(244,246,240,0.92)';
+  ctx.strokeStyle = 'rgba(244,246,240,0.8)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(20, 20, 984, 640);
+  ctx.font = '600 22px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  const names = ['3V3','5V','GND','TX','RX','GND','21','GND','19','16','26','20','GND','2','3','4','GND','17','27','22'];
+  names.forEach((n, i) => ctx.fillText(n, 430 + i * 36, 168));
+  ctx.font = 'bold 34px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Raspberry Pi 5', 70, 900);
+  ctx.font = '600 20px ui-monospace, monospace';
+  ctx.fillStyle = 'rgba(236,240,232,0.82)';
+  ctx.fillText('BCM2712', 760, 560);
+  ctx.fillText('RP1', 980, 620);
+  ctx.fillText('USB-C', 250, 980);
+  ctx.fillText('HDMI0', 470, 980);
+  ctx.fillText('HDMI1', 640, 980);
+  ctx.fillText('PWR', 70, 760);
+  ctx.fillText('ACT', 70, 800);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText('Raspberry Pi 5', 56, 520);
-  ctx.font = '600 18px ui-monospace, monospace';
-  ctx.fillStyle = 'rgba(255,255,255,0.72)';
-  ctx.fillText('BCM2712 · 8GB LPDDR4X · RP1 I/O', 56, 550);
-  ctx.fillText('J8 40-PIN GPIO (3.3V)', 210, 108);
-  ctx.fillText('USB-C 5V', 110, 626);
-  ctx.fillText('HDMI0   HDMI1', 280, 626);
-  ctx.fillText('CAM/CSI', 590, 616);
+  const smd = (x, y, horiz, kind) => {
+    ctx.save(); ctx.translate(x, y); if (!horiz) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = '#d5dbe1'; ctx.fillRect(-16, -7, 8, 14); ctx.fillRect(8, -7, 8, 14);
+    ctx.fillStyle = kind === 'r' ? '#161616' : '#b98a4e';
+    ctx.fillRect(-9, -8, 18, 16);
+    if (kind === 'r') { ctx.fillStyle = '#eee'; ctx.font = 'bold 9px ui-monospace'; ctx.textAlign = 'center'; ctx.fillText('103', 0, 3); }
+    ctx.restore();
+    hx.save(); hx.translate(x, y); if (!horiz) hx.rotate(Math.PI / 2); hx.fillStyle = '#d0d0d0'; hx.fillRect(-16, -8, 32, 16); hx.restore();
+  };
+  for (let i = 0; i < 16; i++) smd(220 + (i % 8) * 46, 300 + Math.floor(i / 8) * 40, i % 2 === 0, i % 3 ? 'r' : 'c');
+  for (let i = 0; i < 10; i++) smd(860 + (i % 5) * 40, 760 + Math.floor(i / 5) * 36, true, i % 2 ? 'c' : 'r');
 
-  ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  ctx.beginPath();
-  ctx.arc(82, 455, 15, 0, Math.PI * 2);
-  ctx.arc(100, 455, 15, 0, Math.PI * 2);
-  ctx.arc(91, 472, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#4ade80';
-  ctx.beginPath();
-  ctx.ellipse(83, 434, 10, 5, -0.4, 0, Math.PI * 2);
-  ctx.ellipse(99, 434, 10, 5, 0.4, 0, Math.PI * 2);
-  ctx.fill();
+  [[78, 78], [1458, 78], [78, 934], [1458, 934]].forEach(([x, y]) => {
+    ctx.fillStyle = '#d4b15a';
+    ctx.beginPath(); ctx.arc(x, y, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#04140b';
+    ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
+  });
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  const toTex = (c, srgb) => {
+    const tex = new THREE.CanvasTexture(c);
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  };
+  const nc = mk();
+  const nctx = nc.getContext('2d');
+  const src = hx.getImageData(0, 0, W, H).data;
+  const out = nctx.createImageData(W, H);
+  const hAt = (x, y) => src[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4] / 255;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = (hAt(x + 1, y) - hAt(x - 1, y)) * 2.0;
+      const dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 2.0;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * W + x) * 4;
+      out.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      out.data[i + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      out.data[i + 2] = (1 / len) * 0.5 * 255 + 127;
+      out.data[i + 3] = 255;
+    }
+  }
+  nctx.putImageData(out, 0, 0);
+  return { map: toTex(color, true), normalMap: toTex(nc, false), roughnessMap: toTex(rough, false) };
 }
 
 function makeChipLabelTexture(bg, fg, line1, line2 = '') {
@@ -432,8 +501,8 @@ export function createScene(canvas, { onSelectPart } = {}) {
   renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b1322');
-  scene.fog = new THREE.Fog('#0b1322', 16, 36);
+  scene.background = new THREE.Color('#6b5340');
+  scene.fog = new THREE.Fog('#6b5340', 16, 36);
 
   let pmrem = null;
   if (!isSoftware) {
@@ -464,12 +533,18 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   let matTex = makeMatTexture(true);
   const matMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(36, 30),
+    new RoundedBoxGeometry(15.2, 0.12, 10.4, 3, 0.04),
     new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.86, metalness: 0.04 }),
   );
-  matMesh.rotation.x = -Math.PI / 2;
-  matMesh.position.y = 0;
+  matMesh.position.set(0, -0.06, 0);
   scene.add(matMesh);
+  const benchFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshStandardMaterial({ color: 0x6a4e34, roughness: 0.9, metalness: 0.02 }),
+  );
+  benchFloor.rotation.x = -Math.PI / 2;
+  benchFloor.position.y = -0.16;
+  scene.add(benchFloor);
 
   const pickables = [];
   function registerPickable(obj, partId) {
@@ -493,11 +568,11 @@ export function createScene(canvas, { onSelectPart } = {}) {
   boardShadow.position.y = -0.21;
   boardGroup.add(boardShadow);
 
-  const pcbTex = makePcbTexture();
-  const pcbSideMat = new THREE.MeshStandardMaterial({ color: '#0c5c32', roughness: 0.58, metalness: 0.12 });
-  const pcbTopMat = new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.45, metalness: 0.16 });
+  const pcbMaps = makePcbTexture();
+  const pcbSideMat = new THREE.MeshStandardMaterial({ color: '#c6a56a', roughness: 0.74, metalness: 0.02 });
+  const pcbTopMat = new THREE.MeshPhysicalMaterial({ map: pcbMaps.map, normalMap: pcbMaps.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: pcbMaps.roughnessMap, roughness: 0.4, metalness: 0.06, clearcoat: 0.28, clearcoatRoughness: 0.32 });
   const pcb = new THREE.Mesh(
-    new RoundedBoxGeometry(5.8, 0.14, 3.82, 4, 0.07),
+    new RoundedBoxGeometry(5.8, 0.11, 3.82, 4, 0.04),
     [pcbSideMat, pcbSideMat, pcbTopMat, pcbSideMat, pcbSideMat, pcbSideMat],
   );
   boardGroup.add(pcb);
@@ -660,6 +735,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
   gpioBase.position.y = 0.06;
   gpioGroup.add(gpioBase);
 
+  const pColor = (group) => (GPIO_PINS.find((p) => p.group === group) || {}).color || '#facc15';
   const gpioPinMeshes = [];
   const pinGeo = new THREE.BoxGeometry(0.055, 0.34, 0.055);
   const collarGeo = new THREE.BoxGeometry(0.115, 0.07, 0.115);
@@ -676,10 +752,10 @@ export function createScene(canvas, { onSelectPart } = {}) {
     gpioGroup.add(pin);
 
     const collarMat = new THREE.MeshStandardMaterial({
-      color: p.color,
+      color: '#15181c',
       emissive: p.color,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
+      emissiveIntensity: 0.0,
+      roughness: 0.55,
     });
     const collar = new THREE.Mesh(collarGeo, collarMat);
     collar.position.set(px, 0.135, pz);
@@ -813,6 +889,49 @@ export function createScene(canvas, { onSelectPart } = {}) {
   });
   registerPickable(rightPorts, 'network');
 
+
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd5dbe1, metalness: 0.92, roughness: 0.22 });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x3a4048, metalness: 0.7, roughness: 0.38 });
+  const wood = new THREE.Mesh(
+    new THREE.BoxGeometry(26, 0.45, 18),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.64, metalness: 0.02 }),
+  );
+  wood.position.set(0, -0.5, 0);
+  scene.add(wood);
+  const stand = new THREE.Group();
+  stand.position.set(-4.3, 0.02, 3.1);
+  scene.add(stand);
+  const standBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.0), darkSteel);
+  standBase.position.y = 0.05;
+  stand.add(standBase);
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 8, 22), steel);
+  coil.rotation.x = Math.PI / 2.3;
+  coil.position.set(0.1, 0.4, 0);
+  stand.add(coil);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.05, 14), new THREE.MeshStandardMaterial({ color: 0x1d4f91, roughness: 0.45 }));
+  handle.rotation.z = Math.PI / 2.3;
+  handle.position.set(-0.1, 0.5, 0.04);
+  stand.add(handle);
+  const tweezers = new THREE.Group();
+  tweezers.position.set(4.4, 0.05, 3.2);
+  tweezers.rotation.y = 0.6;
+  scene.add(tweezers);
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 1.5), steel);
+    arm.position.set(s * 0.05, 0.02, 0);
+    arm.rotation.y = s * 0.04;
+    tweezers.add(arm);
+  });
+  const probeMatR = new THREE.MeshStandardMaterial({ color: 0xb42318, roughness: 0.42 });
+  const probe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 1.1, 12), probeMatR);
+  probe.rotation.z = Math.PI / 2;
+  probe.position.set(-3.6, 0.08, 3.6);
+  scene.add(probe);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.34, 8), steel);
+  tip.rotation.z = Math.PI / 2;
+  tip.position.set(-2.9, 0.08, 3.6);
+  scene.add(tip);
+
   // === PERIPHERAL 1: MINI HDMI MONITOR ===
   const monitorGroup = new THREE.Group();
   monitorGroup.position.set(-4.1, 0, -2.55);
@@ -876,7 +995,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   const camPcb = new THREE.Mesh(
     new RoundedBoxGeometry(0.95, 0.86, 0.1, 2, 0.02),
-    new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.45, metalness: 0.18 }),
+    new THREE.MeshStandardMaterial({ color: '#0f3d28', roughness: 0.45, metalness: 0.18 }),
   );
   camPcb.position.set(0, 0.54, 0);
   camPcb.rotation.x = -0.18;
@@ -892,7 +1011,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   const camGlass = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.18, 0.04, 24),
-    new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.55, roughness: 0.08, metalness: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: '#1c2834', emissive: '#0b1c28', emissiveIntensity: 0.12, roughness: 0.08, metalness: 0.85 }),
   );
   camGlass.rotation.x = Math.PI / 2 - 0.18;
   camGlass.position.set(0, 0.58, 0.29);
@@ -1078,7 +1197,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
   };
 
   const packetOrbs = [];
-  const orbGeo = new THREE.SphereGeometry(0.085, 12, 12);
+  const orbGeo = new THREE.SphereGeometry(0.045, 10, 10);
   Object.entries(busSpecs).forEach(([busId, spec]) => {
     for (let i = 0; i < 3; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: spec.color });
@@ -1091,7 +1210,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   const selRing = new THREE.Mesh(
     new THREE.RingGeometry(0.65, 0.78, 36),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: '#d7c27a', transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
   );
   selRing.rotation.x = -Math.PI / 2;
   selRing.position.set(-0.35, 0.34, 0.05);
@@ -1159,7 +1278,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
   function setTheme(theme) {
     const isDark = theme === 'dark';
-    const bgHex = isDark ? '#0b1322' : '#d9edf7';
+    const bgHex = isDark ? '#1a1410' : '#6b5340';
     scene.background = new THREE.Color(bgHex);
     if (scene.fog) scene.fog.color.set(bgHex);
     const nextTex = makeMatTexture(isDark);
@@ -1167,6 +1286,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
     matMesh.material.needsUpdate = true;
     matTex.dispose();
     matTex = nextTex;
+    benchFloor.material.color.setHex(isDark ? 0x2a2118 : 0x6a4e34);
     hemi.intensity = isDark ? 1.05 : 1.35;
     keyLight.intensity = isDark ? 1.45 : 1.65;
   }
@@ -1180,11 +1300,68 @@ export function createScene(canvas, { onSelectPart } = {}) {
 
     gpioPinMeshes.forEach(({ mat, group }) => {
       const match = state.pinFilter === 'all' || group === state.pinFilter;
-      mat.emissiveIntensity = match ? (state.pinFilter === 'all' ? 0.3 : 1.3) : 0.04;
-      mat.opacity = match ? 1 : 0.35;
+      const lit = state.pinFilter !== 'all' && match;
+      mat.color.set(lit ? pColor(group) : '#15181c');
+      mat.emissiveIntensity = lit ? 1.1 : 0.0;
+      mat.opacity = 1;
       mat.transparent = !match;
     });
   }
+
+  
+  const labelLayer = document.createElement('div');
+  labelLayer.id = 'partLabels';
+  labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  svg.style.cssText = 'position:absolute;inset:0;';
+  labelLayer.appendChild(svg);
+  canvas.parentElement.appendChild(labelLayer);
+  const labelNodes = [
+    ['BCM2712', socGroup, 0.2, 1.3],
+    ['40-pin GPIO', gpioGroup, -1.6, -0.8],
+    ['USB / 网口', rightPorts, 1.2, 0.4],
+  ].map(([text, obj, ox, oz]) => {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = 'position:absolute;transform:translate(-50%,-120%);font:600 12px ui-sans-serif,system-ui;color:#f4f1ea;background:rgba(18,20,24,0.72);border:1px solid rgba(255,255,255,0.28);padding:2px 7px;border-radius:4px;white-space:nowrap;';
+    labelLayer.appendChild(el);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('stroke', 'rgba(244,241,234,0.85)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+    return { el, line, obj, ox, oz };
+  });
+  function placePartLabels() {
+    const rect = canvas.getBoundingClientRect();
+    labelNodes.forEach((node) => {
+      const anchor = new THREE.Vector3();
+      node.obj.getWorldPosition(anchor);
+      const v = anchor.clone();
+      v.x += node.ox; v.z += node.oz; v.y += 0.7;
+      v.project(camera);
+      anchor.project(camera);
+      const x = rect.left + (v.x * 0.5 + 0.5) * rect.width;
+      const y = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
+      const ax = rect.left + (anchor.x * 0.5 + 0.5) * rect.width;
+      const ay = rect.top + (-anchor.y * 0.5 + 0.5) * rect.height;
+      node.el.style.left = x + 'px';
+      node.el.style.top = (y - 18) + 'px';
+      node.line.setAttribute('x1', String(x));
+      node.line.setAttribute('y1', String(y - 8));
+      node.line.setAttribute('x2', String(ax));
+      node.line.setAttribute('y2', String(ay));
+    });
+  }
+  let composer = null;
+  if (!isSoftware) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.1, 0.3, 0.94));
+    composer.addPass(new OutputPass());
+  }
+
 
   function resize() {
     const w = window.innerWidth;
@@ -1192,6 +1369,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    if (composer) composer.setSize(w, h);
   }
   resize();
   window.addEventListener('resize', resize);
@@ -1255,7 +1433,7 @@ export function createScene(canvas, { onSelectPart } = {}) {
       m.emissiveIntensity = currentMetrics.gpioActive && i === activeLight ? 1.9 : 0.1;
     });
 
-    selRing.material.opacity = 0.55 + Math.sin(elapsed * 3.2) * 0.22;
+    selRing.material.opacity = 0.22 + Math.sin(elapsed * 3.2) * 0.06;
 
     const activeSet = new Set(currentMetrics.activeBuses || []);
     packetOrbs.forEach((p) => {
@@ -1274,7 +1452,9 @@ export function createScene(canvas, { onSelectPart } = {}) {
       hdmiScreen.draw(currentMetrics, currentState.lang, elapsed);
     }
 
-    renderer.render(scene, camera);
+    placePartLabels();
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
     renders += 1;
   }
 
