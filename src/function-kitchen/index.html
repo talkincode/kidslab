@@ -3,95 +3,69 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>🧁 函数厨房 · KidsLab</title>
+  <title>函数厨房 · KidsLab</title>
   <link rel="stylesheet" href="style.css" />
   <script src="../../scripts/sdk/core.js" data-kidslab-sdk></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <header class="bar">
-    <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
-    <h1 class="bar__title">🧁 <span data-t="title">函数厨房</span></h1>
+  <canvas id="scene" class="stage" aria-label="函数厨房的三维厨房"></canvas>
+  <div id="nogl" class="nogl" hidden>此浏览器不支持 WebGL，仍可用右侧面板操作。</div>
+  <div id="labels" aria-hidden="true"></div>
+  <header class="bar" id="topbar">
+    <div class="bar__left">
+      <a class="pill" href="../../index.html">← <span data-t="back">返回平台</span></a>
+      <h1 class="bar__title"><span aria-hidden="true">🧁</span> <span data-t="title">函数厨房</span></h1>
+    </div>
     <div class="bar__actions">
-      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="false">🔊</button>
-      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="theme">🌙</button>
+      <button class="pill pill--demo" id="demoBtn" type="button">▶ <span data-t="guidedDemo">完整演示</span></button>
+      <button class="pill pill--icon" id="soundBtn" type="button" aria-label="关闭声音">🔊</button>
+      <button class="pill pill--icon" id="themeBtn" type="button" aria-label="切换主题">🌙</button>
       <button class="pill" id="langBtn" type="button">EN</button>
     </div>
   </header>
-
-  <main class="wrap">
-    <section class="brief">
-      <div>
-        <p class="eyebrow" data-t="eyebrow">今日甜点训练</p>
-        <p class="tip" id="tip">先亲手做一份，再把重复步骤收进一张配方卡。</p>
+  <section class="hud-strip"><div class="hud-chip status-chip"><p class="status" id="status" role="status" aria-live="polite">先按顺序做一份甜点。下一步点步骤卡。</p></div></section>
+  <main class="course" id="course">
+    <aside class="side-panel" id="sidePanel">
+      <div class="card">
+        <div class="console__actions" id="actions"></div>
+        <div id="choiceList" class="rules"></div>
+        <div id="orderList" class="rules"></div>
       </div>
-      <div class="rush-meter" aria-label="order meter">
-        <span data-t="orders">订单</span>
-        <strong id="orderCount">1</strong>
-        <i id="rushLight" aria-hidden="true"></i>
+      <div class="card">
+        <p class="eyebrow" id="missionKicker">第 1 关</p>
+        <h2 id="missionTitle">按顺序做一只纸杯蛋糕</h2>
+        <p id="missionPrompt">食材是输入，厨师按步骤处理，成品是输出。</p>
+        <nav class="mission-nav" id="missionNav" aria-label="任务进度"></nav>
       </div>
-    </section>
-
-    <nav class="level-strip" id="levelStrip" aria-label="levels"></nav>
-
-    <section class="game-shell">
-      <section class="kitchen-card" aria-labelledby="missionTitle">
-        <div class="kitchen-heading">
-          <div>
-            <p class="section-label" id="shiftLabel">第一班 · 小单试做</p>
-            <h2 id="missionTitle">按顺序做一只纸杯蛋糕</h2>
-          </div>
-          <button class="icon-button" id="resetBtn" type="button" aria-label="重新开始">↻</button>
-        </div>
-
-        <div class="kitchen-stage" id="kitchenStage">
-          <div class="awning" aria-hidden="true"></div>
-          <div class="chef" id="chef" aria-hidden="true">👩‍🍳</div>
-          <div class="speech" id="feedback" role="status" aria-live="polite">点三张步骤卡，排好制作顺序。</div>
-          <div class="counter">
-            <div class="mixer" id="mixer" aria-hidden="true">
-              <span class="mixer__head">◒</span>
-              <span class="mixer__bowl">◡</span>
-            </div>
-            <div class="oven" id="oven" aria-hidden="true">
-              <span>♨</span>
-              <i></i>
-            </div>
-            <div class="cake-window" id="cakeWindow" aria-live="polite"></div>
-          </div>
-          <div class="ticket-rail" id="ticketRail" aria-label="order tickets"></div>
-          <div class="steam" aria-hidden="true"><i></i><i></i><i></i></div>
-        </div>
-      </section>
-
-      <aside class="workbench-card">
-        <div class="workbench-heading">
-          <div>
-            <p class="section-label" data-t="workbenchLabel">程序工作台</p>
-            <h2 id="workbenchTitle">今天先手工做</h2>
-          </div>
-          <button class="hint-button" id="hintBtn" type="button" aria-label="提示">💡</button>
-        </div>
-
-        <div class="workspace" id="workspace"></div>
-
-        <div class="action-row">
-          <button class="secondary-button" id="undoBtn" type="button">↶ <span data-t="undo">撤回一步</span></button>
-          <button class="primary-button" id="runBtn" type="button">▶ <span>开始制作</span></button>
-        </div>
-      </aside>
-    </section>
+      <div class="card readout-card">
+        <div><span id="readALabel">输入</span><strong id="inputNow">—</strong></div>
+        <div><span id="readBLabel">处理</span><strong id="processNow">—</strong></div>
+        <div><span id="readCLabel">输出</span><strong id="outputNow">—</strong></div>
+      </div>
+    </aside>
   </main>
-
-  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-    <section class="modal-card">
-      <div class="modal-magic" id="modalMagic" aria-hidden="true">🧁✨</div>
-      <p class="modal-kicker" data-t="shiftPassed">本班通关</p>
-      <h2 id="modalTitle">第一份甜点出炉！</h2>
-      <p id="modalText"></p>
-      <button class="primary-button modal-next" id="nextBtn" type="button">下一班</button>
+  <section class="demo-card" id="demoCard" hidden>
+    <div class="demo-card__top">
+      <span class="demo-badge" id="demoBadge">1 / 5</span>
+      <div class="demo-progress" id="demoProgress"><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span><span class="demo-seg"></span></div>
+      <button class="demo-close" id="demoCloseBtn" type="button" aria-label="关闭演示">✕</button>
+    </div>
+    <h2 class="demo-card__title" id="demoTitle"></h2>
+    <div class="demo-block"><span class="demo-tag">这是什么</span><p class="demo-text" id="demoWhat"></p></div>
+    <div class="demo-block"><span class="demo-tag demo-tag--how">怎么玩</span><p class="demo-text" id="demoHow"></p></div>
+    <div class="demo-card__actions">
+      <button class="btn btn--ghost" id="demoPrevBtn" type="button">← 上一步</button>
+      <button class="btn" id="demoNextBtn" type="button">下一步 →</button>
+    </div>
+  </section>
+  <div class="finale modal" id="finale" hidden>
+    <section class="finale__card modal__card" role="dialog" aria-modal="true">
+      <h2 id="finalTitle">午高峰全部出餐！</h2>
+      <p>拆包、编号、分路前进；到达后按编号输出。丢了的包要重传，断了的路要改道。</p>
+      <button class="action" id="playAgainBtn" type="button">再开一班</button>
     </section>
   </div>
-
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

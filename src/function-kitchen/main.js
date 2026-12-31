@@ -1,628 +1,638 @@
-(() => {
-  'use strict';
+import * as THREE from 'three';
+import { STEPS, ORDERS, checkSequence, chooseStrategy, makeCake, callMatches } from './model.mjs';
 
-  const I18N = {
-    zh: {
-      doc: '🧁 函数厨房 · KidsLab',
-      back: '返回平台',
-      title: '函数厨房',
-      eyebrow: '今日甜点训练',
-      workbenchLabel: '程序工作台',
-      orders: '订单',
-      undo: '撤回一步',
-      shiftPassed: '本班通关',
-      soundOn: '关闭音效',
-      soundOff: '开启音效',
-      theme: '切换主题',
-      reset: '重新开始',
-      hint: '提示',
-      levels: ['小单试做', '封装配方', '参数高峰'],
-      shiftLabels: ['第一班 · 小单试做', '第二班 · 爆单警报', '第三班 · 午间高峰'],
-      missions: ['按顺序做一只纸杯蛋糕', '别再复制十八个步骤', '用参数完成四张订单'],
-      workbenchTitles: ['今天先手工做', '选择扛住爆单的办法', '调用 做蛋糕(口味, 大小)'],
-      tips: [
-        '先亲手做一份，再把重复步骤收进一张配方卡。',
-        '六张订单同时来了。找出比复制粘贴更聪明的办法。',
-        '配方不变，只把每张订单的口味和大小传进去。',
-      ],
-      starts: [
-        '点三张步骤卡，排好制作顺序。',
-        '每份蛋糕都要重复 3 步。六份就是 18 个步骤！',
-        '读最前面的订单，选对两个参数，再调用函数。',
-      ],
-      hints: [
-        '先打发蛋糊，再拌入口味，最后进烤箱。',
-        '重复步骤只写一次，给它取名“做蛋糕”，以后直接调用。',
-        '参数像订单上的两个空格：第一个填口味，第二个填大小。',
-      ],
-      stepNames: { whisk: '🥣 打发蛋糊', flavor: '🍓 拌入口味', bake: '♨️ 放进烤箱', frost: '🎀 先挤奶油' },
-      emptySlot: (n) => `${n} · 等待步骤`,
-      runLabels: ['开始制作', '执行这个方案', '调用函数'],
-      running: '厨房正在执行…',
-      incomplete: '还差步骤。把三格制作台填满再开工。',
-      wrongSequence: '顺序乱啦！蛋糊要先打发，拌入口味后才能烤。点“撤回一步”再试。',
-      firstSuccess: '一份蛋糕要重复这 3 步。现在高峰来了，看看一直复制会发生什么。',
-      firstTitle: '第一份甜点出炉！',
-      firstModal: '你写出了一次完整流程：打发 → 调味 → 烘烤。下一班会把同样的订单放大六倍。',
-      next: '下一班',
-      manualTitle: '逐单复制',
-      manualSmall: '把 3 步复制 6 遍',
-      recipeTitle: '封装配方',
-      recipeSmall: '只写一次，以后调用',
-      chooseStrategy: '先选择一种办法，再执行。',
-      manualFail: '爆单啦！18 个步骤挤满工作台，后面的订单已经等不及。换成一张配方卡吧。',
-      recipeReady: '把共同步骤装进 做蛋糕(口味, 大小)，六份订单都能复用。',
-      recipeCode: '函数 做蛋糕(口味, 大小)',
-      recipeSteps: ['打发蛋糊', '拌入“口味”', '按“大小”烘烤'],
-      packageSuccess: '配方只定义一次。下一班每张订单只要一行函数调用。',
-      packageTitle: '配方卡封装成功！',
-      packageModal: '重复的 18 个步骤缩成了 1 张配方卡。修改这张卡，之后的每次调用都会使用新配方。',
-      parameterFlavor: '口味',
-      parameterSize: '大小',
-      flavors: { strawberry: '🍓 草莓', chocolate: '🍫 巧克力', vanilla: '🌼 香草' },
-      sizes: { mini: '迷你', tall: '高杯' },
-      selectParameter: '先给“口味”和“大小”各选一个值。',
-      callPreview: (flavor, size) => `做蛋糕(${flavor || '口味 ?'}, ${size || '大小 ?'})`,
-      wrongParameters: (flavor, size) => `订单要 ${flavor} · ${size}。参数传错不会猜心思，改好后再调用！`,
-      orderDone: (flavor, size) => `${flavor} · ${size} 已出餐！同一张配方换参数，就做出了不同蛋糕。`,
-      allDone: '四张订单只用了四行调用。配方负责“怎么做”，参数负责“这次做什么”。',
-      completeTitle: '午高峰全部出餐！',
-      completeModal: '你用 1 张函数配方 + 4 次带参数的调用完成了整队订单，不再复制粘贴。',
-      replay: '再开一家店',
-      locked: '先完成前一班。',
-      orderTicket: (flavor, size) => `${flavor}<br>${size}`,
-    },
-    en: {
-      doc: '🧁 Function Kitchen · KidsLab',
-      back: 'Back to platform',
-      title: 'Function Kitchen',
-      eyebrow: "Today's dessert training",
-      workbenchLabel: 'Program workbench',
-      orders: 'Orders',
-      undo: 'Undo a step',
-      shiftPassed: 'Shift complete',
-      soundOn: 'Mute sound',
-      soundOff: 'Turn sound on',
-      theme: 'Switch theme',
-      reset: 'Restart',
-      hint: 'Hint',
-      levels: ['First Order', 'Recipe Function', 'Parameter Rush'],
-      shiftLabels: ['Shift 1 · First order', 'Shift 2 · Rush alert', 'Shift 3 · Lunch rush'],
-      missions: ['Build one cupcake in order', 'Stop copying eighteen steps', 'Serve four parameterized orders'],
-      workbenchTitles: ['Make this one by hand', 'Choose a rush-hour strategy', 'Call makeCake(flavor, size)'],
-      tips: [
-        'Make one by hand, then package repeated steps into a recipe card.',
-        'Six orders arrived together. Find a smarter plan than copy and paste.',
-        'Keep the recipe and pass each order’s flavor and size into it.',
-      ],
-      starts: [
-        'Tap three step cards to build the cooking sequence.',
-        'Every cake repeats 3 steps. Six cakes would need 18 copied steps!',
-        'Read the first ticket, choose two matching parameters, then call the function.',
-      ],
-      hints: [
-        'Whisk the batter, mix in flavor, then put it in the oven.',
-        'Write repeated steps once, name them “makeCake,” and call that name later.',
-        'Parameters are two blanks on the ticket: flavor first, size second.',
-      ],
-      stepNames: { whisk: '🥣 Whisk batter', flavor: '🍓 Mix in flavor', bake: '♨️ Put in oven', frost: '🎀 Frost it first' },
-      emptySlot: (n) => `${n} · Waiting for step`,
-      runLabels: ['Start baking', 'Run this plan', 'Call function'],
-      running: 'The kitchen is running your program…',
-      incomplete: 'Some steps are missing. Fill all three workbench slots first.',
-      wrongSequence: 'That order got scrambled! Whisk first, add flavor, then bake. Undo and try again.',
-      firstSuccess: 'One cake repeats these 3 steps. Now the rush is coming—see what endless copying does.',
-      firstTitle: 'The first dessert is ready!',
-      firstModal: 'You built one complete sequence: whisk → flavor → bake. The next shift multiplies that order by six.',
-      next: 'Next shift',
-      manualTitle: 'Copy each order',
-      manualSmall: 'Copy 3 steps six times',
-      recipeTitle: 'Package a recipe',
-      recipeSmall: 'Write once, then call it',
-      chooseStrategy: 'Choose a strategy before running it.',
-      manualFail: 'Order jam! Eighteen steps filled the bench and the later customers cannot wait. Try one recipe card.',
-      recipeReady: 'Put shared steps inside makeCake(flavor, size), then reuse them for all six orders.',
-      recipeCode: 'function makeCake(flavor, size)',
-      recipeSteps: ['Whisk batter', 'Mix in “flavor”', 'Bake for “size”'],
-      packageSuccess: 'Define the recipe once. Next shift, every order needs only one function call.',
-      packageTitle: 'Recipe function packaged!',
-      packageModal: 'Eighteen repeated steps became one recipe card. Change the card and every later call uses the new recipe.',
-      parameterFlavor: 'Flavor',
-      parameterSize: 'Size',
-      flavors: { strawberry: '🍓 Strawberry', chocolate: '🍫 Chocolate', vanilla: '🌼 Vanilla' },
-      sizes: { mini: 'Mini', tall: 'Tall' },
-      selectParameter: 'Choose one value for both “flavor” and “size.”',
-      callPreview: (flavor, size) => `makeCake(${flavor || 'flavor ?'}, ${size || 'size ?'})`,
-      wrongParameters: (flavor, size) => `This ticket says ${flavor} · ${size}. A function does not guess missing intent—fix the parameters and call again!`,
-      orderDone: (flavor, size) => `${flavor} · ${size} served! One recipe made a different cake by receiving new parameters.`,
-      allDone: 'Four tickets took only four calls. The recipe holds “how”; parameters say “what this time.”',
-      completeTitle: 'Lunch rush fully served!',
-      completeModal: 'You completed the queue with 1 function recipe + 4 parameterized calls—no copy and paste.',
-      replay: 'Open another shop',
-      locked: 'Finish the previous shift first.',
-      orderTicket: (flavor, size) => `${flavor}<br>${size}`,
-    },
-  };
+const $ = (s) => document.querySelector(s);
+const STORAGE_KEY = 'kidslab.function-kitchen';
+const SOUND_KEY = 'kidslab.sound.muted';
+let lang = 'zh';
+const zh = () => lang === 'zh';
 
-  const STEPS = ['whisk', 'flavor', 'bake'];
-  const STEP_OPTIONS = ['flavor', 'whisk', 'frost', 'bake'];
-  const ORDERS = [
-    { flavor: 'strawberry', size: 'mini', emoji: '🧁' },
-    { flavor: 'chocolate', size: 'tall', emoji: '🍰' },
-    { flavor: 'vanilla', size: 'mini', emoji: '🧁' },
-    { flavor: 'strawberry', size: 'tall', emoji: '🍰' },
-  ];
-  const SAVE_KEY = 'kidslab.function-kitchen';
-  const MUTE_KEY = 'kidslab.sound.muted';
-  const $ = (selector) => document.querySelector(selector);
-  const el = {
-    lang: $('#langBtn'),
-    theme: $('#themeBtn'),
-    sound: $('#soundBtn'),
-    tip: $('#tip'),
-    orderCount: $('#orderCount'),
-    rushLight: $('#rushLight'),
-    levels: $('#levelStrip'),
-    shiftLabel: $('#shiftLabel'),
-    mission: $('#missionTitle'),
-    workbenchTitle: $('#workbenchTitle'),
-    reset: $('#resetBtn'),
-    hint: $('#hintBtn'),
-    workspace: $('#workspace'),
-    undo: $('#undoBtn'),
-    run: $('#runBtn'),
-    feedback: $('#feedback'),
-    chef: $('#chef'),
-    mixer: $('#mixer'),
-    oven: $('#oven'),
-    cake: $('#cakeWindow'),
-    tickets: $('#ticketRail'),
-    steam: $('.steam'),
-    modal: $('#modal'),
-    modalMagic: $('#modalMagic'),
-    modalTitle: $('#modalTitle'),
-    modalText: $('#modalText'),
-    next: $('#nextBtn'),
-  };
+const sound = {
+  muted: false, ctx: null,
+  tone(freq, dur) {
+    if (this.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ||= new AC();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  },
+};
+try { sound.muted = ['1', 'true'].includes(localStorage.getItem(SOUND_KEY)); } catch {}
 
-  let t = (key) => key;
-  let lang = window.cool.preferences.lang;
-  let stage = 0;
-  let unlocked = 0;
-  let sequence = [];
-  let strategy = '';
-  let selectedFlavor = '';
-  let selectedSize = '';
-  let served = 0;
-  let running = false;
-  let feedbackType = '';
-  let hintTimer = 0;
-  let audioContext = null;
-  let muted = false;
-
+function detectSoftware() {
   try {
-    muted = localStorage.getItem(MUTE_KEY) === 'true';
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (saved && Number.isInteger(saved.stage) && Number.isInteger(saved.unlocked)) {
-      stage = Math.max(0, Math.min(2, saved.stage));
-      unlocked = Math.max(stage, Math.min(2, saved.unlocked));
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return true; }
+}
+const canvas = $('#scene');
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { $('#nogl').hidden = false; }
+const softwareGL = renderer ? detectSoftware() : false;
+if (renderer) { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3d7b0);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+const world = new THREE.Group();
+scene.add(world);
+function mat(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.04, ...extra }); }
+function box(parent, w, h, d, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function cylinder(parent, rt, rb, h, color, x, y, z, seg = 16, extra) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function sphere(parent, r, color, x, y, z, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, extra));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+scene.add(new THREE.HemisphereLight(0xfff4e4, 0x8a6238, 1.05));
+const key = new THREE.DirectionalLight(0xfff1d0, 1.1);
+key.position.set(-2, 8, 5);
+scene.add(key);
+const lamp = new THREE.PointLight(0xffe0a8, 1.2, 16);
+lamp.position.set(0, 4.6, 1.4);
+scene.add(lamp);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), mat(0xe7c9a0, { roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2;
+world.add(floor);
+box(world, 24, 6.2, 0.25, 0xf6e2c4, 0, 3.1, -5.6);
+box(world, 24, 0.18, 0.3, 0xc9843a, 0, 2.5, -5.4);
+// shelves and jars in back
+for (const x of [-3.6, -2.4, 2.6, 3.8]) {
+  box(world, 0.9, 0.08, 0.4, 0xb5793e, x, 2.1, -5.2);
+  cylinder(world, 0.16, 0.18, 0.42, 0xf2d38a, x - 0.18, 2.36, -5.15);
+  cylinder(world, 0.14, 0.16, 0.34, 0xe28aa0, x + 0.2, 2.32, -5.15);
+}
+// hanging lamps
+for (const x of [-1.6, 1.6]) {
+  cylinder(world, 0.03, 0.03, 0.8, 0x6b4a32, x, 4.5, -1.4);
+  cylinder(world, 0.28, 0.18, 0.22, 0xf0c36a, x, 4.0, -1.4, 16, { emissive: 0xffc857, emissiveIntensity: 0.55 });
+}
+// counters
+box(world, 2.2, 0.7, 1.1, 0xd9b48a, -2.5, 0.35, 0.2);
+box(world, 2.3, 0.08, 1.2, 0xf4efe6, -2.5, 0.74, 0.2);
+box(world, 2.4, 0.7, 1.1, 0xd9b48a, 2.5, 0.35, 0.2);
+box(world, 2.5, 0.08, 1.2, 0xf4efe6, 2.5, 0.74, 0.2);
+// oven
+box(world, 1.3, 1.3, 1.0, 0x6d7c8a, 0.1, 0.65, -1.5);
+box(world, 0.8, 0.55, 0.06, 0x2b3138, 0.1, 0.7, -0.98);
+box(world, 0.5, 0.28, 0.04, 0xffb15a, 0.1, 0.68, -0.94, { emissive: 0xff8a3a, emissiveIntensity: 0.4 });
+// mixer
+cylinder(world, 0.32, 0.36, 0.28, 0xd0d5dc, -2.5, 0.92, 0.15);
+cylinder(world, 0.08, 0.08, 0.5, 0x8d99a6, -2.5, 1.28, 0.05);
+box(world, 0.42, 0.16, 0.28, 0xc4493a, -2.5, 1.55, 0.05);
+// foreground
+box(world, 1.1, 0.45, 0.7, 0xc9a36a, -2.2, 0.22, 3.5);
+box(world, 0.8, 0.35, 0.55, 0xb5523a, 2.1, 0.18, 3.6);
+cylinder(world, 0.22, 0.26, 0.4, 0xf4efe6, 0.1, 0.2, 3.7);
+sphere(world, 0.16, 0xf2c14e, -0.8, 0.16, 3.4);
+sphere(world, 0.14, 0xe36b8a, 1.1, 0.14, 3.45);
+for (let i = -4; i <= 4; i++) cylinder(world, 0.04, 0.05, 0.42, 0xc9a36a, i * 0.8, 0.21, 4.3, 8);
+
+function chef() {
+  const g = new THREE.Group();
+  for (const x of [-0.12, 0.12]) {
+    cylinder(g, 0.08, 0.09, 0.42, 0x3d4a62, x, 0.24, 0);
+    box(g, 0.16, 0.08, 0.24, 0x3a2a22, x, 0.04, 0.04);
+  }
+  cylinder(g, 0.26, 0.3, 0.62, 0xf7f4ee, 0, 0.74, 0);
+  box(g, 0.46, 0.5, 0.08, 0xf2f2f2, 0, 0.7, 0.2);
+  box(g, 0.12, 0.28, 0.04, 0xe7e1d6, 0, 0.78, 0.25);
+  const armL = cylinder(g, 0.06, 0.07, 0.42, 0xf7f4ee, -0.32, 0.78, 0.04);
+  armL.rotation.z = 0.5;
+  const armR = new THREE.Group();
+  armR.position.set(0.3, 0.98, 0.04);
+  cylinder(armR, 0.06, 0.07, 0.4, 0xf7f4ee, 0, -0.18, 0);
+  cylinder(armR, 0.025, 0.025, 0.42, 0xc9a36a, 0.02, -0.42, 0.08);
+  sphere(armR, 0.08, 0xd0d5dc, 0.02, -0.64, 0.08);
+  g.add(armR);
+  sphere(g, 0.22, 0xf1c7a4, 0, 1.22, 0);
+  sphere(g, 0.035, 0x1d1a22, -0.07, 1.25, 0.18);
+  sphere(g, 0.035, 0x1d1a22, 0.07, 1.25, 0.18);
+  box(g, 0.08, 0.02, 0.02, 0xa24b45, 0, 1.14, 0.2);
+  cylinder(g, 0.24, 0.26, 0.16, 0xffffff, 0, 1.42, 0);
+  sphere(g, 0.22, 0xffffff, 0, 1.58, 0);
+  g.userData.arm = armR;
+  world.add(g);
+  return g;
+}
+const chefMesh = chef();
+chefMesh.position.set(0.15, 0, 0.55);
+
+function cakeMesh(flavor, size) {
+  const g = new THREE.Group();
+  const cake = makeCake(flavor, size);
+  const color = cake.ok ? cake.color : 0xf2d38a;
+  const h = cake.ok ? cake.height : 0.7;
+  cylinder(g, 0.32, 0.36, h, 0xf6e2b8, 0, h / 2, 0);
+  cylinder(g, 0.34, 0.34, 0.12, color, 0, h + 0.02, 0);
+  sphere(g, 0.08, color, 0, h + 0.14, 0);
+  if (size === 'tall') cylinder(g, 0.26, 0.28, 0.28, 0xf6e2b8, 0, h + 0.22, 0);
+  return g;
+}
+const outputSlot = new THREE.Group();
+outputSlot.position.set(2.5, 0.78, 0.25);
+world.add(outputSlot);
+const inputSlot = new THREE.Group();
+inputSlot.position.set(-2.5, 0.8, 0.35);
+world.add(inputSlot);
+function ingredient(color) {
+  const g = new THREE.Group();
+  cylinder(g, 0.16, 0.18, 0.22, 0xf4efe6, 0, 0.12, 0);
+  sphere(g, 0.12, color, 0, 0.28, 0);
+  return g;
+}
+const eggs = ingredient(0xfff4d2);
+inputSlot.add(eggs);
+const flour = ingredient(0xf4efe6);
+flour.position.x = 0.42;
+inputSlot.add(flour);
+const berry = ingredient(0xe36b8a);
+berry.position.x = -0.42;
+inputSlot.add(berry);
+
+const labels = [];
+function addLabel() {
+  const node = document.createElement('div');
+  node.className = 'scene-label';
+  $('#labels').append(node);
+  const label = { node, getPos: () => new THREE.Vector3(), visible: true };
+  labels.push(label);
+  return label;
+}
+const chefLabel = addLabel();
+const inputLabel = addLabel();
+const machineLabel = addLabel();
+const outputLabel = addLabel();
+const signLabel = addLabel();
+
+function screenPoint(v) {
+  const p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight };
+}
+function availableArea() {
+  const portrait = innerWidth <= 960;
+  const panel = $('#sidePanel').getBoundingClientRect();
+  return {
+    left: 6,
+    right: portrait ? innerWidth - 6 : panel.left - 8,
+    top: Math.max($('#status').getBoundingClientRect().bottom, $('#topbar').getBoundingClientRect().bottom) + 6,
+    bottom: portrait ? panel.top - 6 : innerHeight - 8,
+  };
+}
+function placeLabels() {
+  const area = availableArea();
+  const placed = [];
+  for (const label of labels) {
+    if (!label.visible) { label.node.style.visibility = 'hidden'; continue; }
+    const w = label.node.offsetWidth || 40;
+    const h = label.node.offsetHeight || 22;
+    const a = screenPoint(label.getPos());
+    let best = { x: a.x, y: a.y - h / 2 - 8, w, h };
+    best.x = Math.min(Math.max(best.x, area.left + w / 2), area.right - w / 2);
+    best.y = Math.min(Math.max(best.y, area.top + h / 2), area.bottom - h / 2);
+    for (const o of placed) {
+      if (Math.abs(best.x - o.x) < (best.w + o.w) / 2 + 4 && Math.abs(best.y - o.y) < (best.h + o.h) / 2 + 4) best.y = o.y - h - 6;
     }
-  } catch {
-    // Storage is optional; the complete game remains available in this tab.
+    label.node.style.left = best.x + 'px';
+    label.node.style.top = best.y + 'px';
+    label.node.style.visibility = 'visible';
+    placed.push(best);
   }
-
-  function persist() {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ stage, unlocked }));
-    } catch {
-      // Storage is optional; avoid interrupting the game when unavailable.
-    }
+}
+function applyCamera() {
+  const portrait = innerWidth <= 960;
+  const area = availableArea();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  chefMesh.position.set(portrait ? 0.1 : 0.2, 0, portrait ? 0.7 : 0.55);
+  const dir = new THREE.Vector3(0, 0.42, 1).normalize();
+  const pts = [];
+  const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
+  push(-4.2, 0, 2.2); push(4.2, 2.2, 1.2); push(-3.8, 2.8, -4.8); push(3.8, 2.8, -4.8);
+  push(-1.6, 4.6, -1.4); push(1.6, 4.6, -1.4); push(-3, 0.2, 4.4); push(3, 0.2, 4.4);
+  const target = new THREE.Vector3(0, portrait ? 0.8 : 1.1, 0.2);
+  function setDist(d) {
+    camera.clearViewOffset();
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
   }
-
-  function ensureAudio() {
-    if (muted) return null;
-    try {
-      const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtor) return null;
-      audioContext ||= new AudioCtor();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      return audioContext;
-    } catch {
-      return null;
-    }
+  function bounds() {
+    const s = pts.map(screenPoint);
+    return { left: Math.min(...s.map((p) => p.x)) - 8, right: Math.max(...s.map((p) => p.x)) + 8, top: Math.min(...s.map((p) => p.y)) - 16, bottom: Math.max(...s.map((p) => p.y)) + 12 };
   }
-
-  function tone(kind) {
-    const context = ensureAudio();
-    if (!context) return;
-    const patterns = {
-      tap: [[330, 0, 0.06, 0.045]],
-      mix: [[260, 0, 0.08, 0.05], [310, 0.07, 0.08, 0.04]],
-      wrong: [[205, 0, 0.13, 0.06], [145, 0.11, 0.17, 0.05]],
-      correct: [[440, 0, 0.09, 0.055], [587, 0.09, 0.13, 0.065]],
-      complete: [[392, 0, 0.1, 0.05], [523, 0.1, 0.12, 0.06], [659, 0.21, 0.18, 0.07]],
-    };
-    const now = context.currentTime;
-    for (const [frequency, offset, duration, volume] of patterns[kind] || patterns.tap) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = kind === 'wrong' ? 'square' : 'sine';
-      oscillator.frequency.setValueAtTime(frequency, now + offset);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(volume, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(now + offset);
-      oscillator.stop(now + offset + duration + 0.025);
-    }
+  let low = 2, high = 70;
+  for (let i = 0; i < 26; i++) {
+    const mid = (low + high) / 2;
+    setDist(mid);
+    const b = bounds();
+    if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
+  setDist(high * (portrait ? 0.86 : 1.02));
+  const b = bounds();
+  camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
+  camera.updateMatrixWorld(true);
+}
+function resize() {
+  if (!renderer) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, softwareGL ? 1 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  applyCamera();
+}
 
-  function setFeedback(message, type = '') {
-    el.feedback.textContent = message;
-    feedbackType = type;
-    el.feedback.classList.toggle('is-error', type === 'error');
-    el.feedback.classList.toggle('is-success', type === 'success');
+const STEP_NAMES = {
+  zh: { whisk: '打发蛋糊', flavor: '拌入口味', bake: '放进烤箱', frost: '先挤奶油' },
+  en: { whisk: 'Whisk batter', flavor: 'Mix in flavor', bake: 'Put in oven', frost: 'Frost first' },
+};
+const FLAVOR = { zh: { strawberry: '草莓', chocolate: '巧克力', vanilla: '香草' }, en: { strawberry: 'Strawberry', chocolate: 'Chocolate', vanilla: 'Vanilla' } };
+const SIZE = { zh: { mini: '迷你', tall: '高杯' }, en: { mini: 'Mini', tall: 'Tall' } };
+const MISSIONS = {
+  zh: [
+    { kicker: '第 1 关', title: '按顺序做一只纸杯蛋糕', prompt: '食材是输入。按打发、拌口味、烘烤的顺序处理，成品才是输出。' },
+    { kicker: '第 2 关', title: '把重复步骤收进配方函数', prompt: '六张订单不必抄十八步。定义一次配方，再反复调用。' },
+    { kicker: '第 3 关', title: '换参数，成品跟着变', prompt: '同一张配方，传入不同口味和大小，输出不同的蛋糕。' },
+  ],
+  en: [
+    { kicker: 'Level 1', title: 'Build one cupcake in order', prompt: 'Ingredients are the input. Whisk, add flavor, then bake. The finished cake is the output.' },
+    { kicker: 'Level 2', title: 'Package repeated steps as a recipe', prompt: 'Six orders do not need eighteen copied steps. Define the recipe once and call it again.' },
+    { kicker: 'Level 3', title: 'Change the parameters, change the output', prompt: 'The same recipe makes a different cake when flavor and size change.' },
+  ],
+};
+
+function freshState() {
+  return {
+    level: 0, unlocked: 0, completed: [],
+    sequence: [], strategy: '', flavor: '', size: '', served: 0,
+    output: null, solved: false, feedback: '',
+  };
+}
+let state = freshState();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (saved) {
+    state.level = Math.min(2, Math.max(0, saved.level || 0));
+    state.unlocked = Math.min(2, Math.max(0, saved.unlocked || 0));
+    state.completed = Array.isArray(saved.completed) ? saved.completed.filter((n) => n >= 0 && n < 3) : [];
+    state.solved = state.completed.includes(state.level);
   }
-
-  function scheduleHint() {
-    clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => {
-      if (!running && el.modal.hidden) setFeedback(t('hints')[stage]);
-    }, 30000);
+} catch {}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level: state.level, unlocked: state.unlocked, completed: state.completed })); } catch {}
+  if (state.completed.length === 3) {
+    try { localStorage.setItem('kidslab.progress.function-kitchen', JSON.stringify({ status: 'completed' })); } catch {}
+    window.cool?.complete?.();
   }
+}
+function setFeedback(text) { state.feedback = text; $('#status').textContent = text; }
 
-  function wait(ms) {
-    return new Promise((resolve) => window.setTimeout(resolve, ms));
-  }
+let running = false;
+let demo = { active: false, step: 0, snapshot: null };
 
-  function renderLevels() {
-    el.levels.innerHTML = t('levels').map((name, index) =>
-      `<button class="level-button ${index === stage ? 'is-active' : ''} ${index < unlocked ? 'is-done' : ''}" type="button" data-level="${index}" ${index > unlocked ? 'disabled' : ''}>${index + 1}. ${name}</button>`).join('');
-    el.levels.querySelectorAll('[data-level]').forEach((button) => {
-      button.addEventListener('click', () => setStage(Number(button.dataset.level)));
-    });
-  }
+function button(text, attrs, cls = 'secondary') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  Object.entries(attrs || {}).forEach(([k, v]) => b.setAttribute(k, v));
+  return b;
+}
+function clearOutput() {
+  while (outputSlot.children.length) outputSlot.remove(outputSlot.children[0]);
+}
+function showCake(flavor, size) {
+  clearOutput();
+  outputSlot.add(cakeMesh(flavor, size));
+  state.output = { flavor, size };
+}
 
-  function renderStageZero() {
-    const slots = Array.from({ length: 3 }, (_, index) => {
-      const id = sequence[index];
-      return `<div class="step-slot ${id ? 'is-filled' : ''}">${id ? t('stepNames')[id] : t('emptySlot', index + 1)}</div>`;
-    }).join('');
-    const cards = STEP_OPTIONS.map((id) =>
-      `<button class="step-card" type="button" data-step="${id}" ${sequence.length >= 3 || running ? 'disabled' : ''}>${t('stepNames')[id]}</button>`).join('');
-    el.workspace.innerHTML = `<div class="step-slots">${slots}</div>
-      <div class="step-palette">${cards}</div>
-      <p class="code-note"><code>程序 = ${sequence.length ? sequence.map((id) => t('stepNames')[id].replace(/^.\s/, '')).join(' → ') : '…'}</code></p>`;
-    el.workspace.querySelectorAll('[data-step]').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (sequence.length >= 3 || running) return;
-        sequence.push(button.dataset.step);
-        setFeedback(t('starts')[0]);
-        tone('tap');
-        window.cool.track('add_kitchen_step');
-        scheduleHint();
-        render();
-      });
-    });
-  }
-
-  function recipeCard(saved = false) {
-    return `<div class="recipe-card ${saved ? 'is-saved' : ''}">
-      <code>${t('recipeCode')}</code>
-      <ol>${t('recipeSteps').map((step) => `<li>${step}</li>`).join('')}</ol>
-    </div>`;
-  }
-
-  function renderStageOne() {
-    el.workspace.innerHTML = `<div class="strategy-grid">
-        <button class="strategy-card strategy-card--manual ${strategy === 'manual' ? 'is-selected' : ''}" type="button" data-strategy="manual">
-          <b>📋×6</b><span>${t('manualTitle')}</span><small>${t('manualSmall')}</small>
-        </button>
-        <button class="strategy-card strategy-card--recipe ${strategy === 'recipe' ? 'is-selected' : ''}" type="button" data-strategy="recipe">
-          <b>🗂️✨</b><span>${t('recipeTitle')}</span><small>${t('recipeSmall')}</small>
-        </button>
-      </div>
-      ${strategy === 'recipe' ? recipeCard(false) : `<p class="code-note"><code>${strategy === 'manual' ? '3 × 6 = 18 steps' : '3 steps × 6 orders = ?'}</code></p>`}`;
-    el.workspace.querySelectorAll('[data-strategy]').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (running) return;
-        strategy = button.dataset.strategy;
-        setFeedback(strategy === 'recipe' ? t('recipeReady') : t('starts')[1]);
-        tone('tap');
-        window.cool.track('choose_recipe_strategy');
-        scheduleHint();
-        render();
-      });
-    });
-  }
-
-  function renderStageTwo() {
-    const flavorButtons = Object.entries(t('flavors')).map(([id, label]) =>
-      `<button class="option-button ${selectedFlavor === id ? 'is-selected' : ''}" type="button" data-flavor="${id}" ${running ? 'disabled' : ''}>${label}</button>`).join('');
-    const sizeButtons = Object.entries(t('sizes')).map(([id, label]) =>
-      `<button class="option-button ${selectedSize === id ? 'is-selected' : ''}" type="button" data-size="${id}" ${running ? 'disabled' : ''}>${label}</button>`).join('');
-    const flavorLabel = selectedFlavor ? t('flavors')[selectedFlavor] : '';
-    const sizeLabel = selectedSize ? t('sizes')[selectedSize] : '';
-    el.workspace.innerHTML = `${recipeCard(false)}
-      <div class="parameter-group"><p class="parameter-label">${t('parameterFlavor')}</p><div class="parameter-options">${flavorButtons}</div></div>
-      <div class="parameter-group"><p class="parameter-label">${t('parameterSize')}</p><div class="parameter-options">${sizeButtons}</div></div>
-      <div class="call-preview"><code>${t('callPreview', flavorLabel, sizeLabel)}</code></div>
-      <div class="progress-dots">${ORDERS.map((_, index) => `<i class="${index < served ? 'is-done' : ''}"></i>`).join('')}</div>`;
-    el.workspace.querySelectorAll('[data-flavor]').forEach((button) => {
-      button.addEventListener('click', () => {
-        selectedFlavor = button.dataset.flavor;
-        tone('tap');
-        render();
-      });
-    });
-    el.workspace.querySelectorAll('[data-size]').forEach((button) => {
-      button.addEventListener('click', () => {
-        selectedSize = button.dataset.size;
-        tone('tap');
-        render();
-      });
-    });
-  }
-
-  function renderTickets() {
-    const count = stage === 0 ? 1 : stage === 1 ? 6 : ORDERS.length;
-    if (stage < 2) {
-      el.tickets.innerHTML = Array.from({ length: Math.min(count, 6) }, (_, index) =>
-        `<span class="ticket" style="--tilt:${index % 2 ? '-2deg' : '2deg'}">#${index + 1}<br>🧁</span>`).join('');
-      return;
-    }
-    el.tickets.innerHTML = ORDERS.map((order, index) =>
-      `<span class="ticket ${index < served ? 'is-done' : ''}" style="--tilt:${index % 2 ? '-2deg' : '2deg'}">#${index + 1}<br>${t('orderTicket', t('flavors')[order.flavor], t('sizes')[order.size])}</span>`).join('');
-  }
-
-  function render() {
-    document.body.dataset.stage = String(stage);
-    el.tip.textContent = t('tips')[stage];
-    el.shiftLabel.textContent = t('shiftLabels')[stage];
-    el.mission.textContent = t('missions')[stage];
-    el.workbenchTitle.textContent = t('workbenchTitles')[stage];
-    el.orderCount.textContent = stage === 0 ? '1' : stage === 1 ? '6' : String(ORDERS.length - served);
-    el.rushLight.classList.toggle('is-rush', stage > 0 && served < ORDERS.length);
-    el.sound.textContent = muted ? '🔇' : '🔊';
-    el.sound.setAttribute('aria-label', muted ? t('soundOff') : t('soundOn'));
-    el.sound.setAttribute('aria-pressed', String(muted));
-    el.theme.setAttribute('aria-label', t('theme'));
-    el.reset.setAttribute('aria-label', t('reset'));
-    el.hint.setAttribute('aria-label', t('hint'));
-    el.run.querySelector('span').textContent = t('runLabels')[stage];
-    el.undo.hidden = stage !== 0;
-    el.undo.disabled = running || sequence.length === 0;
-    el.run.disabled = running || (stage === 0 && sequence.length < 3);
-    renderLevels();
-    renderTickets();
-    if (stage === 0) renderStageZero();
-    if (stage === 1) renderStageOne();
-    if (stage === 2) renderStageTwo();
-  }
-
-  function animateMachine(step) {
-    el.mixer.classList.toggle('is-active', step === 'whisk' || step === 'flavor');
-    el.oven.classList.toggle('is-active', step === 'bake');
-    el.steam.classList.toggle('is-active', step === 'bake');
-  }
-
-  function clearMachine() {
-    el.chef.classList.remove('is-working');
-    el.mixer.classList.remove('is-active');
-    el.oven.classList.remove('is-active');
-    el.steam.classList.remove('is-active');
-  }
-
-  async function runFirstShift() {
-    if (sequence.length < 3) {
-      setFeedback(t('incomplete'), 'error');
-      tone('wrong');
-      return;
-    }
-    running = true;
-    el.chef.classList.add('is-working');
-    setFeedback(t('running'));
+function renderPanel() {
+  const actions = $('#actions');
+  const choices = $('#choiceList');
+  const orders = $('#orderList');
+  actions.innerHTML = '';
+  choices.innerHTML = '';
+  orders.innerHTML = '';
+  const run = button(zh() ? '开始制作' : 'Start cooking', { id: 'runBtn' }, 'action');
+  run.disabled = running;
+  run.addEventListener('click', runKitchen);
+  const undo = button(zh() ? '撤回一步' : 'Undo', { id: 'undoBtn' });
+  undo.addEventListener('click', () => {
+    if (running || demo.active) return;
+    state.sequence.pop();
+    setFeedback(zh() ? '撤回了一步。下一步重新排顺序。' : 'Undid one step. Next, arrange the order again.');
     render();
-    for (const step of sequence) {
-      animateMachine(step);
-      tone('mix');
-      await wait(260);
-    }
-    clearMachine();
-    running = false;
-    const correct = sequence.every((step, index) => step === STEPS[index]);
-    if (!correct) {
-      setFeedback(t('wrongSequence'), 'error');
-      tone('wrong');
-      window.cool.track('retry_kitchen_sequence');
-      render();
-      scheduleHint();
-      return;
-    }
-    el.cake.textContent = '🧁';
-    el.cake.classList.remove('is-pop');
-    requestAnimationFrame(() => el.cake.classList.add('is-pop'));
-    setFeedback(t('firstSuccess'), 'success');
-    tone('correct');
-    window.cool.track('finish_manual_cake');
-    await wait(260);
-    showCompletion(t('firstTitle'), t('firstModal'), '🧁✨');
-  }
-
-  async function runSecondShift() {
-    if (!strategy) {
-      setFeedback(t('chooseStrategy'), 'error');
-      tone('wrong');
-      return;
-    }
-    if (strategy === 'manual') {
-      setFeedback(t('manualFail'), 'error');
-      el.orderCount.textContent = '6!';
-      tone('wrong');
-      window.cool.track('overflow_manual_orders');
-      scheduleHint();
-      return;
-    }
-    running = true;
-    setFeedback(t('running'));
-    el.chef.classList.add('is-working');
-    render();
-    await wait(460);
-    running = false;
-    clearMachine();
-    el.workspace.innerHTML = recipeCard(true);
-    setFeedback(t('packageSuccess'), 'success');
-    tone('correct');
-    window.cool.track('package_recipe_function');
-    await wait(320);
-    showCompletion(t('packageTitle'), t('packageModal'), '18 ➜ 1 🗂️');
-  }
-
-  async function runThirdShift() {
-    if (!selectedFlavor || !selectedSize) {
-      setFeedback(t('selectParameter'), 'error');
-      tone('wrong');
-      return;
-    }
-    const order = ORDERS[served];
-    if (selectedFlavor !== order.flavor || selectedSize !== order.size) {
-      setFeedback(t('wrongParameters', t('flavors')[order.flavor], t('sizes')[order.size]), 'error');
-      tone('wrong');
-      window.cool.track('retry_function_parameters');
-      scheduleHint();
-      return;
-    }
-    running = true;
-    setFeedback(t('running'));
-    el.chef.classList.add('is-working');
-    animateMachine('bake');
-    render();
-    await wait(310);
-    served += 1;
-    running = false;
-    clearMachine();
-    el.cake.textContent = order.emoji;
-    el.cake.classList.remove('is-pop');
-    requestAnimationFrame(() => el.cake.classList.add('is-pop'));
-    setFeedback(t('orderDone', t('flavors')[order.flavor], t('sizes')[order.size]), 'success');
-    tone('correct');
-    window.cool.track('call_cake_function');
-    selectedFlavor = '';
-    selectedSize = '';
-    render();
-    if (served === ORDERS.length) {
-      setFeedback(t('allDone'), 'success');
-      await wait(320);
-      window.cool.complete?.();
-      tone('complete');
-      showCompletion(t('completeTitle'), t('completeModal'), '🧁🍰🧁🍰');
-    } else {
-      scheduleHint();
-    }
-  }
-
-  async function run() {
-    if (running) return;
-    if (stage === 0) await runFirstShift();
-    else if (stage === 1) await runSecondShift();
-    else await runThirdShift();
-  }
-
-  function showCompletion(title, text, magic) {
-    if (stage < 2) {
-      unlocked = Math.max(unlocked, stage + 1);
-      persist();
-    }
-    el.modalMagic.textContent = magic;
-    el.modalTitle.textContent = title;
-    el.modalText.textContent = text;
-    el.next.textContent = stage === 2 ? t('replay') : t('next');
-    el.modal.hidden = false;
-    renderLevels();
-  }
-
-  function resetStage() {
-    clearTimeout(hintTimer);
-    sequence = [];
-    strategy = '';
-    selectedFlavor = '';
-    selectedSize = '';
-    served = 0;
-    running = false;
-    feedbackType = '';
-    el.modal.hidden = true;
-    el.cake.textContent = '';
-    clearMachine();
-    setFeedback(t('starts')[stage]);
-    window.cool.stage(`shift-${stage + 1}`);
-    render();
-    scheduleHint();
-  }
-
-  function setStage(nextStage) {
-    if (nextStage > unlocked) {
-      setFeedback(t('locked'), 'error');
-      tone('wrong');
-      return;
-    }
-    stage = nextStage;
-    persist();
-    resetStage();
-  }
-
-  function nextStage() {
-    el.modal.hidden = true;
-    setStage(stage === 2 ? 0 : stage + 1);
-  }
-
-  function undo() {
-    if (running || stage !== 0 || sequence.length === 0) return;
-    sequence.pop();
-    setFeedback(t('starts')[0]);
-    tone('tap');
-    window.cool.track('undo_kitchen_step');
-    render();
-  }
-
-  function showHint() {
-    setFeedback(t('hints')[stage]);
-    tone('tap');
-    window.cool.track('open_function_hint');
-    scheduleHint();
-  }
-
-  function toggleSound() {
-    muted = !muted;
-    try {
-      localStorage.setItem(MUTE_KEY, String(muted));
-    } catch {
-      // Sound preference persistence is optional.
-    }
-    if (muted && audioContext?.state === 'running') audioContext.suspend().catch(() => {});
-    render();
-    if (!muted) tone('tap');
-  }
-
-  el.lang.addEventListener('click', () => window.cool.preferences.toggleLang());
-  el.theme.addEventListener('click', () => window.cool.preferences.toggleTheme());
-  el.sound.addEventListener('click', toggleSound);
-  el.reset.addEventListener('click', resetStage);
-  el.hint.addEventListener('click', showHint);
-  el.undo.addEventListener('click', undo);
-  el.run.addEventListener('click', run);
-  el.next.addEventListener('click', nextStage);
-
-  window.cool.bindI18n(I18N, {
-    onChange(context) {
-      t = context.t;
-      lang = context.lang;
-      document.title = t('doc');
-      el.lang.textContent = lang === 'zh' ? 'EN' : '中';
-      el.theme.textContent = context.theme === 'light' ? '🌙' : '☀️';
-      setFeedback(t('starts')[stage], feedbackType);
-      render();
-    },
   });
+  const reset = button(zh() ? '重新开始' : 'Restart', { id: 'resetBtn' });
+  reset.addEventListener('click', () => resetLevel());
+  const next = button(zh() ? '下一班' : 'Next shift', { id: 'nextBtn' }, 'action');
+  next.hidden = !(state.solved && state.level < 2);
+  next.addEventListener('click', goNext);
+  actions.append(run, undo, reset, next);
 
-  resetStage();
-})();
+  if (state.level === 0) {
+    ['whisk', 'flavor', 'frost', 'bake'].forEach((id) => {
+      const b = button(STEP_NAMES[lang][id], { 'data-step': id });
+      b.addEventListener('click', () => {
+        if (running || demo.active) return;
+        if (state.sequence.length >= 3) {
+          setFeedback(zh() ? '已经有三步了。下一步开始制作，或先撤回。' : 'Three steps are already chosen. Next, cook, or undo.');
+          render();
+          return;
+        }
+        state.sequence.push(id);
+        setFeedback(zh() ? '加入了「' + STEP_NAMES.zh[id] + '」。下一步继续排步骤，或开始制作。' : 'Added a step. Next, continue or start cooking.');
+        render();
+      });
+      choices.append(b);
+    });
+    state.sequence.forEach((id, i) => {
+      const b = button((i + 1) + '. ' + STEP_NAMES[lang][id], {}, 'packet-chip');
+      orders.append(b);
+    });
+  } else if (state.level === 1) {
+    const manual = button(zh() ? '逐份抄写步骤' : 'Copy steps by hand', { 'data-strategy': 'manual' });
+    const recipe = button(zh() ? '封装成配方函数' : 'Package a recipe function', { 'data-strategy': 'recipe' });
+    if (state.strategy === 'manual') manual.classList.add('is-selected');
+    if (state.strategy === 'recipe') recipe.classList.add('is-selected');
+    manual.addEventListener('click', () => { if (running || demo.active) return; state.strategy = 'manual'; setFeedback(zh() ? '选择了逐份抄写。下一步开始制作，看看六张订单会怎样。' : 'Copying selected. Next, cook and see what six orders do.'); render(); });
+    recipe.addEventListener('click', () => { if (running || demo.active) return; state.strategy = 'recipe'; setFeedback(zh() ? '选择了配方函数。下一步开始制作，让同一组步骤被反复调用。' : 'Recipe selected. Next, cook so the same steps can be called again.'); render(); });
+    choices.append(manual, recipe);
+    if (state.strategy === 'recipe') {
+      const card = document.createElement('p');
+      card.className = 'recipe-card';
+      card.textContent = zh() ? '做蛋糕(口味, 大小)：打发蛋糊 → 拌入口味 → 按大小烘烤' : 'makeCake(flavor, size): whisk → mix flavor → bake by size';
+      orders.append(card);
+    }
+  } else {
+    ['strawberry', 'chocolate', 'vanilla'].forEach((id) => {
+      const b = button(FLAVOR[lang][id], { 'data-flavor': id });
+      if (state.flavor === id) b.classList.add('is-selected');
+      b.addEventListener('click', () => { if (running || demo.active) return; state.flavor = id; setFeedback(zh() ? '口味参数选好了。下一步再选大小，然后调用配方。' : 'Flavor chosen. Next, choose a size and call the recipe.'); render(); });
+      choices.append(b);
+    });
+    ['mini', 'tall'].forEach((id) => {
+      const b = button(SIZE[lang][id], { 'data-size': id });
+      if (state.size === id) b.classList.add('is-selected');
+      b.addEventListener('click', () => { if (running || demo.active) return; state.size = id; setFeedback(zh() ? '大小参数选好了。下一步开始制作。' : 'Size chosen. Next, start cooking.'); render(); });
+      choices.append(b);
+    });
+    ORDERS.forEach((order, i) => {
+      const b = button('#' + (i + 1) + ' ' + FLAVOR[lang][order.flavor] + ' · ' + SIZE[lang][order.size], {}, 'packet-chip');
+      if (i < state.served) b.classList.add('is-selected');
+      orders.append(b);
+    });
+    const preview = document.createElement('p');
+    preview.id = 'callPreview';
+    preview.textContent = 'makeCake(' + (state.flavor ? FLAVOR[lang][state.flavor] : (zh() ? '口味 ?' : 'flavor ?')) + ', ' + (state.size ? SIZE[lang][state.size] : (zh() ? '大小 ?' : 'size ?')) + ')';
+    orders.append(preview);
+  }
+}
+function renderNav() {
+  const nav = $('#missionNav');
+  nav.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const b = button(String(i + 1), {}, 'mission-btn');
+    if (i === state.level) b.classList.add('current');
+    if (state.completed.includes(i)) b.classList.add('done');
+    b.disabled = i > state.unlocked;
+    b.addEventListener('click', () => {
+      if (running || demo.active || i > state.unlocked) return;
+      state.level = i;
+      resetLevel(true);
+    });
+    nav.append(b);
+  }
+}
+function render() {
+  const m = MISSIONS[lang][state.level];
+  $('#missionKicker').textContent = m.kicker;
+  $('#missionTitle').textContent = m.title;
+  $('#missionPrompt').textContent = m.prompt;
+  $('#status').textContent = state.feedback || (zh() ? '先按顺序做一份甜点。下一步点步骤卡。' : 'Make one dessert in order. Next, tap the step cards.');
+  $('#inputNow').textContent = state.level === 2 && state.flavor ? FLAVOR[lang][state.flavor] : (zh() ? '食材' : 'ingredients');
+  $('#processNow').textContent = state.level === 0 ? (state.sequence.map((id) => STEP_NAMES[lang][id]).join(' → ') || '—') : (zh() ? '配方函数' : 'recipe');
+  $('#outputNow').textContent = state.output ? (FLAVOR[lang][state.output.flavor] + ' · ' + SIZE[lang][state.output.size]) : '—';
+  $('#soundBtn').textContent = sound.muted ? '🔇' : '🔊';
+  $('#finale').hidden = !(state.completed.includes(2) && state.solved && state.level === 2 && !demo.active);
+  renderPanel();
+  renderNav();
+  chefLabel.node.textContent = zh() ? '厨师' : 'Chef';
+  chefLabel.getPos = () => chefMesh.position.clone().add(new THREE.Vector3(0, 2.7, 0.2));
+  inputLabel.node.textContent = zh() ? '输入' : 'Input';
+  inputLabel.getPos = () => new THREE.Vector3(-2.5, 1.7, 0.3);
+  machineLabel.node.textContent = zh() ? '函数' : 'Function';
+  machineLabel.getPos = () => new THREE.Vector3(-1.3, 2.15, -1.5);
+  outputLabel.node.textContent = zh() ? '输出' : 'Output';
+  outputLabel.getPos = () => new THREE.Vector3(2.5, 2.0, 0.3);
+  signLabel.node.textContent = zh() ? '函数厨房' : 'Function Kitchen';
+  signLabel.getPos = () => new THREE.Vector3(0, 2.7, -5.2);
+  placeLabels();
+}
+
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function stir() {
+  chefMesh.userData.arm.rotation.x = -1.1;
+  await wait(420);
+  chefMesh.userData.arm.rotation.x = 0;
+}
+
+async function runKitchen() {
+  if (running || demo.active) return;
+  if (state.level === 0) return runFirst();
+  if (state.level === 1) return runSecond();
+  return runThird();
+}
+async function runFirst() {
+  const result = checkSequence(state.sequence);
+  if (!result.ok) {
+    setFeedback(zh() ? '顺序乱啦。下一步撤回，再调整步骤的先后。' : 'That order got scrambled. Next, undo and whisk, add flavor, then bake.');
+    sound.tone(180, 0.12);
+    render();
+    return;
+  }
+  running = true;
+  setFeedback(zh() ? '输入进入处理：厨师开始按步骤做。' : 'Input enters the process. The chef follows the steps.');
+  render();
+  await stir();
+  showCake('strawberry', 'mini');
+  state.solved = true;
+  if (!state.completed.includes(0)) state.completed.push(0);
+  state.unlocked = Math.max(state.unlocked, 1);
+  setFeedback(zh() ? '第一份甜点出炉！输入经过处理，得到了输出。下一步进入下一班。' : 'The first dessert is out. Input was processed into output. Next shift.');
+  running = false;
+  saveState();
+  render();
+}
+async function runSecond() {
+  const result = chooseStrategy(state.strategy);
+  if (!result.ok && result.reason === 'none') {
+    setFeedback(zh() ? '先选一种做法。下一步再开始制作。' : 'Choose a strategy before running it.');
+    render();
+    return;
+  }
+  if (!result.ok) {
+    setFeedback(zh() ? '爆单啦！六份订单抄了十八步，来不及。下一步改用配方函数，定义一次再反复调用。' : 'The rush overflowed. Copying made eighteen steps. Next, package a recipe and call it again.');
+    sound.tone(180, 0.12);
+    render();
+    return;
+  }
+  running = true;
+  await stir();
+  showCake('chocolate', 'tall');
+  state.solved = true;
+  if (!state.completed.includes(1)) state.completed.push(1);
+  state.unlocked = Math.max(state.unlocked, 2);
+  setFeedback(zh() ? '配方卡封装成功！同一组步骤可以反复调用。下一步进入下一班。' : 'Recipe function packaged. The same steps can be called again. Next shift.');
+  running = false;
+  saveState();
+  render();
+}
+async function runThird() {
+  if (!state.flavor || !state.size) {
+    setFeedback(zh() ? '两个参数都要选。下一步选口味和大小。' : 'Choose both parameters. Next, pick flavor and size.');
+    render();
+    return;
+  }
+  const order = ORDERS[state.served];
+  const result = callMatches(order, state.flavor, state.size);
+  if (!result.ok) {
+    setFeedback(zh() ? '参数传错。订单要 ' + FLAVOR.zh[order.flavor] + ' · ' + SIZE.zh[order.size] + '。下一步改好参数再调用。' : 'Wrong parameters. This ticket says ' + FLAVOR.en[order.flavor] + ' · ' + SIZE.en[order.size] + '. Next, fix them and call again.');
+    sound.tone(180, 0.12);
+    render();
+    return;
+  }
+  running = true;
+  await stir();
+  showCake(state.flavor, state.size);
+  state.served += 1;
+  setFeedback(zh()
+    ? FLAVOR.zh[state.flavor] + ' · ' + SIZE.zh[state.size] + ' 已出餐！同一张配方换参数，就做出了不同蛋糕。下一步看下一张订单。'
+    : FLAVOR.en[state.flavor] + ' · ' + SIZE.en[state.size] + ' served. One recipe made a different cake with new parameters.');
+  if (state.served >= ORDERS.length) {
+    state.solved = true;
+    if (!state.completed.includes(2)) state.completed.push(2);
+    setFeedback(zh() ? '午高峰全部出餐！同一函数用不同参数，得到了不同输出。' : 'The rush is served. One function, different parameters, different outputs.');
+  } else {
+    state.flavor = '';
+    state.size = '';
+  }
+  running = false;
+  saveState();
+  render();
+}
+function resetLevel(keep) {
+  if (running) return;
+  state.sequence = [];
+  state.strategy = '';
+  state.flavor = '';
+  state.size = '';
+  state.served = 0;
+  state.output = null;
+  state.solved = state.completed.includes(state.level);
+  clearOutput();
+  if (keep !== true) setFeedback(zh() ? '这一班重新开始。下一步再选步骤。' : 'Shift reset. Next, choose steps.');
+  else setFeedback(zh() ? '进入这一班。下一步按任务说明操作。' : 'Shift ready. Next, follow the task.');
+  render();
+}
+function goNext() {
+  if (!state.solved || state.level >= 2) return;
+  state.level += 1;
+  resetLevel(true);
+  saveState();
+}
+
+const DEMO = {
+  zh: [
+    { title: '这是一座函数厨房', what: '厨师和机器代表函数。左边的食材是输入，右边的成品是输出。', how: '先看输入、厨师和输出台。下一步了解处理步骤。' },
+    { title: '输入、处理、输出', what: '函数接收输入，按固定步骤处理，再给出输出。', how: '第一班点步骤卡，排出制作顺序，再点「开始制作」。' },
+    { title: '步骤要有顺序', what: '处理步骤的先后会影响结果。顺序乱了，蛋糕做不出来。', how: '如果顺序不对，可以撤回一步，再重新排列。' },
+    { title: '函数可以复用', what: '把重复步骤写进一张配方，就是定义函数。之后每次调用，都执行同一组步骤。', how: '第二班比较逐份抄写和封装配方。' },
+    { title: '参数改变输出', what: '口味和大小是参数。同一张配方传入不同参数，成品的颜色和高低会跟着变。', how: '第三班按订单选择参数，再调用配方。看完就可以开始玩。' },
+  ],
+  en: [
+    { title: 'This is a function kitchen', what: 'The chef and machines stand for a function. Ingredients on the left are input, and the cake on the right is output.', how: 'Look at the input, the chef, and the output counter. Next, see the process.' },
+    { title: 'Input, process, output', what: 'A function takes input, processes it with fixed steps, and gives output.', how: 'In the first shift, tap step cards, then start cooking.' },
+    { title: 'Steps have an order', what: 'The order of processing steps matters. A scrambled order does not make the cake.', how: 'If the order is wrong, undo a step and arrange it again.' },
+    { title: 'A function can be reused', what: 'Writing repeated steps on one recipe defines a function. Each call runs the same steps.', how: 'In the second shift, compare copying with packaging a recipe.' },
+    { title: 'Parameters change the output', what: 'Flavor and size are parameters. The same recipe changes color and height when the parameters change.', how: 'In the third shift, choose parameters from the ticket and call the recipe.' },
+  ],
+};
+function applyDemoStep(i) {
+  demo.step = i;
+  const step = DEMO[lang][i];
+  $('#demoBadge').textContent = (i + 1) + ' / 5';
+  $('#demoTitle').textContent = step.title;
+  $('#demoWhat').textContent = step.what;
+  $('#demoHow').textContent = step.how;
+  $('#demoPrevBtn').disabled = i === 0;
+  $('#demoNextBtn').textContent = i === 4 ? (zh() ? '开始玩 ✓' : 'Start playing ✓') : (zh() ? '下一步 →' : 'Next →');
+  document.querySelectorAll('#demoProgress .demo-seg').forEach((seg, idx) => seg.classList.toggle('is-on', idx <= i));
+}
+function startDemo() {
+  if (running) return;
+  demo.active = true;
+  demo.snapshot = JSON.parse(JSON.stringify(state));
+  $('#demoCard').hidden = false;
+  applyDemoStep(0);
+  render();
+}
+function stopDemo() {
+  demo.active = false;
+  $('#demoCard').hidden = true;
+  if (demo.snapshot) state = demo.snapshot;
+  demo.snapshot = null;
+  render();
+}
+$('#playAgainBtn').addEventListener('click', () => { state = freshState(); clearOutput(); saveState(); render(); });
+$('#demoBtn').addEventListener('click', () => demo.active ? stopDemo() : startDemo());
+$('#demoCloseBtn').addEventListener('click', stopDemo);
+$('#demoPrevBtn').addEventListener('click', () => { if (demo.step > 0) applyDemoStep(demo.step - 1); });
+$('#demoNextBtn').addEventListener('click', () => { if (demo.step >= 4) stopDemo(); else applyDemoStep(demo.step + 1); });
+$('#soundBtn').addEventListener('click', () => {
+  sound.muted = !sound.muted;
+  try { localStorage.setItem(SOUND_KEY, sound.muted ? '1' : '0'); } catch {}
+  render();
+});
+$('#langBtn').addEventListener('click', () => window.cool.preferences.toggleLang());
+$('#themeBtn').addEventListener('click', () => window.cool.preferences.toggleTheme());
+window.cool.bindI18n({
+  zh: { doc: '函数厨房 · KidsLab', back: '返回平台', title: '函数厨房', guidedDemo: '完整演示' },
+  en: { doc: 'Function Kitchen · KidsLab', back: 'Back to platform', title: 'Function Kitchen', guidedDemo: 'Full demo' },
+}, {
+  onChange({ lang: nextLang, theme }) {
+    lang = nextLang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+    $('#themeBtn').textContent = theme === 'light' ? '🌙' : '☀️';
+    if (demo.active) applyDemoStep(demo.step);
+    render();
+  },
+});
+state.feedback = zh() ? '先按顺序做一份甜点。下一步点步骤卡。' : 'Make one dessert in order. Next, tap the step cards.';
+resize();
+render();
+function frame() {
+  requestAnimationFrame(frame);
+  if (document.hidden || !renderer) return;
+  renderer.render(scene, camera);
+  placeLabels();
+}
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);

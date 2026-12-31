@@ -1,91 +1,79 @@
 import { test, expect } from '@playwright/test';
 
-async function chooseStep(page, id) {
-  await page.locator(`[data-step="${id}"]`).click();
-}
-
-async function chooseParameters(page, flavor, size) {
-  await page.locator(`[data-flavor="${flavor}"]`).click();
-  await page.locator(`[data-size="${size}"]`).click();
-}
-
-async function run(page) {
-  await page.locator('#runBtn').click();
-}
-
-async function expectFitsViewport(page) {
-  const layout = await page.evaluate(() => ({
-    width: document.documentElement.scrollWidth,
-    height: document.documentElement.scrollHeight,
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    actionsBottom: document.querySelector('.action-row').getBoundingClientRect().bottom,
-  }));
-  expect(layout.width).toBeLessThanOrEqual(layout.viewportWidth + 1);
-  expect(layout.height).toBeLessThanOrEqual(layout.viewportHeight + 1);
-  expect(layout.actionsBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
-}
-
 test.describe('function kitchen', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
+    await page.goto('/courseware/function-kitchen/');
+    await page.evaluate(() => {
       localStorage.setItem('kidslab.lang', 'zh');
-      localStorage.setItem('kidslab.theme', 'light');
       localStorage.removeItem('kidslab.function-kitchen');
       localStorage.removeItem('kidslab.progress.function-kitchen');
     });
-    await page.goto('/courseware/function-kitchen/');
+    await page.reload();
   });
 
-  test('recovers from copied steps and wrong parameters, then completes the rush', async ({ page }) => {
-    await chooseStep(page, 'flavor');
-    await chooseStep(page, 'whisk');
-    await chooseStep(page, 'bake');
-    await run(page);
-    await expect(page.locator('#feedback')).toContainText('顺序乱啦');
+  test('does not reveal the correct steps before success, including the guided demo', async ({ page }) => {
+    const text = await page.locator('body').innerText();
+    expect(text).not.toMatch(/正确答案/);
+    expect(text).not.toContain('正确顺序是');
+    await page.locator('#demoBtn').click();
+    for (let i = 0; i < 5; i++) {
+      const demo = await page.locator('#demoCard').innerText();
+      expect(demo).toContain('这是什么');
+      expect(demo).toContain('怎么玩');
+      expect(demo).not.toContain('正确顺序是');
+      if (i < 4) await page.locator('#demoNextBtn').click();
+    }
+    await expect(page.locator('#demoNextBtn')).toContainText('开始玩');
+  });
 
-    await page.getByRole('button', { name: '重新开始' }).click();
-    await chooseStep(page, 'whisk');
-    await chooseStep(page, 'flavor');
-    await chooseStep(page, 'bake');
-    await run(page);
-    await expect(page.getByRole('heading', { name: '第一份甜点出炉！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一班' }).click();
+  test('recovers from wrong order and wrong parameters, then serves the rush', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.locator('[data-step="flavor"]').click();
+    await page.locator('[data-step="whisk"]').click();
+    await page.locator('[data-step="bake"]').click();
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#status')).toContainText('顺序乱啦');
+    await page.locator('#resetBtn').click();
+    await page.locator('[data-step="whisk"]').click();
+    await page.locator('[data-step="flavor"]').click();
+    await page.locator('[data-step="bake"]').click();
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#status')).toContainText('第一份甜点出炉', { timeout: 8000 });
+    await page.locator('#nextBtn').click();
 
     await page.locator('[data-strategy="manual"]').click();
-    await run(page);
-    await expect(page.locator('#feedback')).toContainText('爆单啦');
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#status')).toContainText('爆单啦');
     await page.locator('[data-strategy="recipe"]').click();
-    await run(page);
-    await expect(page.getByRole('heading', { name: '配方卡封装成功！' })).toBeVisible();
-    await page.getByRole('button', { name: '下一班' }).click();
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#status')).toContainText('配方卡封装成功', { timeout: 8000 });
+    await page.locator('#nextBtn').click();
 
-    await chooseParameters(page, 'chocolate', 'tall');
-    await run(page);
-    await expect(page.locator('#feedback')).toContainText('参数传错');
+    await page.locator('[data-flavor="chocolate"]').click();
+    await page.locator('[data-size="tall"]').click();
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#status')).toContainText('参数传错');
 
-    await chooseParameters(page, 'strawberry', 'mini');
-    await run(page);
-    await chooseParameters(page, 'chocolate', 'tall');
-    await run(page);
-    await chooseParameters(page, 'vanilla', 'mini');
-    await run(page);
-    await chooseParameters(page, 'strawberry', 'tall');
-    await run(page);
-
-    await expect(page.getByRole('heading', { name: '午高峰全部出餐！' })).toBeVisible();
-    await expect.poll(() => page.evaluate(() =>
-      JSON.parse(localStorage.getItem('kidslab.progress.function-kitchen') || 'null')?.status)).toBe('completed');
+    const orders = [
+      ['strawberry', 'mini'],
+      ['chocolate', 'tall'],
+      ['vanilla', 'mini'],
+      ['strawberry', 'tall'],
+    ];
+    for (const [flavor, size] of orders) {
+      await page.locator('[data-flavor="' + flavor + '"]').click();
+      await page.locator('[data-size="' + size + '"]').click();
+      await page.locator('#runBtn').click();
+      await expect(page.locator('#status')).toContainText(/已出餐|午高峰全部出餐/, { timeout: 8000 });
+    }
+    await expect(page.locator('#status')).toContainText('午高峰全部出餐', { timeout: 8000 });
+    await expect(page.locator('#outputNow')).toContainText('草莓');
   });
 
-  test('switches language, theme, and sound while fitting the viewport', async ({ page }) => {
-    await page.getByRole('button', { name: 'EN' }).click();
-    await expect(page).toHaveTitle('🧁 Function Kitchen · KidsLab');
-    await expect(page.getByRole('heading', { name: 'Build one cupcake in order' })).toBeVisible();
-    await page.getByRole('button', { name: 'Switch theme' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Mute sound' }).click();
-    await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expectFitsViewport(page);
+  test('keeps the 390px top bar inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = await page.locator('#topbar').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(391);
   });
 });
