@@ -82,12 +82,20 @@ box(world, 36, 7, 0.3, 0x9fd0ea, 0, 3.4, -8.2);
 sphere(world, 0.48, 0xffe08a, -5.2, 5.2, -7.2, { emissive: 0xffc857, emissiveIntensity: 0.65 });
 
 // lighthouse
-cylinder(world, 0.85, 1.15, 3.4, 0xf4efe6, -0.4, 2.1, -1.1, 20);
-cylinder(world, 1.05, 1.05, 0.28, 0xc4493a, -0.4, 1.3, -1.1, 20);
-cylinder(world, 0.95, 0.95, 0.28, 0xc4493a, -0.4, 2.5, -1.1, 20);
+cylinder(world, 0.85, 1.15, 3.4, 0xf7f3ea, -0.4, 2.1, -1.1, 20);
+for (const [y, r, color] of [[0.85, 1.12, 0xc4493a], [1.35, 1.06, 0xf7f3ea], [1.85, 1.01, 0xc4493a], [2.35, 0.96, 0xf7f3ea], [2.85, 0.91, 0xc4493a], [3.35, 0.87, 0xf7f3ea]] ) {
+  cylinder(world, r, r + 0.02, 0.32, color, -0.4, y, -1.1, 20);
+}
 cylinder(world, 2.15, 2.15, 0.16, 0x5c4636, -0.35, 3.85, -0.7, 24);
-cylinder(world, 0.95, 0.95, 0.7, 0xd9eef8, -0.4, 4.25, -1.1, 16, { transparent: true, opacity: 0.35 });
-cone(world, 1.15, 0.7, 0xc4493a, -0.4, 4.9, -1.1);
+// glass lantern room joins the gallery to the red roof
+cylinder(world, 1.02, 1.08, 0.95, 0x9fd8f2, -0.4, 4.38, -1.05, 18, { transparent: true, opacity: 0.55 });
+cylinder(world, 1.08, 1.08, 0.08, 0x6b4a32, -0.4, 3.94, -1.05, 18);
+cylinder(world, 1.05, 1.05, 0.08, 0x6b4a32, -0.4, 4.84, -1.05, 18);
+for (const a of [0.4, 1.9, 3.5, 5.0]) {
+  cylinder(world, 0.035, 0.035, 0.92, 0x5c4636, -0.4 + Math.cos(a) * 1.02, 4.38, -1.05 + Math.sin(a) * 1.02, 8);
+}
+sphere(world, 0.22, 0xffe08a, -0.4, 4.35, -1.05, { emissive: 0xffc857, emissiveIntensity: 0.8 });
+cone(world, 1.22, 0.72, 0xc4493a, -0.4, 5.22, -1.05);
 box(world, 0.42, 0.7, 0.08, 0x6b4a32, -0.4, 0.85, -0.05);
 
 const lampMeshes = [];
@@ -135,7 +143,7 @@ box(boat, 1.5, 0.28, 0.62, 0xc4493a, 0, 0.2, 0);
 box(boat, 1.2, 0.16, 0.46, 0xf4efe6, 0, 0.38, 0);
 cylinder(boat, 0.04, 0.04, 0.9, 0x6b4a32, 0.1, 0.85, 0);
 const sail = box(boat, 0.06, 0.7, 0.55, 0xf7f1e4, 0.16, 0.9, 0.1);
-boat.position.set(3.15, 0.02, 2.45);
+boat.position.set(4.15, 0.02, 2.35);
 world.add(boat);
 
 // dock and foreground harbor props
@@ -203,6 +211,16 @@ function placeLabels() {
     label.node.style.visibility = 'visible';
     placed.push(best);
   }
+  if (innerWidth <= 960 && bitLabels.length) {
+    const tops = bitLabels.map((label) => parseFloat(label.node.style.top) || 0);
+    const row = Math.min(...tops);
+    const xs = bitLabels.map((label) => parseFloat(label.node.style.left) || 0);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    bitLabels.forEach((label, i) => {
+      label.node.style.top = row + 'px';
+      label.node.style.left = (mid + (i - 2) * 46) + 'px';
+    });
+  }
 }
 function applyCamera() {
   const portrait = innerWidth <= 960;
@@ -214,7 +232,7 @@ function applyCamera() {
   const pts = [];
   const push = (x, y, z) => pts.push(new THREE.Vector3(x, y, z));
   push(-4.4, 0.2, 2.6); push(4.6, 1.2, 2.4); push(-3.6, 4.8, -1.4); push(2.2, 5.3, -1.4);
-  push(-5.2, 5.4, -6.4); push(3.4, 0.2, 3.2); push(-3.8, 0.3, 3.1);
+  push(-5.2, 5.4, -6.4); push(5.2, -0.3, 3.2); push(4.2, -0.4, 3.4); push(-3.8, 0.3, 3.1);
   const target = new THREE.Vector3(0, portrait ? 1.6 : 1.8, 0.2);
   function setDist(d) {
     camera.clearViewOffset();
@@ -233,7 +251,7 @@ function applyCamera() {
     const b = bounds();
     if (b.right - b.left <= area.right - area.left && b.bottom - b.top <= area.bottom - area.top) high = mid; else low = mid;
   }
-  setDist(high * (portrait ? 0.8 : 1.0));
+  setDist(high * (portrait ? 1.16 : 1.0));
   const b = bounds();
   camera.setViewOffset(innerWidth, innerHeight, (b.left + b.right) / 2 - (area.left + area.right) / 2, (b.top + b.bottom) / 2 - (area.top + area.bottom) / 2, innerWidth, innerHeight);
   camera.updateMatrixWorld(true);
@@ -331,7 +349,8 @@ function paintLamps() {
     lamp.userData.bulb.material.emissiveIntensity = on ? 0.95 : 0;
   });
   const portraitBoat = innerWidth <= 960;
-  boat.position.set(portraitBoat ? (state.docked ? 2.3 : 2.15) : (state.docked ? 3.2 : 3.15), 0.02, portraitBoat ? (state.docked ? 2.7 : 3.05) : (state.docked ? 2.15 : 2.45));
+  boat.scale.setScalar(portraitBoat ? 0.78 : 1);
+  boat.position.set(portraitBoat ? (state.docked ? 1.6 : 1.1) : (state.docked ? 4.0 : 4.15), portraitBoat ? 0.18 : 0.02, portraitBoat ? (state.docked ? 5.3 : 5.7) : (state.docked ? 2.05 : 2.35));
 }
 
 function renderPanel() {
@@ -417,7 +436,7 @@ function render() {
     const on = bits.includes(BITS[i]);
     label.visible = true;
     label.node.textContent = BITS[i] + ' · ' + (on ? '1' : '0');
-    label.getPos = () => lampMeshes[i].position.clone().add(new THREE.Vector3(0, 0.55, 0.15));
+    label.getPos = () => lampMeshes[i].position.clone().add(new THREE.Vector3(0, innerWidth <= 960 ? 1.85 : 0.7, 0.15));
   });
   sumLabel.visible = true;
   sumLabel.node.textContent = (zh() ? '合计 ' : 'Sum ') + currentValue();
@@ -427,11 +446,21 @@ function render() {
   keeperLabel.getPos = () => keeperMesh.position.clone().add(new THREE.Vector3(0, 1.85 * keeperMesh.scale.y, 0));
   boatLabel.visible = true;
   boatLabel.node.textContent = zh() ? '来船' : 'Ship';
-  boatLabel.getPos = () => boat.position.clone().add(new THREE.Vector3(0.15, 1.7, 0));
+  boatLabel.getPos = () => boat.position.clone().add(new THREE.Vector3(0.15, innerWidth <= 960 ? 1.15 : 1.7, 0));
   dockLabel.visible = true;
   dockLabel.node.textContent = zh() ? '码头' : 'Dock';
   dockLabel.getPos = () => new THREE.Vector3(2.3, 1.15, 1.3);
   placeLabels();
+  if (innerWidth <= 960) {
+    const tops = bitLabels.map((label) => parseFloat(label.node.style.top) || 0);
+    const row = Math.min(...tops);
+    const xs = bitLabels.map((label) => parseFloat(label.node.style.left) || 0);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    bitLabels.forEach((label, i) => {
+      label.node.style.top = row + 'px';
+      label.node.style.left = (mid + (i - 2) * 46) + 'px';
+    });
+  }
 }
 
 function resetLevel(keep) {

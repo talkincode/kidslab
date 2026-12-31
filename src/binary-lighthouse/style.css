@@ -388,4 +388,4 @@ body.course-complete a.kidslab-starmap-back { display: none !important; }
   .side-panel .readout-card { padding-right: 52px; }
 }
 
-@media (max-width: 960px) { .scene-label.bit-label { font-size: 12px; padding: 2px 5px; } }
+@media (max-width: 960px) { .scene-label.bit-label { font-size: 11px; padding: 1px 4px; } }
