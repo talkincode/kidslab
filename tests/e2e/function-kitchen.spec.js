@@ -15,6 +15,12 @@ test.describe('function kitchen', () => {
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/正确答案/);
     expect(text).not.toContain('正确顺序是');
+    expect(text).not.toContain('按打发、拌口味、烘烤');
+    const pool = await page.locator('#choiceList [data-step]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-step')));
+    expect(pool).toEqual(['bake', 'frost', 'whisk', 'flavor']);
+    const answer = ['whisk', 'flavor', 'bake'];
+    const positions = answer.map((step) => pool.indexOf(step));
+    expect(positions.every((pos, i) => i === 0 || pos > positions[i - 1])).toBe(false);
     await page.locator('#demoBtn').click();
     for (let i = 0; i < 5; i++) {
       const demo = await page.locator('#demoCard').innerText();

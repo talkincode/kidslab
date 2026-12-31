@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSequence, chooseStrategy, makeCake, callMatches, reuseChangesOutput, ORDERS } from '../../src/function-kitchen/model.mjs';
+import { checkSequence, chooseStrategy, makeCake, callMatches, reuseChangesOutput, ORDERS, STEP_POOL, STEPS, poolFollowsAnswer } from '../../src/function-kitchen/model.mjs';
 
 test('steps must run whisk, flavor, then bake', () => {
   assert.equal(checkSequence(['flavor', 'whisk', 'bake']).ok, false);
@@ -22,4 +22,10 @@ test('changing parameters changes the output', () => {
   assert.equal(reuseChangesOutput(), true);
   assert.equal(callMatches(ORDERS[0], 'chocolate', 'tall').ok, false);
   assert.equal(callMatches(ORDERS[0], 'strawberry', 'mini').ok, true);
+});
+
+test('step card pool is not the correct cooking order', () => {
+  assert.deepEqual(STEP_POOL, ['bake', 'frost', 'whisk', 'flavor']);
+  assert.equal(poolFollowsAnswer(STEP_POOL, STEPS), false);
+  assert.equal(poolFollowsAnswer(['whisk', 'flavor', 'frost', 'bake'], STEPS), true);
 });

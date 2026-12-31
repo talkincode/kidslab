@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STEPS, ORDERS, checkSequence, chooseStrategy, makeCake, callMatches } from './model.mjs';
+import { STEPS, STEP_POOL, ORDERS, checkSequence, chooseStrategy, makeCake, callMatches } from './model.mjs';
 
 const $ = (s) => document.querySelector(s);
 const STORAGE_KEY = 'kidslab.function-kitchen';
@@ -68,16 +68,52 @@ const lamp = new THREE.PointLight(0xffe0a8, 1.2, 16);
 lamp.position.set(0, 4.6, 1.4);
 scene.add(lamp);
 
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), mat(0xe7c9a0, { roughness: 0.9 }));
+function tileTexture(a, b, cells, repeatX, repeatY) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const n = cells;
+  const s = 128 / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    ctx.fillStyle = (x + y) % 2 ? a : b;
+    ctx.fillRect(x * s, y * s, s, s);
+    ctx.strokeStyle = 'rgba(90,70,50,0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x * s, y * s, s, s);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), mat(0xffffff, { roughness: 0.82, map: tileTexture('#f3efe6', '#c46a4a', 2, 10, 8) }));
 floor.rotation.x = -Math.PI / 2;
 world.add(floor);
-box(world, 24, 6.2, 0.25, 0xf6e2c4, 0, 3.1, -5.6);
-box(world, 24, 0.18, 0.3, 0xc9843a, 0, 2.5, -5.4);
-// shelves and jars in back
-for (const x of [-3.6, -2.4, 2.6, 3.8]) {
-  box(world, 0.9, 0.08, 0.4, 0xb5793e, x, 2.1, -5.2);
-  cylinder(world, 0.16, 0.18, 0.42, 0xf2d38a, x - 0.18, 2.36, -5.15);
-  cylinder(world, 0.14, 0.16, 0.34, 0xe28aa0, x + 0.2, 2.32, -5.15);
+box(world, 24, 6.2, 0.25, 0xf7efe2, 0, 3.1, -5.6);
+// tiled wainscot
+const wainscot = new THREE.Mesh(new THREE.PlaneGeometry(24, 1.7), mat(0xffffff, { roughness: 0.7, map: tileTexture('#f7f1e4', '#7ea0b5', 4, 12, 2) }));
+wainscot.position.set(0, 0.95, -5.45);
+world.add(wainscot);
+box(world, 24, 0.12, 0.18, 0x8d5a34, 0, 1.84, -5.42);
+// window
+box(world, 2.2, 1.5, 0.08, 0x8d5a34, -0.1, 3.35, -5.42);
+box(world, 1.9, 1.22, 0.06, 0x9fd0ea, -0.1, 3.35, -5.36, { emissive: 0x7eb7d6, emissiveIntensity: 0.25 });
+box(world, 0.06, 1.22, 0.05, 0xf7efe2, -0.1, 3.35, -5.32);
+box(world, 1.9, 0.06, 0.05, 0xf7efe2, -0.1, 3.35, -5.32);
+// hanging pots
+cylinder(world, 0.03, 0.03, 3.2, 0x5c4636, 3.3, 4.15, -5.15).rotation.z = Math.PI / 2;
+for (const [x, color] of [[2.3, 0xb8734a], [3.2, 0x8d99a6], [4.1, 0xc9843a]]) {
+  cylinder(world, 0.015, 0.015, 0.28, 0x5c4636, x, 3.95, -5.05);
+  cylinder(world, 0.22, 0.18, 0.16, color, x, 3.72, -5.05, 16, { metalness: 0.35, roughness: 0.35 });
+  cylinder(world, 0.24, 0.24, 0.04, 0x5c4636, x, 3.82, -5.05);
+}
+// shelves and jars on the left
+for (const x of [-4.2, -3.0]) {
+  box(world, 0.9, 0.08, 0.4, 0xb5793e, x, 2.35, -5.2);
+  cylinder(world, 0.16, 0.18, 0.42, 0xf2d38a, x - 0.18, 2.61, -5.15);
+  cylinder(world, 0.14, 0.16, 0.34, 0xe28aa0, x + 0.2, 2.57, -5.15);
 }
 // hanging lamps
 for (const x of [-1.6, 1.6]) {
@@ -85,25 +121,40 @@ for (const x of [-1.6, 1.6]) {
   cylinder(world, 0.28, 0.18, 0.22, 0xf0c36a, x, 4.0, -1.4, 16, { emissive: 0xffc857, emissiveIntensity: 0.55 });
 }
 // counters
-box(world, 2.2, 0.7, 1.1, 0xd9b48a, -2.5, 0.35, 0.2);
-box(world, 2.3, 0.08, 1.2, 0xf4efe6, -2.5, 0.74, 0.2);
-box(world, 2.4, 0.7, 1.1, 0xd9b48a, 2.5, 0.35, 0.2);
-box(world, 2.5, 0.08, 1.2, 0xf4efe6, 2.5, 0.74, 0.2);
-// oven
-box(world, 1.3, 1.3, 1.0, 0x6d7c8a, 0.1, 0.65, -1.5);
-box(world, 0.8, 0.55, 0.06, 0x2b3138, 0.1, 0.7, -0.98);
-box(world, 0.5, 0.28, 0.04, 0xffb15a, 0.1, 0.68, -0.94, { emissive: 0xff8a3a, emissiveIntensity: 0.4 });
+box(world, 2.2, 0.7, 1.1, 0xc9844a, -2.5, 0.35, 0.2);
+box(world, 2.3, 0.08, 1.2, 0xf7f1e6, -2.5, 0.74, 0.2);
+box(world, 2.4, 0.7, 1.1, 0xc9844a, 2.5, 0.35, 0.2);
+box(world, 2.5, 0.08, 1.2, 0xf7f1e6, 2.5, 0.74, 0.2);
+// oven with glowing glass door
+box(world, 1.3, 1.3, 1.0, 0x5e6c78, 0.1, 0.65, -1.5);
+box(world, 0.92, 0.68, 0.06, 0x2a3036, 0.1, 0.68, -0.98);
+box(world, 0.72, 0.48, 0.04, 0xff9a3c, 0.1, 0.68, -0.93, { emissive: 0xff7a22, emissiveIntensity: 0.95, roughness: 0.2 });
+box(world, 0.18, 0.05, 0.05, 0xd9dee6, 0.42, 0.98, -0.9);
+box(world, 1.34, 0.08, 1.04, 0x3e4850, 0.1, 1.32, -1.5);
 // mixer
-cylinder(world, 0.32, 0.36, 0.28, 0xd0d5dc, -2.5, 0.92, 0.15);
-cylinder(world, 0.08, 0.08, 0.5, 0x8d99a6, -2.5, 1.28, 0.05);
-box(world, 0.42, 0.16, 0.28, 0xc4493a, -2.5, 1.55, 0.05);
-// foreground
-box(world, 1.1, 0.45, 0.7, 0xc9a36a, -2.2, 0.22, 3.5);
-box(world, 0.8, 0.35, 0.55, 0xb5523a, 2.1, 0.18, 3.6);
-cylinder(world, 0.22, 0.26, 0.4, 0xf4efe6, 0.1, 0.2, 3.7);
-sphere(world, 0.16, 0xf2c14e, -0.8, 0.16, 3.4);
-sphere(world, 0.14, 0xe36b8a, 1.1, 0.14, 3.45);
-for (let i = -4; i <= 4; i++) cylinder(world, 0.04, 0.05, 0.42, 0xc9a36a, i * 0.8, 0.21, 4.3, 8);
+cylinder(world, 0.32, 0.36, 0.28, 0xd0d5dc, -2.5, 0.92, -0.15);
+cylinder(world, 0.08, 0.08, 0.5, 0x8d99a6, -2.5, 1.28, -0.22);
+box(world, 0.42, 0.16, 0.28, 0xc4493a, -2.5, 1.55, -0.22);
+// foreground: prep counter edge, fridge, spice rack, stools
+box(world, 3.4, 0.72, 0.7, 0xb56b3c, -0.2, 0.36, 3.55);
+box(world, 3.6, 0.08, 0.82, 0xf4ead8, -0.2, 0.76, 3.55);
+box(world, 0.9, 1.7, 0.7, 0xe7eef2, -3.5, 0.85, 3.15);
+box(world, 0.78, 0.7, 0.06, 0xd5e2ea, -3.5, 1.2, 3.52);
+box(world, 0.78, 0.55, 0.06, 0xd5e2ea, -3.5, 0.42, 3.52);
+box(world, 0.06, 0.28, 0.05, 0x8d99a6, -3.18, 1.15, 3.56);
+box(world, 0.06, 0.22, 0.05, 0x8d99a6, -3.18, 0.42, 3.56);
+box(world, 0.7, 1.15, 0.28, 0x8d5a34, 3.35, 0.7, 3.35);
+for (const y of [0.42, 0.78, 1.12]) {
+  box(world, 0.62, 0.05, 0.26, 0xc9a36a, 3.35, y, 3.48);
+  cylinder(world, 0.07, 0.08, 0.18, 0xd64545, 3.18, y + 0.12, 3.5, 10);
+  cylinder(world, 0.07, 0.08, 0.16, 0xf2c14e, 3.35, y + 0.11, 3.5, 10);
+  cylinder(world, 0.07, 0.08, 0.2, 0x6b8f3a, 3.52, y + 0.13, 3.5, 10);
+}
+for (const x of [1.7, 2.45]) {
+  cylinder(world, 0.22, 0.24, 0.08, 0xc4493a, x, 0.62, 3.15);
+  cylinder(world, 0.05, 0.06, 0.58, 0x6b4a32, x, 0.3, 3.15);
+  cylinder(world, 0.16, 0.18, 0.05, 0x5c4636, x, 0.04, 3.15);
+}
 
 function chef() {
   const g = new THREE.Group();
@@ -140,32 +191,75 @@ function cakeMesh(flavor, size) {
   const cake = makeCake(flavor, size);
   const color = cake.ok ? cake.color : 0xf2d38a;
   const h = cake.ok ? cake.height : 0.7;
-  cylinder(g, 0.32, 0.36, h, 0xf6e2b8, 0, h / 2, 0);
-  cylinder(g, 0.34, 0.34, 0.12, color, 0, h + 0.02, 0);
-  sphere(g, 0.08, color, 0, h + 0.14, 0);
-  if (size === 'tall') cylinder(g, 0.26, 0.28, 0.28, 0xf6e2b8, 0, h + 0.22, 0);
+  if (size === 'tall') {
+    cylinder(g, 0.34, 0.36, 0.42, 0xf6e2b8, 0, 0.21, 0);
+    cylinder(g, 0.36, 0.36, 0.1, color, 0, 0.46, 0);
+    cylinder(g, 0.26, 0.28, 0.36, 0xf6e2b8, 0, 0.68, 0);
+    cylinder(g, 0.28, 0.28, 0.1, color, 0, 0.9, 0);
+    sphere(g, 0.09, 0xe23b4a, 0, 1.04, 0);
+  } else {
+    cylinder(g, 0.28, 0.2, 0.32, 0xc9844a, 0, 0.16, 0);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      box(g, 0.035, 0.3, 0.04, 0xa86b38, Math.cos(a) * 0.25, 0.16, Math.sin(a) * 0.25);
+    }
+    const frost = sphere(g, 0.3, color, 0, 0.4, 0);
+    frost.scale.set(1, 0.72, 1);
+    sphere(g, 0.16, color, 0, 0.58, 0);
+    sphere(g, 0.07, 0xe23b4a, 0, 0.74, 0);
+  }
+  void h;
   return g;
 }
 const outputSlot = new THREE.Group();
-outputSlot.position.set(2.5, 0.78, 0.25);
+outputSlot.position.set(2.5, 0.88, 0.28);
 world.add(outputSlot);
 const inputSlot = new THREE.Group();
 inputSlot.position.set(-2.5, 0.8, 0.35);
 world.add(inputSlot);
-function ingredient(color) {
+function egg() {
   const g = new THREE.Group();
-  cylinder(g, 0.16, 0.18, 0.22, 0xf4efe6, 0, 0.12, 0);
-  sphere(g, 0.12, color, 0, 0.28, 0);
+  const shell = sphere(g, 0.13, 0xfff6e4, 0, 0.16, 0);
+  shell.scale.set(0.82, 1.15, 0.82);
   return g;
 }
-const eggs = ingredient(0xfff4d2);
+function flourBag() {
+  const g = new THREE.Group();
+  box(g, 0.34, 0.42, 0.2, 0xf4efe2, 0, 0.22, 0);
+  box(g, 0.36, 0.08, 0.22, 0xe7d3a1, 0, 0.4, 0);
+  box(g, 0.2, 0.12, 0.02, 0xc9843a, 0, 0.22, 0.11);
+  return g;
+}
+function strawberry() {
+  const g = new THREE.Group();
+  const body = sphere(g, 0.14, 0xe23b4a, 0, 0.14, 0);
+  body.scale.set(0.9, 1.15, 0.9);
+  coneLeaf(g);
+  return g;
+}
+function coneLeaf(g) {
+  const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.08, 6), mat(0x3f8a45));
+  leaf.position.set(0, 0.3, 0);
+  leaf.rotation.x = Math.PI;
+  g.add(leaf);
+}
+const eggs = new THREE.Group();
+const e1 = egg(); e1.position.x = -0.12;
+const e2 = egg(); e2.position.set(0.12, 0, 0.06);
+const bowl = cylinder(eggs, 0.28, 0.22, 0.1, 0xf7f1e6, 0, 0.05, 0);
+void bowl;
+eggs.add(e1, e2);
+eggs.position.x = -0.55;
 inputSlot.add(eggs);
-const flour = ingredient(0xf4efe6);
-flour.position.x = 0.42;
+const flour = flourBag();
+flour.position.x = 0.05;
 inputSlot.add(flour);
-const berry = ingredient(0xe36b8a);
-berry.position.x = -0.42;
+const berry = strawberry();
+berry.position.x = 0.58;
 inputSlot.add(berry);
+const plate = cylinder(world, 0.55, 0.58, 0.06, 0xf4f7fb, 2.5, 0.84, 0.28);
+cylinder(world, 0.58, 0.6, 0.025, 0x6d8eaa, 2.5, 0.81, 0.28);
+void plate;
 
 const labels = [];
 function addLabel() {
@@ -266,12 +360,12 @@ const FLAVOR = { zh: { strawberry: '草莓', chocolate: '巧克力', vanilla: '�
 const SIZE = { zh: { mini: '迷你', tall: '高杯' }, en: { mini: 'Mini', tall: 'Tall' } };
 const MISSIONS = {
   zh: [
-    { kicker: '第 1 关', title: '按顺序做一只纸杯蛋糕', prompt: '食材是输入。按打发、拌口味、烘烤的顺序处理，成品才是输出。' },
+    { kicker: '第 1 关', title: '按顺序做一只纸杯蛋糕', prompt: '食材是输入。步骤的先后会影响结果，排出顺序后再开始制作。' },
     { kicker: '第 2 关', title: '把重复步骤收进配方函数', prompt: '六张订单不必抄十八步。定义一次配方，再反复调用。' },
     { kicker: '第 3 关', title: '换参数，成品跟着变', prompt: '同一张配方，传入不同口味和大小，输出不同的蛋糕。' },
   ],
   en: [
-    { kicker: 'Level 1', title: 'Build one cupcake in order', prompt: 'Ingredients are the input. Whisk, add flavor, then bake. The finished cake is the output.' },
+    { kicker: 'Level 1', title: 'Build one cupcake in order', prompt: 'Ingredients are the input. The order of the steps matters. Arrange them, then start cooking.' },
     { kicker: 'Level 2', title: 'Package repeated steps as a recipe', prompt: 'Six orders do not need eighteen copied steps. Define the recipe once and call it again.' },
     { kicker: 'Level 3', title: 'Change the parameters, change the output', prompt: 'The same recipe makes a different cake when flavor and size change.' },
   ],
@@ -348,7 +442,7 @@ function renderPanel() {
   actions.append(run, undo, reset, next);
 
   if (state.level === 0) {
-    ['whisk', 'flavor', 'frost', 'bake'].forEach((id) => {
+    STEP_POOL.forEach((id) => {
       const b = button(STEP_NAMES[lang][id], { 'data-step': id });
       b.addEventListener('click', () => {
         if (running || demo.active) return;
@@ -382,13 +476,13 @@ function renderPanel() {
       orders.append(card);
     }
   } else {
-    ['strawberry', 'chocolate', 'vanilla'].forEach((id) => {
+    ['chocolate', 'vanilla', 'strawberry'].forEach((id) => {
       const b = button(FLAVOR[lang][id], { 'data-flavor': id });
       if (state.flavor === id) b.classList.add('is-selected');
       b.addEventListener('click', () => { if (running || demo.active) return; state.flavor = id; setFeedback(zh() ? '口味参数选好了。下一步再选大小，然后调用配方。' : 'Flavor chosen. Next, choose a size and call the recipe.'); render(); });
       choices.append(b);
     });
-    ['mini', 'tall'].forEach((id) => {
+    ['tall', 'mini'].forEach((id) => {
       const b = button(SIZE[lang][id], { 'data-size': id });
       if (state.size === id) b.classList.add('is-selected');
       b.addEventListener('click', () => { if (running || demo.active) return; state.size = id; setFeedback(zh() ? '大小参数选好了。下一步开始制作。' : 'Size chosen. Next, start cooking.'); render(); });
@@ -435,13 +529,13 @@ function render() {
   renderPanel();
   renderNav();
   chefLabel.node.textContent = zh() ? '厨师' : 'Chef';
-  chefLabel.getPos = () => chefMesh.position.clone().add(new THREE.Vector3(0, 2.7 * chefMesh.scale.y, 0.2));
+  chefLabel.getPos = () => chefMesh.position.clone().add(new THREE.Vector3(0, chefMesh.scale.y > 1 ? 2.0 * chefMesh.scale.y : 2.15, 0.2));
   inputLabel.node.textContent = zh() ? '输入' : 'Input';
-  inputLabel.getPos = () => new THREE.Vector3(-2.5, 1.7, 0.3);
+  inputLabel.getPos = () => new THREE.Vector3(-2.5, 1.55, 0.55);
   machineLabel.node.textContent = zh() ? '函数' : 'Function';
-  machineLabel.getPos = () => new THREE.Vector3(-1.3, 2.15, -1.5);
+  machineLabel.getPos = () => new THREE.Vector3(-0.85, 1.15, -0.85);
   outputLabel.node.textContent = zh() ? '输出' : 'Output';
-  outputLabel.getPos = () => new THREE.Vector3(2.5, 2.0, 0.3);
+  outputLabel.getPos = () => new THREE.Vector3(2.55, 1.55, 0.55);
   signLabel.node.textContent = zh() ? '函数厨房' : 'Function Kitchen';
   signLabel.getPos = () => new THREE.Vector3(0, 2.7, -5.2);
   placeLabels();

@@ -54,3 +54,12 @@ export function reuseChangesOutput() {
   const b = makeCake('chocolate', 'tall');
   return a.color !== b.color && a.height !== b.height;
 }
+
+// 步骤卡池用固定顺序，避免卡池从上到下就是正确制作顺序。
+export const STEP_POOL = ['bake', 'frost', 'whisk', 'flavor'];
+
+export function poolFollowsAnswer(pool, answer) {
+  const positions = answer.map((step) => pool.indexOf(step));
+  if (positions.some((i) => i < 0)) return false;
+  return positions.every((pos, i) => i === 0 || pos > positions[i - 1]);
+}
