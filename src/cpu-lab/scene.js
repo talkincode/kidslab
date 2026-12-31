@@ -408,15 +408,16 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     ctx.fillStyle = 'rgba(232,236,228,0.82)';
     const label = (text, x, z, size = 34, align = 'center') => {
       const [px, py] = toPx(x, z);
-      ctx.font = '800 ' + size + 'px ' + FONT;
+      ctx.font = (size < 24 ? '500 ' : '700 ') + size + 'px ' + FONT;
       ctx.textAlign = align;
       ctx.textBaseline = 'middle';
       ctx.fillText(text, px, py);
     };
     const L = silkLabels;
-    label(L.addrBus || 'ADDRESS BUS', -2.0, ADDR_Z - 0.4, 26);
-    label(L.dataBus || 'DATA BUS', -1.7, DATA_Z + 0.45, 32);
-    label(L.ctrlBus || 'CONTROL', -2.3, 2.75, 30);
+    ctx.fillStyle = 'rgba(226,232,222,0.62)';
+    label(L.addrBus || 'ADDRESS BUS', -2.0, ADDR_Z - 0.4, 17);
+    label(L.dataBus || 'DATA BUS', -1.7, DATA_Z + 0.45, 18);
+    label(L.ctrlBus || 'CONTROL', -2.3, 2.75, 17);
     label('KIDSLAB · VN-8 MICRO', BOARD.x1 - 0.5, BOARD.z1 - 0.38, 40, 'right');
     label('CLK', CLOCK_C.x, CLOCK_C.z + 0.62, 28);
     texture.needsUpdate = true;
@@ -632,10 +633,20 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   lever.position.set(1.42, 0.16, 0.1);
   cuGroup.add(lever);
   const spreaderTex = canvasTexture(512, 512);
-  const spreaderMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: spreaderTex.texture, metalness: 0.85, roughness: 0.3 });
+  const spreaderInkTex = canvasTexture(512, 512);
+  const spreaderMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: spreaderTex.texture, metalness: 0.12, roughness: 0.55 });
   const spreader = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.08, 1.75, 3, 0.03), spreaderMat);
   spreader.position.y = 0.41;
   spreader.castShadow = true;
+  // 顶盖镭雕单独贴一层不受光照冲淡的贴花，保证小字在软件渲染下也清楚
+  const spreaderInk = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.66, 1.66),
+    new THREE.MeshBasicMaterial({ map: spreaderInkTex.texture, transparent: true, depthWrite: false, toneMapped: false })
+  );
+  spreaderInk.rotation.x = -Math.PI / 2;
+  spreaderInk.position.y = 0.452;
+  spreaderInk.renderOrder = 2;
+  cuGroup.add(spreaderInk);
   cuGroup.add(pickable(spreader, 'cu'));
   addPins(CU_C.x, CU_C.z, 2.3, 2.3, 9);
   const bracketMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.88, roughness: 0.28 });
@@ -687,15 +698,50 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     ctx.lineWidth = 6;
     roundRect(ctx, 26, 26, 460, 460, 30);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(40,46,70,0.8)';
-    ctx.textAlign = 'center';
+    // 激光刻字：细、浅灰，模拟 CPU 顶盖上的镭雕
+    ctx.fillStyle = 'rgba(38,42,52,0.92)';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 150px ' + FONT;
-    ctx.fillText('CU', 256, 220);
-    ctx.font = '800 44px ' + FONT;
-    ctx.fillText(silkLabels.cuChip || 'CONTROL UNIT', 256, 350);
+    ctx.font = '700 64px ' + FONT;
+    ctx.fillText('KIDSLAB VN-8', 92, 150);
+    ctx.font = '600 46px ' + FONT;
+    ctx.fillText('4 CORE  3.2GHz', 92, 205);
+    ctx.font = '600 38px ' + FONT;
+    ctx.fillText('KL-VN8-2026  B4', 92, 252);
+    // 二维码小方块（装饰性点阵，含三个定位角）
+    const q = 9, cell = 12, qx = 318, qy = 300;
+    let seed = 7;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const finder = (cx, cy) => cx < 3 && cy < 3 || cx >= q - 3 && cy < 3 || cx < 3 && cy >= q - 3;
+    for (let y = 0; y < q; y++) for (let x = 0; x < q; x++) {
+      let on;
+      if (finder(x, y)) {
+        const lx = x >= q - 3 ? x - (q - 3) : x, ly = y >= q - 3 ? y - (q - 3) : y;
+        on = lx === 0 || lx === 2 || ly === 0 || ly === 2;
+      } else on = rnd() > 0.5;
+      if (on) ctx.fillRect(qx + x * cell, qy + y * cell, cell - 1.5, cell - 1.5);
+    }
+    ctx.font = '600 34px ' + FONT;
+    ctx.fillText(silkLabels.cuChip || 'CONTROL UNIT', 92, 330);
     ctx.beginPath(); ctx.arc(70, 70, 16, 0, Math.PI * 2); ctx.fill();
     texture.needsUpdate = true;
+    // 顶面 UV 左右相反，贴花画布先水平镜像，字才是正的；背景透明，只留下刻字
+    const ictx = spreaderInkTex.ctx;
+    ictx.setTransform(1, 0, 0, 1, 0, 0);
+    ictx.clearRect(0, 0, 512, 512);
+    ictx.save();
+    ictx.drawImage(spreaderTex.canvas, 0, 0);
+    ictx.restore();
+    const img = ictx.getImageData(0, 0, 512, 512);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      const ink = Math.max(0, Math.min(1, (205 - lum) / 120));
+      d[i] = 34; d[i + 1] = 38; d[i + 2] = 48;
+      d[i + 3] = Math.round(ink * 235);
+    }
+    ictx.putImageData(img, 0, 0);
+    spreaderInkTex.texture.needsUpdate = true;
   }
   // phase ring: three arcs around the CU — fetch / decode / execute
   const phaseArcs = PHASE_ORDER.map((ph, i) => {
