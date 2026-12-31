@@ -167,17 +167,64 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const bd = BOARD.z1 - BOARD.z0;
   const bcx = (BOARD.x0 + BOARD.x1) / 2;
   const bcz = (BOARD.z0 + BOARD.z1) / 2;
-  const pedestalMat = new THREE.MeshPhysicalMaterial({ color: P.pedestal, roughness: 0.45, metalness: 0.1, clearcoat: 0.6 });
-  const pedestal = new THREE.Mesh(new RoundedBoxGeometry(bw + 1.6, 0.5, bd + 1.6, 5, 0.22), pedestalMat);
-  pedestal.position.set(bcx, -0.62, bcz);
+  const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x1e4a3a, roughness: 0.82, metalness: 0.02 });
+  const pedestal = new THREE.Mesh(new RoundedBoxGeometry(bw + 3.4, 0.08, bd + 3.2, 3, 0.03), pedestalMat);
+  pedestal.position.set(bcx, -0.42, bcz);
   pedestal.castShadow = true;
   pedestal.receiveShadow = true;
   scene.add(pedestal);
-  const pedTopMat = new THREE.MeshPhysicalMaterial({ color: P.pedestalTop, roughness: 0.25, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1 });
-  const pedTop = new THREE.Mesh(new RoundedBoxGeometry(bw + 1.1, 0.12, bd + 1.1, 4, 0.05), pedTopMat);
-  pedTop.position.set(bcx, -0.33, bcz);
+  const pedTopMat = new THREE.MeshStandardMaterial({ color: 0x245744, roughness: 0.78, metalness: 0.02 });
+  const pedTop = new THREE.Mesh(new RoundedBoxGeometry(bw + 3.1, 0.03, bd + 2.9, 2, 0.01), pedTopMat);
+  pedTop.position.set(bcx, -0.37, bcz);
   pedTop.receiveShadow = true;
   scene.add(pedTop);
+  // wood workbench under the ESD mat
+  const woodTex = (() => {
+    const { ctx, canvas: c, texture } = canvasTexture(1024, 1024);
+    ctx.fillStyle = '#6d4c32';
+    ctx.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 48; i += 1) {
+      const y = i * 22;
+      ctx.fillStyle = i % 2 ? 'rgba(90,58,34,0.35)' : 'rgba(140,96,58,0.28)';
+      ctx.fillRect(0, y, 1024, 18);
+      ctx.strokeStyle = 'rgba(48,30,18,0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y + 16);
+      for (let x = 0; x <= 1024; x += 32) ctx.lineTo(x, y + 16 + Math.sin(x * 0.02 + i) * 2.2);
+      ctx.stroke();
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(3, 3);
+    texture.needsUpdate = true;
+    return texture;
+  })();
+  const wood = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: woodTex }));
+  wood.rotation.x = -Math.PI / 2;
+  wood.position.y = -0.48;
+  wood.receiveShadow = true;
+  scene.add(wood);
+  // ESD mat grid
+  const esdTex = (() => {
+    const { ctx, canvas: c, texture } = canvasTexture(512, 512);
+    ctx.fillStyle = '#1d4a38';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(180, 210, 190, 0.16)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 512; i += 32) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(4, 3);
+    texture.needsUpdate = true;
+    return texture;
+  })();
+  pedTopMat.map = esdTex;
+  pedestalMat.map = esdTex;
+
   const metalMat = new THREE.MeshStandardMaterial({ color: P.metal, metalness: 0.92, roughness: 0.26 });
   const goldMat = new THREE.MeshStandardMaterial({ color: P.gold, metalness: 1, roughness: 0.28 });
   // stand-offs (brass spacers) at the corners
@@ -204,6 +251,18 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   probe.rotation.z = Math.PI / 2;
   probe.position.set(BOARD.x1 + 1.1, 0.08, BOARD.z1 - 0.2);
   scene.add(probe);
+  const driver = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 }));
+  handle.rotation.z = Math.PI / 2;
+  driver.add(handle);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), propSteel);
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.x = 0.85;
+  driver.add(shaft);
+  driver.position.set(BOARD.x0 - 1.5, 0.02, BOARD.z0 + 1.2);
+  driver.rotation.y = -0.4;
+  scene.add(driver);
+
   const vrmBase = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.5 }));
   vrmBase.position.set(CU_C.x - 2.15, 0.05, CU_C.z);
   scene.add(vrmBase);
@@ -235,7 +294,21 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.4, roughness: 0.4 }));
     hub.position.set(sx, 0.54, 0);
     gpuCard.add(hub);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x2c333c, roughness: 0.45, metalness: 0.2 });
+    for (let b = 0; b < 9; b += 1) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.09), bladeMat);
+      const ang = (b / 9) * Math.PI * 2;
+      blade.position.set(sx + Math.cos(ang) * 0.26, 0.535, Math.sin(ang) * 0.26);
+      blade.rotation.y = -ang;
+      gpuCard.add(blade);
+    }
   }
+  const backplate = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.03, 1.62), new THREE.MeshStandardMaterial({ color: 0x1a1e24, metalness: 0.7, roughness: 0.35 }));
+  backplate.position.y = -0.06;
+  gpuCard.add(backplate);
+  const gpuBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 1.8), new THREE.MeshStandardMaterial({ color: 0xb7bec6, metalness: 0.85, roughness: 0.28 }));
+  gpuBracket.position.set(-2.35, 0.2, 0);
+  gpuCard.add(gpuBracket);
   const pcie = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.08), goldMat);
   pcie.position.set(-0.3, -0.02, -0.88);
   gpuCard.add(pcie);
@@ -260,35 +333,64 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     const { ctx, canvas: c, texture } = silk;
     const W = c.width;
     const H = c.height;
-    ctx.fillStyle = P.css.pcb;
+    ctx.fillStyle = isDark() ? '#07140f' : '#0b2a1e';
     ctx.fillRect(0, 0, W, H);
-    // fine grid
-    ctx.strokeStyle = P.css.pcbGrid;
+    // solder-mask weave
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    // decorative copper traces (thin, 45° bends) and vias
-    const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+    for (let x = 0; x < W; x += 18) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 18) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    const rnd = (() => { let s = 11; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
     ctx.lineCap = 'round';
-    for (let k = 0; k < 140; k += 1) {
+    ctx.lineJoin = 'round';
+    // parallel copper buses with 45-degree jogs, like a real motherboard
+    for (let k = 0; k < 70; k += 1) {
+      const vertical = rnd() > 0.5;
+      const lanes = 3 + Math.floor(rnd() * 6);
       let x = rnd() * W;
       let y = rnd() * H;
-      ctx.strokeStyle = isDark() ? 'rgba(120,170,255,0.16)' : 'rgba(150,118,52,0.22)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let s = 0; s < 3; s += 1) {
-        const len = 40 + rnd() * 160;
-        const dir = Math.floor(rnd() * 4);
-        if (dir === 0) x += len; else if (dir === 1) y += len; else if (dir === 2) { x += len * 0.7; y += len * 0.7; } else { x -= len * 0.7; y += len * 0.7; }
-        ctx.lineTo(x, y);
+      const dir = rnd() > 0.5 ? 1 : -1;
+      const run = 180 + rnd() * 520;
+      for (let b = 0; b < lanes; b += 1) {
+        const off = b * 4.2;
+        ctx.strokeStyle = 'rgba(184,146,72,0.38)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (!vertical) {
+          const yy = y + off;
+          ctx.moveTo(x, yy);
+          ctx.lineTo(x + dir * run * 0.45, yy);
+          ctx.lineTo(x + dir * run * 0.55, yy + dir * 18);
+          ctx.lineTo(x + dir * run, yy + dir * 18);
+        } else {
+          const xx = x + off;
+          ctx.moveTo(xx, y);
+          ctx.lineTo(xx, y + dir * run * 0.45);
+          ctx.lineTo(xx + dir * 18, y + dir * run * 0.55);
+          ctx.lineTo(xx + dir * 18, y + dir * run);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
-      ctx.fillStyle = isDark() ? 'rgba(160,190,255,0.35)' : 'rgba(170,135,60,0.5)';
-      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(214,180,104,0.75)';
+      ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0b2a1e';
+      ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+    // silkscreen component footprints
+    ctx.strokeStyle = 'rgba(226,232,220,0.55)';
+    ctx.fillStyle = 'rgba(226,232,220,0.7)';
+    ctx.lineWidth = 2;
+    ctx.font = '700 16px ' + MONO;
+    for (let i = 0; i < 28; i += 1) {
+      const x = rnd() * (W - 40);
+      const y = rnd() * (H - 24);
+      const w = 16 + rnd() * 36;
+      const h = 8 + rnd() * 16;
+      ctx.strokeRect(x, y, w, h);
+      if (i % 3 === 0) ctx.fillText(['R', 'C', 'U', 'L', 'Q'][i % 5] + (10 + i), x, y - 3);
     }
     // module outlines
-    ctx.strokeStyle = P.css.silk;
+    ctx.strokeStyle = 'rgba(230,236,228,0.72)';
     ctx.lineWidth = 4;
     ctx.setLineDash([16, 10]);
     const outline = (cx, cz, w, d) => {
@@ -303,7 +405,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     outline(ALU_C.x, ALU_C.z, 3.2, 2.1);
     ctx.setLineDash([]);
     // bus captions
-    ctx.fillStyle = P.css.silk;
+    ctx.fillStyle = 'rgba(232,236,228,0.82)';
     const label = (text, x, z, size = 34, align = 'center') => {
       const [px, py] = toPx(x, z);
       ctx.font = '800 ' + size + 'px ' + FONT;
@@ -364,7 +466,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
 
   // ------------------------------------------------------------ display plates (live canvas screens)
   const displays = [];
-  const bezelMat = new THREE.MeshPhysicalMaterial({ color: 0x1b1e2b, roughness: 0.35, metalness: 0.5, clearcoat: 0.8 });
+  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0b1016, roughness: 0.4, metalness: 0.55, transparent: false, opacity: 1 });
   function makeDisplay({ w, h, px, pos, tilt = 0.5, rotY = 0, lift = 0.3, part }) {
     const g = new THREE.Group();
     g.position.copy(pos);
@@ -374,7 +476,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     holder.position.y = lift;
     holder.rotation.x = -tilt;
     g.add(holder);
-    const bezel = new THREE.Mesh(new RoundedBoxGeometry(w + 0.06, h + 0.06, 0.025, 2, 0.01), bezelMat);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.012), bezelMat);
     bezel.position.set(0, h / 2, -0.07);
     bezel.castShadow = false;
     holder.add(bezel);
@@ -391,6 +493,12 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
       post.castShadow = true;
       g.add(post);
     }
+    const leader = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, Math.max(0.2, lift + 0.05), 6),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, toneMapped: false }),
+    );
+    leader.position.set(0, (lift + 0.05) / 2, -0.02);
+    g.add(leader);
     scene.add(g);
     const d = { g, holder, screen, tex, w, h, sig: '' };
     displays.push(d);
@@ -424,7 +532,23 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     const fingers = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.14, 0.068), goldMat);
     fingers.position.set(0, 0.26, z);
     ramGroup.add(fingers);
+    const notch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), slotPlastic);
+    notch.position.set(0.35, 0.28, z);
+    ramGroup.add(notch);
+    const spd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.04), new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.4 }));
+    spd.position.set(1.45, 0.95, z + 0.05);
+    ramGroup.add(spd);
+    const spreaderL = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.28, 0.09), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.72, roughness: 0.32 }));
+    spreaderL.position.set(0, 1.12, z);
+    ramGroup.add(spreaderL);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.035, 0.095), new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.8, roughness: 0.3 }));
+    stripe.position.set(0, 1.02, z);
+    ramGroup.add(stripe);
   }
+  const dataBarMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.0, depthWrite: false });
+  const dataBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.16), dataBarMat);
+  dataBar.visible = false;
+  ramGroup.add(dataBar);
   for (let a = 0; a < 16; a += 1) {
     const stick = Math.floor(a / 4);
     const c = a % 4;
@@ -461,7 +585,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     texture.needsUpdate = true;
   }
   const slotPos = (a) => ramGroup.localToWorld(V(slots[a].x, 0.82, slots[a].z + 0.08));
-  const ramDisplay = makeDisplay({ w: 3.9, h: 3.0, px: 1024, pos: V(RAM_C.x, 0, -3.25), tilt: 0.34, lift: 0.35, part: 'ram' });
+  const ramDisplay = makeDisplay({ w: 3.9, h: 3.0, px: 1024, pos: V(RAM_C.x, 0, -3.15), tilt: 0.34, lift: 1.15, part: 'ram' });
   // PC pointer: a floating amber arrow over the slot the next fetch will read
   const pcMarker = new THREE.Group();
   const pcConeMat = new THREE.MeshStandardMaterial({ color: P.addr, emissive: P.addr, emissiveIntensity: 1.2, roughness: 0.3 });
@@ -539,6 +663,17 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     pipe.position.set(sx, 0.45, 0.2);
     cooler.add(pipe);
   }
+  const coolerFan = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.5 }));
+  coolerFan.rotation.x = Math.PI / 2;
+  coolerFan.position.set(0, 0.62, 0.72);
+  cooler.add(coolerFan);
+  const coolerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.09, 16), new THREE.MeshStandardMaterial({ color: 0x3a414c, metalness: 0.4, roughness: 0.35 }));
+  coolerHub.rotation.x = Math.PI / 2;
+  coolerHub.position.set(0, 0.62, 0.76);
+  cooler.add(coolerHub);
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: 0xd5dbe2, metalness: 0.8, roughness: 0.28 }));
+  topPlate.position.set(0, 1.14, 0);
+  cooler.add(topPlate);
   cuGroup.add(cooler);
 
 
@@ -577,7 +712,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const cuGlow = glow(P.ctrl, 3.6, 0.0);
   cuGlow.position.y = 0.7;
   cuGroup.add(cuGlow);
-  const cuDisplay = makeDisplay({ w: 3.1, h: 2.05, px: 1024, pos: V(CU_C.x, 0, -3.25), tilt: 0.34, lift: 0.35, part: 'cu' });
+  const cuDisplay = makeDisplay({ w: 3.1, h: 2.05, px: 1024, pos: V(CU_C.x, 0, -3.15), tilt: 0.34, lift: 1.55, part: 'cu' });
 
   // HC-49 style crystal oscillator — ticks every micro-step
   const clockGroup = new THREE.Group();
@@ -641,7 +776,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const regGlow = glow(P.data, 3.2, 0);
   regGlow.position.set(-0.15, 0.6, 0);
   regGroup.add(regGlow);
-  const regDisplay = makeDisplay({ w: 3.0, h: 1.55, px: 1024, pos: V(REG_C.x, 0, -3.25), tilt: 0.34, lift: 0.35, part: 'reg' });
+  const regDisplay = makeDisplay({ w: 3.0, h: 1.55, px: 1024, pos: V(REG_C.x, 0, -3.15), tilt: 0.34, lift: 1.75, part: 'reg' });
 
   // ------------------------------------------------------------ ALU (classic V-shaped symbol, glass prism)
   const aluGroup = new THREE.Group();
@@ -693,6 +828,32 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
 
   // ------------------------------------------------------------ OUT screen
   const outDisplay = makeDisplay({ w: 2.3, h: 1.65, px: 1024, pos: OUT_C.clone(), tilt: 0.22, rotY: -0.42, lift: 0.5, part: 'out' });
+  const monitor = new THREE.Group();
+  const monBody = new THREE.Mesh(new RoundedBoxGeometry(13.8, 4.5, 0.12, 3, 0.04), new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.38, metalness: 0.35 }));
+  monBody.position.set(-0.55, 2.15, -3.72);
+  monBody.rotation.x = -0.34;
+  monitor.add(monBody);
+  const monNeck = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.1, 0.18), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.6, roughness: 0.35 }));
+  monNeck.position.set(-0.2, 0.45, -4.75);
+  monitor.add(monNeck);
+  const monFoot = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.08, 1.1, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x1c2026, metalness: 0.5, roughness: 0.4 }));
+  monFoot.position.set(-0.2, 0.02, -4.7);
+  monitor.add(monFoot);
+  scene.add(monitor);
+  const outMon = new THREE.Group();
+  const outBody = new THREE.Mesh(new RoundedBoxGeometry(2.7, 2.05, 0.12, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.4, metalness: 0.4 }));
+  outBody.position.set(0, 1.25, -0.28);
+  outBody.rotation.x = -0.22;
+  outMon.add(outBody);
+  const outNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x8d959e, metalness: 0.8, roughness: 0.3 }));
+  outNeck.position.set(0, 0.28, -0.18);
+  outMon.add(outNeck);
+  const outStand = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.6, roughness: 0.35 }));
+  outStand.position.set(0, 0.03, -0.1);
+  outMon.add(outStand);
+  outMon.position.copy(OUT_C);
+  outMon.rotation.y = -0.42;
+  scene.add(outMon);
   const outFoot = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.12, 0.8, 3, 0.04), metalMat);
   outFoot.position.copy(OUT_C).setY(0.06);
   outFoot.rotation.y = -0.42;
@@ -1317,9 +1478,9 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     scene.fog.color.set(cssVar('--scene-c'));
     const dark = isDark();
     shadowMat.opacity = parseFloat(cssVar('--scene-shadow')) || 0.26;
-    pedestalMat.color.copy(P.pedestal);
-    pedTopMat.color.copy(P.pedestalTop);
-    pcbMat.color.copy(P.pcbEdge);
+    pedestalMat.color.set(isDark() ? 0x16382c : 0x1e4a3a);
+    pedTopMat.color.set(isDark() ? 0x1a4032 : 0x245744);
+    pcbMat.color.set(0x0c241c);
     metalMat.color.copy(P.metal);
     goldMat.color.copy(P.gold);
     copperMat.color.copy(P.copper);
@@ -1596,6 +1757,15 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
       s.halo.material.color.copy(c);
       s.halo.material.opacity = Math.min(1, lvl) * (dark ? 0.9 : 0.6);
     });
+    const lit = slots.find((s) => s.mode || s.flash > 0.05);
+    if (lit) {
+      dataBar.visible = true;
+      dataBar.position.set(lit.x, 1.42, lit.z);
+      dataBarMat.opacity = 0.42;
+      dataBarMat.color.copy(lit.mode === 'write' ? P.write : lit.mode === 'addr' ? P.addr : P.data);
+    } else {
+      dataBar.visible = false;
+    }
     // PC pointer glides between slots (and hides when halted)
     if (pcGoal >= 0 && slots[pcGoal]) {
       const tgt = ramGroup.localToWorld(V(slots[pcGoal].x, 1.55, slots[pcGoal].z + 0.1));
