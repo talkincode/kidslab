@@ -1128,3 +1128,22 @@ html, body {
 
 .ferry-actions { width: 100%; }
 .ferry-actions .btn--sail { width: 100%; white-space: nowrap; }
+/* 横屏面板：载客状态一行显示；开船按钮禁用时保持可读对比度 */
+@media (min-width: 961px) {
+  .boat-load { flex-wrap: nowrap; gap: 5px; }
+  .boat-load__text { white-space: nowrap; flex: 0 0 auto; font-size: 12px; }
+  /* 座位牌与文字重复，横屏省掉它，岸名才不会被挤出面板 */
+  .boat-load .seat { display: none; }
+  .boat-load .seat, .boat-load__side { white-space: nowrap; flex: 0 0 auto; }
+}
+.btn--sail:disabled {
+  opacity: 1;
+  filter: none;
+  background: #8f5a2c;
+  color: #fffaf2;
+  box-shadow: inset 0 0 0 2px rgba(255, 248, 236, 0.35);
+}
+html[data-theme="dark"] .btn--sail:disabled {
+  background: #7a4e28;
+  color: #fff6e8;
+}
