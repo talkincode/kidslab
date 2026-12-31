@@ -1125,3 +1125,6 @@ html, body {
 @media (max-width: 600px) and (max-height: 720px) {
   .demo-card { top: 96px; bottom: auto; }
 }
+
+.ferry-actions { width: 100%; }
+.ferry-actions .btn--sail { width: 100%; white-space: nowrap; }

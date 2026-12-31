@@ -18,7 +18,7 @@ const I18N = {
     hudBoat: '小船在', hudAboard: '船上', hudBest: '最短航程', controls: '摆渡台', panelTitle: '摆渡台',
     demoStart: '完整演示', demoWhatTag: '这是什么', demoHowTag: '怎么玩', demoPrev: '上一步', demoNext: '下一步', demoFinish: '开始摆渡',
     camHero: '全景', camLeft: '故事岸', camRight: '庆典岸', camTop: '俯瞰', camMap: '状态地图',
-    camHint: '拖拽旋转 3D 河流 · 滚轮缩放 · 点船这边的角色上船，再点小船或「扬帆」',
+    camHint: '拖拽旋转 3D 河流 · 滚轮缩放 · 点船这边的角色上船，再点小船或「开船」',
     viewPlay: '⛵ 摆渡故事', viewMap: '🗺 状态地图',
     startBank: '故事岸', goalBank: '庆典岸', undo: '撤销一步', restart: '重来', hint: '轻提示', aboardEmpty: '空船 · 还能坐 1 位', aboardWith: (n) => n + ' · 座位已满', emptySeat: '空座位', loadEmpty: '🛶 船上：空船，还能坐 1 位乘客', loadWith: (n) => '🛶 船上：' + n + '，座位已满', busyTap: '小船正在航行，靠岸后再操作吧。',
     pickLabel: '船这边的乘客（点 3D 角色也可以）', safetyCard: '河岸守则', logTitle: '航程记录',
@@ -38,13 +38,13 @@ const I18N = {
     pairArgue: (a, b) => a + ' 和 ' + b + ' 会吵架',
     guardSafe: (guard) => guard + '在场时，危险搭档会保持安全。',
     watched: '⛵ 摆渡人看着', alone: '无人照看',
-    pickFirst: '先点船这边的一位乘客，再扬帆。',
-    selected: (name) => name + '上船了。现在可以扬帆！',
+    pickFirst: '先点船这边的一位乘客，再开船。',
+    selected: (name) => name + '上船了。现在可以开船！',
     unselected: (name) => name + '又下船了。你也可以让空船出发。',
     passengerButton: (name, bank, selected) => name + '在' + bank + (selected ? '，已上船' : '，点按让它上船'),
     otherBank: (name, bank) => name + '在' + bank + '，不在船这边',
     onBoat: '在船上',
-    sailToRight: '扬帆去庆典岸', sailToLeft: '扬帆回故事岸',
+    sailToRight: '⛵ 开船 · 去庆典岸', sailToLeft: '⛵ 开船 · 回故事岸',
     sailing: (bank) => '小船正驶向' + bank + '…',
     arrived: (bank) => '安全抵达' + bank + '。再看看哪一位该上船。',
     emptyReturn: (bank) => '空船安全抵达' + bank + '。',
@@ -563,7 +563,7 @@ function buildBanks() {
     sign.position.set(side * (RIVER_HALF + 3.6), BANK_TOP, side < 0 ? -5.2 : -3.4);
     sign.rotation.y = side * 0.45;
     bank.add(sign);
-    bankSigns.push({ face, side });
+    bankSigns.push({ face, side, sign });
     // 石头
     const rnd = mulberry(side > 0 ? 5 : 8);
     for (let i = 0; i < 6; i += 1) {
@@ -964,10 +964,10 @@ function slotPosition(side, slot, count) {
   // 沿河岸前后排开，靠近码头，避免跑到右侧面板底下
   const rows = count <= 2 ? [[0, 1.6], [0, -1.3]] : count === 3 ? [[0, 2.3], [0.15, -1.5], [1.9, 0.5]] : [[0, 2.6], [0, -1.9], [1.9, 1.0], [2.0, -0.8]];
   // 竖屏侧视时屏幕左右就是河岸前后，把角色沿河岸拉开，标签才不会叠在一起
-  const portraitRows = count <= 2 ? [[0, 2.4], [0, -2.2]] : count === 3 ? [[0, 3.3], [0, -3.1], [0, 0.1]] : [[0, 3.6], [0, -3.4], [0, 1.2], [0, -1.1]];
+  const portraitRows = count <= 2 ? [[0, 2.4], [0, -2.2]] : count === 3 ? [[0, 3.3], [0, -3.1], [1.8, 0]] : [[0, 3.6], [0, -3.4], [1.8, 1.5], [1.8, -1.5]];
   const [dx, z] = (isPortrait() ? portraitRows : rows)[Math.min(slot, rows.length - 1)];
   const x = isPortrait()
-    ? (side === 0 ? -(RIVER_HALF + 0.85) - dx * 0.12 : (RIVER_HALF + 0.85) + dx * 0.12)
+    ? (side === 0 ? -(RIVER_HALF + 0.85) - dx : (RIVER_HALF + 0.85) + dx)
     : (side === 0 ? -(RIVER_HALF + 2.0) - dx : (RIVER_HALF + 1.5) + dx * 0.6);
   return new THREE.Vector3(x, BANK_TOP, z);
 }
@@ -1226,7 +1226,7 @@ function alignCharLabels() {
     if (isPortrait()) {
       const pxPerNdc = window.innerWidth / 2;
       const ppu = Math.abs(pxPerUnit) * pxPerNdc;
-      const halfPx = ppu * c.label.scale.x * 0.5;
+      const halfPx = ppu * c.label.getWorldScale(labelAlignTmp.probe).x * 0.5;
       const cx = (labelNdc.x + 1) * pxPerNdc + worldShift * pxPerUnit * pxPerNdc;
       const margin = 8;
       let fixPx = 0;
@@ -1326,6 +1326,17 @@ function renderLoop(now) {
   if (groups.map.visible) mapNodes.forEach((n) => { if (!reducedMotion) n.island.position.y = n.base.y + Math.sin(sceneClock * 1.2 + n.phase) * 0.08; });
   updateAmbient();
   controls.update();
+  bankSigns.forEach(({ side, sign }) => {
+    if (!sign) return;
+    if (isPortrait()) {
+      // 竖屏全景中庆典岸路牌会被底部面板或屏幕边缘挡住
+      sign.visible = !(side > 0 && camPreset === 'hero');
+      sign.position.set(side * (RIVER_HALF + 3.6), BANK_TOP, side < 0 ? -3.6 : -3.4);
+    } else {
+      sign.visible = true;
+      sign.position.set(side * (RIVER_HALF + (side > 0 ? 1.8 : 3.6)), BANK_TOP, side < 0 ? -5.2 : -4.8);
+    }
+  });
   alignCharLabels();
   renderer.render(scene, camera);
   // 软件渲染下空闲时停掉逐帧重绘，把主线程留给点击响应；有动画或交互时再唤醒
@@ -1689,8 +1700,8 @@ function render() {
   els.status.textContent = t(statusMessage.key, ...statusMessage.args);
   els.status.classList.toggle('is-bad', statusKind === 'bad');
   els.status.classList.toggle('is-good', statusKind === 'good');
-  els.sail.textContent = hintEmpty ? '⛵ ' + t(state.boat === 0 ? 'sailToRight' : 'sailToLeft') : t(state.boat === 0 ? 'sailToRight' : 'sailToLeft');
-  els.sail.classList.toggle('is-hint', hintEmpty);
+  els.sail.textContent = t(state.boat === 0 ? 'sailToRight' : 'sailToLeft');
+  els.sail.classList.toggle('is-ready', Boolean(selected) && !busy && !won && !demo.active);
   els.sail.disabled = busy || won || demo.active;
   els.undo.disabled = busy || won || history.length === 0 || demo.active;
   els.restart.disabled = busy && !demo.active;
