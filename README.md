@@ -388,4 +388,4 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 
 ## 写实电路板外观
 
-`esp32-lab` 与 `raspberry-pi-lab` 的电路板使用程序生成的阻焊、走线、过孔、丝印和沉金焊盘贴图，并配合 ACES 色调映射与环境反射。`sensor-lab` 与 `cpu-lab` 留待后续同一标准处理。
+`esp32-lab` 与 `raspberry-pi-lab` 的电路板使用程序生成的阻焊、走线、过孔、丝印和沉金焊盘贴图，并配合 ACES 色调映射与环境反射。`sensor-lab` 的背景改为木桌，台面改为防静电垫色调，传感器模块补了蓝色小板和排针，并加入工作台道具；`cpu-lab` 留待后续处理。

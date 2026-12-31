@@ -122,7 +122,7 @@ export function createScene(canvas, { onSelectStage }) {
   scene.add(warmFill);
 
   // Materials
-  const deskMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72, metalness: 0.18 });
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x24302c, roughness: 0.86, metalness: 0.04 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.32, metalness: 0.82 });
   const pcbBlueMat = new THREE.MeshStandardMaterial({ color: 0x0f3b6e, roughness: 0.42, metalness: 0.16 });
   const pcbGreenMat = new THREE.MeshStandardMaterial({ color: 0x0f4c3a, roughness: 0.45, metalness: 0.15 });
@@ -139,6 +139,23 @@ export function createScene(canvas, { onSelectStage }) {
   const deskMesh = new THREE.Mesh(new RoundedBoxGeometry(13.8, 0.48, 5.8, 4, 0.08), deskMat);
   deskMesh.position.set(0, -0.24, 0);
   deskGroup.add(deskMesh);
+  const toolSteel = new THREE.MeshStandardMaterial({ color: 0xc5ccd3, metalness: 0.88, roughness: 0.28 });
+  const tw = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 1.4), toolSteel);
+  tw.position.set(5.6, 0.04, 2.1);
+  tw.rotation.y = -0.4;
+  scene.add(tw);
+  const prb = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.15, 10), new THREE.MeshStandardMaterial({ color: 0x1d4f91, roughness: 0.45 }));
+  prb.rotation.z = Math.PI / 2;
+  prb.position.set(-5.8, 0.07, 2.15);
+  scene.add(prb);
+
+  const woodFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 70),
+    new THREE.MeshStandardMaterial({ color: 0x6a4e34, roughness: 0.9, metalness: 0.02 }),
+  );
+  woodFloor.rotation.x = -Math.PI / 2;
+  woodFloor.position.y = -0.52;
+  scene.add(woodFloor);
 
   // Front & back aluminum trim rails
   for (const zSign of [-1, 1]) {
@@ -150,6 +167,7 @@ export function createScene(canvas, { onSelectStage }) {
   // Subtle bench grid
   const grid = new THREE.GridHelper(13.2, 24, 0x334155, 0x1e293b);
   grid.position.y = 0.008;
+  grid.visible = false;
   grid.scale.set(1, 1, 0.42);
   deskGroup.add(grid);
 
@@ -420,9 +438,31 @@ export function createScene(canvas, { onSelectStage }) {
     sensorRoot.add(pin);
   }
 
+
+  function addBreakout(group, color, w, d) {
+    const board = new THREE.Mesh(
+      new RoundedBoxGeometry(w, 0.06, d, 2, 0.015),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.48, metalness: 0.12 }),
+    );
+    board.position.y = 0.2;
+    group.add(board);
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.12, Math.min(0.9, d * 0.7)),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 }),
+    );
+    base.position.set(w * 0.42, 0.28, 0);
+    group.add(base);
+    for (let i = 0; i < 4; i++) {
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), goldMat);
+      pin.position.set(w * 0.48, 0.34, -0.27 + i * 0.18);
+      group.add(pin);
+    }
+  }
+
   // 2A. LDR Sensor Module
   const modLdr = new THREE.Group();
   sensorRoot.add(modLdr);
+  addBreakout(modLdr, 0x14508a, 1.55, 1.35);
   const ldrDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.6, 0.24, 28), ceramicMat);
   ldrDisc.position.y = 0.56;
   modLdr.add(ldrDisc);
@@ -459,7 +499,7 @@ export function createScene(canvas, { onSelectStage }) {
   }
   const ldrCap = new THREE.Mesh(
     new THREE.SphereGeometry(0.62, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.52, roughness: 0.12, metalness: 0.1 }),
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.08, roughness: 0.12, metalness: 0.1 }),
   );
   ldrCap.position.y = 0.64;
   modLdr.add(ldrCap);
@@ -467,6 +507,7 @@ export function createScene(canvas, { onSelectStage }) {
   // 2B. NTC Thermistor Module
   const modNtc = new THREE.Group();
   sensorRoot.add(modNtc);
+  addBreakout(modNtc, 0x123a78, 1.45, 1.25);
   for (const z of [-0.14, 0.14]) {
     const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 10), silverMat);
     lead.position.set(0, 0.46, z);
@@ -530,6 +571,7 @@ export function createScene(canvas, { onSelectStage }) {
   // 2D. VOC MOX Gas Sensor Module
   const modVoc = new THREE.Group();
   sensorRoot.add(modVoc);
+  addBreakout(modVoc, 0x14508a, 1.6, 1.4);
   const vocBase = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.2, 24), darkMetalMat);
   vocBase.position.y = 0.26;
   modVoc.add(vocBase);
@@ -585,6 +627,7 @@ export function createScene(canvas, { onSelectStage }) {
   // 2E. MEMS Tilt / Accelerometer Module
   const modMems = new THREE.Group();
   sensorRoot.add(modMems);
+  addBreakout(modMems, 0x1d4f91, 1.55, 1.4);
   const memsDie = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.14, 1.1, 2, 0.02), darkMetalMat);
   memsDie.position.y = 0.32;
   modMems.add(memsDie);
@@ -811,10 +854,10 @@ export function createScene(canvas, { onSelectStage }) {
 
   function applyTheme(theme) {
     isDark = theme === 'dark';
-    const bgHex = isDark ? 0x0b1120 : 0xeaf1fa;
+    const bgHex = isDark ? 0x1a1410 : 0x6b5340;
     scene.background = new THREE.Color(bgHex);
     scene.fog = new THREE.Fog(bgHex, 16, 40);
-    deskMat.color.setHex(isDark ? 0x111827 : 0xcbd5e1);
+    deskMat.color.setHex(isDark ? 0x1c2420 : 0x24302c);
     railMat.color.setHex(isDark ? 0x475569 : 0x94a3b8);
     hemiLight.intensity = isDark ? 1.18 : 1.3;
     keyLight.intensity = isDark ? 1.55 : 1.5;
@@ -981,7 +1024,7 @@ export function createScene(canvas, { onSelectStage }) {
 
       // X-Ray animations per sensor
       ldrCap.position.y = 0.64 + xrayProgress * 0.95;
-      ldrCap.material.opacity = 0.52 * (1 - xrayProgress * 0.6);
+      ldrCap.material.opacity = 0.06 * (1 - xrayProgress * 0.6);
 
       ntcShell.position.y = 0.92 + xrayProgress * 0.95;
       ntcShell.material.opacity = 0.92 * (1 - xrayProgress * 0.72);
