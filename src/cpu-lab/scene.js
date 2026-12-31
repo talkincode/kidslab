@@ -97,7 +97,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const gpuName = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
   const isSoftware = /swiftshader|llvmpipe|software|mesa/i.test(gpuName);
 
-  renderer.setPixelRatio(isSoftware ? 0.55 : Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(isSoftware ? 0.75 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !isSoftware;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -204,20 +204,49 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   probe.rotation.z = Math.PI / 2;
   probe.position.set(BOARD.x1 + 1.1, 0.08, BOARD.z1 - 0.2);
   scene.add(probe);
-  const gpu = new THREE.Group();
-  const gpuPcb = new THREE.Mesh(new RoundedBoxGeometry(2.4, 0.08, 1.15, 2, 0.02), new THREE.MeshStandardMaterial({ color: 0x145c32, roughness: 0.45 }));
-  gpu.add(gpuPcb);
-  const gpuCool = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.28, 0.95, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.4, metalness: 0.45 }));
-  gpuCool.position.y = 0.18;
-  gpu.add(gpuCool);
-  const gpuFan = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.5 }));
-  gpuFan.position.set(-0.25, 0.34, 0);
-  gpu.add(gpuFan);
-  gpu.position.set(BOARD.x1 + 1.6, 0.06, BOARD.z0 + 0.8);
-  gpu.rotation.y = -0.4;
-  scene.add(gpu);
+  const vrmBase = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.5 }));
+  vrmBase.position.set(CU_C.x - 2.15, 0.05, CU_C.z);
+  scene.add(vrmBase);
+  const coilMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: 0.7, roughness: 0.35 });
+  for (let i = 0; i < 6; i++) {
+    const coil = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.32), coilMat);
+    coil.position.set(CU_C.x - 2.15, 0.24, CU_C.z - 1.05 + i * 0.42);
+    scene.add(coil);
+  }
+  const vrmHs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 2.5), new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.8, roughness: 0.3 }));
+  vrmHs.position.set(CU_C.x - 2.75, 0.42, CU_C.z);
+  scene.add(vrmHs);
+  for (let i = 0; i < 8; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 2.4), new THREE.MeshStandardMaterial({ color: 0xd5dbe2, metalness: 0.7, roughness: 0.34 }));
+    fin.position.set(CU_C.x - 2.95 + i * 0.055, 0.46, CU_C.z);
+    scene.add(fin);
+  }
 
-  const silkRes = isSoftware ? 768 : 2048;
+  const gpuCard = new THREE.Group();
+  const gpuBoard = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.7), new THREE.MeshStandardMaterial({ color: 0x123f28, roughness: 0.48 }));
+  gpuCard.add(gpuBoard);
+  const shroud = new THREE.Mesh(new RoundedBoxGeometry(4.3, 0.42, 1.55, 2, 0.04), new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.42, metalness: 0.35 }));
+  shroud.position.y = 0.26;
+  gpuCard.add(shroud);
+  for (const sx of [-1.15, 1.15]) {
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 24), new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.55 }));
+    fan.position.set(sx, 0.5, 0);
+    gpuCard.add(fan);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0x2a3038, metalness: 0.4, roughness: 0.4 }));
+    hub.position.set(sx, 0.54, 0);
+    gpuCard.add(hub);
+  }
+  const pcie = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.08), goldMat);
+  pcie.position.set(-0.3, -0.02, -0.88);
+  gpuCard.add(pcie);
+  const pcieSlot = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.28), new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.5 }));
+  pcieSlot.position.set(1.6, 0.1, 3.55);
+  scene.add(pcieSlot);
+  gpuCard.position.set(1.5, 1.05, 3.45);
+  gpuCard.rotation.x = Math.PI / 2;
+  scene.add(gpuCard);
+
+  const silkRes = isSoftware ? 1024 : 2048;
   const silk = canvasTexture(silkRes, Math.round((silkRes * bd) / bw));
   const silkMat = new THREE.MeshStandardMaterial({ map: silk.texture, roughness: 0.5, metalness: 0.08 });
   const silkPlane = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.1, bd - 0.1), silkMat);
@@ -241,7 +270,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     // decorative copper traces (thin, 45° bends) and vias
     const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
     ctx.lineCap = 'round';
-    for (let k = 0; k < 46; k += 1) {
+    for (let k = 0; k < 140; k += 1) {
       let x = rnd() * W;
       let y = rnd() * H;
       ctx.strokeStyle = isDark() ? 'rgba(120,170,255,0.16)' : 'rgba(150,118,52,0.22)';
@@ -345,9 +374,9 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     holder.position.y = lift;
     holder.rotation.x = -tilt;
     g.add(holder);
-    const bezel = new THREE.Mesh(new RoundedBoxGeometry(w + 0.2, h + 0.2, 0.12, 3, 0.05), bezelMat);
+    const bezel = new THREE.Mesh(new RoundedBoxGeometry(w + 0.06, h + 0.06, 0.025, 2, 0.01), bezelMat);
     bezel.position.set(0, h / 2, -0.07);
-    bezel.castShadow = true;
+    bezel.castShadow = false;
     holder.add(bezel);
     const mat = new THREE.MeshBasicMaterial({ map: tex.texture, toneMapped: false });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -356,7 +385,8 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     if (part) { pickable(screen, part); pickable(bezel, part); }
     // two posts down to the board
     for (const sx of [-w * 0.32, w * 0.32]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, lift + 0.12, 12), metalMat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, lift + 0.12, 6), metalMat);
+      post.visible = false;
       post.position.set(sx, (lift + 0.12) / 2 - 0.06, -Math.sin(tilt) * 0.0 - 0.08);
       post.castShadow = true;
       g.add(post);
@@ -371,44 +401,53 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const ramGroup = new THREE.Group();
   ramGroup.position.copy(RAM_C);
   scene.add(ramGroup);
-  const dimmMat = new THREE.MeshPhysicalMaterial({ color: 0x2f7d5b, roughness: 0.45, metalness: 0.1, clearcoat: 0.6 });
-  const dimm = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.1, 3.55, 3, 0.04), dimmMat);
-  dimm.position.y = 0.05;
-  dimm.castShadow = true;
-  dimm.receiveShadow = true;
-  ramGroup.add(pickable(dimm, 'ram'));
-  const gold = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.02, 0.16), goldMat);
-  gold.position.set(0, 0.11, 1.65);
-  ramGroup.add(gold);
-  const chipGeo = new RoundedBoxGeometry(0.62, 0.2, 0.62, 3, 0.04);
+  const dimmMat = new THREE.MeshStandardMaterial({ color: 0x176b3a, roughness: 0.5, metalness: 0.08 });
+  const slotPlastic = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.55, metalness: 0.15 });
+  const latchMat = new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.35, metalness: 0.2 });
   const slots = [];
   const slotNumTex = [];
+  const chipGeo = new THREE.BoxGeometry(0.58, 0.4, 0.045);
+  for (let stick = 0; stick < 4; stick += 1) {
+    const z = (stick - 1.5) * 1.02;
+    const socket = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.2, 0.26), slotPlastic);
+    socket.position.set(0, 0.1, z);
+    ramGroup.add(socket);
+    for (const sx of [-1.95, 1.95]) {
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.22), latchMat);
+      latch.position.set(sx, 0.34, z);
+      ramGroup.add(latch);
+    }
+    const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.45, 1.02, 0.06), dimmMat);
+    pcb.position.set(0, 0.7, z);
+    pcb.castShadow = true;
+    ramGroup.add(pickable(pcb, 'ram'));
+    const fingers = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.14, 0.068), goldMat);
+    fingers.position.set(0, 0.26, z);
+    ramGroup.add(fingers);
+  }
   for (let a = 0; a < 16; a += 1) {
-    const r = Math.floor(a / 4);
+    const stick = Math.floor(a / 4);
     const c = a % 4;
-    const x = (c - 1.5) * 0.8;
-    const z = (r - 1.5) * 0.8;
-    const mat = new THREE.MeshStandardMaterial({ color: P.chip, roughness: 0.34, metalness: 0.4, emissive: 0x000000 });
+    const x = (c - 1.5) * 0.78;
+    const z = (stick - 1.5) * 1.02;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.42, metalness: 0.25, emissive: 0x000000 });
     const chip = new THREE.Mesh(chipGeo, mat);
-    chip.position.set(x, 0.2, z);
+    chip.position.set(x, 0.78, z + 0.05);
     chip.castShadow = true;
     ramGroup.add(pickable(chip, 'ram'));
-    // address number printed on the chip
-    const t = canvasTexture(128, 128);
-    slotNumTex.push(t);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52), new THREE.MeshBasicMaterial({ map: t.texture, transparent: true, toneMapped: false }));
-    label.rotation.x = -Math.PI / 2;
-    label.position.set(x, 0.302, z);
+    const tex = canvasTexture(128, 128);
+    slotNumTex.push(tex);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.32), new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, toneMapped: false }));
+    label.position.set(x, 0.78, z + 0.076);
     ramGroup.add(label);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: P.ledOff, emissive: 0x000000, roughness: 0.3 }));
-    led.position.set(x + 0.22, 0.31, z + 0.22);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshStandardMaterial({ color: P.ledOff, emissive: 0x000000, roughness: 0.3 }));
+    led.position.set(x + 0.24, 0.94, z + 0.08);
     ramGroup.add(led);
-    const halo = glow(P.data, 1.1, 0.8);
-    halo.position.set(x, 0.45, z);
+    const halo = glow(P.data, 0.7, 0.8);
+    halo.position.set(x, 0.78, z + 0.12);
     halo.visible = false;
     ramGroup.add(halo);
-    slots.push({ chip, mat, label, led, halo, x, z, mode: null, flash: 0 });
-    addPins(RAM_C.x + x, RAM_C.z + z, 0.62, 0.62, 3, 'ew', 0.14);
+    slots.push({ chip, mat, label, led, halo, x, z: z + 0.05, mode: null, flash: 0 });
   }
   function drawSlotNum(a, kind) {
     const { ctx, texture } = slotNumTex[a];
@@ -421,7 +460,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     ctx.beginPath(); ctx.arc(22, 22, 8, 0, Math.PI * 2); ctx.fill();
     texture.needsUpdate = true;
   }
-  const slotPos = (a) => ramGroup.localToWorld(V(slots[a].x, 0.46, slots[a].z));
+  const slotPos = (a) => ramGroup.localToWorld(V(slots[a].x, 0.82, slots[a].z + 0.08));
   const ramDisplay = makeDisplay({ w: 3.9, h: 3.0, px: 1024, pos: V(RAM_C.x, 0, -3.25), tilt: 0.34, lift: 0.35, part: 'ram' });
   // PC pointer: a floating amber arrow over the slot the next fetch will read
   const pcMarker = new THREE.Group();
@@ -475,12 +514,33 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   spreader.castShadow = true;
   cuGroup.add(pickable(spreader, 'cu'));
   addPins(CU_C.x, CU_C.z, 2.3, 2.3, 9);
-  const finMat = new THREE.MeshStandardMaterial({ color: 0xb7bec8, metalness: 0.82, roughness: 0.32 });
-  for (let i = 0; i < 7; i++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 1.7), finMat);
-    fin.position.set(-1.55 + i * 0.12, 0.28, 1.55);
-    cuGroup.add(fin);
+  const bracketMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.88, roughness: 0.28 });
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.05, 2.55), bracketMat);
+  bracket.position.y = 0.5;
+  // open frame: four bars
+  bracket.visible = false;
+  cuGroup.add(bracket);
+  for (const [x, z, w, d] of [[0, -1.22, 2.5, 0.1], [0, 1.22, 2.5, 0.1], [-1.22, 0, 0.1, 2.5], [1.22, 0, 0.1, 2.5]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), bracketMat);
+    bar.position.set(x, 0.48, z);
+    cuGroup.add(bar);
   }
+  const cooler = new THREE.Group();
+  cooler.position.set(0.1, 0.15, -2.05);
+  const finMat2 = new THREE.MeshStandardMaterial({ color: 0xc8ced6, metalness: 0.75, roughness: 0.32, transparent: true, opacity: 0.92 });
+  for (let i = 0; i < 16; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.15, 1.25), finMat2);
+    fin.position.set(-0.85 + i * 0.11, 0.55, 0);
+    cooler.add(fin);
+  }
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0xc47a45, metalness: 0.85, roughness: 0.28 });
+  for (const sx of [-0.45, 0, 0.45]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.15, 10), pipeMat);
+    pipe.position.set(sx, 0.45, 0.2);
+    cooler.add(pipe);
+  }
+  cuGroup.add(cooler);
+
 
   function drawSpreader() {
     const { ctx, texture } = spreaderTex;
@@ -548,13 +608,17 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   regGroup.add(pickable(regBase, 'reg'));
   addPins(REG_C.x, REG_C.z, 3.1, 1.1, 8, 'ns', 0.08);
   const capsuleMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false,
-    clearcoat: 1, emissive: P.data, emissiveIntensity: 0.05,
+    color: 0x1b1f26, roughness: 0.4, metalness: 0.3, transparent: false, opacity: 1,
+    clearcoat: 0.15, emissive: P.data, emissiveIntensity: 0.04,
   });
   const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 2.3, 8, 28), capsuleMat);
   capsule.rotation.z = Math.PI / 2;
   capsule.position.set(-0.15, 0.55, 0);
+  capsule.visible = false;
   regGroup.add(pickable(capsule, 'reg'));
+  const regChip = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 0.9), new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.42, metalness: 0.3 }));
+  regChip.position.set(-0.15, 0.28, 0);
+  regGroup.add(pickable(regChip, 'reg'));
   for (const sx of [-1.3, 1.0]) {
     const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.6), metalMat);
     cradle.position.set(sx, 0.25, 0);
@@ -596,13 +660,17 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
   const aluGeo = new THREE.ExtrudeGeometry(aluShape, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3 });
   aluGeo.rotateX(-Math.PI / 2);
   const aluMat = new THREE.MeshPhysicalMaterial({
-    color: P.data, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.62,
-    clearcoat: 1, emissive: P.data, emissiveIntensity: 0.12,
+    color: 0x1a1e24, roughness: 0.38, metalness: 0.35, transparent: false, opacity: 1,
+    clearcoat: 0.2, emissive: P.data, emissiveIntensity: 0.08,
   });
   const alu = new THREE.Mesh(aluGeo, aluMat);
   alu.position.y = 0.1;
   alu.castShadow = true;
+  alu.visible = false;
   aluGroup.add(pickable(alu, 'alu'));
+  const aluChip = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 1.7), new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.4, metalness: 0.35 }));
+  aluChip.position.y = 0.2;
+  aluGroup.add(pickable(aluChip, 'alu'));
   const aluCoreMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: P.data, emissiveIntensity: 0.4, roughness: 0.3 });
   const aluCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), aluCoreMat);
   aluCore.position.set(0, 0.36, -0.05);
@@ -756,7 +824,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     ctx.fillText(text, 160, 62);
     texture.needsUpdate = true;
   }
-  const packetGeo = new THREE.SphereGeometry(0.17, 24, 16);
+  const packetGeo = new THREE.SphereGeometry(0.045, 12, 10);
   const packets = [];
   for (let k = 0; k < 4; k += 1) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.2 });
@@ -1179,7 +1247,12 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
 
   // ------------------------------------------------------------ selection ring + celebration
   const selMat = new THREE.MeshBasicMaterial({ color: P.accent, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
-  const selRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 64), selMat);
+  const selShape = new THREE.Shape();
+  selShape.moveTo(-1, -1); selShape.lineTo(1, -1); selShape.lineTo(1, 1); selShape.lineTo(-1, 1); selShape.closePath();
+  const selHole = new THREE.Path();
+  selHole.moveTo(-0.94, -0.94); selHole.lineTo(-0.94, 0.94); selHole.lineTo(0.94, 0.94); selHole.lineTo(0.94, -0.94); selHole.closePath();
+  selShape.holes.push(selHole);
+  const selRing = new THREE.Mesh(new THREE.ShapeGeometry(selShape), selMat);
   selRing.rotation.x = -Math.PI / 2;
   selRing.visible = false;
   selRing.renderOrder = 3;
@@ -1255,7 +1328,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     spreaderMat.color.set(dark ? 0x9aa3ba : 0xffffff);
     regBase.material.color.copy(P.chip);
     aluBase.material.color.copy(P.chip);
-    for (const s of slots) s.mat.color.copy(P.chip);
+    for (const s of slots) s.mat.color.set(0x15181d);
     for (const k of ['addr', 'data']) busMats[k].emissive.copy(P[k]);
     for (const m of Object.values(ctrlMats)) m.emissive.copy(P.ctrl);
     pcConeMat.color.copy(P.addr); pcConeMat.emissive.copy(P.addr);
@@ -1525,7 +1598,7 @@ export function createCpuScene({ canvas, cssVar, onFirstInteract, onPick }) {
     });
     // PC pointer glides between slots (and hides when halted)
     if (pcGoal >= 0 && slots[pcGoal]) {
-      const tgt = ramGroup.localToWorld(V(slots[pcGoal].x, 0.95, slots[pcGoal].z));
+      const tgt = ramGroup.localToWorld(V(slots[pcGoal].x, 1.55, slots[pcGoal].z + 0.1));
       if (pcMarker.position.distanceTo(tgt) > 0.002) { pcMarker.position.lerp(tgt, Math.min(1, dt * 6)); moving = true; }
       pcMarker.visible = true;
       if (!reduced) pcCone.position.y = Math.sin(now * 0.004) * 0.06;
